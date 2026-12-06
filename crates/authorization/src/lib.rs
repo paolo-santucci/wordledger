@@ -1,81 +1,479 @@
 use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
 use std::{path::Path, time::Duration};
-use wl_backend_api::{BackendError, Result};
+use wl_backend_api::{BackendError, PolicyRecord, Result};
 use wl_domain::{AccessMode, Capability, ExternalInterface};
 
-fn mode(conn: &Connection, interface: ExternalInterface) -> Result<AccessMode> {
-    let v: String = conn.query_row("SELECT mode FROM policy WHERE interface=?1",
-        [interface.as_str()], |row| row.get(0)).map_err(|_| BackendError::AccessDenied)?;
-    AccessMode::parse(&v).ok_or(BackendError::AccessDenied)
-}
-fn validate(conn: &Connection) -> Result<()> {
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))
+/// Bounded wait for a concurrent SQLite lock. Keeps every authorization path
+/// fail-closed under contention instead of blocking indefinitely.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
+/// Schema version stored in `PRAGMA user_version`. A newer/unknown version is
+/// treated as incompatible and denied rather than silently migrated.
+const SCHEMA_VERSION: i64 = 1;
+
+fn policy(conn: &Connection, interface: ExternalInterface) -> Result<PolicyRecord> {
+    let (mode, revision): (String, i64) = conn
+        .query_row(
+            "SELECT mode, revision FROM policy WHERE interface=?1",
+            [interface.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
         .map_err(|_| BackendError::AccessDenied)?;
-    let journal: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0))
-        .map_err(|_| BackendError::AccessDenied)?;
-    if version != 1 || journal.to_lowercase() != "delete" {
+    if revision < 0 {
         return Err(BackendError::AccessDenied);
     }
+    let mode = AccessMode::parse(&mode).ok_or(BackendError::AccessDenied)?;
+    Ok(PolicyRecord {
+        interface,
+        mode,
+        revision,
+    })
+}
+
+/// Lightweight fail-closed validation shared by every entry point. It is cheap
+/// (two indexed counts plus a prepared statement) and runs per operation.
+///
+/// The authorization store must stay in rollback-journal (`DELETE`) mode: the
+/// operation guard below relies on a SHARED read lock that blocks the GUI's
+/// `BEGIN EXCLUSIVE` policy write until in-flight operations finish. WAL would
+/// let a revocation commit while an operation denied by the new mode is still
+/// able to commit. A partially populated or inconsistently-typed store is
+/// denied rather than treated as "one usable interface".
+fn validate(conn: &Connection) -> Result<()> {
+    let version: i64 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|_| BackendError::AccessDenied)?;
+    let journal: String = conn
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .map_err(|_| BackendError::AccessDenied)?;
+    if version != SCHEMA_VERSION || !journal.eq_ignore_ascii_case("delete") {
+        return Err(BackendError::AccessDenied);
+    }
+    // Both expected relations must be real tables (not views) so a later
+    // transition insert cannot silently land in an unusable relation.
+    let tables: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master
+             WHERE type='table' AND name IN ('policy','policy_history')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| BackendError::AccessDenied)?;
+    if tables != 2 {
+        return Err(BackendError::AccessDenied);
+    }
+    // Exactly the two required rows, both with a recognized mode and a
+    // nonnegative revision. Extra/garbage rows make the store inconsistent.
+    let (total, valid): (i64, i64) = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM policy),
+                    (SELECT COUNT(*) FROM policy
+                     WHERE interface IN ('cli','mcp')
+                       AND mode IN ('disabled','read_only','read_write')
+                       AND revision >= 0)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(|_| BackendError::AccessDenied)?;
+    if total != 2 || valid != 2 {
+        return Err(BackendError::AccessDenied);
+    }
+    // Expected history schema: preparing resolves the table and columns without
+    // scanning rows, so a missing/mismatched history table fails closed.
+    conn.prepare(
+        "SELECT id, interface, previous_mode, new_mode, changed_at FROM policy_history LIMIT 1",
+    )
+    .map_err(|_| BackendError::AccessDenied)?;
     Ok(())
 }
+
+fn open_read_only(path: &Path) -> Result<Connection> {
+    let c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|_| BackendError::AccessDenied)?;
+    c.busy_timeout(BUSY_TIMEOUT)
+        .map_err(|_| BackendError::AccessDenied)?;
+    Ok(c)
+}
+
+/// Create a fresh policy store, or validate an existing one. Existing stores are
+/// never silently repaired, converted or recreated; unknown versions fail closed.
+///
+/// First-run races are safe: the version is re-read under `BEGIN EXCLUSIVE`, so a
+/// second initializer only validates a store the first one already committed. A
+/// non-`DELETE` journal is rejected before any transaction, never converted.
 pub fn initialize(path: &Path) -> Result<()> {
-    if path.exists() {
-        let c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .map_err(|_| BackendError::Storage)?;
+    let mut c = Connection::open(path).map_err(|_| BackendError::Storage)?;
+    c.busy_timeout(BUSY_TIMEOUT)
+        .map_err(|_| BackendError::Storage)?;
+    let version: i64 = c
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|_| BackendError::AccessDenied)?;
+    let journal: String = c
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .map_err(|_| BackendError::AccessDenied)?;
+    if version != 0 {
+        // Existing store: validate in place; do not write version or journal mode.
         return validate(&c);
     }
-    let mut c = Connection::open(path).map_err(|_| BackendError::Storage)?;
-    c.busy_timeout(Duration::from_secs(3)).map_err(|_| BackendError::Storage)?;
-    c.execute_batch("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;")
+    // New or incomplete store. A fresh SQLite database defaults to DELETE; never
+    // convert an unexpected journal mode.
+    if !journal.eq_ignore_ascii_case("delete") {
+        return Err(BackendError::AccessDenied);
+    }
+    c.execute_batch("PRAGMA synchronous=FULL")
         .map_err(|_| BackendError::Storage)?;
-    let t = c.transaction_with_behavior(TransactionBehavior::Exclusive)
+    let t = c
+        .transaction_with_behavior(TransactionBehavior::Exclusive)
         .map_err(|_| BackendError::Storage)?;
-    t.execute_batch("CREATE TABLE IF NOT EXISTS policy(interface TEXT PRIMARY KEY CHECK(interface IN ('cli','mcp')), mode TEXT NOT NULL CHECK(mode IN ('disabled','read_only','read_write')), revision INTEGER NOT NULL DEFAULT 0) STRICT;
-        CREATE TABLE IF NOT EXISTS policy_history(id INTEGER PRIMARY KEY, interface TEXT NOT NULL, previous_mode TEXT NOT NULL, new_mode TEXT NOT NULL, changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
-        INSERT OR IGNORE INTO policy(interface,mode) VALUES ('cli','disabled'),('mcp','disabled');
-        PRAGMA user_version=1;").map_err(|_| BackendError::Storage)?;
+    let version: i64 = t
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|_| BackendError::AccessDenied)?;
+    if version == 0 {
+        t.execute_batch("CREATE TABLE IF NOT EXISTS policy(interface TEXT PRIMARY KEY CHECK(interface IN ('cli','mcp')), mode TEXT NOT NULL CHECK(mode IN ('disabled','read_only','read_write')), revision INTEGER NOT NULL DEFAULT 0) STRICT;
+            CREATE TABLE IF NOT EXISTS policy_history(id INTEGER PRIMARY KEY, interface TEXT NOT NULL, previous_mode TEXT NOT NULL, new_mode TEXT NOT NULL, changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
+            INSERT OR IGNORE INTO policy(interface,mode) VALUES ('cli','disabled'),('mcp','disabled');
+            PRAGMA user_version=1;").map_err(|_| BackendError::Storage)?;
+    }
+    validate(&t)?;
     t.commit().map_err(|_| BackendError::Storage)
 }
-/// Read transaction remains alive until the bounded operation completes.
-/// Missing or unrecognized policy fails closed; no external initialization.
-pub fn guarded<T>(path: &Path, interface: ExternalInterface, capability: Capability,
-    action: impl FnOnce(AccessMode) -> Result<T>) -> Result<T> {
+
+/// Hold a rollback-journal SHARED read lock on the policy store for the lifetime
+/// of `action`. The lock is released when the read transaction drops (including
+/// on error and process crash), so a GUI policy write cannot commit until the
+/// operation and its business effects are finished. `action` must stay bounded
+/// and must not wait on user confirmation, slow external I/O or unbounded output.
+/// Missing, unreadable or unrecognized policy fails closed; nothing is created.
+pub fn guarded<T>(
+    path: &Path,
+    interface: ExternalInterface,
+    capability: Capability,
+    action: impl FnOnce(AccessMode) -> Result<T>,
+) -> Result<T> {
     let mut c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|_| BackendError::AccessDenied)?;
-    c.busy_timeout(Duration::from_secs(3)).map_err(|_| BackendError::AccessDenied)?;
+    c.busy_timeout(BUSY_TIMEOUT)
+        .map_err(|_| BackendError::AccessDenied)?;
     let tx = c.transaction().map_err(|_| BackendError::AccessDenied)?;
     validate(&tx)?;
-    let effective = mode(&tx, interface)?;
-    if !capability.permitted(effective) { return Err(BackendError::AccessDenied); }
-    let result = action(effective);
+    let current = policy(&tx, interface)?;
+    if !capability.permitted(current.mode) {
+        return Err(BackendError::AccessDenied);
+    }
+    let result = action(current.mode);
     // Drop rolls back the read transaction; the business operation is already complete.
     drop(tx);
     result
 }
-pub fn read_policy(path: &Path, interface: ExternalInterface) -> Result<AccessMode> {
-    let c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|_| BackendError::AccessDenied)?;
+
+/// GUI display path. Read-only, bounded and fail-closed; never creates the store.
+pub fn read_policy(path: &Path, interface: ExternalInterface) -> Result<PolicyRecord> {
+    let c = open_read_only(path)?;
     validate(&c)?;
-    mode(&c, interface)
+    policy(&c, interface)
 }
+
 /// Composition root for the GUI only. Application-level boundary, not OS isolation.
-pub fn set_policy(path: &Path, interface: ExternalInterface, desired: AccessMode,
-    expected: AccessMode, confirmed: bool) -> Result<()> {
+///
+/// Optimistic concurrency: `expected_revision` is the revision the caller last
+/// observed. A mismatch is rejected with `REVISION_CONFLICT`, preventing a stale
+/// caller from overwriting a newer decision after an ABA mode change. A no-op
+/// change (same mode) succeeds without bumping the revision only when the caller
+/// is current.
+pub fn set_policy(
+    path: &Path,
+    interface: ExternalInterface,
+    desired: AccessMode,
+    expected_revision: i64,
+    confirmed: bool,
+) -> Result<PolicyRecord> {
     let mut c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
         .map_err(|_| BackendError::Storage)?;
-    c.busy_timeout(Duration::from_secs(3)).map_err(|_| BackendError::Storage)?;
-    c.execute_batch("PRAGMA synchronous=FULL").map_err(|_| BackendError::Storage)?;
-    let t = c.transaction_with_behavior(TransactionBehavior::Exclusive)
+    c.busy_timeout(BUSY_TIMEOUT)
+        .map_err(|_| BackendError::Storage)?;
+    c.execute_batch("PRAGMA synchronous=FULL")
+        .map_err(|_| BackendError::Storage)?;
+    let t = c
+        .transaction_with_behavior(TransactionBehavior::Exclusive)
         .map_err(|_| BackendError::Storage)?;
     validate(&t)?;
-    let previous = mode(&t, interface)?;
-    if previous != expected { return Err(BackendError::Conflict); }
-    if desired.rank() > previous.rank() && !confirmed { return Err(BackendError::AccessDenied); }
-    if desired != previous {
-        t.execute("UPDATE policy SET mode=?1, revision=revision+1 WHERE interface=?2",
-            params![desired.as_str(), interface.as_str()]).map_err(|_| BackendError::Storage)?;
-        t.execute("INSERT INTO policy_history(interface,previous_mode,new_mode) VALUES (?1,?2,?3)",
-            params![interface.as_str(),previous.as_str(),desired.as_str()]).map_err(|_| BackendError::Storage)?;
+    let current = policy(&t, interface)?;
+    if current.revision != expected_revision {
+        return Err(BackendError::Conflict);
     }
-    t.commit().map_err(|_| BackendError::Storage)
+    if desired.rank() > current.mode.rank() && !confirmed {
+        return Err(BackendError::AccessDenied);
+    }
+    if desired == current.mode {
+        t.commit().map_err(|_| BackendError::Storage)?;
+        return Ok(current);
+    }
+    let revision = current
+        .revision
+        .checked_add(1)
+        .ok_or(BackendError::InvalidValue)?;
+    t.execute(
+        "UPDATE policy SET mode=?1, revision=?2 WHERE interface=?3",
+        params![desired.as_str(), revision, interface.as_str()],
+    )
+    .map_err(|_| BackendError::Storage)?;
+    t.execute(
+        "INSERT INTO policy_history(interface,previous_mode,new_mode) VALUES (?1,?2,?3)",
+        params![interface.as_str(), current.mode.as_str(), desired.as_str()],
+    )
+    .map_err(|_| BackendError::Storage)?;
+    t.commit().map_err(|_| BackendError::Storage)?;
+    Ok(PolicyRecord {
+        interface,
+        mode: desired,
+        revision,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    struct TempStore(PathBuf);
+    impl Drop for TempStore {
+        fn drop(&mut self) {
+            let base = self.0.display().to_string();
+            for suffix in ["", "-journal", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{base}{suffix}"));
+            }
+        }
+    }
+    fn temp_store() -> TempStore {
+        let unique = NEXT.fetch_add(1, Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "wl-auth-{}-{}-{}.sqlite",
+            std::process::id(),
+            nanos,
+            unique
+        ));
+        let _ = std::fs::remove_file(&path);
+        TempStore(path)
+    }
+
+    fn tamper(path: &Path, sql: &str) {
+        Connection::open(path).unwrap().execute_batch(sql).unwrap();
+    }
+
+    #[test]
+    fn negative_revision_is_denied() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        tamper(
+            &store.0,
+            "UPDATE policy SET revision=-1 WHERE interface='cli'",
+        );
+        assert!(matches!(
+            read_policy(&store.0, ExternalInterface::Cli),
+            Err(BackendError::AccessDenied)
+        ));
+        assert!(matches!(
+            guarded(&store.0, ExternalInterface::Cli, Capability::Read, |_| Ok(
+                ()
+            )),
+            Err(BackendError::AccessDenied)
+        ));
+    }
+
+    #[test]
+    fn missing_required_row_is_denied_for_the_other_interface() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        tamper(&store.0, "DELETE FROM policy WHERE interface='mcp'");
+        // `cli` still has a syntactically valid row, but the store is incomplete.
+        assert!(matches!(
+            read_policy(&store.0, ExternalInterface::Cli),
+            Err(BackendError::AccessDenied)
+        ));
+    }
+
+    #[test]
+    fn extra_policy_row_is_denied() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        tamper(
+            &store.0,
+            "DROP TABLE policy;
+             CREATE TABLE policy(interface TEXT PRIMARY KEY, mode TEXT NOT NULL, revision INTEGER NOT NULL);
+             INSERT INTO policy VALUES ('cli','disabled',0),('mcp','disabled',0),('gui','read_write',0);",
+        );
+        assert!(matches!(
+            read_policy(&store.0, ExternalInterface::Cli),
+            Err(BackendError::AccessDenied)
+        ));
+    }
+
+    #[test]
+    fn missing_or_mismatched_history_schema_is_denied() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        tamper(&store.0, "DROP TABLE policy_history");
+        assert!(matches!(
+            read_policy(&store.0, ExternalInterface::Cli),
+            Err(BackendError::AccessDenied)
+        ));
+
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        tamper(
+            &store.0,
+            "DROP TABLE policy_history; CREATE TABLE policy_history(id INTEGER PRIMARY KEY);",
+        );
+        assert!(matches!(
+            read_policy(&store.0, ExternalInterface::Cli),
+            Err(BackendError::AccessDenied)
+        ));
+    }
+
+    /// Regression for a bug-hunter finding: a live grant with a missing history
+    /// table previously kept reads and writes authorized while every restrictive
+    /// update failed at the audit insert, so revocation was impossible. The store
+    /// must now fail closed for all capabilities, and re-initializing an existing
+    /// v1 schema must preserve data instead of recreating the missing table.
+    #[test]
+    fn missing_history_denies_existing_grants_without_repair() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        let created = read_policy(&store.0, ExternalInterface::Cli).unwrap();
+        let granted = set_policy(
+            &store.0,
+            ExternalInterface::Cli,
+            AccessMode::ReadWrite,
+            created.revision,
+            true,
+        )
+        .unwrap();
+        assert_eq!(granted.mode, AccessMode::ReadWrite);
+
+        // Synthetic malformed fixture: policy row is intact but audit history is gone.
+        tamper(&store.0, "DROP TABLE policy_history");
+
+        assert!(matches!(
+            read_policy(&store.0, ExternalInterface::Cli),
+            Err(BackendError::AccessDenied)
+        ));
+        assert!(matches!(
+            guarded(&store.0, ExternalInterface::Cli, Capability::Read, |_| Ok(
+                ()
+            )),
+            Err(BackendError::AccessDenied)
+        ));
+        assert!(matches!(
+            guarded(&store.0, ExternalInterface::Cli, Capability::Write, |_| Ok(
+                ()
+            )),
+            Err(BackendError::AccessDenied)
+        ));
+        assert!(matches!(
+            set_policy(
+                &store.0,
+                ExternalInterface::Cli,
+                AccessMode::Disabled,
+                granted.revision,
+                false
+            ),
+            Err(BackendError::AccessDenied)
+        ));
+
+        // Re-initializing an existing v1 store must not recreate the table or
+        // rewrite the surviving grant; it fails closed.
+        assert!(matches!(
+            initialize(&store.0),
+            Err(BackendError::AccessDenied)
+        ));
+        let c = Connection::open(&store.0).unwrap();
+        let history_exists: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='policy_history'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            history_exists, 0,
+            "initialize must not recreate missing history"
+        );
+        let (mode, revision): (String, i64) = c
+            .query_row(
+                "SELECT mode, revision FROM policy WHERE interface='cli'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(mode, "read_write");
+        assert_eq!(revision, granted.revision);
+    }
+
+    #[test]
+    fn reinitializing_preserves_mode_and_revision() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        let created = read_policy(&store.0, ExternalInterface::Cli).unwrap();
+        let enabled = set_policy(
+            &store.0,
+            ExternalInterface::Cli,
+            AccessMode::ReadOnly,
+            created.revision,
+            true,
+        )
+        .unwrap();
+        initialize(&store.0).unwrap();
+        let after = read_policy(&store.0, ExternalInterface::Cli).unwrap();
+        assert_eq!(after.mode, AccessMode::ReadOnly);
+        assert_eq!(after.revision, enabled.revision);
+    }
+
+    #[test]
+    fn existing_wal_store_is_denied_without_conversion() {
+        let store = temp_store();
+        let c = Connection::open(&store.0).unwrap();
+        c.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             CREATE TABLE policy(interface TEXT PRIMARY KEY, mode TEXT NOT NULL, revision INTEGER NOT NULL);
+             CREATE TABLE policy_history(id INTEGER PRIMARY KEY, interface TEXT NOT NULL, previous_mode TEXT NOT NULL, new_mode TEXT NOT NULL, changed_at TEXT NOT NULL);
+             INSERT INTO policy VALUES ('cli','disabled',0),('mcp','disabled',0);
+             PRAGMA user_version=1;",
+        )
+        .unwrap();
+        drop(c);
+        assert!(matches!(
+            initialize(&store.0),
+            Err(BackendError::AccessDenied)
+        ));
+        let c = Connection::open(&store.0).unwrap();
+        let journal: String = c
+            .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            journal.to_ascii_lowercase(),
+            "wal",
+            "must not convert an existing store"
+        );
+    }
+
+    #[test]
+    fn concurrent_initialization_is_idempotent() {
+        let store = temp_store();
+        let path = store.0.clone();
+        std::thread::scope(|scope| {
+            let first = scope.spawn(|| initialize(&path));
+            let second = scope.spawn(|| initialize(&path));
+            first.join().unwrap().unwrap();
+            second.join().unwrap().unwrap();
+        });
+        let created = read_policy(&store.0, ExternalInterface::Cli).unwrap();
+        assert_eq!(created.mode, AccessMode::Disabled);
+        assert_eq!(created.revision, 0);
+    }
 }

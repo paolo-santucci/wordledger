@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand};
+use std::io::{self, Write};
 use wl_backend_api::{Backend, BackendError};
 use wl_backend_local::LocalBackend;
 
@@ -10,18 +11,31 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
-    Demo { #[command(subcommand)] action: Demo },
+    Demo {
+        #[command(subcommand)]
+        action: Demo,
+    },
 }
 #[derive(Subcommand)]
-enum Demo { Show, Increment { #[arg(long)] expected_revision: i64 } }
+enum Demo {
+    Show,
+    Increment {
+        #[arg(long)]
+        expected_revision: i64,
+    },
+}
 
 fn run(args: Args) -> anyhow::Result<()> {
     let backend = LocalBackend::cli()?;
     let result = match args.command {
         Command::Demo { action: Demo::Show } => backend.read_demo()?,
-        Command::Demo { action: Demo::Increment { expected_revision } } => backend.increment_demo(expected_revision)?,
+        Command::Demo {
+            action: Demo::Increment { expected_revision },
+        } => backend.increment_demo(expected_revision)?,
     };
-    println!("{}", serde_json::to_string(&result)?);
+    let mut stdout = io::stdout().lock();
+    serde_json::to_writer(&mut stdout, &result)?;
+    writeln!(stdout)?;
     Ok(())
 }
 fn main() {

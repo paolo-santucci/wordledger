@@ -11,3 +11,7 @@ rmcp.workspace = true
 tokio.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
+
+[dev-dependencies]
+wl-platform = { path = "../../crates/platform" }
+tempfile.workspace = true

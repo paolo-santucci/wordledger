@@ -10,3 +10,7 @@ wl-backend-local = { path = "../../crates/backend-local" }
 clap.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+wl-platform = { path = "../../crates/platform" }
