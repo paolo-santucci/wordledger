@@ -1,0 +1,1 @@
+{"schema_version":1,"invoice":{"currency":"USD","amount":"1000.00","base_rate":"0.92"},"payment":{"currency":"USD","amount":"1000.00","base_rate":"0.95"},"expected":{"invoice_base":"920.00","payment_base":"950.00","realized_fx":"30.00","outstanding":"0.00"}}

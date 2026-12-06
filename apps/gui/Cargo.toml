@@ -1,0 +1,10 @@
+[package]
+name = "wordlegger"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wl-backend-api = { path = "../../crates/backend-api" }
+wl-backend-local = { path = "../../crates/backend-local" }
+eframe.workspace = true
