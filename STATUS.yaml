@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-07T00:40:08+01:00"
+last-updated: "2026-12-07T00:58:00+01:00"
 active-plan: null
 last-plan: null
 
@@ -73,7 +73,7 @@ in-progress:
 
 next-steps:
   - Run the updated workflow on native Linux and Windows GitHub runners.
-  - Compile the Inno Setup installer and verify the x64 Visual C++ runtime prerequisite.
+  - Verify the installer on clean Windows 11 and confirm the Visual C++ x64 runtime prerequisite.
 known-issues:
   - severity: warning
     description: Two quick-xml advisories remain through Typst citation parsing.
@@ -92,11 +92,11 @@ phase-0-validation:
     dependencies: {status: pass, evidence: "Locked native baseline built with Rust 1.100.0; dependency licenses and RustSec advisories reviewed.", outstanding: "Two quick-xml advisories, timed-out yank lookup, and redistribution notices."}
     windows-msvc: {status: pass, evidence: "Four x86-64 PE32+ programs in both profiles; SDK 10.0.26100 series and CRT 14.44.35220.0 recorded; VCRUNTIME140.dll and UCRT imports verified.", outstanding: null}
     wine: {status: pass, evidence: "58 workspace tests, release CLI and PDF smoke, and CPU Vulkan GUI passed under Wine 9.0.", outstanding: null}
-    gui: {status: pending-manual, keyboard-status: pass, idle-linux-status: pass, idle-wine-status: fail, evidence: "Keyboard-only language, increment and CLI policy confirmation passed on Linux and Wine. Linux exposed named controls over AT-SPI.", outstanding: "Spoken screen-reader checks and native Windows idle measurement."}
+    gui: {status: pending-manual, keyboard-status: pass, screen-reader-names-status: pass, idle-linux-status: pass, idle-wine-status: fail, evidence: "Keyboard-only flows passed on Linux and Wine. Orca announced radio buttons, the increment button and both policy combo boxes. Live counter updates are not announced.", outstanding: "Speech audio and Windows assistive-technology checks; native Windows idle measurement."}
     architecture: {status: pass, evidence: "Locked production dependency check passed for 15 packages.", outstanding: null}
     authorization: {status: pass, evidence: "Linux and Wine tests cover nine mode pairs, corrupt policy, cross-process restriction ordering, guard timeout and release after process death.", outstanding: null}
     cli: {status: pass, evidence: "Five CLI tests passed on Linux and Wine, covering output, errors and policy behavior.", outstanding: null}
     mcp: {status: pass, evidence: "Eight real stdio tests passed on Linux and Wine.", outstanding: null}
     rendering: {status: pass, evidence: "Worker subprocess tests, PDF syntax and text checks passed on Linux and Wine. Linux also verified offline rendering and CPU preview.", outstanding: null}
-    ci: {status: blocked, evidence: "Actionlint passed; hosted run 47670925235 covers only the bootstrap commit.", outstanding: "Run the amended workflow on GitHub Actions."}
-    packaging: {status: blocked, flatpak-status: pass, evidence: "Flatpak exported, bundled and installed from the local repository; all four binaries are packaged and the GUI, CLI and renderer ran.", outstanding: "Compile and validate the Inno Setup installer on clean Windows."}
+    ci: {status: in-progress, evidence: "Actionlint passed; hosted run 47670925235 covers only the bootstrap commit. The validated branch has been pushed.", outstanding: "Confirm both hosted jobs on the new workflow run."}
+    packaging: {status: in-progress, flatpak-status: pass, windows-installer-local-status: pass, evidence: "Flatpak installed and ran locally. Inno Setup 6.7.4 compiled the installer; silent per-user install, installed CLI/GUI and silent uninstall passed under Wine.", outstanding: "Clean Windows 11 install and Visual C++ runtime prerequisite check."}
