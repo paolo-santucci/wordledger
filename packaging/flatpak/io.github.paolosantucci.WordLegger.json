@@ -33,17 +33,7 @@
       "sources": [
         {
           "type": "dir",
-          "path": "../..",
-          "skip": [
-            "target",
-            "dist",
-            ".git",
-            "flatpak-build",
-            ".flatpak-builder",
-            ".flatpak-repo",
-            "private",
-            "local-data"
-          ]
+          "path": "../../dist/flatpak-source"
         }
       ]
     }
