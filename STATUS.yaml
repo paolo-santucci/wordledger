@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-06T18:17:21+01:00"
+last-updated: "2026-12-07T00:29:50+01:00"
 active-plan: null
 last-plan: null
 
@@ -54,6 +54,8 @@ pending-consolidation: []
 
 recently-completed:
   - date: 2026-12-06
+    summary: Record Phase 0 validation results and remaining gates
+  - date: 2026-12-06
     summary: Harden locked development builds, CI, and packaging
   - date: 2026-12-06
     summary: Stabilize the WordLegger Rust walking skeleton
@@ -64,14 +66,14 @@ recently-completed:
 
 in-progress:
   - title: Phase 0 walking skeleton validation
-    state: Linux builds and 58 tests passed. See docs/PHASE-0-VALIDATION.md.
-    touched: [Cargo.lock, rust-toolchain.toml, docs/PHASE-0-VALIDATION.md]
-    next-step: Build and execute Windows MSVC tests under Wine after license acceptance.
-    blocker: Microsoft SDK/CRT acceptance has not been recorded.
+    state: Linux and Windows MSVC debug/release builds passed. All 58 workspace tests passed on Linux and under Wine.
+    touched: [docs/PHASE-0-VALIDATION.md, STATUS.yaml]
+    next-step: Complete manual keyboard, screen reader and idle GUI checks.
+    blocker: null
 
 next-steps:
   - Run the updated workflow on native Linux and Windows GitHub runners.
-  - Complete manual keyboard, screen reader and idle GUI checks.
+  - Compile the Inno Setup installer and verify the x64 Visual C++ runtime prerequisite.
   - Validate the Flatpak export in the existing container after its resolver mount is repaired.
 known-issues:
   - severity: warning
@@ -85,13 +87,13 @@ phase-0-validation:
     setup: {status: pass, evidence: "Repeated Linux setup, SDK-free Wine setup and both doctor dependency checks passed.", outstanding: null}
     native-linux: {status: pass, evidence: "Strict formatting, Clippy, locked check, 58 test entries, and all four x86-64 ELF executables in debug/release.", outstanding: null}
     dependencies: {status: pass, evidence: "Locked native baseline built with Rust 1.100.0; dependency licenses and RustSec advisories reviewed.", outstanding: "Two quick-xml advisories, timed-out yank lookup, and redistribution notices."}
-    windows-msvc: {status: blocked, evidence: "Microsoft SDK/CRT terms have not been accepted by the owner.", outstanding: "Debug and release cross-builds, SDK/CRT versions and PE imports."}
-    wine: {status: blocked, evidence: "Generated Win64 Cargo runner preserved Windows cmd stdout, stderr and exit code.", outstanding: "Execute WordLegger binaries, workspace tests and wgpu startup through Wine."}
-    gui: {status: pending-manual, evidence: "Linux Xvfb verified CPU Vulkan startup, bilingual interaction, persistence, asynchronous writes and policy controls.", outstanding: "Full keyboard, accessibility and idle checks; Wine launch and interaction."}
+    windows-msvc: {status: pass, evidence: "Four x86-64 PE32+ programs in both profiles; SDK 10.0.26100 series and CRT 14.44.35220.0 recorded; VCRUNTIME140.dll and UCRT imports verified.", outstanding: null}
+    wine: {status: pass, evidence: "58 workspace tests, release CLI and PDF smoke, and CPU Vulkan GUI passed under Wine 9.0.", outstanding: null}
+    gui: {status: pending-manual, evidence: "Linux and Wine Xvfb verified CPU Vulkan, bilingual interaction, persistence and policy controls; Linux verified responsiveness with a write lock.", outstanding: "Full keyboard, accessibility and idle checks."}
     architecture: {status: pass, evidence: "Locked production dependency check passed for 15 packages.", outstanding: null}
-    authorization: {status: pass, evidence: "Linux tests cover nine mode pairs, corrupt policy, cross-process restriction ordering, guard timeout and release after process death.", outstanding: "Repeat on Windows."}
-    cli: {status: blocked, linux-status: pass, evidence: "Five native Linux tests passed, including real CLI output, errors and policy behavior.", outstanding: "Run executable tests on Windows/Wine."}
-    mcp: {status: blocked, linux-status: pass, evidence: "Eight real Linux stdio tests passed.", outstanding: "Run executable tests on Windows/Wine."}
-    rendering: {status: blocked, linux-status: pass, evidence: "Worker subprocess tests and offline PDF structure, text and CPU preview checks passed on Linux.", outstanding: "Run worker on Windows/Wine."}
+    authorization: {status: pass, evidence: "Linux and Wine tests cover nine mode pairs, corrupt policy, cross-process restriction ordering, guard timeout and release after process death.", outstanding: null}
+    cli: {status: pass, evidence: "Five CLI tests passed on Linux and Wine, covering output, errors and policy behavior.", outstanding: null}
+    mcp: {status: pass, evidence: "Eight real stdio tests passed on Linux and Wine.", outstanding: null}
+    rendering: {status: pass, evidence: "Worker subprocess tests, PDF syntax and text checks passed on Linux and Wine. Linux also verified offline rendering and CPU preview.", outstanding: null}
     ci: {status: blocked, evidence: "Actionlint passed; hosted run 47670925235 covers only the bootstrap commit.", outstanding: "Run the amended workflow on GitHub Actions."}
     packaging: {status: blocked, evidence: "Flatpak manifest and desktop validation passed; SDK release build passed, but export failed on the container resolver mount.", outstanding: "Complete Flatpak export and compile and validate the amended Inno Setup installer."}
