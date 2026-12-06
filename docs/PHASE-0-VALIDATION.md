@@ -1,0 +1,100 @@
+# Phase 0 validation
+
+Phase 0 is the technical acceptance gate for the WordLegger walking skeleton. The development branch is `bootstrap/walking-skeleton`. All records used here are synthetic.
+
+## Validation checklist
+
+1. Reproduce the Ubuntu container toolchain, generate the lockfile, inspect Cargo dependency boundaries, and check advisories and licenses.
+2. Run strict formatting, checks, Clippy, workspace tests, and debug and release builds on native Linux. Verify the four executable files.
+3. Use a GUI-side fixture with isolated synthetic profiles for executable and process tests. Verify transactional SQLite authorization, CLI exit and output contracts, and MCP stdio negotiation and revocation.
+4. Send a versioned request to the Typst subprocess; verify the PDF and content, then exercise malformed, oversized, and unauthorized inputs.
+5. Cross-compile both Windows MSVC profiles, inspect PE imports, and run tests through Wine. Probe Lavapipe independently of compilation.
+6. Confirm GUI startup, keyboard operation and screen-reader access, and walk through the bilingual counter and independent permission controls on both platforms.
+7. Check CI syntax and available workflow results; assess the installer and Flatpak build and install layout. Record external or manual gates separately.
+
+## Environment and initial evidence
+
+- Ubuntu 24.04.5 LTS (Noble), x86-64, in the existing Linux container. `rustc +1.100.0 -Vv` reported Rust 1.100.0 and LLVM 23.1.5; `cargo +1.100.0 -V` reported Cargo 1.100.0. System Clang, LLD and LLVM are from Ubuntu's 18 series. The container has Mesa 25.2.8 and `/usr/share/vulkan/icd.d/lvp_icd.json`.
+- `./scripts/setup-dev.sh --linux-only` passed twice using an isolated `WL_DEV_DIR`; the second Apt pass installed or upgraded nothing. `./scripts/doctor.sh linux` passed with that same environment.
+- `rustup target add --toolchain 1.100.0 x86_64-pc-windows-msvc` and `cargo install cargo-xwin --version =0.23.1 --locked` passed without accessing the Microsoft SDK. `cargo-xwin --version` reported 0.23.1.
+- With the setup script's `clang-cl` shim reproduced in the isolated development directory, `./scripts/doctor.sh windows` passed its dependency, Wine and Lavapipe checks. Those checks do not compile with the Microsoft SDK or prove that a WordLegger PE binary can run.
+- Bootstrap commit `9c91562`: initial `cargo fmt --all -- --check` failed; `cargo check --workspace --all-targets --locked` passed after generating a lockfile, with two unused manifest dependency warnings. The original workflow's [run 47670925235](https://github.com/paolo-santucci/wordlegger/actions/runs/47670925235) was green on Linux and Windows, with advisory formatting. That run does not cover Phase 0 changes.
+- The first `cargo build --workspace --release --locked` after updating MCP failed against the old adapter because rmcp removed types used by the bootstrap. The adapter now uses the current server and response types.
+- `python3 tests/check_architecture.py` checked the production dependency graph from locked Cargo metadata. Test-only edges are excluded.
+- `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json vulkaninfo --summary` passed and reported llvmpipe with device type `CPU`, driver Mesa 25.2.8, and Vulkan API 1.4.318. This is native Vulkan evidence, independent of Wine and the GUI.
+- `cargo test --locked -p wordlegger-cli` passed five tests. The native executable cases covered help/version, JSON results, stdout/stderr separation, stable exit codes, revision conflicts, read-only and read-write behavior, revocation, and failure on missing or corrupt policy. The fifth case checked the test harness fallback for a Cargo executable path unavailable at runtime. `cargo clippy --locked -p wordlegger-cli --all-targets -- -D warnings` passed.
+- Piping `{"schema_version":1,"label":"Phase zero synthetic PDF evidence"}` to `unshare --user --map-root-user --net target/debug/wordlegger-render-worker` produced a one-page, tagged PDF 1.7 with no network. `qpdf --check` found no syntax or stream encoding errors. Poppler's `pdftotext -layout` recovered the expected label from the page, and `pdftoppm -scale-to 160 -png -singlefile` rendered a 114×160 PNG on the CPU. `pdfinfo` identified the file but reported a diagnostic on the boolean `/MarkInfo/Suspects` entry; the structure and text checks used separate tools.
+- `xvfb-run -a ./scripts/setup-dev.sh --wine-only` passed with Wine 9.0 in a fresh isolated Win64 prefix. A 32-bit `rundll32.exe` warning occurred during initialization; the Win64 registry files appeared and the runner smoke passed. The generated `wordlegger-wine` runner then preserved two separate output streams and exit code 7 for Wine's Windows `cmd`. A later Linux-only setup preserved the runner. This checks the Wine environment, not WordLegger on Wine.
+- The SDK/CRT download and installation require explicit acceptance of the [Microsoft terms](https://go.microsoft.com/fwlink/?LinkId=2086102). The native Linux build does not use this SDK.
+
+## Dependency review
+
+| Component | Locked version |
+|---|---|
+| egui / eframe | 0.33.3 |
+| wgpu | 27.0.1 |
+| rusqlite / libsqlite3-sys | 0.43.0 / 0.40.0 |
+| clap | 4.6.10 |
+| rmcp | 3.12.1 |
+| Tokio | 1.54.1 |
+| Typst / typst-pdf / typst-assets | 0.14.2 |
+
+`cargo audit --json` with cargo-audit 0.23.0 and RustSec database commit `7720381ba9643c278c87f0a39c94c5e129d1522d` found five initial advisories. Updating to `rusqlite` 0.43.0 with bundled `libsqlite3-sys` 0.40.0 removed RUSTSEC-2026-0459. Updating to `rmcp` 3.12.1 removed RUSTSEC-2026-0189 and RUSTSEC-2026-0462. Cargo's feature graph shows MCP uses the server and stdio transport; the HTTP transports are not enabled.
+
+Two advisories remain in `quick-xml` 0.38.4 (RUSTSEC-2026-0194 and RUSTSEC-2026-0195), through `citationberg` and Typst. Both concern XML parser resource use. The worker accepts a bounded label for a fixed template; there is no user-supplied bibliography, XML, or template. Current `citationberg` still requires the affected release line. Keep arbitrary document and bibliography input out of the worker until that dependency path is addressed. The scan also reported nine unmaintained dependencies. The registry yank lookup timed out. A separate `cargo audit --no-yanked --json` completed the advisory scan and returned nonzero for the two findings.
+
+`cargo metadata --locked --format-version 1` supplied dependency license declarations. Most are permissive (MIT, Apache-2.0, BSD, ISC, BSL, Zlib, and related licenses). Review distribution notices for MPL-2.0 `option-ext`, dual/multiple-license declarations, zlib, and bundled fonts. The GUI fonts include OFL-1.1 and Ubuntu Font License obligations; the Typst assets include their own font notices. Cargo metadata alone does not verify notice redistribution. The project has no selected source-code license.
+
+## Final validation results
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Linux format, lint and type check | PASS | `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo check --workspace --all-targets --locked`. |
+| Linux workspace tests | PASS | `cargo test --workspace --locked` and the Linux test wrapper, with 58 passing test entries on the final run. Coverage includes five CLI process cases, eight MCP stdio cases, and seven rendering subprocess or client cases. |
+| Linux binaries and scripts | PASS | `cargo build --workspace --locked`; `cargo build --workspace --release --locked`; both `./scripts/build.sh linux` profiles; `./scripts/test.sh linux`; `./scripts/run.sh linux cli --version`. `file` identified all four executables in each profile as x86-64 ELF binaries. |
+| Dependency boundaries | PASS | `python3 tests/check_architecture.py` checked all 15 workspace packages against locked Cargo metadata. |
+| SQLite and authorization | PASS | `cargo test --locked -p wl-authorization -p wl-persistence -p wl-backend-local` plus the final workspace run. Covered all nine CLI/MCP mode pairs, policy revisions and history, invalid stores, process termination while holding a guard, bounded timeout, and a cross-process restriction waiting for an in-flight write. |
+| Linux GUI and shared record | PASS | Xvfb launch with `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json WGPU_BACKEND=vulkan` opened a 560×520 window and reported `llvmpipe (Vulkan, Cpu)`. X11 input and screenshots confirmed Italian startup, English switching, counter updates and persistence across restarts. A language switch repainted while a separate SQLite process held the business write lock. In a separate run, the real CLI and MCP used the open GUI's profile; Escape cancelled an increase, confirmed changes took effect, and a CLI downgrade denied the next write while MCP remained independently configurable. |
+| Keyboard, screen reader and idle acceptance | PENDING MANUAL | Escape and Cancel focus were observed under Xvfb. Full keyboard traversal, screen-reader announcements and idle rendering checks still require the procedure below. |
+| MSVC debug/release and PE imports | BLOCKED | The Rust MSVC target and cargo-xwin are installed. `./scripts/build.sh windows` rejected execution without recorded Microsoft SDK/CRT acceptance. The SDK and CRT versions used, DLL imports and redistributable requirements remain unverified. |
+| WordLegger on Wine | BLOCKED | `./scripts/test.sh windows` correctly stopped at the license gate. The Wine environment smoke test passed; no WordLegger PE binary or test was executed. |
+| Current CI workflow | BLOCKED for hosted execution | `actionlint` 1.7.7 and `shellcheck scripts/*.sh` passed. The previous hosted run covers the bootstrap commit only; the validated local changes have not been pushed or run on GitHub Actions. |
+| Flatpak | FAIL, export externally blocked | Flatpak Builder 1.4.2 processed the 25.08 manifest; `desktop-file-validate` passed. The offline locked release compilation inside the SDK succeeded. The first run staged all four executables, then failed because `eu-strip` was missing; setup now installs `elfutils`. A retry failed on bubblewrap's `/etc/resolv.conf` bind, whose container mount references a deleted source. No package installation or final Flatpak artifact was validated. |
+| Inno Setup | BLOCKED | The script uses `PrivilegesRequired=lowest`, a local-app-data install directory and four native release inputs. The amended installer has not been compiled or run with the validated binaries. |
+
+Two storage issues surfaced during testing. The original structural policy check could leave grants active if policy history was missing, so authorization now denies malformed stores before an external operation runs. The concurrent initialization regression exposed an immediate SQLite lock failure while switching a new business database to WAL. A bounded retry fixed the upgrade race; the regression passed 40 consecutive executions.
+
+Native Windows 11 desktop acceptance remains scheduled for the end of MVP. Native Windows CI should cover current builds and automated tests when the branch is available to GitHub Actions.
+
+## Manual GUI procedure
+
+Use a new synthetic profile, for example `export WORDLEGGER_DEV_PROFILE=phase0-gui-manual`. Repeat the procedure with `linux` and `windows`, keeping all commands for each platform in that platform's environment:
+
+1. Run `./scripts/run.sh linux gui` (or `./scripts/run.sh windows gui`). Verify the window paints, responds to input, and starts in Italian.
+2. Tab through language, counter, and permission controls. Check focus visibility, activation by keyboard, and accessible names and values using the available screen reader. Choose English and verify the corresponding labels and notices.
+3. Increment the counter and close the app. Reopen using the same profile: the changed counter must persist and the initial language must be Italian.
+4. Change CLI from disabled to read-only. Cancel the confirmation and check that disabled remains active. Retry and confirm. Check that CLI reads pass, CLI writes are denied, and MCP remains disabled.
+5. Confirm CLI read-write. Check `./scripts/run.sh linux cli demo show` (substitute `windows` where applicable) and use the returned revision with `demo increment --expected-revision REVISION`. Downgrade CLI without a confirmation step; once the GUI reports success, the next CLI write must be denied.
+6. Enable MCP independently, leave a session open, and disable MCP in the GUI. Verify that the session ends and CLI behavior is unchanged.
+7. Leave the app idle and check that it does not continuously render. On Linux, while the named profile is open, run the following in a terminal to hold a synthetic business write lock. While it is held, press the counter's increment button and immediately change the app language. Check that the UI remains responsive. Press Enter in the terminal to release the lock, then verify the app can increment again.
+
+   ```bash
+   db="${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev/profiles/dev-phase0-gui-manual/business.sqlite"
+   python3 - "$db" <<'PY'
+   import sqlite3
+   import sys
+   from pathlib import Path
+
+   path = Path(sys.argv[1]).resolve()
+   with sqlite3.connect(path.as_uri() + "?mode=rw", uri=True) as db:
+       db.execute("BEGIN IMMEDIATE")
+       input("Synthetic write lock held. Press Enter to release: ")
+       db.rollback()
+   PY
+   ```
+
+## Readiness
+
+NO-GO until Windows MSVC builds, WordLegger tests under Wine, and the remaining acceptance checks pass. The first owner decision is whether to accept the Microsoft SDK/CRT terms so the Windows gates can run.
+
+The CPU preview check used Poppler on a generated PDF. There is no in-app preview or Typst-render preview API. PDF/A-2u, advanced templates, financial issuance, full archival, the protected local service and SQLCipher are outside Phase 0.

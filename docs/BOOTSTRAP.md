@@ -1,18 +1,9 @@
-# Bootstrap validation
+# Bootstrap scope
 
-The workspace prepares for a future protected local service: adapters use Backend, and only backend-local wires policy and persistence. In production the service will authenticate caller identities rather than trusting request-supplied interface names.
+This bootstrap establishes the service-ready shape of WordLegger. The GUI, CLI and MCP adapters submit typed requests, with policy and persistence wired by the embedded backend. A future protected local service will authenticate caller identities at an IPC boundary.
 
-The current data directory is deliberately development-only. Policy enforcement protects the supported interfaces, not against other programs running with the same OS identity. No unrestricted filesystem, SQL, or policy modification tool is exposed by MCP.
+The demonstration uses development-only synthetic data. Application-level access policy governs the supported interfaces. Processes running under the same OS identity may still access the database files directly.
 
-Implemented demonstration: synthetic counter, revision checks, independent access modes, fail-closed missing policy, rollback-journal authorization guard, bundled SQLite WAL, standard egui renderer, simple bilingual labels, bounded worker request with virtual files and bundled fonts. The GUI currently performs short synchronous operations; move policy and database work off the UI thread before production. MCP offers one read tool, not the approved full catalogue. The worker produces an ordinary PDF from a fixed template; PDF/A-2u, preview, deadline enforcement, stronger worker isolation, snapshot issuance and backend orchestration are not implemented. No real financial operations, backup or migration are implemented.
+See [Phase 0 validation](PHASE-0-VALIDATION.md) for the toolchain, command evidence, and pending acceptance gates. See [Architecture](ARCHITECTURE.md) for crate boundaries and the runtime behavior of the walking skeleton.
 
-## Gates
-
-- Resolve dependency versions, generate and commit Cargo.lock, pin the Rust compiler, SDK/CRT and runtime. Check dependency licenses and vulnerabilities.
-- Run formatting, Clippy, unit and process tests on Linux and native Windows CI. Add concurrent revocation/crash tests and real MCP protocol tests.
-- Run cargo-xwin build and test in Ubuntu, then manually launch the GUI via Wine/Lavapipe.
-- Validate a PDF produced by the worker. Implement the archival standard and independent validation later.
-- Verify that packaged binaries use the correct private data locations and preserve permissions. Complete runtime dependencies and offline vendoring.
-- Test installer and native Windows desktop on physical Windows 11 at final MVP acceptance.
-
-All dependency pins and packaging IDs in this bootstrap are candidates, not a validated release baseline. No historical business data or proprietary reference material is distributed here.
+Business use cases, encrypted backup, data migration, PDF/A-2u, and the protected local service remain subsequent work. The native Windows desktop and installer acceptance tests use a physical Windows 11 machine at the end of MVP.
