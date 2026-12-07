@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-07T00:58:00+01:00"
+last-updated: "2026-12-07T01:40:00+01:00"
 active-plan: null
 last-plan: null
 
@@ -72,7 +72,7 @@ in-progress:
     blocker: Wine 9.0 spins on an idle paint wakeup, reproduced without rendering.
 
 next-steps:
-  - Run the updated workflow on native Linux and Windows GitHub runners.
+  - Enable the optional GitHub cargo-xwin job with the SDK/CRT acceptance repository variable if hosted cross-compilation evidence is required.
   - Verify the installer on clean Windows 11 and confirm the Visual C++ x64 runtime prerequisite.
 known-issues:
   - severity: warning
@@ -98,5 +98,5 @@ phase-0-validation:
     cli: {status: pass, evidence: "Five CLI tests passed on Linux and Wine, covering output, errors and policy behavior.", outstanding: null}
     mcp: {status: pass, evidence: "Eight real stdio tests passed on Linux and Wine.", outstanding: null}
     rendering: {status: pass, evidence: "Worker subprocess tests, PDF syntax and text checks passed on Linux and Wine. Linux also verified offline rendering and CPU preview.", outstanding: null}
-    ci: {status: in-progress, evidence: "Actionlint passed; hosted run 47670925235 covers only the bootstrap commit. The validated branch has been pushed.", outstanding: "Confirm both hosted jobs on the new workflow run."}
-    packaging: {status: in-progress, flatpak-status: pass, windows-installer-local-status: pass, evidence: "Flatpak installed and ran locally. Inno Setup 6.7.4 compiled the installer; silent per-user install, installed CLI/GUI and silent uninstall passed under Wine.", outstanding: "Clean Windows 11 install and Visual C++ runtime prerequisite check."}
+    ci: {status: pass, evidence: "Hosted run 47718996855 passed native Linux and native Windows jobs at e9e781f, with actionlint and shellcheck passing locally.", outstanding: null}
+    packaging: {status: in-progress, flatpak-status: pass, windows-installer-status: pass, evidence: "Flatpak installed and ran locally. Local and hosted CI installers installed per-user, ran the installed CLI and GUI, and uninstalled cleanly under Wine.", outstanding: "Clean Windows 11 install and Visual C++ runtime prerequisite check."}
