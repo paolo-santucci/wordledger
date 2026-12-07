@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-07T01:40:00+01:00"
+last-updated: "2026-12-07T09:20:00+01:00"
 active-plan: null
 last-plan: null
 
@@ -34,46 +34,65 @@ short-plan:
     waves-completed: []
 
 long-plan:
-  feature: null
-  slug: null
+  feature: >-
+    Implement the WordLegger MVP specified in docs/wordlegger-product-spec-v0.18.md as one
+    strategic initiative sequenced by §12 steps 1-7, starting from the existing validated
+    egui/eframe/wgpu walking skeleton rather than rebuilding it. Seven milestones: Phase 0
+    closure and skeleton acceptance; persistence, exact money/FX primitives, fixtures,
+    portable age-encrypted backup and migration safety; CRM/pricing/workflow/quotes/jobs
+    behind the capability registry; financial lifecycle, allocations, corrections and
+    FIN-06-11 with FIN-FX-T01-20; folders, managed/linked files and TPL-01-20 issuance;
+    GUI completion, CLI/MCP catalogue, Action Proposals, localization and packaging; then
+    owner-gated migration reconciliation and the physical Windows 11 acceptance gate.
+    SQLCipher and the isolated local service (Option B) remain the first post-MVP security
+    release. Synthetic fixtures only until the owner supplies a sanitized 5D dataset.
+  slug: "wordlegger-mvp"
   auto: false
-  request-type: null
+  request-type: feature
   paths:
-    spec: null
-    plan: null
-    assess-dir: null
+    spec: "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
+    plan: "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
+    assess-dir: "docs/specs"
   phases:
-    brainstorm: pending
-    assess: pending
-    spec: pending
-    plan: pending
+    brainstorm: skipped
+    assess: done
+    spec: done
+    plan: done
   approvals:
-    spec: null
+    spec: "pending owner review - interactive gate could not be raised because the environment cancelled the question prompts; v0.18 records the owner's product decisions"
 
 pending-consolidation: []
 
 recently-completed:
   - date: 2026-12-07
+    summary: Record hosted CI and installer artifact validation
+  - date: 2026-12-07
+    summary: Record screen-reader and installer validation
+  - date: 2026-12-07
+    summary: Record keyboard, Flatpak, and Wine idle validation
+  - date: 2026-12-07
     summary: Record passing Windows MSVC and Wine validation
   - date: 2026-12-06
     summary: Record Phase 0 validation results and remaining gates
-  - date: 2026-12-06
-    summary: Harden locked development builds, CI, and packaging
-  - date: 2026-12-06
-    summary: Stabilize the WordLegger Rust walking skeleton
-  - date: 2026-12-06
-    summary: Add service-ready development bootstrap
 
 in-progress:
   - title: Phase 0 walking skeleton validation
-    state: Builds, 58 tests, keyboard flows and local Flatpak passed. See docs/PHASE-0-VALIDATION.md.
+    state: Builds, 58 tests, CI, Flatpak and native Windows 11 manual acceptance of the GUI, screen reader and installer passed. See docs/PHASE-0-VALIDATION.md.
     touched: [docs/PHASE-0-VALIDATION.md, STATUS.yaml]
-    next-step: Confirm spoken screen-reader behavior and recheck idle CPU on native Windows.
-    blocker: Wine 9.0 spins on an idle paint wakeup, reproduced without rendering.
+    next-step: Run a native-Windows PDF render check and settle the Visual C++ x64 runtime prerequisite.
+    blocker: null
+  - title: MVP long-plan for spec v0.18
+    state: LP spec and plan written at docs/specs/lp-20261207-wordlegger-mvp-spec.md and docs/plans/lp-20261207-wordlegger-mvp-plan.md; awaiting owner review.
+    touched: [docs/specs/lp-20261207-wordlegger-mvp-spec.md, docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/specs/lp-20261207-wordlegger-mvp-assessment.md]
+    next-step: Owner reviews the spec gate, confirms the five owner-gated items, then start M1.
+    blocker: null
 
 next-steps:
+  - Review the LP spec and plan; confirm OQ-01..OQ-05 (Windows 11 machine, sanitized dataset, Italian reviewer, licence, canon ratification).
+  - Start M1: close the three Phase 0 no-go gaps and decide the source licence.
   - Enable the optional GitHub cargo-xwin job with the SDK/CRT acceptance repository variable if hosted cross-compilation evidence is required.
-  - Verify the installer on clean Windows 11 and confirm the Visual C++ x64 runtime prerequisite.
+  - Confirm the Visual C++ x64 runtime prerequisite, or document it as an installer requirement.
+  - Run the render worker on native Windows 11 and verify the PDF opens with the synthetic label.
 known-issues:
   - severity: warning
     description: Two quick-xml advisories remain through Typst citation parsing.
@@ -81,8 +100,8 @@ known-issues:
     workaround: Keep the worker template fixed and do not accept XML or bibliography inputs.
   - severity: warning
     description: Wine 9.0 with winit 0.30.13 uses about 55% of one core while the WordLegger GUI is idle.
-    impact: medium
-    workaround: Use the native Linux GUI for extended local testing; native Windows idle behavior remains unverified.
+    impact: low
+    workaround: Native Linux and Windows 11 idle behavior is normal; this affects only Wine-hosted runs.
 
 phase-0-validation:
   readiness: no-go
@@ -92,11 +111,11 @@ phase-0-validation:
     dependencies: {status: pass, evidence: "Locked native baseline built with Rust 1.100.0; dependency licenses and RustSec advisories reviewed.", outstanding: "Two quick-xml advisories, timed-out yank lookup, and redistribution notices."}
     windows-msvc: {status: pass, evidence: "Four x86-64 PE32+ programs in both profiles; SDK 10.0.26100 series and CRT 14.44.35220.0 recorded; VCRUNTIME140.dll and UCRT imports verified.", outstanding: null}
     wine: {status: pass, evidence: "58 workspace tests, release CLI and PDF smoke, and CPU Vulkan GUI passed under Wine 9.0.", outstanding: null}
-    gui: {status: pending-manual, keyboard-status: pass, screen-reader-names-status: pass, idle-linux-status: pass, idle-wine-status: fail, evidence: "Keyboard-only flows passed on Linux and Wine. Orca announced radio buttons, the increment button and both policy combo boxes. Live counter updates are not announced.", outstanding: "Speech audio and Windows assistive-technology checks; native Windows idle measurement."}
+    gui: {status: pass, keyboard-status: pass, screen-reader-status: pass, idle-linux-status: pass, idle-windows-status: pass, idle-wine-status: fail, evidence: "Keyboard-only flows passed on Linux and Wine. Orca announced radio buttons, the increment button and both policy combo boxes. Owner reported correct screen-reader output and normal idle CPU on native Windows 11 (manual, uninstrumented).", outstanding: "Live-region announcements for dynamic labels remain a follow-up."}
     architecture: {status: pass, evidence: "Locked production dependency check passed for 15 packages.", outstanding: null}
     authorization: {status: pass, evidence: "Linux and Wine tests cover nine mode pairs, corrupt policy, cross-process restriction ordering, guard timeout and release after process death.", outstanding: null}
     cli: {status: pass, evidence: "Five CLI tests passed on Linux and Wine, covering output, errors and policy behavior.", outstanding: null}
     mcp: {status: pass, evidence: "Eight real stdio tests passed on Linux and Wine.", outstanding: null}
     rendering: {status: pass, evidence: "Worker subprocess tests, PDF syntax and text checks passed on Linux and Wine. Linux also verified offline rendering and CPU preview.", outstanding: null}
-    ci: {status: pass, evidence: "Hosted run 47718996855 passed native Linux and native Windows jobs at e9e781f, with actionlint and shellcheck passing locally.", outstanding: null}
-    packaging: {status: in-progress, flatpak-status: pass, windows-installer-status: pass, evidence: "Flatpak installed and ran locally. Local and hosted CI installers installed per-user, ran the installed CLI and GUI, and uninstalled cleanly under Wine.", outstanding: "Clean Windows 11 install and Visual C++ runtime prerequisite check."}
+    ci: {status: pass, evidence: "Hosted runs 47718996855 at e9e781f and 47723808212 at b352bb3 passed native Linux and Windows jobs; actionlint and shellcheck passed locally.", outstanding: null}
+    packaging: {status: in-progress, flatpak-status: pass, windows-installer-status: pass, windows-11-manual-status: pass, evidence: "Flatpak installed and ran locally. Local and hosted CI installers installed per-user, ran the installed CLI and GUI, and uninstalled cleanly under Wine. Owner installed, launched and uninstalled the package on native Windows 11.", outstanding: "Visual C++ x64 runtime prerequisite unconfirmed on a machine without it."}
