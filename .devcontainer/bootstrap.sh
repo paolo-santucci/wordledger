@@ -41,7 +41,7 @@ if [[ $mode != --linux-only ]]; then
 fi
 if [[ $mode == --accept-sdk-license ]]; then
   load_dev_env
-  require_ms_license
+  require_ms_license ""
   # Use the same cache and architecture as the existing build scripts.
   cargo xwin cache xwin
 fi

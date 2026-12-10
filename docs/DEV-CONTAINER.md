@@ -8,7 +8,8 @@ private source tree. The working checkout is mounted at runtime.
 
 - Rust pinned by `rust-toolchain.toml`, Cargo, rustfmt, Clippy, rust-analyzer,
   Windows MSVC Rust target and cargo-xwin 0.23.1.
-- C/C++ toolchain, LLVM/Clang, LLD, CMake, Ninja, pkg-config, Python, Git,
+- Vim, Git, GitHub CLI (`gh`), git-filter-repo and ripgrep (`rg`).
+- C/C++ toolchain, LLVM/Clang, LLD, CMake, Ninja, pkg-config, Python,
   SQLite tools, X11/Wayland and Vulkan build dependencies.
 - Wine64, Lavapipe software Vulkan, Xvfb, D-Bus, Poppler, qpdf, ShellCheck,
   GDB and Flatpak/flatpak-builder, Freedesktop 25.08 platform, SDK and Rust extension.
@@ -275,8 +276,9 @@ docker build --platform linux/amd64 -f .devcontainer/Dockerfile \
   -t ghcr.io/paolo-santucci/wordlegger-dev:latest .
 ```
 
-The workflow checks offline dependency resolution and bootstrap twice before
-pushing, with no SDK acceptance. Native CI remains the full application test
+The workflow checks the presence and version output of Vim, GitHub CLI, Git,
+git-filter-repo and ripgrep, offline dependency resolution for Linux and Windows,
+and bootstrap twice before pushing, with no SDK acceptance. Native CI remains the full application test
 and release build gate. If dependencies or toolchain change, rebuild the image.
 Ubuntu and Flatpak packages are resolved at build time (not digest-pinned).
 If GHCR rejects a push, verify the package's Actions access and repository
