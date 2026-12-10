@@ -8,7 +8,16 @@ The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering
 
 ## Development setup
 
-The recommended environment is the prebuilt GHCR Dev Container. See the [complete Dev Container guide](docs/DEV-CONTAINER.md) for setup, bootstrap, Linux/Windows builds, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
+The recommended environment is the prebuilt development container `ghcr.io/paolo-santucci/wordlegger` (private), usable with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker:
+
+```bash
+podman run -it --rm --init --userns=keep-id:uid=1000,gid=1000 \
+    -v "$PWD":/workspace:Z -v wordlegger-home:/home/dev \
+    ghcr.io/paolo-santucci/wordlegger:latest
+wordlegger-bootstrap            # add --accept-sdk-license only after reading the Microsoft terms
+```
+
+`wordlegger-bootstrap` sets up git, GitHub CLI, the crate cache, the Wine prefix and, with your acceptance, the Windows cross toolchain; `wordlegger-smoke-test` checks the environment. See the **[container guide](CONTAINER.md)** for registry login, Podman and airtight-box options, Linux/Windows builds, probes, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
 
 ```bash
 ./scripts/setup-dev.sh --linux-only

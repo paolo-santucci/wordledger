@@ -1,0 +1,181 @@
+# syntax=docker/dockerfile:1
+#
+# container/Containerfile — the WordLegger development image.
+#
+# Published by .github/workflows/container.yml as
+#   ghcr.io/paolo-santucci/wordlegger
+# and documented in CONTAINER.md. It contains development tools only: no
+# WordLegger executables, no application sources, no Microsoft SDK/CRT.
+#
+# Everything that may be redistributed is installed here:
+#   - Rust pinned by rust-toolchain.toml, with rustfmt, Clippy, rust-analyzer
+#     and the x86_64-pc-windows-msvc target, and cargo-xwin
+#   - LLVM/Clang (with a clang-cl shim), LLD, CMake, Ninja, pkg-config and
+#     the X11/Wayland/Vulkan/fontconfig/udev/D-Bus build dependencies of the
+#     egui/eframe/wgpu GUI
+#   - Wine64 and Lavapipe (CPU Vulkan) to run the Windows test binaries
+#   - flatpak-builder with the Freedesktop 25.08 Platform, SDK and Rust
+#     extension, installed system-wide
+#   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, GDB
+#   - a crate cache seed for Cargo.lock (Linux and Windows targets), copied
+#     into the user's ~/.cargo by wordlegger-bootstrap
+#   - git, git-filter-repo, gh, vim, ripgrep, shellcheck, jq, python3
+#   - a non-root user `dev` (uid/gid 1000), without sudo
+#
+# NOT here: the Microsoft SDK/CRT that cargo-xwin downloads. Its terms must be
+# accepted by each developer, so wordlegger-bootstrap downloads it into the
+# user's home, and only after an explicit acceptance. The Wine prefix is
+# per user as well.
+#
+# WL_PREBUILT_DEV=1 tells scripts/setup-dev.sh to verify the preinstalled
+# packages and toolchain instead of installing them (it never uses sudo here).
+#
+# Build context is the REPOSITORY ROOT; .dockerignore lets only the Cargo
+# manifests, the toolchain pin and the container scripts through. BuildKit
+# (docker buildx) or Buildah/Podman with RUN bind mounts is required:
+#   podman build -f container/Containerfile -t wordlegger .
+
+FROM docker.io/library/ubuntu:24.04
+
+ARG XWIN_VERSION=0.23.1
+ARG USERNAME=dev
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+LABEL org.opencontainers.image.title="wordlegger" \
+      org.opencontainers.image.description="WordLegger x86-64 development environment (no application sources or Microsoft SDK)" \
+      org.opencontainers.image.source="https://github.com/paolo-santucci/wordlegger"
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TZ=Etc/UTC
+
+# ---------------------------------------------------------------------------
+# System packages: everything scripts/setup-dev.sh checks for in prebuilt
+# mode (base, Wine and Lavapipe sets), plus the developer tools.
+# ---------------------------------------------------------------------------
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        bash-completion ca-certificates curl file git git-filter-repo gnupg \
+        jq less openssh-client procps python3 ripgrep shellcheck sqlite3 \
+        unzip vim \
+        build-essential clang cmake elfutils gdb gettext lld llvm ninja-build \
+        pkg-config \
+        libdbus-1-dev libfontconfig1-dev libssl-dev libudev-dev libvulkan-dev \
+        libwayland-dev libx11-dev libxcb-render0-dev libxcb-shape0-dev \
+        libxcb-xfixes0-dev libxcursor-dev libxi-dev libxkbcommon-dev libxrandr-dev \
+        fonts-wine libvulkan1 mesa-vulkan-drivers vulkan-tools wine wine64 \
+        flatpak flatpak-builder \
+        dbus-x11 poppler-utils qpdf wayland-utils x11-utils xauth xvfb \
+ && rm -rf /var/lib/apt/lists/* \
+ && if ! command -v clang-cl >/dev/null; then \
+        printf '#!/bin/sh\nexec clang --driver-mode=cl "$@"\n' > /usr/local/bin/clang-cl; \
+        chmod 755 /usr/local/bin/clang-cl; \
+    fi
+
+# ---------------------------------------------------------------------------
+# GitHub CLI from GitHub's own apt repository (Ubuntu's package lags behind).
+# ---------------------------------------------------------------------------
+RUN install -d -m 0755 /etc/apt/keyrings \
+ && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends gh \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------------------
+# Flatpak runtimes, system-wide (redistributable; the application is not
+# packaged here).
+# ---------------------------------------------------------------------------
+RUN flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
+ && flatpak --system install -y --noninteractive flathub \
+        org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
+        org.freedesktop.Sdk.Extension.rust-stable//25.08
+
+# ---------------------------------------------------------------------------
+# Non-root user. ubuntu:24.04 ships a user `ubuntu` on uid 1000; it is removed
+# so `dev` can take uid/gid 1000 (what `podman --userns=keep-id` and
+# airtight-box expect). No sudo: root work goes through `podman exec --user
+# root` or `airtight-box --root-run`, never through the development user.
+# The toolchain and seed directories are created for `dev`.
+# ---------------------------------------------------------------------------
+RUN if id -u ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi \
+ && groupadd --gid "${USER_GID}" "${USERNAME}" \
+ && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}" \
+ && install -d -o "${USER_UID}" -g "${USER_GID}" -m 0755 \
+        /opt/rustup /opt/cargo /opt/cargo-seed /workspace
+
+# rustup, the toolchain and cargo-xwin live in /opt; CARGO_HOME is left to its
+# default, ~/.cargo, so the crate cache belongs to the user.
+ENV RUSTUP_HOME=/opt/rustup \
+    PATH=/opt/cargo/bin:${PATH} \
+    WL_PREBUILT_DEV=1 \
+    CARGO_TERM_COLOR=always
+
+# ---------------------------------------------------------------------------
+# The same environment for shells that do not inherit the ENV above (su -,
+# SSH, terminal integrations): login shells read /etc/profile.d,
+# interactive non-login bash shells read /etc/bash.bashrc.
+# ---------------------------------------------------------------------------
+COPY container/profile.sh /etc/profile.d/10-wordlegger.sh
+RUN chmod 0644 /etc/profile.d/10-wordlegger.sh \
+ && printf '\n# WordLegger development defaults (see /etc/profile.d/10-wordlegger.sh)\n. /etc/profile.d/10-wordlegger.sh\n' \
+        >> /etc/bash.bashrc
+
+USER ${USERNAME}
+
+# ---------------------------------------------------------------------------
+# Rust: the pinned channel with rustfmt, Clippy and rust-analyzer, the MSVC
+# target, and cargo-xwin.
+# ---------------------------------------------------------------------------
+RUN --mount=type=bind,source=rust-toolchain.toml,target=/tmp/rust-toolchain.toml,ro \
+    toolchain=$(sed -n 's/^channel = "\([^"]*\)"/\1/p' /tmp/rust-toolchain.toml) \
+ && test -n "${toolchain}" \
+ && curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup-init.sh \
+ && CARGO_HOME=/opt/cargo sh /tmp/rustup-init.sh -y --no-modify-path --default-toolchain none \
+ && rm /tmp/rustup-init.sh \
+ && export CARGO_HOME=/opt/cargo \
+ && rustup toolchain install "${toolchain}" --profile minimal --component rustfmt \
+        --component clippy --component rust-analyzer --no-self-update \
+ && rustup default "${toolchain}" \
+ && rustup target add x86_64-pc-windows-msvc --toolchain "${toolchain}" \
+ && cargo install cargo-xwin --version "=${XWIN_VERSION}" --locked \
+ && rm -rf /opt/cargo/registry /opt/cargo/git \
+ && cargo-xwin --version \
+ && printf '%s\n' "${toolchain}" > /opt/rustup/wordlegger-toolchain
+
+# ---------------------------------------------------------------------------
+# Crate cache seed for both targets, from the manifests and empty stub targets
+# (BuildKit bind mounts keep the private workspace out of the image layers).
+# ---------------------------------------------------------------------------
+RUN --mount=type=bind,source=.,target=/inputs,ro \
+    stage=$(mktemp -d) \
+ && cp /inputs/Cargo.toml /inputs/Cargo.lock /inputs/rust-toolchain.toml "${stage}/" \
+ && for manifest in /inputs/apps/*/Cargo.toml /inputs/crates/*/Cargo.toml; do \
+        relative=${manifest#/inputs/}; directory="${stage}/${relative%/Cargo.toml}"; \
+        mkdir -p "${directory}/src"; cp "${manifest}" "${directory}/Cargo.toml"; \
+        case "${relative}" in \
+            apps/*)   printf 'fn main() {}\n' > "${directory}/src/main.rs" ;; \
+            crates/*) touch "${directory}/src/lib.rs" ;; \
+        esac; \
+    done \
+ && cd "${stage}" \
+ && CARGO_HOME=/opt/cargo-seed cargo fetch --locked \
+        --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc \
+ && rm -rf /opt/cargo-seed/.package-cache /opt/cargo-seed/.global-cache \
+ && cd / \
+ && rm -rf "${stage}"
+
+# Helper scripts last: editing them does not rebuild the layers above.
+#   wordlegger-bootstrap    per-user, per-checkout set-up
+#   wordlegger-smoke-test   environment health checks
+COPY container/bootstrap.sh  /usr/local/bin/wordlegger-bootstrap
+COPY container/smoke-test.sh /usr/local/bin/wordlegger-smoke-test
+
+WORKDIR /workspace
+CMD ["bash", "-l"]
