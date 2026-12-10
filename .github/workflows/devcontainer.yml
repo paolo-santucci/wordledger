@@ -59,11 +59,19 @@ jobs:
               done
               bash -n .devcontainer/bootstrap.sh
               bash -n scripts/setup-dev.sh
-              shellcheck -x .devcontainer/bootstrap.sh scripts/setup-dev.sh
+              bash -n scripts/dev-smoke.sh
+              shellcheck -x .devcontainer/bootstrap.sh scripts/setup-dev.sh scripts/dev-smoke.sh
               bash .devcontainer/bootstrap.sh --linux-only
               bash .devcontainer/bootstrap.sh
               bash .devcontainer/bootstrap.sh
               test ! -e "$HOME/.local/share/wordlegger-dev/ms-sdk-license-accepted"
+              test -s "$HOME/.local/share/wordlegger-dev/build-versions.txt"
+              test -s "$HOME/.local/share/wordlegger-dev/wine-versions.txt"
+              test -s "$HOME/.local/share/wordlegger-dev/vulkaninfo.txt"
+              if bash scripts/dev-smoke.sh build; then
+                echo "Smoke build must reject unaccepted SDK licence" >&2; exit 1
+              fi
+              bash scripts/dev-smoke.sh check-native
               flatpak --system info org.freedesktop.Platform//25.08
               flatpak --system info org.freedesktop.Sdk//25.08
               flatpak --system info org.freedesktop.Sdk.Extension.rust-stable//25.08

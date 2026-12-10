@@ -227,6 +227,49 @@ acceptance and download. Do not copy the cache into an image or CI artifact.
 Windows-native acceptance and Inno Setup packaging remain in the native Windows
 CI job; Wine is not a substitute for native Windows 11 validation.
 
+## Independent environment smoke tests
+
+The probes are adapted from the original `wordlegger-dev-setup-v2.sh` and live
+in `scripts/msvc-smoke/`, outside the production Cargo workspace. They share
+the current product dependency pins (including rusqlite 0.43.0 instead of
+the original 0.32.1); the Rust source is independent of every application crate.
+The script seeds the standalone lock from the product lock, resolves it offline
+and builds with `--locked`. The source and outputs are staged under the local
+development directory, not the checkout. The default bootstrap never accepts
+the SDK licence or builds Windows probes; the explicit licensed bootstrap
+builds both and executes the SQLite probe automatically.
+
+```bash
+# SDK-free native type-check of both probe sources (also checked by GHCR CI).
+./scripts/dev-smoke.sh check-native
+
+# With previously recorded Microsoft SDK/CRT acceptance:
+./scripts/dev-smoke.sh build
+xvfb-run -a ./scripts/dev-smoke.sh smoke
+
+# In a graphical container session with display integration:
+./scripts/dev-smoke.sh gui-smoke
+
+# Refresh diagnostics without compiling or accepting any licence:
+./scripts/dev-smoke.sh report
+```
+
+The SQLite probe creates an in-memory database, inserts and retrieves 42, and
+requires Windows, exit code zero and exact stdout `WORDLEGGER_MSVC_SQLITE_OK`.
+The GUI probe requires Windows, WGPU with a Vulkan CPU adapter, and explicit
+confirmation via **Confirm rendering and close**. It must return
+`WORDLEGGER_WGPU_CPU_OK`; closing without confirmation fails. The GUI probe
+is intentionally manual, not a headless automatic pass. Neither probe opens
+business data or depends on WordLegger's executables.
+
+The bootstrap generates `build-versions.txt` in the development directory,
+plus `wine-versions.txt` and `vulkaninfo.txt` when Wine is configured
+(default `~/.local/share/wordlegger-dev/`, or `WL_DEV_DIR`). The build report
+records Rust, Cargo, LLVM, cargo-xwin, requested SDK/CRT selections, and
+SHA-256 hashes of the standalone lock and available probe executables. It
+does not claim the actual Microsoft SDK/CRT versions when not verified.
+The executables and licensed cache are local only and never published to GHCR.
+
 ## GUI and packaging
 
 Headless GUI smoke (terminate with Ctrl+C):

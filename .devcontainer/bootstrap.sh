@@ -44,5 +44,12 @@ if [[ $mode == --accept-sdk-license ]]; then
   require_ms_license ""
   # Use the same cache and architecture as the existing build scripts.
   cargo xwin cache xwin
+  bash scripts/dev-smoke.sh build
+  if [[ -z ${DISPLAY:-} ]]; then
+    xvfb-run -a bash scripts/dev-smoke.sh smoke
+  else
+    bash scripts/dev-smoke.sh smoke
+  fi
 fi
+bash scripts/dev-smoke.sh report
 printf '%s\n' 'WordLegger Dev Container ready. Use scripts/build.sh linux or scripts/test.sh linux.'
