@@ -32,7 +32,7 @@ then authenticate **on the host**. For Docker:
 read -rsp 'GHCR token: ' GHCR_TOKEN; echo
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u YOUR_GITHUB_LOGIN --password-stdin
 unset GHCR_TOKEN
-docker pull ghcr.io/paolo-santucci/wordlegger-dev:latest
+docker pull ghcr.io/paolo-santucci/wordlegger-devcontainer:latest
 git clone --branch bootstrap/walking-skeleton https://github.com/paolo-santucci/wordlegger.git
 cd wordlegger
 ```
@@ -60,7 +60,7 @@ For a plain terminal on Linux, when the host UID/GID is 1000:
 ```bash
 docker run --rm -it --init --platform linux/amd64 \
   -v "$PWD:/workspace" -w /workspace \
-  ghcr.io/paolo-santucci/wordlegger-dev:latest bash
+  ghcr.io/paolo-santucci/wordlegger-devcontainer:latest bash
 bash .devcontainer/bootstrap.sh
 ```
 
@@ -89,7 +89,7 @@ should print `true`). Run Podman as your normal host user, not with sudo.
 read -rsp 'GHCR token: ' GHCR_TOKEN; echo
 printf '%s' "$GHCR_TOKEN" | podman login ghcr.io -u YOUR_GITHUB_LOGIN --password-stdin
 unset GHCR_TOKEN
-podman pull --platform linux/amd64 ghcr.io/paolo-santucci/wordlegger-dev:latest
+podman pull --platform linux/amd64 ghcr.io/paolo-santucci/wordlegger-devcontainer:latest
 git clone --branch bootstrap/walking-skeleton https://github.com/paolo-santucci/wordlegger.git
 cd wordlegger
 ```
@@ -107,9 +107,9 @@ podman run -d --name wordlegger-dev --init \
   --platform linux/amd64 \
   --userns=keep-id:uid=1000,gid=1000 --user ubuntu \
   -v "$PWD:/workspace:Z" -w /workspace \
-  ghcr.io/paolo-santucci/wordlegger-dev:latest
+  ghcr.io/paolo-santucci/wordlegger-devcontainer:latest
 
-podman exec -it wordlegger-dev bash
+podman exec -it wordlegger-devcontainer bash
 bash .devcontainer/bootstrap.sh
 ./scripts/doctor.sh linux
 ./scripts/build.sh linux
@@ -128,9 +128,9 @@ To leave, stop, and resume the container:
 
 ```bash
 exit
-podman stop wordlegger-dev
-podman start wordlegger-dev
-podman exec -it wordlegger-dev bash
+podman stop wordlegger-devcontainer
+podman start wordlegger-devcontainer
+podman exec -it wordlegger-devcontainer bash
 ```
 
 Cargo's additional downloads, Wine prefix and optional SDK/CRT cache
@@ -172,9 +172,9 @@ Do not commit host-specific overrides to the shared configuration.
 ### Refresh the image
 
 ```bash
-podman pull ghcr.io/paolo-santucci/wordlegger-dev:latest
-podman stop wordlegger-dev
-podman rename wordlegger-dev wordlegger-dev-old
+podman pull ghcr.io/paolo-santucci/wordlegger-devcontainer:latest
+podman stop wordlegger-devcontainer
+podman rename wordlegger-devcontainer wordlegger-devcontainer-old
 ```
 
 Recreate the container using the original `podman run` command, then run
@@ -219,7 +219,7 @@ bash .devcontainer/bootstrap.sh --accept-sdk-license
 ```
 
 The bootstrap uses the existing setup script to record acceptance in
-`~/.local/share/wordlegger-dev/`, create/reuse the Wine prefix, select Lavapipe
+`~/.local/share/wordlegger-devcontainer/`, create/reuse the Wine prefix, select Lavapipe
 and download/cache the SDK/CRT locally. This requires network access and disk
 space. Optional SDK/CRT version overrides from setup-dev.sh still apply.
 No SDK is uploaded to GHCR. A replacement container may require repeating
@@ -264,7 +264,7 @@ business data or depends on WordLegger's executables.
 
 The bootstrap generates `build-versions.txt` in the development directory,
 plus `wine-versions.txt` and `vulkaninfo.txt` when Wine is configured
-(default `~/.local/share/wordlegger-dev/`, or `WL_DEV_DIR`). The build report
+(default `~/.local/share/wordlegger-devcontainer/`, or `WL_DEV_DIR`). The build report
 records Rust, Cargo, LLVM, cargo-xwin, requested SDK/CRT selections, and
 SHA-256 hashes of the standalone lock and available probe executables. It
 does not claim the actual Microsoft SDK/CRT versions when not verified.
@@ -316,7 +316,7 @@ For local recipe changes or if GHCR is unavailable:
 
 ```bash
 docker build --platform linux/amd64 -f .devcontainer/Dockerfile \
-  -t ghcr.io/paolo-santucci/wordlegger-dev:latest .
+  -t ghcr.io/paolo-santucci/wordlegger-devcontainer:latest .
 ```
 
 The workflow checks the presence and version output of Vim, GitHub CLI, Git,
