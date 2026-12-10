@@ -18,14 +18,14 @@ private source tree. The working checkout is mounted at runtime.
 
 ## First use
 
-Install Docker Engine (or Docker Desktop using Linux containers) and Git on the
-host. Use an x86-64 host; ARM emulation and native ARM are not validated. Allow
+Install Git and either Docker Engine (or Docker Desktop using Linux containers)
+or rootless Podman on the host. Use an x86-64 host; ARM emulation and native ARM are not validated. Allow
 substantial storage for the image, SDK, Cargo cache and build outputs. The
 container runs as the non-root user `ubuntu`.
 
 The repository is private. Keep the GHCR package private. If necessary, create a
 GitHub classic personal access token with `read:packages` and package access,
-then authenticate **on the host**:
+then authenticate **on the host**. For Docker:
 
 ```bash
 read -rsp 'GHCR token: ' GHCR_TOKEN; echo
@@ -68,6 +68,123 @@ running as root. On SELinux-enforcing Linux, an explicitly shared checkout may
 require a bind mount with `:Z` (only relabel that checkout, never the entire home).
 The plain terminal container is disposable; use a named container without
 `--rm` and `docker start -ai NAME` if you want to retain its user state.
+
+## Podman (rootless Linux, including Fedora)
+
+Podman uses the same OCI image from GHCR. Docker and a Docker daemon are not
+required. On Fedora, if needed, install Podman and Git on the host:
+
+```bash
+sudo dnf install podman git
+podman info
+```
+
+Check that rootless mode is enabled (`podman info --format '{{.Host.Security.Rootless}}'`
+should print `true`). Run Podman as your normal host user, not with sudo.
+
+### Authenticate and download
+
+```bash
+read -rsp 'GHCR token: ' GHCR_TOKEN; echo
+printf '%s' "$GHCR_TOKEN" | podman login ghcr.io -u YOUR_GITHUB_LOGIN --password-stdin
+unset GHCR_TOKEN
+podman pull --platform linux/amd64 ghcr.io/paolo-santucci/wordlegger-dev:latest
+git clone --branch bootstrap/walking-skeleton https://github.com/paolo-santucci/wordlegger.git
+cd wordlegger
+```
+
+Skip cloning if you already have the checkout. Podman normally stores its
+login in the runtime directory; repeat login after a reboot if needed.
+Authentication for Git itself is separate from authentication for GHCR.
+
+### Create a persistent development container
+
+From the repository root:
+
+```bash
+podman run -d --name wordlegger-dev --init \
+  --platform linux/amd64 \
+  --userns=keep-id:uid=1000,gid=1000 --user ubuntu \
+  -v "$PWD:/workspace:Z" -w /workspace \
+  ghcr.io/paolo-santucci/wordlegger-dev:latest
+
+podman exec -it wordlegger-dev bash
+bash .devcontainer/bootstrap.sh
+./scripts/doctor.sh linux
+./scripts/build.sh linux
+./scripts/test.sh linux
+```
+
+The rootless user namespace maps your host UID/GID to the image's Ubuntu
+user (1000:1000), even when your host UID differs. The `:Z` suffix labels
+only this checkout for access by this container on SELinux systems such
+as Fedora; use `:z` instead only if deliberately sharing the checkout
+between several containers. Do not mount/relabel your entire home or
+disable SELinux. The container runs unprivileged and does not need the
+Podman API socket. On systems without SELinux, the suffix is unnecessary.
+
+To leave, stop, and resume the container:
+
+```bash
+exit
+podman stop wordlegger-dev
+podman start wordlegger-dev
+podman exec -it wordlegger-dev bash
+```
+
+Cargo's additional downloads, Wine prefix and optional SDK/CRT cache
+survive stop/start because the named container retains its writable layer.
+The source checkout and build outputs live on the host bind mount.
+For Windows cross-builds, follow the explicit license-acceptance procedure
+below in the same container. For a Linux-only setup, use
+`bash .devcontainer/bootstrap.sh --linux-only` instead.
+
+### VS Code with Podman
+
+On the Linux host, install VS Code and its Dev Containers extension, then
+set the following in your **user** settings (not the repository settings):
+
+```json
+{
+  "dev.containers.dockerPath": "podman"
+}
+```
+
+The simplest SELinux-compatible approach is to create the named rootless
+container using the preceding command and run the bootstrap. In VS Code,
+choose **Dev Containers: Attach to Running Container...**, select
+`wordlegger-dev`, then open `/workspace`. Install the rust-analyzer and
+Even Better TOML extensions in the attached container if desired.
+Attach mode does not automatically run the repository's postCreateCommand
+or apply all its customizations, so run bootstrap explicitly.
+
+For the automatic Reopen in Container workflow with Podman, use the same
+engine setting and adapt a local copy of the Dev Container configuration
+to add `--userns=keep-id:uid=1000,gid=1000` to `runArgs`, set
+`updateRemoteUserUID` to false, and use an SELinux-aware workspace mount,
+for example `"workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,relabel=private"`
+with `"workspaceFolder": "/workspace"` if the installed Podman version
+supports that mount syntax. Otherwise use the named-container attach
+method above, which uses the explicit `:Z` volume syntax.
+Do not commit host-specific overrides to the shared configuration.
+
+### Refresh the image
+
+```bash
+podman pull ghcr.io/paolo-santucci/wordlegger-dev:latest
+podman stop wordlegger-dev
+podman rename wordlegger-dev wordlegger-dev-old
+```
+
+Recreate the container using the original `podman run` command, then run
+bootstrap again. The old container retains its local state until you
+explicitly remove it with `podman rm wordlegger-dev-old`. Do not start
+both containers on the same privately relabelled checkout at once.
+The new container does not inherit the old one's personal SDK cache or
+license marker. The source checkout is not deleted by container removal.
+
+Podman references: [rootless user namespaces and volumes](https://docs.podman.io/en/stable/markdown/podman-run.1.html),
+[VS Code engine configuration](https://code.visualstudio.com/remote/advancedcontainers/docker-options).
 
 ## Linux development
 
