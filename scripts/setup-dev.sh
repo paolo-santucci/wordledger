@@ -76,6 +76,14 @@ TOOLCHAIN=${WL_RUST_TOOLCHAIN:-$(pinned_toolchain)}
 mkdir -p -- "$DEV_DIR/bin"
 
 sudo_apt() {
+  if [[ ${WL_PREBUILT_DEV:-} == 1 ]]; then
+    local package
+    for package in "$@"; do
+      [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null) == 'install ok installed' ]] ||
+        die "Prebuilt image lacks $package; rebuild the Dev Container."
+    done
+    return
+  fi
   require_cmd sudo
   sudo -n true 2>/dev/null || die "Passwordless sudo is required. Ask the container administrator to grant it; setup never prompts."
   sudo -n apt-get update
@@ -112,6 +120,20 @@ install_rust() {
     fi
     rm -f -- "$installer"
   fi
+  if [[ ${WL_PREBUILT_DEV:-} == 1 ]]; then
+    rustup run "$TOOLCHAIN" rustc --version >/dev/null ||
+      die "Prebuilt image lacks pinned Rust $TOOLCHAIN; pull or rebuild the image."
+    local component
+    for component in rustfmt clippy; do
+      rustup component list --installed --toolchain "$TOOLCHAIN" | grep -q "^$component-" ||
+        die "Prebuilt image lacks $component."
+    done
+    if [[ $mode != linux ]]; then
+      rustup target list --installed --toolchain "$TOOLCHAIN" | grep -Fxq x86_64-pc-windows-msvc ||
+        die "Prebuilt image lacks the MSVC Rust target."
+    fi
+    return
+  fi
   rustup toolchain install "$TOOLCHAIN" --profile minimal \
     --component rustfmt --component clippy --no-self-update
   [[ $mode == linux ]] || rustup target add --toolchain "$TOOLCHAIN" x86_64-pc-windows-msvc
@@ -121,6 +143,7 @@ install_cargo_xwin() {
   local installed
   installed=$(cargo_xwin_version)
   if [[ $installed != "cargo-xwin $XWIN_VERSION" ]]; then
+    [[ ${WL_PREBUILT_DEV:-} != 1 ]] || die "Prebuilt image has the wrong cargo-xwin version; rebuild it."
     cargo "+$TOOLCHAIN" install cargo-xwin --version "=$XWIN_VERSION" --locked
   fi
 }

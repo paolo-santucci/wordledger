@@ -8,7 +8,7 @@ The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering
 
 ## Development setup
 
-Run the development commands inside the existing x86-64 Ubuntu container. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
+The recommended environment is the prebuilt GHCR Dev Container. See the [complete Dev Container guide](docs/DEV-CONTAINER.md) for setup, bootstrap, Linux/Windows builds, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
 
 ```bash
 ./scripts/setup-dev.sh --linux-only
