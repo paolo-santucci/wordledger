@@ -1,0 +1,13 @@
+# Only dependency metadata and the image recipe may enter the build context.
+**
+!.devcontainer/
+!.devcontainer/Dockerfile
+!rust-toolchain.toml
+!Cargo.toml
+!Cargo.lock
+!apps/
+!apps/*/
+!apps/*/Cargo.toml
+!crates/
+!crates/*/
+!crates/*/Cargo.toml

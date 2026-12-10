@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=WordLegger (development)
+Exec=wordlegger
+Terminal=false
+Categories=Office;

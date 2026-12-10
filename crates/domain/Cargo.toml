@@ -1,0 +1,8 @@
+[package]
+name = "wl-domain"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true

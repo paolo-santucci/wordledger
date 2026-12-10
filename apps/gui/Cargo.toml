@@ -1,0 +1,17 @@
+[package]
+name = "wordlegger"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wl-backend-api = { path = "../../crates/backend-api" }
+wl-backend-local = { path = "../../crates/backend-local" }
+eframe.workspace = true
+# eframe's `wgpu` feature does not select a native backend. Depend on the
+# workspace-pinned wgpu directly so the Vulkan backend is compiled in.
+wgpu.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Native Windows desktop prefers DX12; Vulkan remains available for Wine.
+wgpu = { workspace = true, features = ["dx12"] }

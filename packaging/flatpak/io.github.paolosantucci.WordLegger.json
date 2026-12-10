@@ -1,0 +1,41 @@
+{
+  "app-id": "io.github.paolosantucci.WordLegger",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "25.08",
+  "sdk": "org.freedesktop.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.rust-stable"
+  ],
+  "command": "wordlegger",
+  "finish-args": [
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--share=ipc",
+    "--device=dri"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin"
+  },
+  "modules": [
+    {
+      "name": "wordlegger",
+      "buildsystem": "simple",
+      "build-commands": [
+        "mkdir -p .cargo",
+        "printf '[source.crates-io]\\nreplace-with = \"vendored-sources\"\\n[source.vendored-sources]\\ndirectory = \"vendor\"\\n' > .cargo/config.toml",
+        "cargo build --offline --locked --workspace --release",
+        "install -Dm755 target/release/wordlegger /app/bin/wordlegger",
+        "install -Dm755 target/release/wordlegger-cli /app/bin/wordlegger-cli",
+        "install -Dm755 target/release/wordlegger-mcp /app/bin/wordlegger-mcp",
+        "install -Dm755 target/release/wordlegger-render-worker /app/bin/wordlegger-render-worker",
+        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.desktop /app/share/applications/io.github.paolosantucci.WordLegger.desktop"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../../dist/flatpak-source"
+        }
+      ]
+    }
+  ]
+}

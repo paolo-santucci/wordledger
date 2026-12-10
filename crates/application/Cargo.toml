@@ -1,0 +1,9 @@
+[package]
+name = "wl-application"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wl-backend-api = { path = "../backend-api" }
+wl-persistence = { path = "../persistence" }

@@ -1,0 +1,17 @@
+[package]
+name = "wordlegger-mcp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wl-backend-api = { path = "../../crates/backend-api" }
+wl-backend-local = { path = "../../crates/backend-local" }
+rmcp.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+wl-platform = { path = "../../crates/platform" }
+tempfile.workspace = true

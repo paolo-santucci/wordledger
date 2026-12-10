@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = ["apps/*", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "libsqlite3-sys"] }
+directories = "6"
+tempfile = "3"
+clap = { version = "4.5", features = ["derive"] }
+eframe = { version = "=0.33.3", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland", "accesskit"] }
+wgpu = { version = "=27.0.1", default-features = false, features = ["vulkan"] }
+rmcp = { version = "=3.12.1", default-features = false, features = ["server", "macros", "transport-io"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+typst = "=0.14.2"
+typst-pdf = "=0.14.2"
+typst-assets = { version = "=0.14.2", features = ["fonts"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "debuginfo"

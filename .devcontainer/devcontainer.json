@@ -1,0 +1,24 @@
+{
+  "name": "WordLegger (prebuilt)",
+  "image": "ghcr.io/paolo-santucci/wordlegger-dev:latest",
+  "remoteUser": "ubuntu",
+  "containerUser": "ubuntu",
+  "updateRemoteUserUID": true,
+  "runArgs": [
+    "--platform=linux/amd64",
+    "--init"
+  ],
+  "postCreateCommand": "bash .devcontainer/bootstrap.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "rust-analyzer.check.command": "clippy",
+        "rust-analyzer.cargo.allTargets": true
+      }
+    }
+  }
+}

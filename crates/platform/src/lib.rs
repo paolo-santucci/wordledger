@@ -1,0 +1,55 @@
+use std::{env, path::PathBuf};
+use wl_backend_api::{BackendError, Result};
+
+pub const DEVELOPMENT_PROFILE_ENV: &str = "WORDLEGGER_DEV_PROFILE";
+
+/// Deliberately separate from any eventual production data.
+pub fn development_data_dir() -> Result<PathBuf> {
+    match env::var(DEVELOPMENT_PROFILE_ENV) {
+        Ok(profile) => development_profile_dir(&profile),
+        Err(env::VarError::NotPresent) => default_data_dir(),
+        Err(env::VarError::NotUnicode(_)) => Err(BackendError::InvalidValue),
+    }
+}
+
+/// A named synthetic profile stays within the application data directory.
+pub fn development_profile_dir(profile: &str) -> Result<PathBuf> {
+    if profile.is_empty()
+        || profile.len() > 64
+        || !profile
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    {
+        return Err(BackendError::InvalidValue);
+    }
+    // The prefix also prevents reserved Windows device names (such as `con`).
+    Ok(default_data_dir()?
+        .join("profiles")
+        .join(format!("dev-{profile}")))
+}
+
+fn default_data_dir() -> Result<PathBuf> {
+    directories::ProjectDirs::from("io", "WordLegger", "WordLeggerDev")
+        .map(|p| p.data_local_dir().to_path_buf())
+        .ok_or(BackendError::Storage)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_cannot_select_an_arbitrary_path() {
+        for invalid in ["", "../other", "foo/bar", r"foo\bar", r"C:\foo", "a."] {
+            assert!(matches!(
+                development_profile_dir(invalid),
+                Err(BackendError::InvalidValue)
+            ));
+        }
+        assert!(
+            development_profile_dir("con")
+                .unwrap()
+                .ends_with("profiles/dev-con")
+        );
+    }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "wl-backend-local"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wl-application = { path = "../application" }
+wl-authorization = { path = "../authorization" }
+wl-backend-api = { path = "../backend-api" }
+wl-domain = { path = "../domain" }
+wl-persistence = { path = "../persistence" }
+wl-platform = { path = "../platform" }
+
+[dev-dependencies]
+tempfile.workspace = true
