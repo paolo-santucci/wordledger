@@ -1,0 +1,156 @@
+# syntax=docker/dockerfile:1
+#
+# container/Containerfile — the WordLegger development image.
+#
+# Published by .github/workflows/container.yml as
+#   ghcr.io/paolo-santucci/wordlegger
+# and documented in CONTAINER.md. Rules: container/common/RULES.md. It
+# contains development tools only: no WordLegger executables, no application
+# sources, no Microsoft SDK/CRT.
+#
+# Everything that may be redistributed is installed here:
+#   - the common developer tools (vim, gh, git, git-filter-repo, ripgrep,
+#     just, shellcheck, jq, python3, ...) from container/common/install
+#   - Rust pinned by rust-toolchain.toml, with rustfmt, Clippy, rust-analyzer
+#     and the x86_64-pc-windows-msvc target, and cargo-xwin
+#   - LLVM/Clang (with a clang-cl shim), LLD, CMake, Ninja, pkg-config and
+#     the X11/Wayland/Vulkan/fontconfig/udev/D-Bus build dependencies of the
+#     egui/eframe/wgpu GUI
+#   - Wine64 and Lavapipe (CPU Vulkan) to run the Windows test binaries
+#   - flatpak-builder with the Freedesktop 25.08 Platform, SDK and Rust
+#     extension, installed system-wide
+#   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, GDB
+#   - a crate cache seed for Cargo.lock (Linux and Windows targets), copied
+#     into the user's ~/.cargo by wordlegger-bootstrap
+#   - a non-root user `dev` (uid/gid 1000), without sudo
+#
+# NOT here: the Microsoft SDK/CRT that cargo-xwin downloads. Its terms must be
+# accepted by each developer, so wordlegger-bootstrap downloads it into the
+# user's home, and only after an explicit acceptance. The Wine prefix is
+# per user as well.
+#
+# WL_PREBUILT_DEV=1 tells scripts/setup-dev.sh to verify the preinstalled
+# packages and toolchain instead of installing them (it never uses sudo here).
+#
+# Build context is the REPOSITORY ROOT, with the container/common submodule
+# checked out; .dockerignore lets only the Cargo manifests, the toolchain pin,
+# the container scripts and the common parts through. BuildKit (docker
+# buildx) or Buildah/Podman with RUN bind mounts is required:
+#   git submodule update --init
+#   podman build -f container/Containerfile -t wordlegger .
+
+FROM docker.io/library/ubuntu:24.04
+
+# cargo-xwin, the version scripts/setup-dev.sh expects.
+ARG XWIN_VERSION=0.23.1
+
+LABEL org.opencontainers.image.title="wordlegger" \
+      org.opencontainers.image.description="WordLegger x86-64 development environment (no application sources or Microsoft SDK)" \
+      org.opencontainers.image.source="https://github.com/paolo-santucci/wordlegger"
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TZ=Etc/UTC
+
+# ---------------------------------------------------------------------------
+# System packages: the common set (container/common/install/base-ubuntu.sh)
+# plus
+#   build:    build-essential clang cmake elfutils gdb gettext lld llvm
+#             ninja-build pkg-config
+#   GUI:      the D-Bus, fontconfig, OpenSSL, udev, Vulkan, Wayland, X11 and
+#             xkbcommon development files
+#   Windows:  Wine64, Lavapipe (mesa-vulkan-drivers), vulkan-tools
+#   other:    flatpak flatpak-builder, sqlite3, poppler-utils, qpdf, Xvfb,
+#             D-Bus, x11-utils, wayland-utils
+# then a clang-cl shim if LLVM has none, and the user and the directories
+# Rust and the crate seed go into.
+# ---------------------------------------------------------------------------
+COPY container/common/install/ /usr/local/lib/common-container/install/
+RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
+        sqlite3 \
+        build-essential clang cmake elfutils gdb gettext lld llvm ninja-build \
+        pkg-config \
+        libdbus-1-dev libfontconfig1-dev libssl-dev libudev-dev libvulkan-dev \
+        libwayland-dev libx11-dev libxcb-render0-dev libxcb-shape0-dev \
+        libxcb-xfixes0-dev libxcursor-dev libxi-dev libxkbcommon-dev libxrandr-dev \
+        fonts-wine libvulkan1 mesa-vulkan-drivers vulkan-tools wine wine64 \
+        flatpak flatpak-builder \
+        dbus-x11 poppler-utils qpdf wayland-utils x11-utils xauth xvfb \
+ && if ! command -v clang-cl >/dev/null; then \
+        printf '#!/bin/sh\nexec clang --driver-mode=cl "$@"\n' > /usr/local/bin/clang-cl; \
+        chmod 755 /usr/local/bin/clang-cl; \
+    fi \
+ && /usr/local/lib/common-container/install/user.sh \
+        --dir /opt/rustup --dir /opt/cargo --dir /opt/cargo-seed
+
+# ---------------------------------------------------------------------------
+# Flatpak runtimes, system-wide: the Freedesktop 25.08 Platform, SDK and
+# Rust extension packaging/flatpak uses.
+# ---------------------------------------------------------------------------
+RUN flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo \
+ && flatpak --system install -y --noninteractive flathub \
+        org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
+        org.freedesktop.Sdk.Extension.rust-stable//25.08
+
+ENV RUSTUP_HOME=/opt/rustup \
+    PATH=/opt/cargo/bin:${PATH} \
+    WL_PREBUILT_DEV=1 \
+    CARGO_TERM_COLOR=always
+
+COPY container/profile.sh /tmp/profile.sh
+RUN /usr/local/lib/common-container/install/profile.sh wordlegger /tmp/profile.sh \
+ && rm /tmp/profile.sh
+
+USER dev
+
+# ---------------------------------------------------------------------------
+# Rust: the channel rust-toolchain.toml pins, with rustfmt, Clippy,
+# rust-analyzer, the MSVC target and cargo-xwin, in /opt (see
+# container/common/stacks/rust/install.sh).
+# ---------------------------------------------------------------------------
+COPY --chown=1000:1000 container/common/stacks/rust/install.sh /tmp/rust-install.sh
+COPY --chown=1000:1000 rust-toolchain.toml /tmp/rust-toolchain.toml
+RUN /tmp/rust-install.sh --toolchain-file /tmp/rust-toolchain.toml \
+        --component rustfmt --component clippy --component rust-analyzer \
+        --target x86_64-pc-windows-msvc \
+        --cargo-install "cargo-xwin@${XWIN_VERSION}" \
+ && rm /tmp/rust-install.sh /tmp/rust-toolchain.toml \
+ && cargo-xwin --version
+
+# ---------------------------------------------------------------------------
+# Seed: every crate in Cargo.lock for both targets, fetched against a stub of
+# the workspace (the manifests only; no source enters the image).
+# wordlegger-bootstrap copies it into ~/.cargo.
+# ---------------------------------------------------------------------------
+COPY --chown=1000:1000 container/common/stacks/rust/cargo-seed.sh /tmp/cargo-seed.sh
+RUN --mount=type=bind,source=.,target=/inputs,ro \
+    stage=$(mktemp -d) \
+ && cp /inputs/Cargo.toml /inputs/Cargo.lock /inputs/rust-toolchain.toml "${stage}/" \
+ && for manifest in /inputs/apps/*/Cargo.toml /inputs/crates/*/Cargo.toml; do \
+        relative=${manifest#/inputs/}; directory="${stage}/${relative%/Cargo.toml}"; \
+        mkdir -p "${directory}/src"; cp "${manifest}" "${directory}/Cargo.toml"; \
+        case "${relative}" in \
+            apps/*)   printf 'fn main() {}\n' > "${directory}/src/main.rs" ;; \
+            crates/*) touch "${directory}/src/lib.rs" ;; \
+        esac; \
+    done \
+ && /tmp/cargo-seed.sh "${stage}" --locked \
+        --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc \
+ && rm -rf "${stage}" /tmp/cargo-seed.sh
+
+# ---------------------------------------------------------------------------
+# The common library and the project's scripts, last: editing them never
+# rebuilds the layers above.
+#   wordlegger-bootstrap    per-user, per-checkout set-up
+#   wordlegger-smoke-test   environment health checks
+# ---------------------------------------------------------------------------
+COPY container/common/lib/ /usr/local/lib/common-container/lib/
+COPY container/common/stacks/ /usr/local/lib/common-container/stacks/
+COPY container/bootstrap.sh  /usr/local/bin/wordlegger-bootstrap
+COPY container/smoke-test.sh /usr/local/bin/wordlegger-smoke-test
+
+WORKDIR /workspace
+CMD ["bash", "-l"]
