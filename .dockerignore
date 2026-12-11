@@ -1,6 +1,7 @@
 # Build context for container/Containerfile is the repository root, but the
-# image only needs the dependency manifests, the toolchain pin and the
-# container scripts. The private sources, .git and build output stay out.
+# image only needs the dependency manifests, the toolchain pin, the container
+# scripts and the common parts from the container/common submodule. The
+# private sources, .git and build output stay out.
 **
 !rust-toolchain.toml
 !Cargo.toml
@@ -17,6 +18,15 @@ crates/*/**
 !crates/*/Cargo.toml
 !container/
 container/**
+!container/Containerfile
 !container/profile.sh
 !container/bootstrap.sh
 !container/smoke-test.sh
+!container/common/
+container/common/**
+!container/common/install/
+!container/common/install/**
+!container/common/lib/
+!container/common/lib/**
+!container/common/stacks/
+!container/common/stacks/**

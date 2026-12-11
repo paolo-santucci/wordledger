@@ -8,7 +8,7 @@ The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering
 
 ## Development setup
 
-The recommended environment is the prebuilt development container `ghcr.io/paolo-santucci/wordlegger` (private), usable with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker:
+The recommended environment is the prebuilt development container `ghcr.io/paolo-santucci/wordlegger` (private; its common parts come from the `container/common` submodule, [common-container](https://github.com/paolo-santucci/common-container)), usable with rootless Podman (SELinux on), [airtight-box](https://github.com/paolo-santucci/airtight-box) or Docker:
 
 ```bash
 podman run -it --rm --init --userns=keep-id:uid=1000,gid=1000 \

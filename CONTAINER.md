@@ -10,8 +10,9 @@ each developer, so the bootstrap downloads it into your home, and only after
 your explicit acceptance.
 
 The image is published as **`ghcr.io/paolo-santucci/wordlegger`** (private,
-like the repository) and built from
-[`container/Containerfile`](container/Containerfile). It contains development
+like the repository), built from
+[`container/Containerfile`](container/Containerfile) following the
+[common container rules](container/common/RULES.md). It contains development
 tools only: no WordLegger executables, no application sources, no SDK/CRT, no
 tokens or personal documents. Use only synthetic data; Wine is not a security
 sandbox.
@@ -31,6 +32,7 @@ sandbox.
 - [How CI builds and publishes the image](#how-ci-builds-and-publishes-the-image)
 - [What the image does not contain](#what-the-image-does-not-contain)
 - [Troubleshooting](#troubleshooting)
+- [Changes: common container parts](#changes-common-container-parts)
 - [Changes from the old dev container](#changes-from-the-old-dev-container)
 
 ## What is in the image
@@ -43,7 +45,7 @@ sandbox.
 | Windows runtime | Wine64 with `fonts-wine`, Lavapipe (`mesa-vulkan-drivers`) and `vulkan-tools` |
 | Packaging | `flatpak`, `flatpak-builder` and, system-wide, `org.freedesktop.Platform//25.08`, `org.freedesktop.Sdk//25.08`, `org.freedesktop.Sdk.Extension.rust-stable//25.08`; `elfutils`, `gettext` |
 | Diagnostics | Xvfb, D-Bus, `x11-utils`, `wayland-info`, Poppler, qpdf, SQLite tools, GDB |
-| Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
+| Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `just`, `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
 | Seed | A crate cache for `Cargo.lock`, Linux and Windows targets (`/opt/cargo-seed`); the bootstrap copies it into `~/.cargo`, so builds and tests work offline |
 | User | `dev`, uid/gid 1000, **no sudo** |
 | Helpers | `wordlegger-bootstrap`, `wordlegger-smoke-test` |
@@ -95,10 +97,12 @@ cd ~/wordlegger
 ./scripts/test.sh linux
 ```
 
-- **Home:** `/home/wordlegger` inside the container, `~/podman-home/wordlegger`
-  on the host. With `--home-mode shared` you can open the checkout from the
-  host as your own files. The crate cache, the Wine prefix and, once
-  accepted, the SDK/CRT cache live there and survive a new container.
+- **Home:** `/home/wordlegger` inside the container,
+  `~/airtight-home/wordlegger` on the host. With `--home-mode shared` you can
+  open the checkout from the host as your own files. The crate cache, the
+  Wine prefix and, once accepted, the SDK/CRT cache live there and survive a
+  new container. The image's `dev` account is renamed after the box
+  (`wordlegger`), like its home.
 - **GUI:** `--gui wayland` lets the desktop app open on your desktop. It needs
   the airtight-box SELinux domain, installed once (see the airtight-box
   README). Without it, use `--gui none`: tests and Wine run headless.
@@ -182,7 +186,7 @@ any time, for example after the checkout changes.
 | Crate cache | Copies the image's seed into `~/.cargo`, then `cargo fetch --locked` for both targets if the checkout added crates |
 | Environment | Runs `scripts/setup-dev.sh` in the chosen mode (under `xvfb-run` when Wine needs a display and there is none): writes `~/.local/share/wordlegger-dev/env.sh`, initialises the Wine prefix and checks the Wine runner contract; then `scripts/doctor.sh linux` (and `windows` unless `--linux-only`) |
 | Windows toolchain | Full mode only: `cargo xwin cache xwin` downloads the SDK/CRT into your development directory, then `scripts/dev-smoke.sh build` and `smoke` cross-build the probes and run the SQLite one under Wine |
-| Reports | `scripts/dev-smoke.sh report`, and whether a display, a GPU render node and a session D-Bus are available |
+| Reports | `scripts/dev-smoke.sh report` |
 | Smoke test | Runs `wordlegger-smoke-test` at the level you choose |
 
 ```text
@@ -195,7 +199,8 @@ wordlegger-bootstrap [options]
   --linux-only         native Linux only: no Wine prefix, no Windows toolchain
   --accept-sdk-license accept the Microsoft SDK/CRT terms and set up the
                        Windows (MSVC) cross toolchain
-  --skip-project-setup do not fetch crates or run the repository set-up scripts
+  --skip-project-setup skip WordLegger's steps (licence, crates, the
+                       repository set-up scripts, reports)
   --skip-smoke-test    do not run the smoke test at the end
   --smoke-level LEVEL  image | project | full  (default: image)
 ```
@@ -213,7 +218,7 @@ check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
 | --- | --- |
-| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `curl`, `jq`, `shellcheck`, `python3`, `sqlite3`, `cargo`, `rustc`, `cargo-xwin`, `clang`, `clang-cl`, `lld`, `cmake`, `ninja`, `pkg-config`, `gdb`, `wine`, `vulkaninfo`, `qpdf`, `pdfinfo`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, lint). `rustc` is the pinned toolchain with rustfmt, Clippy, rust-analyzer and the MSVC target; cargo-xwin is 0.23.1; `cargo` builds and runs a crate offline. `pkg-config` finds the GUI dependencies; Lavapipe exposes a CPU Vulkan device; `wine --version` runs; the three Flatpak refs are installed; Xvfb and a private D-Bus start. The crate seed and its copy in your home. The per-user environment (`env.sh`, Wine prefix, licence record), warnings if missing. Host: display, GPU render node, session bus |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `sqlite3`, `cargo`, `rustc`, `cargo-xwin`, `clang`, `clang-cl`, `lld`, `cmake`, `ninja`, `pkg-config`, `gdb`, `wine`, `vulkaninfo`, `qpdf`, `pdfinfo`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint). `rustc` is the pinned toolchain with rustfmt, Clippy, rust-analyzer and the MSVC target; cargo-xwin is 0.23.1; `cargo` builds and runs a crate offline. `pkg-config` finds the GUI dependencies; Lavapipe exposes a CPU Vulkan device; `wine --version` runs; the three Flatpak refs are installed; Xvfb and a private D-Bus start. The crate seed and its copy in your home. The per-user environment (`env.sh`, Wine prefix, licence record), warnings if missing. Host: display, GPU render node, session bus |
 | `--project` | Also: the per-user environment is required; the checkout is readable by git and writable; its pinned toolchain is installed; `Cargo.lock` is committed and resolves offline for both targets; `scripts/doctor.sh linux`, `cargo fmt --check`, `tests/check_architecture.py`, `scripts/dev-smoke.sh check-native` and `cargo check --workspace --all-targets --locked` pass |
 | `--full` | Also what the native Linux CI job runs: `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, the release build and its four executables. With the Microsoft licence accepted, also `scripts/doctor.sh windows` and `scripts/build.sh windows` |
 
@@ -307,10 +312,12 @@ packaging environment rather than a privileged container.
 
 ## Build the image locally
 
-The build context is the repository root; the recipe uses `RUN` bind mounts,
-so it needs BuildKit (`docker buildx`) or Buildah/Podman:
+The build context is the repository root, and the common parts come from the
+`container/common` submodule; the recipe uses `RUN` bind mounts, so it needs
+BuildKit (`docker buildx`) or Buildah/Podman:
 
 ```bash
+git submodule update --init
 podman build -f container/Containerfile -t wordlegger .
 ```
 
@@ -321,11 +328,10 @@ arguments:
 | Argument | Default |
 | --- | --- |
 | `XWIN_VERSION` | `0.23.1` (what `scripts/setup-dev.sh` expects) |
-| `USERNAME`, `USER_UID`, `USER_GID` | `dev`, `1000`, `1000` |
 
 The Rust channel comes from `rust-toolchain.toml`. Only the Cargo manifests,
-`Cargo.lock`, `rust-toolchain.toml` and the three scripts in `container/` are
-sent to the build (`.dockerignore`, which Podman reads too). If dependencies
+`Cargo.lock`, `rust-toolchain.toml`, the files in `container/` and the common
+parts are sent to the build (`.dockerignore`, which Podman reads too). If dependencies
 or the toolchain change, rebuild the image.
 
 ## How CI builds and publishes the image
@@ -334,12 +340,13 @@ or the toolchain change, rebuild the image.
 
 | Trigger | Builds and tests | Publishes |
 | --- | --- | --- |
-| Push to `main` or `bootstrap/walking-skeleton` touching `container/**`, `.dockerignore`, a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `scripts/**` or the workflow | yes | `latest`, `sha-<commit>` |
+| Push to `main` or `bootstrap/walking-skeleton` touching `container/**`, `.dockerignore`, `.gitmodules`, a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `scripts/**` or the workflow | yes | `latest`, `sha-<commit>` |
 | Pull request touching the same paths | yes | no |
 | Weekly schedule (Monday 06:17 UTC, from `main`) | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
 | Manual run on `main` or `bootstrap/walking-skeleton` | yes | yes |
 
-Every run lints the container scripts, `scripts/setup-dev.sh` and
+Every run lints the container scripts (following the common frameworks),
+`scripts/setup-dev.sh` and
 `scripts/dev-smoke.sh` with shellcheck, executes the image smoke test without
 network, runs the bootstrap twice (with network, **without** accepting the
 Microsoft licence) into a home volume and checks that no acceptance was
@@ -347,6 +354,11 @@ recorded and the reports exist, then runs the `--full` smoke test **with the
 network disabled**. Nothing is published unless every step passes. Registry
 login uses the workflow's scoped `GITHUB_TOKEN`; keep the package private and
 give the repository Actions access in the package settings.
+
+Dependabot (`.github/dependabot.yml`) opens a pull request against
+`bootstrap/walking-skeleton` when `container/common` changes; the same
+workflow tests it. Dependabot reads its configuration from `main`, so it
+starts once the file reaches `main`.
 
 ## What the image does not contain
 
@@ -373,6 +385,24 @@ give the repository Actions access in the package settings.
 | Wine prefix initialisation fails headless | Run the bootstrap (it uses `xvfb-run`), or `xvfb-run -a ./scripts/setup-dev.sh --wine-only` |
 | `Wayland display reachable` fails | airtight-box: `airtight-box --gui-status wordlegger`; after a new login, `airtight-box --restart wordlegger` |
 | `this shell lacked RUSTUP_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |
+| `podman build` fails on `container/common/...` | The submodule is not checked out: `git submodule update --init` |
+
+## Changes: common container parts
+
+The scripts are now built on
+[common-container](https://github.com/paolo-santucci/common-container),
+included as the `container/common` submodule: the common packages (now with
+`just`), the user, the profile installation, the bootstrap and smoke-test
+frameworks and the Rust stack are shared by every project.
+
+- `--skip-project-setup` now skips all of WordLegger's steps, the licence
+  step included (it used to skip only the crates and the set-up scripts).
+- The image records its Rust toolchain in `/opt/rustup/cc-toolchain` (it was
+  `/opt/rustup/wordlegger-toolchain`).
+- The bootstrap no longer reports the display, the GPU and the session bus:
+  the smoke test does, as warnings.
+- The `USERNAME`, `USER_UID` and `USER_GID` build arguments are gone: the
+  user is always `dev`, uid/gid 1000.
 
 ## Changes from the old dev container
 

@@ -21,6 +21,11 @@ name: Container image
 # self-sufficient. A manual run is only possible from main, which is not the
 # development branch, so there is no lighter default to opt out of.
 #
+# The common parts come from the container/common submodule
+# (paolo-santucci/common-container); Dependabot updates it with a pull request
+# against bootstrap/walking-skeleton, which this workflow tests like any other
+# change.
+#
 # This workflow verifies the ENVIRONMENT; ci.yml verifies the code on Linux
 # and native Windows. Guide: CONTAINER.md.
 
@@ -30,6 +35,7 @@ on:
     paths:
       - 'container/**'
       - '.dockerignore'
+      - '.gitmodules'
       - '**/Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -39,6 +45,7 @@ on:
     paths:
       - 'container/**'
       - '.dockerignore'
+      - '.gitmodules'
       - '**/Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -75,10 +82,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          submodules: true
           persist-credentials: false
 
+      # -x follows the frameworks the container scripts source from the
+      # submodule.
       - name: Lint container and environment scripts
-        run: shellcheck -x container/*.sh scripts/setup-dev.sh scripts/dev-smoke.sh
+        run: |
+          shellcheck -x --source-path=container/common container/*.sh
+          shellcheck -x scripts/setup-dev.sh scripts/dev-smoke.sh
 
       - name: Free disk space
         run: |

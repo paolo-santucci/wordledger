@@ -1,0 +1,13 @@
+# Keeps container/common (paolo-santucci/common-container) up to date: a pull
+# request per change, tested by the container workflow. Dependabot reads this
+# file from the default branch; the pull requests go to
+# bootstrap/walking-skeleton, where development happens.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    target-branch: bootstrap/walking-skeleton
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(container)"

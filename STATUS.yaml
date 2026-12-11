@@ -1,5 +1,5 @@
 schema-version: 2
-last-updated: "2026-12-07T16:43:22+01:00"
+last-updated: "2026-12-11T08:10:00+01:00"
 active-plan: null
 last-plan: null
 
@@ -76,6 +76,11 @@ recently-completed:
     summary: Record passing Windows MSVC and Wine validation
 
 in-progress:
+  - title: Development container on common-container (PR #2 into bootstrap/walking-skeleton)
+    state: container/ rebuilt on paolo-santucci/common-container (container/common submodule, Dependabot gitsubmodule targeting bootstrap/walking-skeleton; adds just); wordlegger-bootstrap/-smoke-test keep only WordLegger's steps and checks. Commands run at authoring - bash -n on the container scripts, --help and the image smoke test outside the image (flow only). Not run - shellcheck, image build, smoke tests in the image.
+    touched: [container/, .gitmodules, .dockerignore, .github/workflows/container.yml, .github/dependabot.yml, CONTAINER.md, README.md, AGENTS.md]
+    next-step: Read the Container image workflow on PR #2; fix anything red.
+    blocker: null
   - title: MVP long-plan for spec v0.18
     state: LP spec and plan written at docs/specs/lp-20261207-wordlegger-mvp-spec.md and docs/plans/lp-20261207-wordlegger-mvp-plan.md; awaiting owner review.
     touched: [docs/specs/lp-20261207-wordlegger-mvp-spec.md, docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/specs/lp-20261207-wordlegger-mvp-assessment.md]
