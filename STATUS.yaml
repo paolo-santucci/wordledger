@@ -30,8 +30,8 @@ short-plan:
     plan: approved
   rejection-note: null
   build-progress:
-    current-wave: 7
-    waves-completed: [1, 2, 3, 4, 5, 6]
+    current-wave: 8
+    waves-completed: [1, 2, 3, 4, 5, 6, 7]
 
 long-plan:
   feature: >-

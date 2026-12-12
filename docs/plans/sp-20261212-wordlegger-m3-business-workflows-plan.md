@@ -531,7 +531,7 @@ Codes are unique `<entity>.<action>`; class and CLI/MCP exposure equal a literal
 ### TASK-08 — backend-api: CRM and pricing DTOs and traits
 
 **Wave**: 7
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-07
 **Spec refs**: FR-26, FR-01, FR-02, FR-04, FR-06, FR-07, FR-08, FR-09, FR-10, FR-36
@@ -548,17 +548,17 @@ A DTO with every field set reports every writable field of its operation; Keep i
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-backend-api --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-backend-api --locked` passes
 
 ---
 
 ### TASK-09 — Authorization hardening: precheck, busy mapping, permissive unversioned store
 
 **Wave**: 7
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-07
 **Spec refs**: FR-28, FR-29
@@ -575,10 +575,10 @@ REG-3: precheck on missing, Disabled, corrupt and unknown-code policy denies and
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-authorization --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-authorization --locked` passes
 
 ---
 

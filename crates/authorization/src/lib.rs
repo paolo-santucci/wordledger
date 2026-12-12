@@ -1,6 +1,6 @@
-use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior, params};
 use std::{path::Path, time::Duration};
-use wl_backend_api::{BackendError, PolicyRecord, Result};
+use wl_backend_api::{BackendError, Exposure, PolicyRecord, Result};
 use wl_domain::{AccessMode, Capability, ExternalInterface, UtcTimestamp};
 
 /// Bounded wait for a concurrent SQLite lock. Keeps every authorization path
@@ -10,6 +10,15 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
 /// treated as incompatible and denied rather than silently migrated.
 const SCHEMA_VERSION: i64 = 1;
 
+/// A failed read of the store always denies. Lock contention is reported as
+/// `Busy` so that a caller can retry instead of treating it as a revocation.
+fn read_failure(error: rusqlite::Error) -> BackendError {
+    match error.sqlite_error_code() {
+        Some(ErrorCode::DatabaseBusy) => BackendError::Busy,
+        _ => BackendError::AccessDenied,
+    }
+}
+
 fn policy(conn: &Connection, interface: ExternalInterface) -> Result<PolicyRecord> {
     let (mode, revision): (String, i64) = conn
         .query_row(
@@ -17,7 +26,7 @@ fn policy(conn: &Connection, interface: ExternalInterface) -> Result<PolicyRecor
             [interface.as_str()],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
-        .map_err(|_| BackendError::AccessDenied)?;
+        .map_err(read_failure)?;
     if revision < 0 {
         return Err(BackendError::AccessDenied);
     }
@@ -41,10 +50,10 @@ fn policy(conn: &Connection, interface: ExternalInterface) -> Result<PolicyRecor
 fn validate(conn: &Connection) -> Result<()> {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
-        .map_err(|_| BackendError::AccessDenied)?;
+        .map_err(read_failure)?;
     let journal: String = conn
         .query_row("PRAGMA journal_mode", [], |r| r.get(0))
-        .map_err(|_| BackendError::AccessDenied)?;
+        .map_err(read_failure)?;
     if version != SCHEMA_VERSION || !journal.eq_ignore_ascii_case("delete") {
         return Err(BackendError::AccessDenied);
     }
@@ -57,7 +66,7 @@ fn validate(conn: &Connection) -> Result<()> {
             [],
             |r| r.get(0),
         )
-        .map_err(|_| BackendError::AccessDenied)?;
+        .map_err(read_failure)?;
     if tables != 2 {
         return Err(BackendError::AccessDenied);
     }
@@ -73,7 +82,7 @@ fn validate(conn: &Connection) -> Result<()> {
             [],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
-        .map_err(|_| BackendError::AccessDenied)?;
+        .map_err(read_failure)?;
     if total != 2 || valid != 2 {
         return Err(BackendError::AccessDenied);
     }
@@ -82,16 +91,39 @@ fn validate(conn: &Connection) -> Result<()> {
     conn.prepare(
         "SELECT id, interface, previous_mode, new_mode, changed_at FROM policy_history LIMIT 1",
     )
-    .map_err(|_| BackendError::AccessDenied)?;
+    .map_err(read_failure)?;
     Ok(())
 }
 
+/// Exclusive locking mode keeps the read free of side effects when a store was
+/// switched to WAL: SQLite would otherwise create `-wal` and `-shm` files, and
+/// with it the open fails instead. A rollback-journal reader still takes only a
+/// SHARED lock.
 fn open_read_only(path: &Path) -> Result<Connection> {
     let c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|_| BackendError::AccessDenied)?;
     c.busy_timeout(BUSY_TIMEOUT)
         .map_err(|_| BackendError::AccessDenied)?;
+    c.execute_batch("PRAGMA locking_mode=EXCLUSIVE")
+        .map_err(read_failure)?;
     Ok(c)
+}
+
+/// A store being created may hold no grant: rows that survived in an
+/// unversioned store are never adopted, and dropping the transaction leaves the
+/// file as it was.
+fn require_all_disabled(conn: &Connection) -> Result<()> {
+    let granted: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM policy WHERE mode IS NOT 'disabled'",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(read_failure)?;
+    if granted != 0 {
+        return Err(BackendError::AccessDenied);
+    }
+    Ok(())
 }
 
 /// Create a fresh policy store, or validate an existing one. Existing stores are
@@ -132,9 +164,28 @@ pub fn initialize(path: &Path) -> Result<()> {
             CREATE TABLE IF NOT EXISTS policy_history(id INTEGER PRIMARY KEY, interface TEXT NOT NULL, previous_mode TEXT NOT NULL, new_mode TEXT NOT NULL, changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP) STRICT;
             INSERT OR IGNORE INTO policy(interface,mode) VALUES ('cli','disabled'),('mcp','disabled');
             PRAGMA user_version=1;").map_err(|_| BackendError::Storage)?;
+        require_all_disabled(&t)?;
     }
     validate(&t)?;
     t.commit().map_err(|_| BackendError::Storage)
+}
+
+/// Read-only pre-check for an external caller, run before anything touches the
+/// profile (AD-12). It creates no file or directory and keeps no lock once it
+/// returns. It does not authorize the operation: [`guarded`] still decides.
+///
+/// # Errors
+///
+/// `Busy` while a policy write holds the store; `AccessDenied` for a missing,
+/// unrecognized or insufficient policy.
+pub fn precheck(path: &Path, interface: ExternalInterface, exposure: Exposure) -> Result<()> {
+    let mut c = open_read_only(path)?;
+    let tx = c.transaction().map_err(read_failure)?;
+    validate(&tx)?;
+    if !exposure.permits(policy(&tx, interface)?.mode) {
+        return Err(BackendError::AccessDenied);
+    }
+    Ok(())
 }
 
 /// Hold a rollback-journal SHARED read lock on the policy store for the lifetime
@@ -143,17 +194,15 @@ pub fn initialize(path: &Path) -> Result<()> {
 /// operation and its business effects are finished. `action` must stay bounded
 /// and must not wait on user confirmation, slow external I/O or unbounded output.
 /// Missing, unreadable or unrecognized policy fails closed; nothing is created.
+/// A store locked by a policy write gives `Busy` and `action` does not run.
 pub fn guarded<T>(
     path: &Path,
     interface: ExternalInterface,
     capability: Capability,
     action: impl FnOnce(AccessMode) -> Result<T>,
 ) -> Result<T> {
-    let mut c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|_| BackendError::AccessDenied)?;
-    c.busy_timeout(BUSY_TIMEOUT)
-        .map_err(|_| BackendError::AccessDenied)?;
-    let tx = c.transaction().map_err(|_| BackendError::AccessDenied)?;
+    let mut c = open_read_only(path)?;
+    let tx = c.transaction().map_err(read_failure)?;
     validate(&tx)?;
     let current = policy(&tx, interface)?;
     if !capability.permitted(current.mode) {
@@ -237,6 +286,9 @@ pub fn set_policy(
         revision,
     })
 }
+
+#[cfg(test)]
+mod hardening_tests;
 
 #[cfg(test)]
 mod tests {

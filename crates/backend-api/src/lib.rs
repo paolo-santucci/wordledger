@@ -1,8 +1,10 @@
 mod admin;
 mod backup;
+mod crm;
 mod error;
 mod fixtures;
 mod plan;
+mod pricing;
 mod query;
 pub mod registry;
 mod restore;
@@ -18,6 +20,10 @@ pub use backup::{
     BackupTrigger, CopyFailure, CopyStatus, DestinationKind, DestinationStatus, EncryptionSetting,
     OnboardingState, RemoteStatus, RetentionPolicy, RunOutcome,
 };
+pub use crm::{
+    ClientPatch, ClientRow, ClientView, ContactPatch, ContactView, CrmBackend, HistoryEntryView,
+    HistoryPatch, Locale, MinimumFee, NewClient, NewContact, NewHistoryEntry,
+};
 pub use error::{
     ArchiveRejection, BackendError, FieldError, FieldReason, PathRejection, RequestProblem,
     RuleViolation,
@@ -29,6 +35,13 @@ pub use fixtures::{
 pub use plan::{
     Consequence, ConsequenceCode, Execution, IdempotencyKey, Outcome, Plan, PlanToken,
     PlannedRecord, RecordKind,
+};
+pub use pricing::{
+    CopyPrices, ItemPreview, ItemPricing, NewPrice, NewService, NewServiceGroup, NewUnit,
+    NewUnitRatio, PriceKey, PricePatch, PriceResolution, PriceView, PricingBackend, PricingView,
+    RateChoice, ResolutionSource, ServiceGroupPatch, ServiceGroupView, ServicePatch, ServiceView,
+    UnitConversion, UnitConversionView, UnitPatch, UnitRatioPatch, UnitRatioView, UnitSnapshot,
+    UnitView,
 };
 pub use query::{
     ArchivedFilter, CatalogQuery, ClientQuery, ContactQuery, Cursor, DEFAULT_PAGE_SIZE,
@@ -47,14 +60,24 @@ pub use values::{
     UnitRatioId, input,
 };
 pub use wl_domain::{
-    AccessMode, CivilDate, CivilDateTime, DemoRecord, ExternalInterface, FixtureSize, PartyKind,
-    PolicyRecord, QuoteStatus, RecordCounts, RecordId, UtcTimestamp, WorkStatus,
+    AccessMode, CivilDate, CivilDateTime, DemoRecord, ExternalInterface, FixtureSize, HistoryKind,
+    InvoicePeriod, MinimumFeeScope, PartyKind, PolicyRecord, PriceSource, PricingMode, QuoteStatus,
+    RecordCounts, RecordId, UnitKind, UtcTimestamp, WorkStatus,
 };
 
 /// Version of the typed contract in this crate.
 pub const CONTRACT_VERSION: u32 = 1;
 
 pub type Result<T> = std::result::Result<T, BackendError>;
+
+/// The [`Fields`] of a request: the required ones, then those that are present.
+fn reported(required: &[FieldId], optional: &[(bool, FieldId)]) -> Vec<FieldId> {
+    let present = optional
+        .iter()
+        .filter(|(present, _)| *present)
+        .map(|(_, field)| *field);
+    required.iter().copied().chain(present).collect()
+}
 
 /// Client-visible contract, independent of SQLite and process location.
 /// Caller identity is never a request parameter.
