@@ -665,9 +665,9 @@ Serde round trip: a FixtureBatch job row with quantity "1.5" and minor units ser
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -691,9 +691,9 @@ SplitMix64(0) equals published vectors; counts equal the §5.5 table (large: 100
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -717,10 +717,10 @@ Add `allocate_code`, `summary`, `known_value`, `bulk_load` to `BusinessTx` and i
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Source test: no SQL `SUM(`/`TOTAL(` in the crate
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Source test: no SQL `SUM(`/`TOTAL(` in the crate
 
 ---
 
@@ -744,10 +744,10 @@ Seed small then check passes; each single mutation (amount, deleted row, file by
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Medium seed+check also passes (may be `#[ignore]`, then run once and record it)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Medium seed+check also passes (may be `#[ignore]`, then run once and record it)
 
 ---
 
@@ -771,10 +771,10 @@ Process tests: each command prints one JSON object plus newline with fixed key o
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `check_architecture.py` confirms the binary is in no package list
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `check_architecture.py` confirms the binary is in no package list
 
 ---
 
@@ -1174,6 +1174,13 @@ python3 tests/check_traceability.py and python3 -m unittest tests/test_check_tra
 ---
 
 ## 6. Plan Changes
+
+- TASK-18: accepted wl_persistence::sha256_hex (wl-backend-local may not depend on sha2). benchmark --operation seed may create the profile (spec says benchmark refuses a missing one; seed could otherwise never be benchmarked). Column/currency naming in the totals oracle is not available yet (limitation).
+
+- TASK-17: allocate_code/bulk_load take (at, actor) beyond spec §5.1.3 (audit needs both); new port methods default to Storage; bulk_load writes the fixture.seed audit row; previously allocated codes make a dataset non-empty.
+- TASK-18: scope extended to crates/persistence/src/** so the profile registry lineage_id is updated after seeding a reused dataset (stale-lineage finding).
+
+- TASK-15 finding (orchestrator, 2026-12-12): scripts/package.sh stages only manifests and src/*, so crates/persistence/migrations (and a future apps/diagnostics/build.rs) are missing from the Flatpak build. Added TASK-34 (infra-ops, scripts/package.sh only; decision A4).
 
 - TASK-12: scope extended to crates/persistence/src/** (orchestrator, 2026-12-12) to apply the lineage_id / registered_instances patch (plan gap G4).
 - TASK-14: scope extended to write snapshot.json beside protection snapshots (spec §4.3) and to remove the public wl_persistence::initialize, which can adopt a foreign database (tests move to the explicit create path).

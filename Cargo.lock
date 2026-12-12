@@ -6387,6 +6387,7 @@ dependencies = [
  "wl-authorization",
  "wl-backend-api",
  "wl-domain",
+ "wl-fixtures",
  "wl-persistence",
  "wl-platform",
 ]
@@ -6415,6 +6416,16 @@ dependencies = [
  "rust_decimal",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "wl-fixtures"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "wl-domain",
 ]
 
 [[package]]
@@ -6468,6 +6479,16 @@ dependencies = [
  "wl-backend-api",
  "wl-backend-local",
  "wl-platform",
+]
+
+[[package]]
+name = "wordlegger-diagnostics"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "serde_json",
+ "wl-backend-api",
+ "wl-backend-local",
 ]
 
 [[package]]

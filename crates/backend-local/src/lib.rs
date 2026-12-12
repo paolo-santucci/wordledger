@@ -15,7 +15,11 @@ use wl_persistence::{
 };
 use wl_platform::{FileProfileLock, ProfileLayout, RandomIdSource, SystemClock};
 
+mod artifacts;
+mod diagnostics;
 mod startup;
+
+pub use diagnostics::DiagnosticsBackend;
 
 /// A version-1 store (`tests/fixtures/schema/m1.sql` in WAL mode). No shipped code
 /// can create one any more.
@@ -24,6 +28,8 @@ const M1_STORE: &[u8] = include_bytes!("../tests/fixtures/m1-store.bin");
 
 #[cfg(test)]
 mod composition_tests;
+#[cfg(test)]
+mod diagnostics_tests;
 #[cfg(test)]
 mod process_tests;
 

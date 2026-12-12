@@ -1,4 +1,5 @@
 mod audit;
+mod bulk_load;
 mod connection;
 mod copy_aside;
 mod dataset_files;
@@ -8,6 +9,7 @@ mod files;
 mod inspection;
 mod migrations;
 mod profile;
+mod records;
 mod snapshot;
 mod store;
 
@@ -24,10 +26,16 @@ pub use store::{SqliteBusinessStore, SqliteBusinessTx};
 
 use connection::Access;
 use rusqlite::Connection;
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use wl_backend_api::{BackendError, Result};
 
 const LEGACY_SCHEMA: i64 = 1;
+
+/// Lowercase hex SHA-256, for compositions that may not hash by themselves.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    migrations::hex(&Sha256::digest(bytes))
+}
 
 fn journal_mode(c: &Connection) -> Result<String> {
     connection::journal_mode(c).map_err(|_| BackendError::Storage)

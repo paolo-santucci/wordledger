@@ -1,16 +1,17 @@
 use crate::{
-    SqliteProfileCatalog, audit,
+    SqliteProfileCatalog, audit, bulk_load,
     connection::{self, Access},
     error::sql,
-    inspection, open,
+    inspection, open, records,
 };
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use std::path::PathBuf;
 use wl_application::{
-    AuditEntry, AuditSeq, BusinessStore, BusinessTx, InspectDepth, ProfileCatalog, StoredDemo,
-    refusal,
+    AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, CodeSeries, InspectDepth,
+    ProfileCatalog, StoredDemo, refusal,
 };
 use wl_backend_api::{BackendError, DatasetState, Result};
+use wl_domain::{DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp};
 
 /// Where the business store of a transaction comes from.
 enum Source {
@@ -155,5 +156,43 @@ impl BusinessTx for SqliteBusinessTx<'_> {
             return Ok(AuditSeq(0));
         }
         audit::append_audit(&self.transaction, &entry)
+    }
+
+    fn allocate_code(
+        &mut self,
+        series: CodeSeries,
+        at: UtcTimestamp,
+        actor: AuditActor,
+    ) -> Result<HumanCode> {
+        self.atomically(|database| records::allocate_code(database, series, at, actor))
+    }
+
+    fn summary(&mut self) -> Result<DatasetSummary> {
+        records::summary(&self.transaction)
+    }
+
+    fn known_value(&mut self, probe: &KnownValueProbe) -> Result<Option<String>> {
+        records::known_value(&self.transaction, probe)
+    }
+
+    fn bulk_load(
+        &mut self,
+        batch: &FixtureBatch,
+        at: UtcTimestamp,
+        actor: AuditActor,
+    ) -> Result<()> {
+        self.atomically(|database| bulk_load::bulk_load(database, batch, at, actor))
+    }
+}
+
+impl SqliteBusinessTx<'_> {
+    /// Keeps a failed multi-statement operation out of the transaction, even if
+    /// the caller goes on to commit it.
+    fn atomically<T>(&mut self, work: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        let savepoint = self.transaction.savepoint().map_err(sql)?;
+        // Dropping the savepoint without committing rolls it back.
+        let output = work(&savepoint)?;
+        savepoint.commit().map_err(sql)?;
+        Ok(output)
     }
 }

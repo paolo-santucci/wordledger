@@ -86,7 +86,8 @@ impl From<UtcTimestamp> for String {
 }
 
 /// A day of the proleptic Gregorian calendar in the years 0000 to 9999.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct CivilDate {
     year: i32,
     month: u8,
@@ -189,6 +190,20 @@ impl fmt::Display for CivilDate {
             "{:04}-{:02}-{:02}",
             self.year, self.month, self.day
         )
+    }
+}
+
+impl TryFrom<String> for CivilDate {
+    type Error = DomainError;
+
+    fn try_from(text: String) -> Result<Self, DomainError> {
+        Self::parse(&text)
+    }
+}
+
+impl From<CivilDate> for String {
+    fn from(date: CivilDate) -> Self {
+        date.to_string()
     }
 }
 

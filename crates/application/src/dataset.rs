@@ -6,7 +6,7 @@ use wl_backend_api::{
     DatasetStatus, OperationStage, PreOperationBackup, ProgressSink, ProtectionInfo, Result,
     UpgradeReport, UserConfirmed,
 };
-use wl_domain::{Clock, IdSource, RecordId};
+use wl_domain::{Clock, IdSource, RecordId, UtcTimestamp};
 
 use crate::{
     Activation, ActiveDataset, AuditAction, AuditActor, AuditEntry, DatasetFiles, DatasetLayout,
@@ -29,6 +29,14 @@ pub struct DatasetService<F, C, L> {
     catalog: C,
     lock: L,
     environment: DatasetEnvironment,
+}
+
+/// What tells one new dataset from another.
+struct NewActive {
+    lineage_id: RecordId,
+    synthetic: bool,
+    origin: DatasetOrigin,
+    replaced: Option<ReplacedDataset>,
 }
 
 /// The store the profile points at, as just inspected.
@@ -60,16 +68,60 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
     pub fn create(&self, _confirmed: UserConfirmed) -> Result<DatasetStatus> {
         let _held = self.lock_for_maintenance()?;
         let replaced = self.replaced_by_creation(self.current()?)?;
+        self.create_active(NewActive {
+            lineage_id: self.environment.ids.next_id(),
+            synthetic: false,
+            origin: DatasetOrigin::Created,
+            replaced,
+        })?;
+        self.describe(self.current()?)
+    }
+
+    /// The active dataset and its schema, only if it is synthetic and ready;
+    /// `None` when the profile holds no dataset at all. Anything not marked
+    /// synthetic is `SyntheticRequired`, whatever its state. The caller holds
+    /// a profile lock.
+    pub(crate) fn synthetic(&self) -> Result<Option<(ActiveDataset, u32)>> {
+        let current = self.current()?;
+        match (current.active, current.state) {
+            (Some(active), _) if !active.synthetic => Err(BackendError::SyntheticRequired),
+            (Some(active), DatasetState::Ready { schema }) => Ok(Some((active, schema))),
+            (None, DatasetState::NotInitialized) => Ok(None),
+            // A store nobody registered is the owner's, never a fixture.
+            (None, state)
+                if current.registry_readable && !matches!(state, DatasetState::Inaccessible(_)) =>
+            {
+                Err(BackendError::SyntheticRequired)
+            }
+            (_, state) => Err(refusal(state)),
+        }
+    }
+
+    /// The synthetic dataset to load, created if the profile holds none. The
+    /// caller holds the maintenance and dataset locks.
+    pub(crate) fn synthetic_for_load(&self, lineage_id: RecordId) -> Result<ActiveDataset> {
+        if let Some((active, _)) = self.synthetic()? {
+            return Ok(active);
+        }
+        self.create_active(NewActive {
+            lineage_id,
+            synthetic: true,
+            origin: DatasetOrigin::Fixture,
+            replaced: None,
+        })
+    }
+
+    /// Creates an empty dataset and makes it the active one.
+    fn create_active(&self, new: NewActive) -> Result<ActiveDataset> {
         self.catalog.prepare()?;
         let instance = self.environment.ids.next_id();
-        let lineage_id = self.environment.ids.next_id();
         let location = self.environment.layout.new_dataset(instance)?;
         let now = self.environment.clock.now();
         self.files.create(
             &location,
             NewDatasetInfo {
-                lineage_id,
-                synthetic: false,
+                lineage_id: new.lineage_id,
+                synthetic: new.synthetic,
                 created_at: now,
                 created_by_version: self.environment.app_version.clone(),
                 actor: self.environment.actor,
@@ -78,14 +130,13 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         self.catalog.register_and_activate(Activation {
             instance,
             location,
-            lineage_id,
-            synthetic: false,
-            origin: DatasetOrigin::Created,
+            lineage_id: new.lineage_id,
+            synthetic: new.synthetic,
+            origin: new.origin,
             epoch: 0,
             activated_at: now,
-            replaced,
-        })?;
-        self.describe(self.current()?)
+            replaced: new.replaced,
+        })
     }
 
     /// Migrates the active dataset, only after a verified snapshot of it exists.
@@ -184,8 +235,29 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         )
     }
 
+    pub(crate) fn lock_shared(&self) -> Result<HeldLock> {
+        self.lock.acquire(LockKind::DatasetShared)
+    }
+
+    pub(crate) fn files(&self) -> &F {
+        &self.files
+    }
+
+    pub(crate) fn catalog(&self) -> &C {
+        &self.catalog
+    }
+
+    /// The time and actor an audit row of this use case records.
+    pub(crate) fn stamp(&self) -> (UtcTimestamp, AuditActor) {
+        (self.environment.clock.now(), self.environment.actor)
+    }
+
+    pub(crate) fn supported_schema(&self) -> u32 {
+        self.environment.supported_schema
+    }
+
     /// Maintenance lock first, then the dataset lock.
-    fn lock_for_maintenance(&self) -> Result<(HeldLock, HeldLock)> {
+    pub(crate) fn lock_for_maintenance(&self) -> Result<(HeldLock, HeldLock)> {
         let maintenance = self.lock.acquire(LockKind::MaintenanceExclusive)?;
         let dataset = self.lock.acquire(LockKind::DatasetExclusive)?;
         Ok((maintenance, dataset))

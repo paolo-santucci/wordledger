@@ -6,7 +6,7 @@ use std::collections::btree_map::Entry;
 
 use serde::{Deserialize, Serialize};
 
-use crate::DomainError;
+use crate::{DomainError, decimal_string};
 
 /// Minor-unit sums keyed by raw currency code, unknown codes included.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -132,32 +132,4 @@ pub struct DatasetSummary {
     /// Stored codes and currencies this version does not recognise.
     #[serde(with = "decimal_string")]
     pub unknown_values: u64,
-}
-
-/// Integers as canonical decimal text, so that no JSON reader loses precision.
-mod decimal_string {
-    use std::fmt::Display;
-    use std::str::FromStr;
-
-    use serde::de::Error;
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub fn serialize<T: Display, S: Serializer>(
-        value: &T,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(value)
-    }
-
-    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>
-    where
-        T: FromStr + Display,
-        D: Deserializer<'de>,
-    {
-        let text = String::deserialize(deserializer)?;
-        text.parse::<T>()
-            .ok()
-            .filter(|value| value.to_string() == text)
-            .ok_or_else(|| D::Error::custom("not a canonical integer"))
-    }
 }

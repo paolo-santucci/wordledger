@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use wl_backend_api::{
     BackendError, CopyAsideReport, DatasetState, Language, ProtectionInfo, Result,
 };
-use wl_domain::{RecordId, UtcTimestamp};
+use wl_domain::{FileSummary, RecordId, UtcTimestamp};
 
 use crate::{AuditAction, AuditActor, AuditEntry, AuditSeq};
 
@@ -158,6 +158,11 @@ pub trait ProfileCatalog: Send + Sync {
     fn register_and_activate(&self, change: Activation) -> Result<ActiveDataset>;
     fn record_protection_snapshot(&self, record: ProtectionRecord) -> Result<()>;
     fn latest_protection_snapshot(&self) -> Result<Option<ProtectionInfo>>;
+    /// Records the lineage a registered dataset took from the data loaded into
+    /// it. Fails closed unless the adapter can write it.
+    fn record_lineage(&self, _instance: RecordId, _lineage_id: RecordId) -> Result<()> {
+        Err(BackendError::Storage)
+    }
     /// Every instance that has a row, whatever its state. Fails closed unless
     /// the adapter can list them: an incomplete list would orphan real data.
     fn registered_instances(&self) -> Result<Vec<RecordId>> {
@@ -165,6 +170,22 @@ pub trait ProfileCatalog: Send + Sync {
     }
     fn language(&self) -> Result<Language>;
     fn set_language(&self, language: Language) -> Result<()>;
+}
+
+/// The parts of a synthetic dataset that live outside its database: managed
+/// files stored by content, and the fixture manifest beside the database.
+pub trait FixtureArtifacts: Send + Sync {
+    /// Removes the manifest and every content file. Only for a dataset whose
+    /// database refers to none.
+    fn clear(&self, location: &DatasetLocation) -> Result<()>;
+    /// Stores `bytes` under their digest `sha256`.
+    fn write_content(&self, location: &DatasetLocation, sha256: &str, bytes: &[u8]) -> Result<()>;
+    /// What the stored files are now, from their bytes and not from their names.
+    fn content_summary(&self, location: &DatasetLocation) -> Result<FileSummary>;
+    /// Returns the SHA-256 of the manifest written.
+    fn write_manifest(&self, location: &DatasetLocation, bytes: &[u8]) -> Result<String>;
+    /// `None` when the dataset has no manifest.
+    fn read_manifest(&self, location: &DatasetLocation) -> Result<Option<Vec<u8>>>;
 }
 
 /// Where the profile keeps things (implemented by `wl-platform`). The `new_`

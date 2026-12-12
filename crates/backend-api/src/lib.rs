@@ -1,5 +1,6 @@
 mod admin;
 mod error;
+mod fixtures;
 
 pub use admin::{
     AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
@@ -7,7 +8,13 @@ pub use admin::{
     PreferenceAdmin, ProgressSink, ProtectionInfo, UpgradeReport, UserConfirmed,
 };
 pub use error::{ArchiveRejection, BackendError, PathRejection};
-pub use wl_domain::{AccessMode, DemoRecord, ExternalInterface, PolicyRecord};
+pub use fixtures::{
+    BenchmarkOperation, BenchmarkReport, BuildInfo, DatasetInfo, FixtureAdmin, FixtureReport,
+    OracleFailure, OracleReport,
+};
+pub use wl_domain::{
+    AccessMode, DemoRecord, ExternalInterface, FixtureSize, PolicyRecord, RecordCounts, RecordId,
+};
 
 pub type Result<T> = std::result::Result<T, BackendError>;
 

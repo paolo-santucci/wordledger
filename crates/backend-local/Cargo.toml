@@ -9,6 +9,7 @@ wl-application = { path = "../application" }
 wl-authorization = { path = "../authorization" }
 wl-backend-api = { path = "../backend-api" }
 wl-domain = { path = "../domain" }
+wl-fixtures = { path = "../fixtures" }
 wl-persistence = { path = "../persistence" }
 wl-platform = { path = "../platform" }
 

@@ -7,6 +7,7 @@ mod dataset;
 mod dataset_ports;
 mod demo;
 mod ports;
+mod reconcile;
 mod revision;
 
 pub use audit::{
@@ -15,10 +16,11 @@ pub use audit::{
 pub use dataset::{DatasetEnvironment, DatasetService, refusal};
 pub use dataset_ports::{
     Activation, ActiveDataset, DatasetFiles, DatasetLayout, DatasetLocation, DatasetOrigin,
-    InspectDepth, MigrationOutcome, NewDatasetInfo, ProfileCatalog, ProtectionRecord,
-    ReplacedDataset, ReplacedState, SnapshotInfo,
+    FixtureArtifacts, InspectDepth, MigrationOutcome, NewDatasetInfo, ProfileCatalog,
+    ProtectionRecord, ReplacedDataset, ReplacedState, SnapshotInfo,
 };
 pub use demo::DemoService;
 pub use ports::{
-    AccessGate, BusinessStore, BusinessTx, HeldLock, LockKind, ProfileLock, StoredDemo,
+    AccessGate, BusinessStore, BusinessTx, CodeSeries, HeldLock, LockKind, ProfileLock, StoredDemo,
 };
+pub use reconcile::{Expected, FixtureLoad, LoadOutcome, ReconcileService};

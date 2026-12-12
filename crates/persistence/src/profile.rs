@@ -237,6 +237,21 @@ impl ProfileCatalog for SqliteProfileCatalog {
             .transpose()
     }
 
+    fn record_lineage(&self, instance: RecordId, lineage_id: RecordId) -> Result<()> {
+        self.write(|transaction| {
+            let changed = transaction
+                .execute(
+                    "UPDATE dataset SET lineage_id=?2 WHERE instance_id=?1",
+                    [instance.to_string(), lineage_id.to_string()],
+                )
+                .map_err(sql)?;
+            if changed != 1 {
+                return Err(BackendError::InvalidValue);
+            }
+            Ok(())
+        })
+    }
+
     fn registered_instances(&self) -> Result<Vec<RecordId>> {
         self.read(|database| {
             let mut statement = database

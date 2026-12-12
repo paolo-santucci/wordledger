@@ -53,7 +53,8 @@ pub trait IdSource: Send + Sync {
 }
 
 /// A readable code such as `JB-000042`. It is not the record's identity.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct HumanCode(String);
 
 impl HumanCode {
@@ -66,8 +67,33 @@ impl HumanCode {
         Ok(Self(format!("{prefix}-{number:06}")))
     }
 
+    /// Accepts only the form written by [`Self::new`].
+    pub fn parse(text: &str) -> Result<Self, DomainError> {
+        let (prefix, digits) = text.split_once('-').ok_or(DomainError::InvalidValue)?;
+        let number = digits.parse().map_err(|_| DomainError::InvalidValue)?;
+        let code = Self::new(prefix, number)?;
+        if code.as_str() != text {
+            return Err(DomainError::InvalidValue);
+        }
+        Ok(code)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for HumanCode {
+    type Error = DomainError;
+
+    fn try_from(text: String) -> Result<Self, DomainError> {
+        Self::parse(&text)
+    }
+}
+
+impl From<HumanCode> for String {
+    fn from(code: HumanCode) -> Self {
+        code.0
     }
 }
 

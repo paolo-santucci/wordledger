@@ -2,7 +2,9 @@ use serde::{Deserialize, Serialize};
 
 mod currency;
 mod decimal;
+mod decimal_string;
 mod error;
+mod fixtures;
 mod identity;
 mod money;
 mod rounding;
@@ -13,6 +15,10 @@ mod unknown;
 pub use currency::{Currency, CurrencyCode, CurrencyTable};
 pub use decimal::{ExactDecimal, Quantity, Rate};
 pub use error::DomainError;
+pub use fixtures::{
+    AllocationRow, ClientRow, FileRow, FixtureBatch, FixtureSize, InvoiceLineRow, InvoiceRow,
+    JobRow, KnownValueProbe, PaymentRow, ProbeEntity, ProbeField,
+};
 pub use identity::{HumanCode, IdSource, RecordId};
 pub use money::Money;
 pub use rounding::{apply_rate, convert, cumulative_share, extend};
@@ -101,6 +107,8 @@ pub fn checked_increment(value: i64) -> Option<i64> {
 
 #[cfg(test)]
 mod decimal_tests;
+#[cfg(test)]
+mod fixture_tests;
 #[cfg(test)]
 mod identity_tests;
 #[cfg(test)]
