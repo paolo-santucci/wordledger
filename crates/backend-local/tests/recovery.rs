@@ -112,6 +112,9 @@ fn commands(language: &str, system: &str, step: u8) -> Vec<String> {
 fn shell(directory: &Path, line: &str) -> Output {
     let mut command = if cfg!(windows) {
         let mut command = Command::new("powershell");
+        // CI starts the tests from PowerShell 7, whose module path keeps
+        // Windows PowerShell from loading Get-FileHash.
+        command.env_remove("PSModulePath");
         let status = "exit $(if ($null -eq $LASTEXITCODE) { 0 } else { $LASTEXITCODE })";
         command.args(["-NoProfile", "-NonInteractive", "-Command"]);
         command.arg(format!("{line}\n{status}"));
@@ -397,11 +400,15 @@ fn guide_recover_commands_read_a_damaged_database() {
         let check = shell(work, "sqlite3 business.sqlite \"PRAGMA integrity_check;\"");
         assert_ne!(String::from_utf8_lossy(&check.stdout).trim(), "ok");
 
-        let report: String = commands("en", SYSTEM, 5)
-            .iter()
-            .filter(|line| line.starts_with("sqlite3 "))
-            .map(|line| succeeds(work, line))
-            .collect();
+        let mut lines = commands("en", SYSTEM, 5);
+        lines.retain(|line| line.starts_with("sqlite3 "));
+        let (check, recovery) = lines.split_last().unwrap();
+        assert!(check.contains("integrity_check"), "{check}");
+        // Their output is not the check's: `.read` can report a setting.
+        for line in recovery {
+            succeeds(work, line);
+        }
+        let report = succeeds(work, check);
         let mut words = report.split_whitespace();
         assert_eq!(words.next(), Some("ok"));
         assert!(words.any(|table| table == "client"), "{report}");

@@ -8,7 +8,7 @@ use wl_application::PathPolicy;
 use wl_backend_api::{BackupRunId, PathRejection};
 use wl_domain::RecordId;
 
-use crate::{FilesystemPathPolicy, remove_partial_copy};
+use crate::{FilesystemPathPolicy, path_policy::folder_rejection, remove_partial_copy};
 
 /// A profile and an unrelated folder, side by side.
 struct Fixture {
@@ -91,6 +91,23 @@ fn a_destination_must_be_an_absolute_existing_folder() {
         (file.join("below"), PathRejection::NotADirectory),
     ] {
         assert_eq!(policy.check_destination(&path), Err(rejection), "{path:?}");
+    }
+}
+
+/// The error Windows gives for a path through a file, given on every system.
+#[test]
+fn a_path_reported_missing_below_a_file_is_not_a_directory() {
+    let fixture = Fixture::new();
+    let file = fixture.folder.join("notes.txt");
+    fs::write(&file, b"keep").unwrap();
+    let missing = io::Error::from(io::ErrorKind::NotFound);
+
+    for (path, rejection) in [
+        (file.join("below"), PathRejection::NotADirectory),
+        (file.join("far").join("below"), PathRejection::NotADirectory),
+        (fixture.folder.join("absent"), PathRejection::Missing),
+    ] {
+        assert_eq!(folder_rejection(&path, &missing), rejection, "{path:?}");
     }
 }
 

@@ -29,6 +29,9 @@ EXPECTED_INTERNAL = {
     "wl-persistence": {"wl-application", "wl-backend-api", "wl-domain"},
     "wl-platform": {"wl-application", "wl-backend-api", "wl-domain"},
 }
+# The platforms the product ships on, and the only ones whose crates an offline
+# build environment holds.
+SUPPORTED_TARGETS = ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc")
 SQLITE_OWNERS = {"wl-authorization", "wl-persistence"}
 SQLITE_DEPENDENCIES = {"rusqlite", "libsqlite3-sys", "sqlx", "sqlite"}
 
@@ -85,8 +88,20 @@ TEST_MODULE = re.compile(
 )
 
 
+def read_metadata(root):
+    """Run `cargo metadata`, resolving the supported targets only.
+
+    Each member still lists every dependency its manifest declares, whatever the
+    target, so the direct dependency rules see all of them.
+    """
+    command = ["cargo", "metadata", "--locked", "--format-version", "1"]
+    for target in SUPPORTED_TARGETS:
+        command += ["--filter-platform", target]
+    return json.loads(subprocess.check_output(command, cwd=root, encoding="utf-8"))
+
+
 def check_metadata(metadata):
-    """Return dependency rule violations in a full `cargo metadata` document."""
+    """Return dependency rule violations in a `cargo metadata` document."""
     by_id = {package["id"]: package for package in metadata["packages"]}
     members = {by_id[key]["name"]: by_id[key] for key in metadata["workspace_members"]}
     errors = []
@@ -276,11 +291,7 @@ def check_package_lists(root):
 
 
 def main():
-    output = subprocess.check_output(
-        ["cargo", "metadata", "--locked", "--format-version", "1"],
-        cwd=ROOT, encoding="utf-8",
-    )
-    metadata = json.loads(output)
+    metadata = read_metadata(ROOT)
     errors = check_metadata(metadata) + check_sources(ROOT)
     if errors:
         raise SystemExit("\n".join(errors))

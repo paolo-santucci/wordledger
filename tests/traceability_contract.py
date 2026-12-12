@@ -121,6 +121,20 @@ STATUSES = ("PASS", "PARTIAL", "FAIL", "PLANNED")
 #   manual:<text>   manual procedure, free text
 #   planned:<text>  test not written yet, free text naming what it must prove
 TEST_REF_PREFIXES = ("rust:", "script:", "ci:", "manual:", "planned:")
+# Tests that are compiled on Unix or on Linux only, so `--list` cannot name them
+# elsewhere. The Linux run still requires every one of them.
+UNIX_ONLY_RUST_REFS = frozenset({
+    "composition_tests::database_files_are_owner_only",
+    "process_tests::a_denied_snapshot_stops_the_upgrade_before_any_migration",
+    "profile_tests::unix::a_permissive_umask_still_yields_owner_only_modes",
+})
+LINUX_ONLY_RUST_REFS = frozenset({
+    "a_small_fixture_survives_backup_and_restore",
+    "an_oracle_mismatch_exits_20_and_names_the_oracle",
+    "backup_and_restore_report_names_and_counts_but_no_paths",
+    "benchmark_output_describes_the_run_and_the_build",
+    "seed_check_and_info_succeed_with_fixed_key_order",
+})
 # Never cite these as requirement evidence (assessment I4): they test the
 # harness, not product code.
 FORBIDDEN_RUST_REFS = frozenset({

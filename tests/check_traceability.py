@@ -246,9 +246,17 @@ def _reference_errors(row, cargo_tests):
 def _rust_errors(name, cargo_tests):
     if name.rsplit("::", 1)[-1] in contract.FORBIDDEN_RUST_REFS:
         return [f"forbidden harness reference rust:{name}"]
-    if cargo_tests is not None and name not in cargo_tests:
-        return [f"rust:{name} is not in the cargo test list"]
-    return []
+    if cargo_tests is None or name in cargo_tests or _not_built_here(name):
+        return []
+    return [f"rust:{name} is not in the cargo test list"]
+
+
+def _not_built_here(name):
+    if sys.platform.startswith("linux"):
+        return False
+    if name in contract.LINUX_ONLY_RUST_REFS:
+        return True
+    return sys.platform == "win32" and name in contract.UNIX_ONLY_RUST_REFS
 
 
 def _is_repository_file(target):

@@ -1,6 +1,7 @@
 """Negative and positive self-tests for check_architecture (synthetic inputs only)."""
 
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -125,6 +126,42 @@ class MetadataRules(unittest.TestCase):
         add_direct(metadata, "wl-platform", "rusqlite")
         errors = architecture.check_metadata(metadata)
         self.assertTrue(any("wl-platform: SQLite" in error for error in errors), errors)
+
+
+class TargetFiltering(unittest.TestCase):
+    """Runs cargo on a synthetic workspace with path dependencies only."""
+
+    def test_dependency_for_another_platform_is_still_checked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory) / "workspace"
+            write_crate(Path(directory) / "egui", "egui")
+            write_crate(
+                workspace, "wl-domain",
+                "[workspace]\n[target.'cfg(target_os = \"macos\")'.dependencies]\n"
+                'egui = { path = "../egui" }\n',
+            )
+            subprocess.run(
+                ["cargo", "generate-lockfile", "--offline", "--quiet"],
+                cwd=workspace, check=True,
+            )
+
+            metadata = architecture.read_metadata(workspace)
+
+        self.assertNotIn("egui", [package["name"] for package in metadata["packages"]])
+        errors = architecture.check_metadata(metadata)
+        self.assertTrue(
+            any("wl-domain" in error and "allowlist: ['egui']" in error for error in errors),
+            errors,
+        )
+
+
+def write_crate(root, name, extra=""):
+    (root / "src").mkdir(parents=True)
+    (root / "src/lib.rs").write_text("", encoding="utf-8")
+    (root / "Cargo.toml").write_text(
+        f'[package]\nname = "{name}"\nversion = "0.0.0"\nedition = "2024"\n{extra}',
+        encoding="utf-8",
+    )
 
 
 class SourceRules(unittest.TestCase):

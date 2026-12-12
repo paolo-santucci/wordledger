@@ -235,6 +235,17 @@ class TestReferenceTests(SyntheticSources):
     def test_unknown_rust_ref_rejected(self):
         self.assert_reported(self.reference_errors("rust:no_such_test"), "rust:no_such_test")
 
+    def test_platform_gated_ref_is_accepted_only_where_it_is_not_built(self):
+        unix_only = f"rust:{sorted(contract.UNIX_ONLY_RUST_REFS)[0]}"
+        linux_only = f"rust:{sorted(contract.LINUX_ONLY_RUST_REFS)[0]}"
+        for platform, unix_accepted, linux_accepted in (
+            ("linux", False, False), ("darwin", False, True), ("win32", True, True),
+        ):
+            for reference, accepted in ((unix_only, unix_accepted), (linux_only, linux_accepted)):
+                with self.subTest(platform=platform, reference=reference), \
+                        mock.patch.object(sys, "platform", platform):
+                    self.assertEqual(self.reference_errors(reference) == [], accepted)
+
     def test_forbidden_harness_ref_rejected(self):
         errors = self.reference_errors("rust:harness::child_operation")
         self.assert_reported(errors, "forbidden", "child_operation")

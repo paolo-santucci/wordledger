@@ -186,6 +186,7 @@ fn copy_file(source: &Path, target: &Path) -> Result<()> {
 }
 
 pub(crate) fn create_directory(path: &Path) -> Result<()> {
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

@@ -123,11 +123,21 @@ fn require_vacant(path: &Path) -> std::result::Result<(), PathRejection> {
 }
 
 fn canonical_folder(path: &Path) -> std::result::Result<PathBuf, PathRejection> {
-    let metadata = fs::metadata(path).map_err(|error| rejection(&error))?;
+    let metadata = fs::metadata(path).map_err(|error| folder_rejection(path, &error))?;
     if !metadata.is_dir() {
         return Err(PathRejection::NotADirectory);
     }
     fs::canonicalize(path).map_err(|error| rejection(&error))
+}
+
+/// Windows reports a path through a file as missing; every system must give the
+/// same reason.
+pub(crate) fn folder_rejection(path: &Path, error: &io::Error) -> PathRejection {
+    let nearest = || path.ancestors().skip(1).find_map(|a| fs::metadata(a).ok());
+    if error.kind() == io::ErrorKind::NotFound && nearest().is_some_and(|found| !found.is_dir()) {
+        return PathRejection::NotADirectory;
+    }
+    rejection(error)
 }
 
 fn rejection(error: &io::Error) -> PathRejection {

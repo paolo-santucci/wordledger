@@ -10,7 +10,7 @@ use std::{
 
 use rusqlite::Connection;
 use wl_application::{AuditActor, DatasetFiles, DatasetLocation, InspectDepth, NewDatasetInfo};
-use wl_backend_api::{AccessProblem, BackendError, DamageReason, DatasetState};
+use wl_backend_api::{BackendError, DamageReason, DatasetState};
 use wl_domain::{RecordId, UtcTimestamp};
 use wl_persistence::SqliteDatasetFiles;
 
@@ -292,7 +292,7 @@ fn an_unreadable_store_or_registry_is_inaccessible() {
         for depth in DEPTHS {
             assert_eq!(
                 inspect(&location, depth),
-                DatasetState::Inaccessible(AccessProblem::PermissionDenied)
+                DatasetState::Inaccessible(wl_backend_api::AccessProblem::PermissionDenied)
             );
         }
     }
@@ -336,6 +336,7 @@ fn demo_value(database: &Path) -> i64 {
         .unwrap()
 }
 
+#[cfg_attr(not(unix), allow(unused_variables))]
 fn assert_owner_only(path: &Path) {
     #[cfg(unix)]
     {
