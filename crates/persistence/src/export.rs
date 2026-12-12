@@ -1,5 +1,5 @@
-//! The readable copies of a snapshot: every table as JSON and CSV, the schema
-//! and the data dictionary. Every exported value is text or null.
+//! The readable copies of a snapshot of one archivable schema: every table as
+//! JSON and CSV, the schema and the data dictionary. Every exported value is text or null.
 
 use rusqlite::{Connection, Row, types::ValueRef};
 use std::{
@@ -12,14 +12,22 @@ use wl_backend_api::{BackendError, Result};
 use wl_domain::RecordId;
 
 use crate::{
-    dictionary::{self, TABLES, Table},
+    dictionary::{self, Table},
     error::{self, sql},
-    files, records, staged,
+    files,
+    inspection::number,
+    migrations::{
+        ArchiveSchema, SUPPORTED_SCHEMA, archive_schema, expected_ledger, ledger,
+        schema_fingerprint,
+    },
+    records, staged,
 };
 
-pub(crate) fn export(snapshot: &Path, out_dir: &Path) -> Result<ExportReport> {
+pub(crate) fn export(snapshot: &Path, out_dir: &Path, schema: u32) -> Result<ExportReport> {
+    let pinned = archive_schema(schema).ok_or_else(|| unarchivable(schema))?;
     let database = staged::open(snapshot)?;
-    require_documented(&database)?;
+    require_documented(&database, schema)?;
+    require_pinned(&database, schema, &pinned)?;
     for directory in ["schema", "export/json", "export/csv"] {
         files::create_directory(&out_dir.join(directory)).map_err(error::io)?;
     }
@@ -27,29 +35,54 @@ pub(crate) fn export(snapshot: &Path, out_dir: &Path) -> Result<ExportReport> {
         write_schema(&database, output)
     })?;
     write_file(&out_dir.join("schema/data-dictionary.json"), |output| {
-        let document = dictionary::document(&database)?;
+        let document = dictionary::document(&database, schema)?;
         write_json(output, &document)
     })?;
-    for table in &TABLES {
-        write_table(&database, table, out_dir)?;
+    for table in dictionary::tables_at(schema) {
+        write_table(&database, table, schema, out_dir)?;
     }
-    let report = report(&database)?;
+    let report = report(&database, schema)?;
     staged::close(database)?;
     Ok(report)
 }
 
+fn unarchivable(schema: u32) -> BackendError {
+    if schema > SUPPORTED_SCHEMA {
+        BackendError::SchemaTooNew
+    } else {
+        BackendError::SchemaUpgradeRequired
+    }
+}
+
+/// The store is exactly the one its version's migrations build.
+fn require_pinned(database: &Connection, schema: u32, pinned: &ArchiveSchema) -> Result<()> {
+    if number(database, "PRAGMA user_version")? != i64::from(schema) {
+        return Err(BackendError::DatasetDamaged);
+    }
+    if ledger(database)? != expected_ledger(pinned.chain) {
+        return Err(BackendError::SchemaChecksumMismatch);
+    }
+    if schema_fingerprint(database)? != pinned.fingerprint {
+        return Err(BackendError::DatasetDamaged);
+    }
+    Ok(())
+}
+
 /// Fails closed on any table or column the dictionary does not describe, so none
 /// can be left out of an export.
-fn require_documented(database: &Connection) -> Result<()> {
+fn require_documented(database: &Connection, schema: u32) -> Result<()> {
     let tables = texts(
         database,
         "SELECT name FROM sqlite_schema
             WHERE type = 'table' AND name NOT LIKE 'sqlite~_%' ESCAPE '~' ORDER BY name",
     )?;
-    if tables != TABLES.map(|table| table.name) {
+    if !tables
+        .iter()
+        .eq(dictionary::tables_at(schema).map(|table| table.name))
+    {
         return Err(BackendError::DatasetDamaged);
     }
-    for table in &TABLES {
+    for table in dictionary::tables_at(schema) {
         let columns = texts(
             database,
             &format!(
@@ -59,7 +92,7 @@ fn require_documented(database: &Connection) -> Result<()> {
         )?;
         if !columns
             .iter()
-            .eq(table.columns.iter().map(|column| column.name))
+            .eq(table.columns_at(schema).map(|column| column.name))
         {
             return Err(BackendError::DatasetDamaged);
         }
@@ -102,21 +135,22 @@ fn write_schema(database: &Connection, output: &mut impl Write) -> Result<()> {
 }
 
 /// Writes both forms of a table in one pass over its rows, in primary key order.
-fn write_table(database: &Connection, table: &Table, out_dir: &Path) -> Result<()> {
+fn write_table(database: &Connection, table: &Table, schema: u32, out_dir: &Path) -> Result<()> {
     let json = out_dir.join(format!("export/json/{}.json", table.name));
     let csv = out_dir.join(format!("export/csv/{}.csv", table.name));
     write_file(&json, |json| {
-        write_file(&csv, |csv| write_rows(database, table, json, csv))
+        write_file(&csv, |csv| write_rows(database, table, schema, json, csv))
     })
 }
 
 fn write_rows(
     database: &Connection,
     table: &Table,
+    schema: u32,
     json: &mut impl Write,
     csv: &mut impl Write,
 ) -> Result<()> {
-    let names: Vec<&str> = table.columns.iter().map(|column| column.name).collect();
+    let names: Vec<&str> = table.columns_at(schema).map(|column| column.name).collect();
     let mut csv = csv::WriterBuilder::new()
         .terminator(csv::Terminator::CRLF)
         .from_writer(csv);
@@ -194,7 +228,7 @@ fn csv_failure(cause: csv::Error) -> BackendError {
     }
 }
 
-fn report(database: &Connection) -> Result<ExportReport> {
+fn report(database: &Connection, schema: u32) -> Result<ExportReport> {
     let (lineage, synthetic): (String, bool) = database
         .query_row(
             "SELECT lineage_id, synthetic FROM dataset_info WHERE id=1",
@@ -203,7 +237,7 @@ fn report(database: &Connection) -> Result<ExportReport> {
         )
         .map_err(sql)?;
     Ok(ExportReport {
-        summary: records::summary(database)?,
+        summary: records::summary_at(database, schema)?,
         lineage_id: RecordId::parse(&lineage).map_err(|_| BackendError::DatasetDamaged)?,
         synthetic,
     })

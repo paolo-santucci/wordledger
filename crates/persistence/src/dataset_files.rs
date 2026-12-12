@@ -47,16 +47,17 @@ impl DatasetFiles for SqliteDatasetFiles {
         snapshot::verify(snapshot)
     }
 
-    fn export(&self, snapshot: &Path, out_dir: &Path) -> Result<ExportReport> {
-        export::export(snapshot, out_dir)
+    fn export(&self, snapshot: &Path, out_dir: &Path, schema: u32) -> Result<ExportReport> {
+        export::export(snapshot, out_dir, schema)
     }
 
     fn verify_staged(
         &self,
         staged: &DatasetLocation,
         expected: &DatasetSummary,
+        schema: u32,
     ) -> Result<SnapshotInfo> {
-        staged::verify(staged, expected)
+        staged::verify(staged, expected, schema)
     }
 
     fn staged_identity(&self, staged: &DatasetLocation) -> Result<(RecordId, bool)> {

@@ -30,7 +30,7 @@ pub use backup_ports::{
     MaintenanceEntry, ManifestEntry, NewDestination, PathPolicy, PlainArchive, Publisher,
     RunRecord, RunState, SealedArchive, SettingsChange,
 };
-pub use dataset::{DatasetEnvironment, DatasetService, refusal};
+pub use dataset::{DatasetEnvironment, DatasetService, OLDEST_ARCHIVE_SCHEMA, refusal};
 pub use dataset_ports::{
     Activation, ActiveDataset, DatasetFiles, DatasetLayout, DatasetLocation, DatasetOrigin,
     ExportReport, FixtureArtifacts, InspectDepth, MigrationOutcome, NewDatasetInfo, ProfileCatalog,

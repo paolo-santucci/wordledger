@@ -361,7 +361,7 @@ Red: both fail while the fixture files are absent.
 ### TASK-02 — Version-aware dictionary, export, summary, inspection and staged verification
 
 **Wave**: 2
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-01
 **Spec refs**: FR-38, FR-39, FR-40
@@ -378,12 +378,12 @@ Version-parameterized export and summary of a store built from v3-rows.sql at ve
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] No behaviour change for a current schema-3 dataset; `v3_compat` still passes
-- [ ] `cargo test -p wl-persistence -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` pass
-- [ ] No fallback from a failed pre-operation backup to a protection snapshot
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] No behaviour change for a current schema-3 dataset; `v3_compat` still passes
+- [x] `cargo test -p wl-persistence -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` pass
+- [x] No fallback from a failed pre-operation backup to a protection snapshot
 
 ---
 

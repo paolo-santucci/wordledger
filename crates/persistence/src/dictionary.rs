@@ -3,6 +3,7 @@
 
 use rusqlite::Connection;
 use serde::Serialize;
+use wl_application::OLDEST_ARCHIVE_SCHEMA;
 use wl_backend_api::Result;
 
 use crate::error::sql;
@@ -16,6 +17,8 @@ pub(crate) struct Meaning {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Column {
     pub(crate) name: &'static str,
+    /// The first schema that has it.
+    since: u32,
     unit: Option<&'static str>,
     meaning: Meaning,
 }
@@ -23,8 +26,24 @@ pub(crate) struct Column {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Table {
     pub(crate) name: &'static str,
+    /// The first schema that has it.
+    since: u32,
     meaning: Meaning,
-    pub(crate) columns: &'static [Column],
+    columns: &'static [Column],
+}
+
+impl Table {
+    /// The columns a store of `schema` has, in schema order.
+    pub(crate) fn columns_at(&self, schema: u32) -> impl Iterator<Item = &'static Column> {
+        let columns: &'static [Column] = self.columns;
+        columns.iter().filter(move |column| column.since <= schema)
+    }
+}
+
+/// The tables a store of `schema` has, in name order.
+pub(crate) fn tables_at(schema: u32) -> impl Iterator<Item = &'static Table> {
+    let tables: &'static [Table] = &TABLES;
+    tables.iter().filter(move |table| table.since <= schema)
 }
 
 const fn table(
@@ -35,6 +54,7 @@ const fn table(
 ) -> Table {
     Table {
         name,
+        since: OLDEST_ARCHIVE_SCHEMA,
         meaning: Meaning { it, en },
         columns,
     }
@@ -48,13 +68,14 @@ const fn column(
 ) -> Column {
     Column {
         name,
+        since: OLDEST_ARCHIVE_SCHEMA,
         unit,
         meaning: Meaning { it, en },
     }
 }
 
 /// In name order, each with its columns in schema order.
-pub(crate) const TABLES: [Table; 13] = [
+const TABLES: [Table; 13] = [
     table(
         "allocation",
         "Quote di incasso attribuite alle fatture",
@@ -561,22 +582,22 @@ struct ColumnEntry {
 }
 
 /// The data dictionary of `database`, whose columns the caller has matched with
-/// [`TABLES`].
-pub(crate) fn document(database: &Connection) -> Result<Document> {
-    let tables = TABLES.iter().map(|table| entry(database, table));
+/// those of `schema`.
+pub(crate) fn document(database: &Connection, schema: u32) -> Result<Document> {
+    let tables = tables_at(schema).map(|table| entry(database, table, schema));
     Ok(Document {
         tables: tables.collect::<Result<_>>()?,
     })
 }
 
-fn entry(database: &Connection, table: &Table) -> Result<TableEntry> {
+fn entry(database: &Connection, table: &Table, schema: u32) -> Result<TableEntry> {
     // A primary key of a STRICT table refuses NULL without saying so here.
     let mut statement = database
         .prepare(
             "SELECT type, \"notnull\" = 0 AND pk = 0 FROM pragma_table_info(?1) WHERE name = ?2",
         )
         .map_err(sql)?;
-    let columns = table.columns.iter().map(|column| {
+    let columns = table.columns_at(schema).map(|column| {
         statement
             .query_row([table.name, column.name], |row| {
                 Ok(ColumnEntry {

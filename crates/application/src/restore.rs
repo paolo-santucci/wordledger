@@ -163,7 +163,8 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> RestoreService<F, C, L>
         manifest: &ArchiveManifest,
     ) -> Result<Verified> {
         let files = self.datasets.files();
-        files.verify_staged(&location, &manifest.summary)?;
+        files.verify_staged(&location, &manifest.summary, manifest.schema_version)?;
+        self.upgrade_staged(&location, manifest)?;
         let identity = files.staged_identity(&location)?;
         let stored = self.ports.artifacts.content_summary(&location)?;
         if identity != (manifest.lineage_id, manifest.synthetic) || stored != manifest.summary.files
@@ -179,6 +180,26 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> RestoreService<F, C, L>
             schema_version: manifest.schema_version,
             location,
         })
+    }
+
+    /// Brings a staged store of an older schema to the supported one and
+    /// verifies it again. The archive is not written.
+    fn upgrade_staged(&self, location: &DatasetLocation, manifest: &ArchiveManifest) -> Result<()> {
+        let supported = self.datasets.supported_schema();
+        if manifest.schema_version >= supported {
+            return Ok(());
+        }
+        let files = self.datasets.files();
+        let (at, actor) = self.datasets.stamp();
+        files.migrate(
+            location,
+            AuditEntry::succeeded(at, actor, AuditAction::SchemaMigrate),
+        )?;
+        let mut expected = manifest.summary.clone();
+        // The row the migration records.
+        expected.counts.audit_event += 1;
+        files.verify_staged(location, &expected, supported)?;
+        Ok(())
     }
 
     /// The staged files are still the ones that were verified.

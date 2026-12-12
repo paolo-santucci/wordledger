@@ -32,7 +32,9 @@ fn audit_rows(dataset: &Path) -> Vec<AuditRow> {
     SqliteDatasetFiles
         .snapshot(&DatasetLocation::new(dataset), &snapshot)
         .unwrap();
-    SqliteDatasetFiles.export(&snapshot, out.path()).unwrap();
+    SqliteDatasetFiles
+        .export(&snapshot, out.path(), wl_persistence::SUPPORTED_SCHEMA)
+        .unwrap();
     let csv = fs::read_to_string(out.path().join("export/csv/audit_event.csv")).unwrap();
     csv.lines()
         .skip(1)

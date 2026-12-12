@@ -14,7 +14,7 @@ use wl_application::{
 };
 use wl_backend_api::{ArchiveRejection, BackendError, Result};
 use wl_domain::{RecordId, UtcTimestamp};
-use wl_persistence::SqliteDatasetFiles;
+use wl_persistence::{SUPPORTED_SCHEMA, SqliteDatasetFiles};
 
 const TABLES: [&str; 13] = [
     "allocation",
@@ -107,7 +107,7 @@ impl Staging {
     }
 
     fn export(&self) -> Result<ExportReport> {
-        SqliteDatasetFiles.export(&self.staged().database(), &self.tree())
+        SqliteDatasetFiles.export(&self.staged().database(), &self.tree(), SUPPORTED_SCHEMA)
     }
 
     /// Snapshots and exports, so the staged database has a known summary.
@@ -346,7 +346,7 @@ fn a_sound_staged_database_is_verified_and_left_self_contained() {
     let report = staging.export().unwrap();
 
     let verified = SqliteDatasetFiles
-        .verify_staged(&staging.staged(), &report.summary)
+        .verify_staged(&staging.staged(), &report.summary, SUPPORTED_SCHEMA)
         .unwrap();
 
     assert_eq!(verified, snapshot);
@@ -362,7 +362,7 @@ fn rejection(alter: impl FnOnce(&Path)) -> Result<SnapshotInfo> {
     let staging = Staging::new();
     let report = staging.exported();
     alter(&staging.staged().database());
-    SqliteDatasetFiles.verify_staged(&staging.staged(), &report.summary)
+    SqliteDatasetFiles.verify_staged(&staging.staged(), &report.summary, SUPPORTED_SCHEMA)
 }
 
 fn rejected(reason: ArchiveRejection) -> Result<SnapshotInfo> {

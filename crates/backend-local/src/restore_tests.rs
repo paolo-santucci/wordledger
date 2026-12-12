@@ -163,7 +163,9 @@ fn restore_rows(profile: &Profile) -> usize {
     let location = DatasetLocation::new(active_directory(&profile.root()));
     let snapshot = out.path().join("snapshot.sqlite");
     SqliteDatasetFiles.snapshot(&location, &snapshot).unwrap();
-    SqliteDatasetFiles.export(&snapshot, out.path()).unwrap();
+    SqliteDatasetFiles
+        .export(&snapshot, out.path(), wl_persistence::SUPPORTED_SCHEMA)
+        .unwrap();
     let rows = fs::read_to_string(out.path().join("export/json/audit_event.json")).unwrap();
     rows.matches("restore.activate").count()
 }

@@ -1,7 +1,11 @@
 //! Code allocation and the reads over business records, inside one transaction. Money is summed in Rust with domain
 //! arithmetic, never by SQLite.
 
-use crate::{audit, error::sql, migrations::hex};
+use crate::{
+    audit, dictionary,
+    error::sql,
+    migrations::{SUPPORTED_SCHEMA, hex},
+};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Value};
 use sha2::{Digest, Sha256};
 use wl_application::{AuditAction, AuditActor, AuditEntry, CodeSeries};
@@ -98,31 +102,44 @@ pub(crate) const INSERT_ALLOCATION: &str =
     "INSERT INTO code_allocation(code, series, allocated_at, audit_seq)
     VALUES (?1, ?2, ?3, ?4)";
 
+/// The summary of a store at the current schema.
 pub(crate) fn summary(database: &Connection) -> Result<DatasetSummary> {
+    summary_at(database, SUPPORTED_SCHEMA)
+}
+
+/// The summary of a store of `schema`: a table it does not have yet counts as
+/// empty. [`TOTALS`] and [`CODED`] name only columns every archivable schema has.
+pub(crate) fn summary_at(database: &Connection, schema: u32) -> Result<DatasetSummary> {
     Ok(DatasetSummary {
-        counts: counts(database)?,
+        counts: counts(database, schema)?,
         totals: totals(database)?,
         files: files(database)?,
         unknown_values: unknown_values(database)?,
     })
 }
 
-fn counts(database: &Connection) -> Result<RecordCounts> {
-    let count = |query| -> Result<u64> {
+fn counts(database: &Connection, schema: u32) -> Result<RecordCounts> {
+    let count = |name| -> Result<u64> {
+        if !dictionary::tables_at(schema).any(|table| table.name == name) {
+            return Ok(0);
+        }
+        // A name of the dictionary, never text from outside.
         let rows: i64 = database
-            .query_row(query, [], |row| row.get(0))
+            .query_row(&format!("SELECT COUNT(*) FROM {name}"), [], |row| {
+                row.get(0)
+            })
             .map_err(sql)?;
         u64::try_from(rows).map_err(|_| BackendError::Storage)
     };
     Ok(RecordCounts {
-        client: count("SELECT COUNT(*) FROM client")?,
-        job: count("SELECT COUNT(*) FROM job")?,
-        invoice: count("SELECT COUNT(*) FROM invoice")?,
-        invoice_line: count("SELECT COUNT(*) FROM invoice_line")?,
-        payment: count("SELECT COUNT(*) FROM payment")?,
-        allocation: count("SELECT COUNT(*) FROM allocation")?,
-        file: count("SELECT COUNT(*) FROM file")?,
-        audit_event: count("SELECT COUNT(*) FROM audit_event")?,
+        client: count("client")?,
+        job: count("job")?,
+        invoice: count("invoice")?,
+        invoice_line: count("invoice_line")?,
+        payment: count("payment")?,
+        allocation: count("allocation")?,
+        file: count("file")?,
+        audit_event: count("audit_event")?,
     })
 }
 
