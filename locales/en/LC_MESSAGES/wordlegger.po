@@ -1218,3 +1218,535 @@ msgid "{n} value is kept as it is"
 msgid_plural "{n} values are kept as they are"
 msgstr[0] "{n} value is kept as it is"
 msgstr[1] "{n} values are kept as they are"
+
+msgctxt "failure.not_found"
+msgid "The record was not found"
+msgstr "The record was not found"
+
+msgctxt "failure.invalid_request"
+msgid "The request is not valid"
+msgstr "The request is not valid"
+
+msgctxt "failure.validation_failed"
+msgid "A field is not valid"
+msgstr "A field is not valid"
+
+msgctxt "failure.rule_violation"
+msgid "A business rule does not allow this"
+msgstr "A business rule does not allow this"
+
+msgctxt "failure.plan_stale"
+msgid "The data changed after the preview. Review it again."
+msgstr "The data changed after the preview. Review it again."
+
+msgctxt "failure.idempotency_key_reused"
+msgid "This request key was already used for different data"
+msgstr "This request key was already used for different data"
+
+msgctxt "failure.unsupported"
+msgid "This feature is not supported"
+msgstr "This feature is not supported"
+
+msgctxt "request.page_size"
+msgid "The page size must be between 1 and 500."
+msgstr "The page size must be between 1 and 500."
+
+msgctxt "request.cursor"
+msgid "The page position is not valid."
+msgstr "The page position is not valid."
+
+msgctxt "request.idempotency_key"
+msgid "The request key is not valid."
+msgstr "The request key is not valid."
+
+msgctxt "request.plan_token"
+msgid "The confirmation code is not valid."
+msgstr "The confirmation code is not valid."
+
+msgctxt "request.confirmation"
+msgid "The confirmation options are not valid."
+msgstr "The confirmation options are not valid."
+
+msgctxt "field_reason.required"
+msgid "A value is required."
+msgstr "A value is required."
+
+msgctxt "field_reason.too_long"
+msgid "The text is too long."
+msgstr "The text is too long."
+
+msgctxt "field_reason.malformed"
+msgid "The value is not written in the expected form."
+msgstr "The value is not written in the expected form."
+
+msgctxt "field_reason.out_of_range"
+msgid "The value is outside the allowed range."
+msgstr "The value is outside the allowed range."
+
+msgctxt "field_reason.excess_scale"
+msgid "The value has too many decimal places."
+msgstr "The value has too many decimal places."
+
+msgctxt "field_reason.date_order"
+msgid "The date is earlier than the one it must follow."
+msgstr "The date is earlier than the one it must follow."
+
+msgctxt "field_reason.duplicate"
+msgid "The same value is present more than once."
+msgstr "The same value is present more than once."
+
+msgctxt "field_reason.unknown_code"
+msgid "The value is not one of the known choices."
+msgstr "The value is not one of the known choices."
+
+msgctxt "rule.archived_reference"
+msgid "An archived record cannot be used in new work."
+msgstr "An archived record cannot be used in new work."
+
+msgctxt "rule.prospect_not_allowed"
+msgid "Convert the prospect into a client first."
+msgstr "Convert the prospect into a client first."
+
+msgctxt "rule.not_a_prospect"
+msgid "This record is already a client."
+msgstr "This record is already a client."
+
+msgctxt "rule.client_mismatch"
+msgid "The linked record belongs to another client."
+msgstr "The linked record belongs to another client."
+
+msgctxt "rule.mode_forbids_project"
+msgid "The operating mode does not allow projects."
+msgstr "The operating mode does not allow projects."
+
+msgctxt "rule.mode_forbids_project_job"
+msgid "The operating mode does not allow jobs within a project."
+msgstr "The operating mode does not allow jobs within a project."
+
+msgctxt "rule.mode_requires_project"
+msgid "The operating mode requires every job to belong to a project."
+msgstr "The operating mode requires every job to belong to a project."
+
+msgctxt "rule.mode_forbids_detach"
+msgid "The operating mode does not allow removing a job from its project."
+msgstr "The operating mode does not allow removing a job from its project."
+
+msgctxt "rule.quote_not_editable"
+msgid "The quote can no longer be edited."
+msgstr "The quote can no longer be edited."
+
+msgctxt "rule.quote_not_accepted"
+msgid "Only an accepted quote can be converted."
+msgstr "Only an accepted quote can be converted."
+
+msgctxt "rule.quote_already_converted"
+msgid "The quote has already been converted."
+msgstr "The quote has already been converted."
+
+msgctxt "rule.quote_empty"
+msgid "The quote has no items."
+msgstr "The quote has no items."
+
+msgctxt "rule.no_price"
+msgid "No price applies to this service, unit and currency."
+msgstr "No price applies to this service, unit and currency."
+
+msgctxt "rule.unit_mismatch"
+msgid "The conversion ratio does not lead to the chosen unit."
+msgstr "The conversion ratio does not lead to the chosen unit."
+
+msgctxt "rule.duplicate_active_price"
+msgid "An active price already exists for this combination."
+msgstr "An active price already exists for this combination."
+
+msgctxt "rule.duplicate_active_ratio"
+msgid "An active conversion ratio already exists for these units."
+msgstr "An active conversion ratio already exists for these units."
+
+msgctxt "rule.duplicate_name"
+msgid "This name is already in use."
+msgstr "This name is already in use."
+
+msgctxt "rule.primary_channel_required"
+msgid "Choose exactly one primary contact detail."
+msgstr "Choose exactly one primary contact detail."
+
+msgctxt "rule.hierarchy_cycle"
+msgid "A group cannot be placed inside itself."
+msgstr "A group cannot be placed inside itself."
+
+msgctxt "rule.invalid_transition"
+msgid "This status change is not allowed."
+msgstr "This status change is not allowed."
+
+msgctxt "rule.record_cancelled"
+msgid "The record is cancelled and cannot be changed."
+msgstr "The record is cancelled and cannot be changed."
+
+msgctxt "rule.financial_restatement_required"
+msgid "When the currency changes, enter the minimum fee and the invoicing threshold again or clear them."
+msgstr "When the currency changes, enter the minimum fee and the invoicing threshold again or clear them."
+
+msgctxt "field.client.kind"
+msgid "Type"
+msgstr "Type"
+
+msgctxt "field.client.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.client.company"
+msgid "Company"
+msgstr "Company"
+
+msgctxt "field.client.salutation"
+msgid "Salutation"
+msgstr "Salutation"
+
+msgctxt "field.client.address"
+msgid "Address"
+msgstr "Address"
+
+msgctxt "field.client.country"
+msgid "Country"
+msgstr "Country"
+
+msgctxt "field.client.website"
+msgid "Website"
+msgstr "Website"
+
+msgctxt "field.client.application_info"
+msgid "Application details"
+msgstr "Application details"
+
+msgctxt "field.client.vat_id"
+msgid "VAT number"
+msgstr "VAT number"
+
+msgctxt "field.client.tax_code"
+msgid "Tax code"
+msgstr "Tax code"
+
+msgctxt "field.client.categories"
+msgid "Categories"
+msgstr "Categories"
+
+msgctxt "field.client.notes"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "field.client.locale"
+msgid "Client language"
+msgstr "Client language"
+
+msgctxt "field.client.emails"
+msgid "Email addresses"
+msgstr "Email addresses"
+
+msgctxt "field.client.phones"
+msgid "Telephone numbers"
+msgstr "Telephone numbers"
+
+msgctxt "field.client.pm_contact"
+msgid "Project manager contact"
+msgstr "Project manager contact"
+
+msgctxt "field.client.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "field.client.minimum_fee"
+msgid "Minimum fee"
+msgstr "Minimum fee"
+
+msgctxt "field.client.invoice_threshold"
+msgid "Invoicing threshold"
+msgstr "Invoicing threshold"
+
+msgctxt "field.client.invoice_period"
+msgid "Invoicing period"
+msgstr "Invoicing period"
+
+msgctxt "field.client.payment_terms"
+msgid "Payment terms"
+msgstr "Payment terms"
+
+msgctxt "field.contact.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "field.contact.salutation"
+msgid "Salutation"
+msgstr "Salutation"
+
+msgctxt "field.contact.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.contact.role"
+msgid "Role"
+msgstr "Role"
+
+msgctxt "field.contact.notes"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "field.contact.emails"
+msgid "Email addresses"
+msgstr "Email addresses"
+
+msgctxt "field.contact.phones"
+msgid "Telephone numbers"
+msgstr "Telephone numbers"
+
+msgctxt "field.history.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "field.history.kind"
+msgid "Type"
+msgstr "Type"
+
+msgctxt "field.history.occurred_on"
+msgid "Date"
+msgstr "Date"
+
+msgctxt "field.history.text"
+msgid "Text"
+msgstr "Text"
+
+msgctxt "field.history.due_on"
+msgid "Due date"
+msgstr "Due date"
+
+msgctxt "field.history.done"
+msgid "Done"
+msgstr "Done"
+
+msgctxt "field.service_group.parent"
+msgid "Parent group"
+msgstr "Parent group"
+
+msgctxt "field.service_group.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.service.group"
+msgid "Group"
+msgstr "Group"
+
+msgctxt "field.service.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.service.service_type"
+msgid "Service type"
+msgstr "Service type"
+
+msgctxt "field.service.source_language"
+msgid "Source language"
+msgstr "Source language"
+
+msgctxt "field.service.target_language"
+msgid "Target language"
+msgstr "Target language"
+
+msgctxt "field.unit.kind"
+msgid "Type"
+msgstr "Type"
+
+msgctxt "field.unit.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.ratio.from"
+msgid "Source unit"
+msgstr "Source unit"
+
+msgctxt "field.ratio.to"
+msgid "Target unit"
+msgstr "Target unit"
+
+msgctxt "field.ratio.ratio"
+msgid "Ratio"
+msgstr "Ratio"
+
+msgctxt "field.price.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "field.price.service"
+msgid "Service"
+msgstr "Service"
+
+msgctxt "field.price.unit"
+msgid "Unit"
+msgstr "Unit"
+
+msgctxt "field.price.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "field.price.unit_price"
+msgid "Unit price"
+msgstr "Unit price"
+
+msgctxt "field.price.sources"
+msgid "Prices to copy"
+msgstr "Prices to copy"
+
+msgctxt "field.project.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "field.project.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.project.description"
+msgid "Description"
+msgstr "Description"
+
+msgctxt "field.project.start_at"
+msgid "Start"
+msgstr "Start"
+
+msgctxt "field.project.deadline_at"
+msgid "Deadline"
+msgstr "Deadline"
+
+msgctxt "field.project.completed_at"
+msgid "Completion"
+msgstr "Completion"
+
+msgctxt "field.project.special_statuses"
+msgid "Special statuses"
+msgstr "Special statuses"
+
+msgctxt "field.job.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "field.job.project"
+msgid "Project"
+msgstr "Project"
+
+msgctxt "field.job.contact"
+msgid "Contact"
+msgstr "Contact"
+
+msgctxt "field.job.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.job.client_reference"
+msgid "Client reference"
+msgstr "Client reference"
+
+msgctxt "field.job.po_number"
+msgid "Purchase order number"
+msgstr "Purchase order number"
+
+msgctxt "field.job.service_group"
+msgid "Service group"
+msgstr "Service group"
+
+msgctxt "field.job.service"
+msgid "Service"
+msgstr "Service"
+
+msgctxt "field.job.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "field.job.pricing"
+msgid "Pricing"
+msgstr "Pricing"
+
+msgctxt "field.job.assigned_at"
+msgid "Assigned"
+msgstr "Assigned"
+
+msgctxt "field.job.deadline_at"
+msgid "Deadline"
+msgstr "Deadline"
+
+msgctxt "field.job.completed_at"
+msgid "Completion"
+msgstr "Completion"
+
+msgctxt "field.job.work_notes"
+msgid "Work notes"
+msgstr "Work notes"
+
+msgctxt "field.job.instructions"
+msgid "Instructions"
+msgstr "Instructions"
+
+msgctxt "field.job.special_statuses"
+msgid "Special statuses"
+msgstr "Special statuses"
+
+msgctxt "field.job.membership"
+msgid "Project membership"
+msgstr "Project membership"
+
+msgctxt "field.quote.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "field.quote.contact"
+msgid "Contact"
+msgstr "Contact"
+
+msgctxt "field.quote.title"
+msgid "Title"
+msgstr "Title"
+
+msgctxt "field.quote.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "field.quote.status"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "field.quote.requested_on"
+msgid "Requested on"
+msgstr "Requested on"
+
+msgctxt "field.quote.answered_on"
+msgid "Answered on"
+msgstr "Answered on"
+
+msgctxt "field.quote.notes"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "field.quote.items"
+msgid "Items"
+msgstr "Items"
+
+msgctxt "field.quote.decision"
+msgid "Decision"
+msgstr "Decision"
+
+msgctxt "field.quote.target"
+msgid "Conversion target"
+msgstr "Conversion target"
+
+msgctxt "field.special_status.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "field.special_status.colour"
+msgid "Colour"
+msgstr "Colour"
+
+msgctxt "field.special_status.applies_to"
+msgid "Applies to"
+msgstr "Applies to"
+
+msgctxt "field.workflow.mode"
+msgid "Operating mode"
+msgstr "Operating mode"

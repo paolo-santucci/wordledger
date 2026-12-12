@@ -43,8 +43,9 @@ fn exit_code(error: BackendError) -> i32 {
     use BackendError as E;
     match error {
         E::PermissionDenied | E::DiskFull | E::Cancelled => 1,
+        E::InvalidRequest(_) => 2,
         E::AccessDenied => 3,
-        E::DatasetNotInitialized => 4,
+        E::DatasetNotInitialized | E::NotFound => 4,
         E::InvalidValue
         | E::NeedsReview
         | E::ArithmeticOverflow
@@ -54,8 +55,11 @@ fn exit_code(error: BackendError) -> i32 {
         | E::DatasetNotEmpty
         | E::DestinationRejected(_)
         | E::IdentityLocationRejected(_)
-        | E::RecipientInvalid => 5,
-        E::Conflict => 6,
+        | E::RecipientInvalid
+        | E::Validation(_)
+        | E::Rule(_)
+        | E::IdempotencyMismatch => 5,
+        E::Conflict | E::PlanStale => 6,
         E::Busy => 7,
         E::Storage
         | E::SchemaUpgradeRequired
@@ -66,6 +70,7 @@ fn exit_code(error: BackendError) -> i32 {
         | E::PreOperationBackupFailed
         | E::ArchiveRejected(_) => 8,
         E::ConfirmationRequired => 9,
+        E::Unsupported => 10,
     }
 }
 
@@ -83,7 +88,10 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wl_backend_api::{ArchiveRejection, PathRejection};
+    use wl_backend_api::{
+        ArchiveRejection, FieldError, FieldId, FieldReason, PathRejection, RequestProblem,
+        RuleViolation,
+    };
 
     #[test]
     fn every_error_has_its_contract_exit_code() {
@@ -115,6 +123,19 @@ mod tests {
             (E::IdentityLocationRejected(PathRejection::Missing), 5),
             (E::RecipientInvalid, 5),
             (E::Cancelled, 1),
+            (E::InvalidRequest(RequestProblem::Cursor), 2),
+            (E::NotFound, 4),
+            (
+                E::Validation(FieldError {
+                    field: FieldId::ClientName,
+                    reason: FieldReason::Required,
+                }),
+                5,
+            ),
+            (E::Rule(RuleViolation::NoPrice), 5),
+            (E::IdempotencyMismatch, 5),
+            (E::PlanStale, 6),
+            (E::Unsupported, 10),
         ] {
             assert_eq!(exit_code(error), expected, "{error}");
         }

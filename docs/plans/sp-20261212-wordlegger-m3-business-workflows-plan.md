@@ -502,7 +502,7 @@ A seeded fixture has a non-zero count in every M3 table; export -> archive -> re
 ### TASK-07 — backend-api: registry, errors, paging, plan and value types
 
 **Wave**: 6
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-06, TASK-04
 **Spec refs**: FR-26, FR-27, FR-32, FR-33, FR-34, FR-35, FR-28
@@ -519,12 +519,12 @@ Codes are unique `<entity>.<action>`; class and CLI/MCP exposure equal a literal
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-backend-api --locked` and `cargo build --workspace --locked` pass
-- [ ] `msgfmt --check` passes on every catalog
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-backend-api --locked` and `cargo build --workspace --locked` pass
+- [x] `msgfmt --check` passes on every catalog
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 

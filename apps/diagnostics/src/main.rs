@@ -274,7 +274,7 @@ fn failure(command: &str, error: &str, reason: Option<&str>, failures: &str) -> 
 fn exit_code(error: BackendError) -> u8 {
     use BackendError as E;
     match error {
-        E::DatasetNotInitialized => EXIT_NOT_FOUND,
+        E::DatasetNotInitialized | E::NotFound => EXIT_NOT_FOUND,
         E::SyntheticRequired
         | E::DatasetNotEmpty
         | E::DestinationRejected(_)
@@ -299,7 +299,14 @@ fn exit_code(error: BackendError) -> u8 {
         | E::PermissionDenied
         | E::DiskFull
         | E::ConfirmationRequired
-        | E::Cancelled => EXIT_UNCLASSIFIED,
+        | E::Cancelled
+        // No diagnostics command issues a business request.
+        | E::InvalidRequest(_)
+        | E::Validation(_)
+        | E::Rule(_)
+        | E::PlanStale
+        | E::IdempotencyMismatch
+        | E::Unsupported => EXIT_UNCLASSIFIED,
     }
 }
 
@@ -354,6 +361,7 @@ mod tests {
             (E::SchemaChecksumMismatch, 8),
             (E::Storage, 1),
             (E::PermissionDenied, 1),
+            (E::NotFound, 4),
         ] {
             assert_eq!(exit_code(error), expected, "{error}");
         }

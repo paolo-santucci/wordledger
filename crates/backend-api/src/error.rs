@@ -7,6 +7,8 @@
 use thiserror::Error;
 use wl_domain::DomainError;
 
+use crate::FieldId;
+
 /// Why an archive failed restore verification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveRejection {
@@ -87,6 +89,119 @@ impl PathRejection {
     }
 }
 
+/// The request field a validation failure is about, and why. The entered text
+/// is never carried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldError {
+    pub field: FieldId,
+    pub reason: FieldReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldReason {
+    Required,
+    TooLong,
+    Malformed,
+    OutOfRange,
+    ExcessScale,
+    DateOrder,
+    Duplicate,
+    UnknownCode,
+}
+
+impl FieldReason {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Required => "REQUIRED",
+            Self::TooLong => "TOO_LONG",
+            Self::Malformed => "MALFORMED",
+            Self::OutOfRange => "OUT_OF_RANGE",
+            Self::ExcessScale => "EXCESS_SCALE",
+            Self::DateOrder => "DATE_ORDER",
+            Self::Duplicate => "DUPLICATE",
+            Self::UnknownCode => "UNKNOWN_CODE",
+        }
+    }
+}
+
+/// A part of a request that is wrong before any record is looked at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestProblem {
+    PageSize,
+    Cursor,
+    IdempotencyKey,
+    PlanToken,
+    Confirmation,
+}
+
+impl RequestProblem {
+    fn code(self) -> &'static str {
+        match self {
+            Self::PageSize => "PAGE_SIZE",
+            Self::Cursor => "CURSOR",
+            Self::IdempotencyKey => "IDEMPOTENCY_KEY",
+            Self::PlanToken => "PLAN_TOKEN",
+            Self::Confirmation => "CONFIRMATION",
+        }
+    }
+}
+
+/// The business rule a request breaks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleViolation {
+    ArchivedReference,
+    ProspectNotAllowed,
+    NotAProspect,
+    ClientMismatch,
+    ModeForbidsProject,
+    ModeForbidsProjectJob,
+    ModeRequiresProject,
+    ModeForbidsDetach,
+    QuoteNotEditable,
+    QuoteNotAccepted,
+    QuoteAlreadyConverted,
+    QuoteEmpty,
+    NoPrice,
+    UnitMismatch,
+    DuplicateActivePrice,
+    DuplicateActiveRatio,
+    DuplicateName,
+    PrimaryChannelRequired,
+    HierarchyCycle,
+    InvalidTransition,
+    RecordCancelled,
+    FinancialRestatementRequired,
+}
+
+impl RuleViolation {
+    fn code(self) -> &'static str {
+        match self {
+            Self::ArchivedReference => "ARCHIVED_REFERENCE",
+            Self::ProspectNotAllowed => "PROSPECT_NOT_ALLOWED",
+            Self::NotAProspect => "NOT_A_PROSPECT",
+            Self::ClientMismatch => "CLIENT_MISMATCH",
+            Self::ModeForbidsProject => "MODE_FORBIDS_PROJECT",
+            Self::ModeForbidsProjectJob => "MODE_FORBIDS_PROJECT_JOB",
+            Self::ModeRequiresProject => "MODE_REQUIRES_PROJECT",
+            Self::ModeForbidsDetach => "MODE_FORBIDS_DETACH",
+            Self::QuoteNotEditable => "QUOTE_NOT_EDITABLE",
+            Self::QuoteNotAccepted => "QUOTE_NOT_ACCEPTED",
+            Self::QuoteAlreadyConverted => "QUOTE_ALREADY_CONVERTED",
+            Self::QuoteEmpty => "QUOTE_EMPTY",
+            Self::NoPrice => "NO_PRICE",
+            Self::UnitMismatch => "UNIT_MISMATCH",
+            Self::DuplicateActivePrice => "DUPLICATE_ACTIVE_PRICE",
+            Self::DuplicateActiveRatio => "DUPLICATE_ACTIVE_RATIO",
+            Self::DuplicateName => "DUPLICATE_NAME",
+            Self::PrimaryChannelRequired => "PRIMARY_CHANNEL_REQUIRED",
+            Self::HierarchyCycle => "HIERARCHY_CYCLE",
+            Self::InvalidTransition => "INVALID_TRANSITION",
+            Self::RecordCancelled => "RECORD_CANCELLED",
+            Self::FinancialRestatementRequired => "FINANCIAL_RESTATEMENT_REQUIRED",
+        }
+    }
+}
+
 /// Failure of a backend operation, as seen by every adapter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("{}", self.code())]
@@ -122,6 +237,16 @@ pub enum BackendError {
     RecipientInvalid,
     /// Cancellation honoured before the commit boundary.
     Cancelled,
+    /// No record has the requested identifier.
+    NotFound,
+    InvalidRequest(RequestProblem),
+    Validation(FieldError),
+    Rule(RuleViolation),
+    /// The confirmed plan no longer matches the data.
+    PlanStale,
+    /// An idempotency key was reused with a different payload.
+    IdempotencyMismatch,
+    Unsupported,
 }
 
 impl BackendError {
@@ -154,6 +279,13 @@ impl BackendError {
             Self::IdentityLocationRejected(_) => "IDENTITY_LOCATION_REJECTED",
             Self::RecipientInvalid => "RECIPIENT_INVALID",
             Self::Cancelled => "OPERATION_CANCELLED",
+            Self::NotFound => "NOT_FOUND",
+            Self::InvalidRequest(_) => "INVALID_REQUEST",
+            Self::Validation(_) => "VALIDATION_FAILED",
+            Self::Rule(_) => "RULE_VIOLATION",
+            Self::PlanStale => "PLAN_STALE",
+            Self::IdempotencyMismatch => "IDEMPOTENCY_KEY_REUSED",
+            Self::Unsupported => "UNSUPPORTED_FEATURE",
         }
     }
 
@@ -164,6 +296,17 @@ impl BackendError {
             Self::DestinationRejected(reason) | Self::IdentityLocationRejected(reason) => {
                 Some(reason.code())
             }
+            Self::InvalidRequest(problem) => Some(problem.code()),
+            Self::Validation(failure) => Some(failure.reason.code()),
+            Self::Rule(violation) => Some(violation.code()),
+            _ => None,
+        }
+    }
+
+    /// The request field of a validation failure.
+    pub fn field_code(&self) -> Option<&'static str> {
+        match self {
+            Self::Validation(failure) => Some(failure.field.code()),
             _ => None,
         }
     }

@@ -2,7 +2,11 @@ mod admin;
 mod backup;
 mod error;
 mod fixtures;
+mod plan;
+mod query;
+pub mod registry;
 mod restore;
+mod values;
 
 pub use admin::{
     AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
@@ -14,15 +18,41 @@ pub use backup::{
     BackupTrigger, CopyFailure, CopyStatus, DestinationKind, DestinationStatus, EncryptionSetting,
     OnboardingState, RemoteStatus, RetentionPolicy, RunOutcome,
 };
-pub use error::{ArchiveRejection, BackendError, PathRejection};
+pub use error::{
+    ArchiveRejection, BackendError, FieldError, FieldReason, PathRejection, RequestProblem,
+    RuleViolation,
+};
 pub use fixtures::{
     BenchmarkOperation, BenchmarkReport, BuildInfo, DatasetInfo, FixtureAdmin, FixtureReport,
     OracleFailure, OracleReport,
 };
-pub use restore::{ActivationReport, RestoreAdmin, StageRestore, StagedRestore, StagedRestoreId};
-pub use wl_domain::{
-    AccessMode, DemoRecord, ExternalInterface, FixtureSize, PolicyRecord, RecordCounts, RecordId,
+pub use plan::{
+    Consequence, ConsequenceCode, Execution, IdempotencyKey, Outcome, Plan, PlanToken,
+    PlannedRecord, RecordKind,
 };
+pub use query::{
+    ArchivedFilter, CatalogQuery, ClientQuery, ContactQuery, Cursor, DEFAULT_PAGE_SIZE,
+    HistoryQuery, JobQuery, MAX_PAGE_SIZE, MembershipFilter, Page, PageRequest, PriceQuery,
+    PriceScope, ProjectQuery, QuoteQuery, ServiceQuery,
+};
+pub use registry::{
+    CapabilityClass, Exposure, FieldId, Fields, OperationId, OperationSpec, RevisionRule,
+};
+pub use restore::{ActivationReport, RestoreAdmin, StageRestore, StagedRestore, StagedRestoreId};
+/// Bound of the payloads the application fingerprints.
+pub use serde::Serialize;
+pub use values::{
+    Amount, ChannelInput, ClientId, Coded, ContactId, HistoryEntryId, JobId, Patch, PriceId,
+    ProjectId, QuoteId, QuoteItemId, ServiceGroupId, ServiceId, SpecialStatusId, UnitId,
+    UnitRatioId, input,
+};
+pub use wl_domain::{
+    AccessMode, CivilDate, CivilDateTime, DemoRecord, ExternalInterface, FixtureSize, PartyKind,
+    PolicyRecord, QuoteStatus, RecordCounts, RecordId, UtcTimestamp, WorkStatus,
+};
+
+/// Version of the typed contract in this crate.
+pub const CONTRACT_VERSION: u32 = 1;
 
 pub type Result<T> = std::result::Result<T, BackendError>;
 

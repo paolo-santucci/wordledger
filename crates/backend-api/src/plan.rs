@@ -1,0 +1,135 @@
+//! Confirmation plans and idempotency keys.
+
+use serde::{Deserialize, Serialize};
+use wl_domain::RecordId;
+
+use crate::{BackendError, OperationId, RequestProblem, Result, UserConfirmed};
+
+const MAX_KEY_BYTES: usize = 64;
+const TOKEN_DIGITS: usize = 64;
+
+/// Makes a repeated create or conversion return the first result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdempotencyKey(pub String);
+
+impl IdempotencyKey {
+    /// 1 to 64 ASCII letters, digits, `_` or `-`.
+    pub fn validate(&self) -> Result<()> {
+        let safe = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-');
+        if (1..=MAX_KEY_BYTES).contains(&self.0.len()) && self.0.bytes().all(safe) {
+            Ok(())
+        } else {
+            Err(BackendError::InvalidRequest(RequestProblem::IdempotencyKey))
+        }
+    }
+}
+
+/// Binds a confirmation to the plan that was shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanToken(pub String);
+
+impl PlanToken {
+    /// 64 lowercase hex digits.
+    pub fn validate(&self) -> Result<()> {
+        let hex = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+        if self.0.len() == TOKEN_DIGITS && self.0.bytes().all(hex) {
+            Ok(())
+        } else {
+            Err(BackendError::InvalidRequest(RequestProblem::PlanToken))
+        }
+    }
+}
+
+/// How an operation that needs confirmation is to run.
+#[derive(Debug, Clone)]
+pub enum Execution {
+    /// Refused with `CONFIRMATION_REQUIRED`.
+    Unconfirmed,
+    /// Returns the plan and writes nothing.
+    DryRun,
+    /// Applies the change if the plan is still the one shown.
+    Confirm(PlanToken),
+    /// The owner confirmed in the graphical interface; refused from outside.
+    Owner(UserConfirmed),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome<T> {
+    Planned(Plan),
+    Applied(T),
+}
+
+/// What a confirmed operation would change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Plan {
+    pub operation: OperationId,
+    pub affected: Vec<PlannedRecord>,
+    pub consequences: Vec<Consequence>,
+    pub token: PlanToken,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlannedRecord {
+    pub kind: RecordKind,
+    pub id: RecordId,
+    pub code: Option<String>,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Consequence {
+    pub code: ConsequenceCode,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConsequenceCode {
+    RecordArchived,
+    RecordUnarchived,
+    RecordCancelled,
+    RecordCreated,
+    ValueChanged,
+    /// Open items keep their snapshots unchanged.
+    OpenItemsReferencing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordKind {
+    Client,
+    Contact,
+    HistoryEntry,
+    ServiceGroup,
+    Service,
+    Unit,
+    UnitRatio,
+    Price,
+    SpecialStatus,
+    Project,
+    Job,
+    Quote,
+    QuoteItem,
+}
+
+impl RecordKind {
+    /// Stable identifier, also the audit subject kind.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Client => "client",
+            Self::Contact => "contact",
+            Self::HistoryEntry => "history_entry",
+            Self::ServiceGroup => "service_group",
+            Self::Service => "service",
+            Self::Unit => "unit",
+            Self::UnitRatio => "unit_ratio",
+            Self::Price => "price",
+            Self::SpecialStatus => "special_status",
+            Self::Project => "project",
+            Self::Job => "job",
+            Self::Quote => "quote",
+            Self::QuoteItem => "quote_item",
+        }
+    }
+}

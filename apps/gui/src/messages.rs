@@ -1,6 +1,8 @@
 //! The catalog messages of the failures the GUI can show.
 
-use wl_backend_api::{ArchiveRejection, BackendError, PathRejection};
+use wl_backend_api::{
+    ArchiveRejection, BackendError, FieldReason, PathRejection, RequestProblem, RuleViolation,
+};
 
 use crate::i18n::Catalog;
 
@@ -25,7 +27,7 @@ impl Failure {
         })
     }
 
-    /// Why a chosen path or an archive was refused (canon V85, V70).
+    /// Why a path, an archive or a request was refused (canon V85, V70).
     pub fn detail(self, texts: &'static Catalog) -> Option<&'static str> {
         use BackendError as E;
         let context = match self {
@@ -33,6 +35,9 @@ impl Failure {
                 path_context(reason)
             }
             Self::Backend(E::ArchiveRejected(reason)) => archive_context(reason),
+            Self::Backend(E::InvalidRequest(problem)) => request_context(problem),
+            Self::Backend(E::Validation(failure)) => field_reason_context(failure.reason),
+            Self::Backend(E::Rule(violation)) => rule_context(violation),
             _ => return None,
         };
         Some(texts.tr(context))
@@ -79,6 +84,59 @@ fn path_context(reason: PathRejection) -> &'static str {
     }
 }
 
+fn request_context(problem: RequestProblem) -> &'static str {
+    use RequestProblem as P;
+    match problem {
+        P::PageSize => "request.page_size",
+        P::Cursor => "request.cursor",
+        P::IdempotencyKey => "request.idempotency_key",
+        P::PlanToken => "request.plan_token",
+        P::Confirmation => "request.confirmation",
+    }
+}
+
+fn field_reason_context(reason: FieldReason) -> &'static str {
+    use FieldReason as F;
+    match reason {
+        F::Required => "field_reason.required",
+        F::TooLong => "field_reason.too_long",
+        F::Malformed => "field_reason.malformed",
+        F::OutOfRange => "field_reason.out_of_range",
+        F::ExcessScale => "field_reason.excess_scale",
+        F::DateOrder => "field_reason.date_order",
+        F::Duplicate => "field_reason.duplicate",
+        F::UnknownCode => "field_reason.unknown_code",
+    }
+}
+
+fn rule_context(violation: RuleViolation) -> &'static str {
+    use RuleViolation as R;
+    match violation {
+        R::ArchivedReference => "rule.archived_reference",
+        R::ProspectNotAllowed => "rule.prospect_not_allowed",
+        R::NotAProspect => "rule.not_a_prospect",
+        R::ClientMismatch => "rule.client_mismatch",
+        R::ModeForbidsProject => "rule.mode_forbids_project",
+        R::ModeForbidsProjectJob => "rule.mode_forbids_project_job",
+        R::ModeRequiresProject => "rule.mode_requires_project",
+        R::ModeForbidsDetach => "rule.mode_forbids_detach",
+        R::QuoteNotEditable => "rule.quote_not_editable",
+        R::QuoteNotAccepted => "rule.quote_not_accepted",
+        R::QuoteAlreadyConverted => "rule.quote_already_converted",
+        R::QuoteEmpty => "rule.quote_empty",
+        R::NoPrice => "rule.no_price",
+        R::UnitMismatch => "rule.unit_mismatch",
+        R::DuplicateActivePrice => "rule.duplicate_active_price",
+        R::DuplicateActiveRatio => "rule.duplicate_active_ratio",
+        R::DuplicateName => "rule.duplicate_name",
+        R::PrimaryChannelRequired => "rule.primary_channel_required",
+        R::HierarchyCycle => "rule.hierarchy_cycle",
+        R::InvalidTransition => "rule.invalid_transition",
+        R::RecordCancelled => "rule.record_cancelled",
+        R::FinancialRestatementRequired => "rule.financial_restatement_required",
+    }
+}
+
 /// The catalog context of each backend failure.
 fn backend_context(error: BackendError) -> &'static str {
     use BackendError as E;
@@ -109,6 +167,13 @@ fn backend_context(error: BackendError) -> &'static str {
         E::IdentityLocationRejected(_) => "failure.identity_location_rejected",
         E::RecipientInvalid => "failure.recipient_invalid",
         E::Cancelled => "failure.cancelled",
+        E::NotFound => "failure.not_found",
+        E::InvalidRequest(_) => "failure.invalid_request",
+        E::Validation(_) => "failure.validation_failed",
+        E::Rule(_) => "failure.rule_violation",
+        E::PlanStale => "failure.plan_stale",
+        E::IdempotencyMismatch => "failure.idempotency_key_reused",
+        E::Unsupported => "failure.unsupported",
     }
 }
 
@@ -117,9 +182,9 @@ mod tests {
     use super::*;
     use crate::i18n::catalog;
     use std::collections::HashSet;
-    use wl_backend_api::Language;
+    use wl_backend_api::{FieldError, FieldId, Language};
 
-    const EVERY_BACKEND_ERROR: [BackendError; 26] = [
+    const EVERY_BACKEND_ERROR: [BackendError; 33] = [
         BackendError::AccessDenied,
         BackendError::Conflict,
         BackendError::InvalidValue,
@@ -146,6 +211,16 @@ mod tests {
         BackendError::IdentityLocationRejected(PathRejection::Missing),
         BackendError::RecipientInvalid,
         BackendError::Cancelled,
+        BackendError::NotFound,
+        BackendError::InvalidRequest(RequestProblem::PageSize),
+        BackendError::Validation(FieldError {
+            field: FieldId::ClientName,
+            reason: FieldReason::Required,
+        }),
+        BackendError::Rule(RuleViolation::NoPrice),
+        BackendError::PlanStale,
+        BackendError::IdempotencyMismatch,
+        BackendError::Unsupported,
     ];
 
     #[test]
@@ -213,6 +288,98 @@ mod tests {
         }
         for rejection in rejections {
             assert_ne!(detail(rejection, italian), detail(rejection, english));
+        }
+    }
+
+    fn assert_distinct_bilingual_details(errors: &[BackendError]) {
+        let [italian, english] = [Language::It, Language::En].map(catalog);
+        let detail = |error, texts| Failure::from(error).detail(texts).expect("a reason");
+        for texts in [italian, english] {
+            let shown: HashSet<&str> = errors.iter().map(|&e| detail(e, texts)).collect();
+            assert_eq!(shown.len(), errors.len());
+            let missing = |text: &&str| {
+                ["request.", "field_reason.", "rule."]
+                    .iter()
+                    .any(|prefix| text.starts_with(prefix))
+            };
+            assert!(!shown.iter().any(missing), "{shown:?}");
+        }
+        for &error in errors {
+            assert_ne!(detail(error, italian), detail(error, english), "{error:?}");
+        }
+    }
+
+    #[test]
+    fn every_request_problem_has_a_distinct_bilingual_reason() {
+        use RequestProblem as P;
+        let problems = [
+            P::PageSize,
+            P::Cursor,
+            P::IdempotencyKey,
+            P::PlanToken,
+            P::Confirmation,
+        ];
+        assert_distinct_bilingual_details(&problems.map(BackendError::InvalidRequest));
+    }
+
+    #[test]
+    fn every_field_reason_has_a_distinct_bilingual_message() {
+        use FieldReason as F;
+        let reasons = [
+            F::Required,
+            F::TooLong,
+            F::Malformed,
+            F::OutOfRange,
+            F::ExcessScale,
+            F::DateOrder,
+            F::Duplicate,
+            F::UnknownCode,
+        ];
+        assert_distinct_bilingual_details(&reasons.map(|reason| {
+            BackendError::Validation(FieldError {
+                field: FieldId::ClientName,
+                reason,
+            })
+        }));
+    }
+
+    #[test]
+    fn every_rule_violation_has_a_distinct_bilingual_message() {
+        use RuleViolation as R;
+        let violations = [
+            R::ArchivedReference,
+            R::ProspectNotAllowed,
+            R::NotAProspect,
+            R::ClientMismatch,
+            R::ModeForbidsProject,
+            R::ModeForbidsProjectJob,
+            R::ModeRequiresProject,
+            R::ModeForbidsDetach,
+            R::QuoteNotEditable,
+            R::QuoteNotAccepted,
+            R::QuoteAlreadyConverted,
+            R::QuoteEmpty,
+            R::NoPrice,
+            R::UnitMismatch,
+            R::DuplicateActivePrice,
+            R::DuplicateActiveRatio,
+            R::DuplicateName,
+            R::PrimaryChannelRequired,
+            R::HierarchyCycle,
+            R::InvalidTransition,
+            R::RecordCancelled,
+            R::FinancialRestatementRequired,
+        ];
+        assert_distinct_bilingual_details(&violations.map(BackendError::Rule));
+    }
+
+    #[test]
+    fn every_field_code_has_a_bilingual_name() {
+        for texts in [Language::It, Language::En].map(catalog) {
+            for field in FieldId::ALL {
+                let context = format!("field.{}", field.code());
+                assert_ne!(texts.tr(&context), context);
+            }
         }
     }
 
