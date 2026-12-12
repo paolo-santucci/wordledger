@@ -331,7 +331,7 @@ graph TD
 ### TASK-01 — Commit schema-3 fixtures and characterization tests
 
 **Wave**: 1
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: —
 **Spec refs**: FR-38, FR-39
@@ -350,11 +350,11 @@ Red: both fail while the fixture files are absent.
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] The fixtures contain synthetic data only
-- [ ] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test v3_compat` passes on unchanged production code
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] The fixtures contain synthetic data only
+- [x] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test v3_compat` passes on unchanged production code
 
 ---
 
