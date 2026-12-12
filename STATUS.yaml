@@ -1,25 +1,25 @@
 schema-version: 2
-last-updated: "2026-12-11T08:10:00+01:00"
+last-updated: "2026-12-12T13:30:00+01:00"
 active-plan: null
-last-plan: null
+last-plan: docs/plans/archive/qp-20261212-m1-baseline-traceability.md
 
 short-plan:
-  feature: null
-  slug: null
-  auto: false
-  request-type: null
-  workflow: null
+  feature: "M2 of lp-20261207-wordlegger-mvp-plan: persistence, exact money, fixtures, backup and migration safety (FR-DOM-01..04, FR-DATA-01..08, FR-SEC-01, FR-BAK-01..09, FR-TEST-01, FR-TEST-02, FR-ARCH-04; MC-01..03). Owner decisions 2026-12-12: one SP spec/plan in three tranches each ending green and committed ((a) money/FX, clock, migrations; (b) fixtures, diagnostics; (c) backup, restore). Minimal core tables (client, job, invoice, invoice line, payment, allocation, file) with only fields restore/fixture checks need, no workflow rules; later milestones extend by migration. Fixed-seed fixture sizes small (~200 jobs), medium (10k jobs), large (100k jobs, 2k clients, 20k invoices). Plain working egui backup screens (setup, manual backup, per-destination status, restore) in it/en with gettext scaffolding. age recipient keys only (app generates identity, owner saves private half elsewhere); no passphrase mode. Damaged database with no usable backup (OD-11): refuse writes, leave files untouched, copy aside, document manual sqlite3 .recover; new dataset only on explicit confirmation. Ratified: OQ-07 (money integer minor units, exact decimal rates/quantities), OQ-08 (lock file plus SQLite locking), OQ-10 (unknown legacy values raw, needs-review, read-only). M2 fixes EV-C1 (wl-application behind a repository port) and EV-C2 (CI checks third-party dependency direction). Demo counter operations stay until M3, table carried into the migration chain. Git/CI: commit pending M1 work and display-probe fix on current branch, build M2 on a new branch, push and open a draft PR (never merge), add age to container/Containerfile."
+  slug: "wordlegger-m2-foundation-safety"
+  auto: true
+  request-type: feature
+  workflow: canonical
   parent:
-    spec: null
-    plan: null
-    milestone: null
-    frs: null
+    spec: "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
+    plan: "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
+    milestone: 2
+    frs: "FR-DOM-01,FR-DOM-02,FR-DOM-03,FR-DOM-04,FR-DATA-01,FR-DATA-02,FR-DATA-03,FR-DATA-04,FR-DATA-05,FR-DATA-06,FR-DATA-07,FR-DATA-08,FR-SEC-01,FR-BAK-01,FR-BAK-02,FR-BAK-03,FR-BAK-04,FR-BAK-05,FR-BAK-06,FR-BAK-07,FR-BAK-08,FR-BAK-09,FR-TEST-01,FR-TEST-02,FR-ARCH-04"
   paths:
-    spec: null
-    plan: null
-    assess-dir: null
+    spec: "docs/specs/sp-20261212-wordlegger-m2-foundation-safety-spec.md"
+    plan: "docs/plans/sp-20261212-wordlegger-m2-foundation-safety-plan.md"
+    assess-dir: "docs/specs/sp-20261212-wordlegger-m2-foundation-safety-assessment"
   phases:
-    brainstorm: pending
+    brainstorm: done
     assess: pending
     triage: pending
     spec: pending
@@ -36,9 +36,9 @@ short-plan:
 long-plan:
   feature: >-
     Implement the WordLegger MVP specified in docs/wordlegger-product-spec-v0.18.md as one
-    strategic initiative sequenced by §12 steps 1-7, starting from the existing validated
-    egui/eframe/wgpu walking skeleton rather than rebuilding it. Seven milestones: Phase 0
-    closure and skeleton acceptance; persistence, exact money/FX primitives, fixtures,
+    strategic initiative sequenced by §12 steps 1-7, starting from the accepted Phase 0
+    egui/eframe/wgpu walking skeleton rather than rebuilding it. Seven milestones: baseline
+    traceability; persistence, exact money/FX primitives, fixtures,
     portable age-encrypted backup and migration safety; CRM/pricing/workflow/quotes/jobs
     behind the capability registry; financial lifecycle, allocations, corrections and
     FIN-06-11 with FIN-FX-T01-20; folders, managed/linked files and TPL-01-20 issuance;
@@ -59,39 +59,42 @@ long-plan:
     spec: done
     plan: done
   approvals:
-    spec: "pending owner review - interactive gate could not be raised because the environment cancelled the question prompts; v0.18 records the owner's product decisions"
+    spec: approved
 
 pending-consolidation: []
 
 recently-completed:
+  - date: 2026-12-11
+    summary: Build the development container on common-container (PR #2 merged)
+  - date: 2026-12-10
+    summary: Replace the VS Code dev container with a plain container image
   - date: 2026-12-07
     summary: Record native Windows 11 manual acceptance
   - date: 2026-12-07
     summary: Record hosted CI and installer artifact validation
   - date: 2026-12-07
     summary: Record screen-reader and installer validation
-  - date: 2026-12-07
-    summary: Record keyboard, Flatpak, and Wine idle validation
-  - date: 2026-12-07
-    summary: Record passing Windows MSVC and Wine validation
 
 in-progress:
-  - title: Development container on common-container (PR #2 into bootstrap/walking-skeleton)
-    state: container/ rebuilt on paolo-santucci/common-container (container/common submodule, Dependabot gitsubmodule targeting bootstrap/walking-skeleton; adds just); wordlegger-bootstrap/-smoke-test keep only WordLegger's steps and checks. Commands run at authoring - bash -n on the container scripts, --help and the image smoke test outside the image (flow only). Not run - shellcheck, image build, smoke tests in the image.
-    touched: [container/, .gitmodules, .dockerignore, .github/workflows/container.yml, .github/dependabot.yml, CONTAINER.md, README.md, AGENTS.md]
-    next-step: Read the Container image workflow on PR #2; fix anything red.
-    blocker: null
   - title: MVP long-plan for spec v0.18
-    state: LP spec and plan written at docs/specs/lp-20261207-wordlegger-mvp-spec.md and docs/plans/lp-20261207-wordlegger-mvp-plan.md; awaiting owner review.
-    touched: [docs/specs/lp-20261207-wordlegger-mvp-spec.md, docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/specs/lp-20261207-wordlegger-mvp-assessment.md]
-    next-step: Owner reviews the spec gate, confirms the five owner-gated items, then start M1.
+    state: M1 done; matrices in docs/traceability/, uncommitted.
+    touched: [docs/traceability/, tests/check_traceability.py, tests/test_check_traceability.py, tests/traceability_contract.py]
+    next-step: Owner decisions in docs/traceability/README.md, then M2.
+    blocker: null
+  - title: Lavapipe probe without a display
+    state: Uncommitted changes unset DISPLAY and WAYLAND_DISPLAY for vulkaninfo.
+    touched: [container/smoke-test.sh, scripts/doctor.sh, scripts/setup-dev.sh]
+    next-step: Verify and commit.
     blocker: null
 
 next-steps:
-  - Review the LP spec and plan; confirm OQ-01..OQ-05 (Windows 11 machine, sanitized dataset, Italian reviewer, licence, canon ratification).
-  - Review Phase 0 acceptance in the MVP plan and decide the source licence.
-  - Enable the optional GitHub cargo-xwin job with the SDK/CRT acceptance repository variable if hosted cross-compilation evidence is required.
-  - Address the Visual C++ x64 runtime prerequisite before distribution to machines without it.
+  - Set the recovery rule for a damaged database with no qualifying backup (canon v0.6 ratified, section 14.5, OD-11).
+  - Commit docs/ and the traceability checker; FR-TEST-03 stays FAIL until merged with a CI step.
+  - Decide the source licence before M6 packaging.
+  - Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7.
+  - Decide whether hosted cargo-xwin evidence is needed; ci.yml has no such job, contrary to the Phase 0 ledger.
+  - Bundle the Visual C++ x64 runtime prerequisite before distribution.
+
 known-issues:
   - severity: warning
     description: Two quick-xml advisories remain through Typst citation parsing.
