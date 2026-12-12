@@ -3,7 +3,6 @@ use wl_backend_api::{
     PriceQuery, PriceScope, RecordId,
 };
 
-use super::unsupported;
 use crate::args::{
     Archived, ConfirmedCreate, ConfirmedRevised, ConfirmedUpdate, InputFile, Paging, Target,
     record_id,
@@ -37,7 +36,7 @@ pub struct List {
     page: Paging,
 }
 
-pub fn run<B: BusinessBackend>(_backend: &B, action: Prices) -> Result<Reply, Failure> {
+pub fn run<B: BusinessBackend>(backend: &B, action: Prices) -> Result<Reply, Failure> {
     match action {
         Prices::List(list) => {
             let scope = list
@@ -48,53 +47,50 @@ pub fn run<B: BusinessBackend>(_backend: &B, action: Prices) -> Result<Reply, Fa
                 service: None,
                 archived: list.archived.filter(),
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_prices(&query, &list.page.request())?)
         }
-        Prices::Show(target) => unsupported(PriceId(target.id)),
+        Prices::Show(target) => Reply::of(&backend.price(PriceId(target.id))?),
         Prices::Create(confirmed) => {
             let create = confirmed.create;
             let request: NewPrice = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((
-                request,
-                create.key.key(),
-                confirmed.confirmation.execution(),
-            ))
+            let key = create.key.key();
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.create_price(&request, key.as_ref(), execution)?)
         }
         Prices::Update(confirmed) => {
             let update = confirmed.update;
             let patch: PricePatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((
-                PriceId(record.target.id),
-                record.expected_revision,
-                patch,
-                confirmed.confirmation.execution(),
-            ))
+            let id = PriceId(record.target.id);
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.update_price(id, record.expected_revision, &patch, execution)?)
         }
-        Prices::Archive(confirmed) | Prices::Unarchive(confirmed) => {
+        Prices::Archive(confirmed) => {
             let record = confirmed.record;
-            unsupported((
-                PriceId(record.target.id),
-                record.expected_revision,
-                confirmed.confirmation.execution(),
-            ))
+            let id = PriceId(record.target.id);
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.archive_price(id, record.expected_revision, execution)?)
+        }
+        Prices::Unarchive(confirmed) => {
+            let record = confirmed.record;
+            let id = PriceId(record.target.id);
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.unarchive_price(id, record.expected_revision, execution)?)
         }
         Prices::Copy(confirmed) => {
             let create = confirmed.create;
             let request: CopyPrices = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((
-                request,
-                create.key.key(),
-                confirmed.confirmation.execution(),
-            ))
+            let key = create.key.key();
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.copy_prices_to_client(&request, key.as_ref(), execution)?)
         }
         Prices::Resolve(input) => {
             let request: PriceKey = input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported(request)
+            Reply::of(&backend.resolve_price(&request)?)
         }
         Prices::Preview(input) => {
             let request: ItemPreview = input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported(request)
+            Reply::of(&backend.preview_item(&request)?)
         }
     }
 }

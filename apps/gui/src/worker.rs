@@ -11,14 +11,15 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use wl_backend_api::{
-    AccessMode, Backend, BackendError, BackupAdmin, BackupTrigger, CancelToken, CopyAsideReport,
-    DatasetAdmin, DatasetState, DatasetStatus, DemoRecord, ExternalInterface, Language,
-    OperationStage, PolicyAdmin, PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin,
-    UserConfirmed,
+    AccessMode, Backend, BackendError, BackupAdmin, BackupTrigger, BusinessBackend,
+    BusinessSettingsAdmin, CancelToken, CopyAsideReport, DatasetAdmin, DatasetState, DatasetStatus,
+    DemoRecord, ExternalInterface, Language, OperationStage, PolicyAdmin, PolicyRecord,
+    PreferenceAdmin, ProgressSink, RestoreAdmin, UserConfirmed,
 };
 
 use crate::backup::{BackupEvent, Request};
 use crate::backup_worker::Jobs;
+use crate::features::{catalog, clients, jobs, prices, projects, quotes, settings};
 use crate::messages::Failure;
 use crate::restore::{Request as RestoreRequest, RestoreEvent};
 use crate::startup::Completion;
@@ -41,7 +42,48 @@ pub enum Notice {
     Failed(Failure),
 }
 
+/// Names one request of one view, so that a late reply can be told apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RequestTag {
+    pub view: &'static str,
+    pub seq: u64,
+}
+
+/// Numbers the requests of one window; a number is never used twice.
+#[derive(Default)]
+pub struct Tags(u64);
+
+impl Tags {
+    pub fn next(&mut self, view: &'static str) -> RequestTag {
+        self.0 += 1;
+        RequestTag { view, seq: self.0 }
+    }
+}
+
+/// The business contract as the features reach it: the external one and the
+/// settings only the owner changes.
+pub struct Records<'a, B, A> {
+    pub business: &'a B,
+    pub settings: &'a A,
+}
+
+impl<B, A> Clone for Records<'_, B, A> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<B, A> Copy for Records<'_, B, A> {}
+
+#[allow(dead_code, reason = "no feature has a request to send yet")]
 pub enum Command {
+    Clients(RequestTag, clients::worker::Request),
+    Catalog(RequestTag, catalog::worker::Request),
+    Prices(RequestTag, prices::worker::Request),
+    Projects(RequestTag, projects::worker::Request),
+    Jobs(RequestTag, jobs::worker::Request),
+    Quotes(RequestTag, quotes::worker::Request),
+    Settings(RequestTag, settings::worker::Request),
     Increment {
         expected_revision: i64,
     },
@@ -70,6 +112,13 @@ pub enum Command {
 }
 
 pub enum Event {
+    Clients(RequestTag, Result<clients::worker::Reply, Failure>),
+    Catalog(RequestTag, Result<catalog::worker::Reply, Failure>),
+    Prices(RequestTag, Result<prices::worker::Reply, Failure>),
+    Projects(RequestTag, Result<projects::worker::Reply, Failure>),
+    Jobs(RequestTag, Result<jobs::worker::Reply, Failure>),
+    Quotes(RequestTag, Result<quotes::worker::Reply, Failure>),
+    Settings(RequestTag, Result<settings::worker::Reply, Failure>),
     Loaded {
         generation: u64,
         language: Option<Language>,
@@ -115,21 +164,31 @@ impl ProgressSink for Progress<'_> {
 /// Inspects the dataset, then serves commands until the UI goes away. Nothing
 /// is created or migrated without the matching command, and a backup runs
 /// unasked only when the backend says it is overdue.
-pub fn run<B>(backend: &B, generation: u64, commands: &Receiver<Command>, emit: &Emit)
-where
+pub fn run<B, R, A>(
+    backend: &B,
+    records: Records<'_, R, A>,
+    generation: u64,
+    commands: &Receiver<Command>,
+    emit: &Emit,
+) where
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
+    R: BusinessBackend,
+    A: BusinessSettingsAdmin,
 {
-    run_every(backend, generation, commands, emit, CHECK_EVERY);
+    run_every(backend, records, generation, commands, emit, CHECK_EVERY);
 }
 
-fn run_every<B>(
+fn run_every<B, R, A>(
     backend: &B,
+    records: Records<'_, R, A>,
     generation: u64,
     commands: &Receiver<Command>,
     emit: &Emit,
     every: Duration,
 ) where
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
+    R: BusinessBackend,
+    A: BusinessSettingsAdmin,
 {
     let status = backend.dataset_status().map_err(Failure::from);
     let ready = is_ready(&status);
@@ -158,7 +217,7 @@ fn run_every<B>(
         loop {
             match next_command(commands, due) {
                 Ok(command) => {
-                    if execute(&jobs, command) && due.is_none() {
+                    if execute(&jobs, records, command) && due.is_none() {
                         jobs.check(BackupTrigger::StartupOverdue);
                         due = Some(Instant::now() + every);
                     }
@@ -185,12 +244,55 @@ fn next_command(
 }
 
 /// `true` when the command left a ready dataset behind.
-fn execute<B>(jobs: &Jobs<'_, '_, B>, command: Command) -> bool
+fn execute<B, R, A>(jobs: &Jobs<'_, '_, B>, records: Records<'_, R, A>, command: Command) -> bool
 where
     B: Backend + PolicyAdmin + DatasetAdmin + BackupAdmin + RestoreAdmin,
+    R: BusinessBackend,
+    A: BusinessSettingsAdmin,
 {
     let (backend, emit) = (jobs.backend, jobs.emit);
+    let Records {
+        business,
+        settings: owner,
+    } = records;
     match command {
+        Command::Clients(tag, request) => {
+            emit(Event::Clients(
+                tag,
+                clients::worker::handle(business, request),
+            ));
+        }
+        Command::Catalog(tag, request) => {
+            emit(Event::Catalog(
+                tag,
+                catalog::worker::handle(business, request),
+            ));
+        }
+        Command::Prices(tag, request) => {
+            emit(Event::Prices(
+                tag,
+                prices::worker::handle(business, request),
+            ));
+        }
+        Command::Projects(tag, request) => {
+            emit(Event::Projects(
+                tag,
+                projects::worker::handle(business, request),
+            ));
+        }
+        Command::Jobs(tag, request) => {
+            emit(Event::Jobs(tag, jobs::worker::handle(business, request)));
+        }
+        Command::Quotes(tag, request) => {
+            emit(Event::Quotes(
+                tag,
+                quotes::worker::handle(business, request),
+            ));
+        }
+        Command::Settings(tag, request) => {
+            let reply = settings::worker::handle(business, owner, request);
+            emit(Event::Settings(tag, reply));
+        }
         Command::Increment { expected_revision } => {
             let notice = match backend.increment_demo(expected_revision) {
                 Ok(_) => None,
@@ -317,8 +419,10 @@ mod tests {
     use std::sync::{Mutex, mpsc};
     use wl_backend_api::{
         ActivationReport, AddDestination, BackupHealth, BackupOverview, BackupRunReport,
-        BackupSettingsView, BackupTrigger, DestinationId, DestinationStatus, RecordId,
-        StageRestore, StagedRestore, StagedRestoreId, UpgradeReport,
+        BackupSettingsView, BackupTrigger, DestinationId, DestinationStatus, NewSpecialStatus,
+        RecordId, SpecialStatusId, SpecialStatusPatch, SpecialStatusView, StageRestore,
+        StagedRestore, StagedRestoreId, UpgradeReport, WorkflowMode, WorkflowView,
+        mock::MockBackend,
     };
 
     /// Records which dataset operations the worker asked for.
@@ -540,8 +644,59 @@ mod tests {
         assert_eq!(owner.calls(), ["copy", "stage", "activate", "discard"]);
     }
 
+    /// No settings request exists for the worker to make yet.
+    struct NoSettings;
+
+    impl BusinessSettingsAdmin for NoSettings {
+        fn set_workflow_mode(
+            &self,
+            _: WorkflowMode,
+            _: i64,
+        ) -> wl_backend_api::Result<WorkflowView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn define_special_status(
+            &self,
+            _: &NewSpecialStatus,
+        ) -> wl_backend_api::Result<SpecialStatusView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn update_special_status(
+            &self,
+            _: SpecialStatusId,
+            _: i64,
+            _: &SpecialStatusPatch,
+        ) -> wl_backend_api::Result<SpecialStatusView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn archive_special_status(
+            &self,
+            _: SpecialStatusId,
+            _: i64,
+        ) -> wl_backend_api::Result<SpecialStatusView> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
+    fn records(business: &MockBackend) -> Records<'_, MockBackend, NoSettings> {
+        Records {
+            business,
+            settings: &NoSettings,
+        }
+    }
+
     fn name(event: &Event) -> &'static str {
         match event {
+            Event::Clients(..)
+            | Event::Catalog(..)
+            | Event::Prices(..)
+            | Event::Projects(..)
+            | Event::Jobs(..)
+            | Event::Quotes(..)
+            | Event::Settings(..) => "records",
             Event::Loaded { .. } => "loaded",
             Event::Progress { .. } => "progress",
             Event::Completed { .. } => "completed",
@@ -604,6 +759,7 @@ mod tests {
         let sender = Mutex::new(Some(sender));
         run_every(
             &owner,
+            records(&MockBackend::new()),
             7,
             &receiver,
             &move |event| {
@@ -631,7 +787,8 @@ mod tests {
         drop(sender);
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let log = std::sync::Arc::clone(&seen);
-        run(owner, 7, &receiver, &move |event| {
+        let business = MockBackend::new();
+        run(owner, records(&business), 7, &receiver, &move |event| {
             if let Event::Loaded { generation, .. } = &event {
                 assert_eq!(*generation, 7);
             }

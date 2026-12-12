@@ -1,6 +1,5 @@
 use wl_backend_api::{BusinessBackend, ClientId, ClientPatch, ClientQuery, NewClient, PartyKind};
 
-use super::unsupported;
 use crate::args::{Archived, ConfirmedRevised, Create, Paging, Revised, Target, Update};
 use crate::exit::Failure;
 use crate::output::Reply;
@@ -34,7 +33,7 @@ pub struct List {
     page: Paging,
 }
 
-pub fn run<B: BusinessBackend>(_backend: &B, action: Clients) -> Result<Reply, Failure> {
+pub fn run<B: BusinessBackend>(backend: &B, action: Clients) -> Result<Reply, Failure> {
     match action {
         Clients::List(list) => {
             let query = ClientQuery {
@@ -42,28 +41,32 @@ pub fn run<B: BusinessBackend>(_backend: &B, action: Clients) -> Result<Reply, F
                 archived: list.archived.filter(),
                 search: list.search,
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_clients(&query, &list.page.request())?)
         }
-        Clients::Show(target) => unsupported(ClientId(target.id)),
+        Clients::Show(target) => Reply::of(&backend.client(ClientId(target.id))?),
         Clients::Create(create) => {
             let request: NewClient = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((request, create.key.key()))
+            Reply::of(&backend.create_client(&request, create.key.key().as_ref())?)
         }
         Clients::Update(update) => {
             let patch: ClientPatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((ClientId(record.target.id), record.expected_revision, patch))
+            let id = ClientId(record.target.id);
+            Reply::of(&backend.update_client(id, record.expected_revision, &patch)?)
         }
-        Clients::Convert(record) | Clients::Unarchive(record) => {
-            unsupported((ClientId(record.target.id), record.expected_revision))
+        Clients::Convert(record) => {
+            let id = ClientId(record.target.id);
+            Reply::of(&backend.convert_prospect(id, record.expected_revision)?)
         }
         Clients::Archive(archive) => {
             let record = archive.record;
-            unsupported((
-                ClientId(record.target.id),
-                record.expected_revision,
-                archive.confirmation.execution(),
-            ))
+            let id = ClientId(record.target.id);
+            let execution = archive.confirmation.execution();
+            Reply::of(&backend.archive_client(id, record.expected_revision, execution)?)
+        }
+        Clients::Unarchive(record) => {
+            let id = ClientId(record.target.id);
+            Reply::of(&backend.unarchive_client(id, record.expected_revision)?)
         }
     }
 }

@@ -3,7 +3,6 @@ use wl_backend_api::{
     RecordId,
 };
 
-use super::unsupported;
 use crate::args::{Create, Paging, Update, record_id};
 use crate::exit::Failure;
 use crate::output::Reply;
@@ -25,28 +24,25 @@ pub struct List {
     page: Paging,
 }
 
-pub fn run<B: BusinessBackend>(_backend: &B, action: History) -> Result<Reply, Failure> {
+pub fn run<B: BusinessBackend>(backend: &B, action: History) -> Result<Reply, Failure> {
     match action {
         History::List(list) => {
             let query = HistoryQuery {
                 client: ClientId(list.client),
                 open_follow_ups_only: list.status.is_some(),
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_history(&query, &list.page.request())?)
         }
         History::Create(create) => {
             let request: NewHistoryEntry =
                 create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((request, create.key.key()))
+            Reply::of(&backend.create_history_entry(&request, create.key.key().as_ref())?)
         }
         History::Update(update) => {
             let patch: HistoryPatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((
-                HistoryEntryId(record.target.id),
-                record.expected_revision,
-                patch,
-            ))
+            let id = HistoryEntryId(record.target.id);
+            Reply::of(&backend.update_history_entry(id, record.expected_revision, &patch)?)
         }
     }
 }

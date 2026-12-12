@@ -2,7 +2,6 @@ use wl_backend_api::{
     BusinessBackend, ClientId, ContactId, ContactPatch, ContactQuery, NewContact, RecordId,
 };
 
-use super::unsupported;
 use crate::args::{Archived, Create, Paging, Revised, Target, Update, record_id};
 use crate::exit::Failure;
 use crate::output::Reply;
@@ -26,27 +25,33 @@ pub struct List {
     page: Paging,
 }
 
-pub fn run<B: BusinessBackend>(_backend: &B, action: Contacts) -> Result<Reply, Failure> {
+pub fn run<B: BusinessBackend>(backend: &B, action: Contacts) -> Result<Reply, Failure> {
     match action {
         Contacts::List(list) => {
             let query = ContactQuery {
                 client: ClientId(list.client),
                 archived: list.archived.filter(),
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_contacts(&query, &list.page.request())?)
         }
-        Contacts::Show(target) => unsupported(ContactId(target.id)),
+        Contacts::Show(target) => Reply::of(&backend.contact(ContactId(target.id))?),
         Contacts::Create(create) => {
             let request: NewContact = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((request, create.key.key()))
+            Reply::of(&backend.create_contact(&request, create.key.key().as_ref())?)
         }
         Contacts::Update(update) => {
             let patch: ContactPatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((ContactId(record.target.id), record.expected_revision, patch))
+            let id = ContactId(record.target.id);
+            Reply::of(&backend.update_contact(id, record.expected_revision, &patch)?)
         }
-        Contacts::Archive(record) | Contacts::Unarchive(record) => {
-            unsupported((ContactId(record.target.id), record.expected_revision))
+        Contacts::Archive(record) => {
+            let id = ContactId(record.target.id);
+            Reply::of(&backend.archive_contact(id, record.expected_revision)?)
+        }
+        Contacts::Unarchive(record) => {
+            let id = ContactId(record.target.id);
+            Reply::of(&backend.unarchive_contact(id, record.expected_revision)?)
         }
     }
 }

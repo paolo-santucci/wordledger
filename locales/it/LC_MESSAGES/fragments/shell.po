@@ -12,3 +12,141 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "shell.navigation.menu"
+msgid "Modules"
+msgstr "Moduli"
+
+msgctxt "shell.unsaved.title"
+msgid "Save changes before leaving?"
+msgstr "Salvare le modifiche prima di uscire?"
+
+msgctxt "shell.unsaved.body"
+msgid "Your edits have not been saved."
+msgstr "Le modifiche non sono state salvate."
+
+msgctxt "shell.unsaved.keep"
+msgid "Keep editing"
+msgstr "Continua a modificare"
+
+msgctxt "shell.unsaved.discard"
+msgid "Discard changes"
+msgstr "Scarta le modifiche"
+
+msgctxt "shell.unsaved.save"
+msgid "Save changes"
+msgstr "Salva modifiche"
+
+msgctxt "shell.state.loading"
+msgid "Loading…"
+msgstr "Caricamento…"
+
+msgctxt "shell.state.no_data"
+msgid "Nothing here yet"
+msgstr "Ancora nessun elemento"
+
+msgctxt "shell.state.no_matches"
+msgid "No matches for this search or filter"
+msgstr "Nessun risultato per la ricerca o il filtro"
+
+msgctxt "shell.state.retry"
+msgid "Try again"
+msgstr "Riprova il caricamento"
+
+msgctxt "shell.grid.loaded"
+msgid "{n} row loaded"
+msgid_plural "{n} rows loaded"
+msgstr[0] "{n} riga caricata"
+msgstr[1] "{n} righe caricate"
+
+msgctxt "shell.grid.more"
+msgid "Load more"
+msgstr "Carica altri"
+
+msgctxt "shell.field.required"
+msgid "{label} (required)"
+msgstr "{label} (obbligatorio)"
+
+msgctxt "shell.date.hint"
+msgid "DD/MM/YYYY"
+msgstr "GG/MM/AAAA"
+
+msgctxt "shell.date_time.hint"
+msgid "DD/MM/YYYY HH:MM"
+msgstr "GG/MM/AAAA OO:MM"
+
+msgctxt "shell.value.unavailable"
+msgid "Not available"
+msgstr "Non disponibile"
+
+msgctxt "shell.commit.save"
+msgid "Save"
+msgstr "Salva"
+
+msgctxt "shell.commit.cancel"
+msgid "Cancel"
+msgstr "Annulla"
+
+msgctxt "shell.commit.dirty"
+msgid "Unsaved changes"
+msgstr "Modifiche non salvate"
+
+msgctxt "shell.commit.saving"
+msgid "Saving…"
+msgstr "Salvataggio in corso…"
+
+msgctxt "shell.picker.search"
+msgid "Search"
+msgstr "Cerca"
+
+msgctxt "shell.conflict.title"
+msgid "This record was changed elsewhere"
+msgstr "Questo elemento è stato modificato altrove"
+
+msgctxt "shell.conflict.field"
+msgid "Field"
+msgstr "Campo"
+
+msgctxt "shell.conflict.draft"
+msgid "Your draft"
+msgstr "La tua bozza"
+
+msgctxt "shell.conflict.current"
+msgid "Current value"
+msgstr "Valore attuale"
+
+msgctxt "shell.conflict.take"
+msgid "Use current value: {field}"
+msgstr "Usa il valore attuale: {field}"
+
+msgctxt "shell.conflict.keep"
+msgid "Keep my draft"
+msgstr "Mantieni la mia bozza"
+
+msgctxt "shell.conflict.reload"
+msgid "Reload"
+msgstr "Ricarica"
+
+msgctxt "shell.mode.mixed"
+msgid "Mixed (default)"
+msgstr "Misto (predefinito)"
+
+msgctxt "shell.mode.mixed_effect"
+msgid "New jobs may belong to a project or be independent."
+msgstr "I nuovi incarichi possono appartenere a un progetto o essere indipendenti."
+
+msgctxt "shell.mode.project"
+msgid "Project"
+msgstr "Progetto"
+
+msgctxt "shell.mode.project_effect"
+msgid "New jobs must belong to a project."
+msgstr "I nuovi incarichi devono appartenere a un progetto."
+
+msgctxt "shell.mode.independent"
+msgid "Independent"
+msgstr "Indipendente"
+
+msgctxt "shell.mode.independent_effect"
+msgid "New projects are not created and new jobs are independent."
+msgstr "Non si creano nuovi progetti e i nuovi incarichi sono indipendenti."

@@ -12,3 +12,141 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "shell.navigation.menu"
+msgid "Modules"
+msgstr ""
+
+msgctxt "shell.unsaved.title"
+msgid "Save changes before leaving?"
+msgstr ""
+
+msgctxt "shell.unsaved.body"
+msgid "Your edits have not been saved."
+msgstr ""
+
+msgctxt "shell.unsaved.keep"
+msgid "Keep editing"
+msgstr ""
+
+msgctxt "shell.unsaved.discard"
+msgid "Discard changes"
+msgstr ""
+
+msgctxt "shell.unsaved.save"
+msgid "Save changes"
+msgstr ""
+
+msgctxt "shell.state.loading"
+msgid "Loading…"
+msgstr ""
+
+msgctxt "shell.state.no_data"
+msgid "Nothing here yet"
+msgstr ""
+
+msgctxt "shell.state.no_matches"
+msgid "No matches for this search or filter"
+msgstr ""
+
+msgctxt "shell.state.retry"
+msgid "Try again"
+msgstr ""
+
+msgctxt "shell.grid.loaded"
+msgid "{n} row loaded"
+msgid_plural "{n} rows loaded"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "shell.grid.more"
+msgid "Load more"
+msgstr ""
+
+msgctxt "shell.field.required"
+msgid "{label} (required)"
+msgstr ""
+
+msgctxt "shell.date.hint"
+msgid "DD/MM/YYYY"
+msgstr ""
+
+msgctxt "shell.date_time.hint"
+msgid "DD/MM/YYYY HH:MM"
+msgstr ""
+
+msgctxt "shell.value.unavailable"
+msgid "Not available"
+msgstr ""
+
+msgctxt "shell.commit.save"
+msgid "Save"
+msgstr ""
+
+msgctxt "shell.commit.cancel"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "shell.commit.dirty"
+msgid "Unsaved changes"
+msgstr ""
+
+msgctxt "shell.commit.saving"
+msgid "Saving…"
+msgstr ""
+
+msgctxt "shell.picker.search"
+msgid "Search"
+msgstr ""
+
+msgctxt "shell.conflict.title"
+msgid "This record was changed elsewhere"
+msgstr ""
+
+msgctxt "shell.conflict.field"
+msgid "Field"
+msgstr ""
+
+msgctxt "shell.conflict.draft"
+msgid "Your draft"
+msgstr ""
+
+msgctxt "shell.conflict.current"
+msgid "Current value"
+msgstr ""
+
+msgctxt "shell.conflict.take"
+msgid "Use current value: {field}"
+msgstr ""
+
+msgctxt "shell.conflict.keep"
+msgid "Keep my draft"
+msgstr ""
+
+msgctxt "shell.conflict.reload"
+msgid "Reload"
+msgstr ""
+
+msgctxt "shell.mode.mixed"
+msgid "Mixed (default)"
+msgstr ""
+
+msgctxt "shell.mode.mixed_effect"
+msgid "New jobs may belong to a project or be independent."
+msgstr ""
+
+msgctxt "shell.mode.project"
+msgid "Project"
+msgstr ""
+
+msgctxt "shell.mode.project_effect"
+msgid "New jobs must belong to a project."
+msgstr ""
+
+msgctxt "shell.mode.independent"
+msgid "Independent"
+msgstr ""
+
+msgctxt "shell.mode.independent_effect"
+msgid "New projects are not created and new jobs are independent."
+msgstr ""

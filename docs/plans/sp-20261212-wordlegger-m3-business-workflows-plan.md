@@ -1083,7 +1083,7 @@ Duplicate msgctxt+msgid across fragments, a missing it/en entry or placeholder m
 ### TASK-28 — Quote service: items, decide, clone, atomic conversion
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-24, TASK-25
 **Spec refs**: FR-18, FR-19, FR-20, FR-21
@@ -1100,18 +1100,18 @@ Total equals item sum at 0/1/200, 201 refused; omitted ids removed, order kept; 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::quotes` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::quotes` pass
 
 ---
 
 ### TASK-29 — GUI shell, shared widgets, nested worker and feature stubs
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-27
 **Spec refs**: FR-41, FR-42, NFR-05
@@ -1128,19 +1128,19 @@ Dirty form + navigate/close/retry/restore -> V43 with Keep editing focused; stal
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] Keyboard reaches every shell and widget control with a name/role
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] Keyboard reaches every shell and widget control with a name/role
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
 ### TASK-30 — CLI commands: clients, contacts, history
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-20
 **Spec refs**: FR-30, FR-31, FR-32, FR-34
@@ -1157,18 +1157,18 @@ create with --input then show returns equal JSON; list --kind/--search/--limit/-
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
-- [ ] `cargo test -p wordlegger-cli --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
+- [x] `cargo test -p wordlegger-cli --locked` passes
 
 ---
 
 ### TASK-31 — CLI commands: catalogue and prices
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-21, TASK-22
 **Spec refs**: FR-30, FR-31, FR-32, FR-34, FR-35
@@ -1185,11 +1185,11 @@ unit and price create via dry-run/confirm; wrong token exit 6; duplicate key exi
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
-- [ ] `cargo test -p wordlegger-cli --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
+- [x] `cargo test -p wordlegger-cli --locked` passes
 
 ---
 

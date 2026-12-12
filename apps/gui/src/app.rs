@@ -12,10 +12,11 @@ use crate::i18n::{self, Catalog};
 use crate::main_view::{Busy, Confirmation, DemoState, PolicyView, initial_policies};
 use crate::messages::Failure;
 use crate::restore::{Effect, RestoreState};
+use crate::shell::{Leave, Route, Shell};
 use crate::startup::{Action, CloseDecision, CopyEnd, Job, Startup};
 use crate::startup_view;
 use crate::view_model::{ViewModel, ViewState, view};
-use crate::worker::{self, Command, Event, Notice};
+use crate::worker::{self, Command, Event, Notice, Records};
 use crate::{backup_model, backup_view, manual, restore_view};
 
 pub struct Worker {
@@ -47,6 +48,7 @@ pub struct App {
     pub confirmation: Option<Confirmation>,
     pub notice: Option<Notice>,
     pub backup: BackupState,
+    pub shell: Shell,
     /// The page whose safe default already received the initial focus.
     shown_page: Option<Page>,
     overlay: Overlay,
@@ -84,6 +86,7 @@ impl App {
             confirmation: None,
             notice: None,
             backup: BackupState::default(),
+            shell: Shell::default(),
             shown_page: None,
             overlay: Overlay::None,
             overlay_entered: false,
@@ -106,7 +109,41 @@ impl App {
         self.shown_page = None;
         // A review of the replaced worker is cleared at the next start.
         self.overlay = Overlay::None;
+        // The routes and drafts stay; what was read may be of another epoch.
+        self.shell.features.invalidate();
         self.ctx.request_repaint();
+    }
+
+    /// Leaves where the owner is, unless a dirty form asks first.
+    pub fn leave(&mut self, leave: Leave) {
+        if let Some(leave) = self.shell.leave(leave) {
+            self.proceed(leave);
+        }
+    }
+
+    fn proceed(&mut self, leave: Leave) {
+        match leave {
+            Leave::To(_) | Leave::Back | Leave::Editor => self.shell.arrive(leave),
+            Leave::Close => self.close_window(),
+            Leave::Retry => self.retry(),
+            Leave::Restore => self.open(Overlay::Restore(RestoreState::open())),
+        }
+        self.ctx.request_repaint();
+    }
+
+    fn show_guard(&mut self, ctx: &egui::Context) {
+        let mut commands = Vec::new();
+        let leave = self.shell.show_guard(ctx, self.language, &mut commands);
+        self.send_all(commands);
+        if let Some(leave) = leave {
+            self.proceed(leave);
+        }
+    }
+
+    fn send_all(&mut self, commands: Vec<Command>) {
+        for command in commands {
+            self.send(command);
+        }
     }
 
     fn open(&mut self, overlay: Overlay) {
@@ -157,7 +194,15 @@ impl App {
     }
 
     fn apply(&mut self, event: Event) {
+        let features = &mut self.shell.features;
         match event {
+            Event::Clients(tag, reply) => features.clients.apply(tag, reply),
+            Event::Catalog(tag, reply) => features.catalog.apply(tag, reply),
+            Event::Prices(tag, reply) => features.prices.apply(tag, reply),
+            Event::Projects(tag, reply) => features.projects.apply(tag, reply),
+            Event::Jobs(tag, reply) => features.jobs.apply(tag, reply),
+            Event::Quotes(tag, reply) => features.quotes.apply(tag, reply),
+            Event::Settings(tag, reply) => features.settings.apply(tag, reply),
             Event::Loaded {
                 generation,
                 language,
@@ -189,7 +234,7 @@ impl App {
             Event::CopiedAside { generation, result } => {
                 match self.startup.copied_aside(generation, result) {
                     CopyEnd::Stay => {}
-                    CopyEnd::Restore => self.open(Overlay::Restore(RestoreState::open())),
+                    CopyEnd::Restore => self.leave(Leave::Restore),
                     CopyEnd::Close => self.close_window(),
                 }
             }
@@ -215,6 +260,8 @@ impl App {
         self.confirmation = None;
         self.backup.run = None;
         self.backup.saving = false;
+        // A save in flight will never be answered.
+        self.shell.features.invalidate();
     }
 
     fn close_window(&self) {
@@ -224,6 +271,12 @@ impl App {
     /// Holds the window open while a job must not be interrupted.
     fn guard_close(&mut self) {
         if !self.ctx.input(|input| input.viewport().close_requested()) {
+            return;
+        }
+        // Unsaved changes first: a held window must not cancel a running job.
+        if self.shell.leave(Leave::Close).is_none() {
+            self.ctx
+                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
             return;
         }
         // All are asked: a running backup is told to stop.
@@ -254,16 +307,14 @@ impl App {
         match action {
             // The close guard cancels a running backup first.
             Action::Close | Action::CancelAndClose => self.close_window(),
-            Action::Retry => self.retry(),
+            Action::Retry => self.leave(Leave::Retry),
             Action::CopyDiagnostics => self.ctx.copy_text(model.diagnostics()),
             Action::CreateDataset
             | Action::Upgrade
             | Action::RetryUpgrade
             | Action::RetryBackup
             | Action::CopyAside => self.start_job(action),
-            Action::RestoreBackup if self.startup.opens_restore() => {
-                self.open(Overlay::Restore(RestoreState::open()));
-            }
+            Action::RestoreBackup if self.startup.opens_restore() => self.leave(Leave::Restore),
             Action::RestoreBackup => self.start_job(action),
             Action::ShowRecovery => self.open(Overlay::ManualRecovery),
             Action::ChooseDestination => {
@@ -358,40 +409,62 @@ impl App {
         }
     }
 
-    /// A ready dataset: the warning, then the chosen page.
+    /// A ready dataset: the module navigation beside the warning and the
+    /// current module.
     fn show_ready(&mut self, ui: &mut egui::Ui) {
-        let mut page = self.backup.page;
-        let home = self.tr("app.page.home");
-        let protection = self.tr("app.page.protection");
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut page, Page::Home, home);
-            ui.selectable_value(&mut page, Page::Protection, protection);
-        });
+        let texts = self.texts();
+        if let Some(leave) = self.shell.navigation(ui, texts) {
+            self.leave(leave);
+        }
+        let route = self.shell.routes.current();
+        let page = match route {
+            Route::Protection => Page::Protection,
+            _ => Page::Home,
+        };
         if page != self.backup.page {
             self.act_backup(BackupAction::Open(page));
         }
+        egui::CentralPanel::default().show_inside(ui, |ui| self.show_route(ui, route));
+    }
+
+    fn show_route(&mut self, ui: &mut egui::Ui, route: Route) {
         let texts = self.texts();
         if let Some(message) = backup_model::banner(&self.backup, texts)
-            && backup_view::show_banner(ui, message, texts, page == Page::Home)
+            && backup_view::show_banner(ui, message, texts, route != Route::Protection)
         {
-            self.act_backup(BackupAction::Open(Page::Protection));
+            self.leave(Leave::To(Route::Protection));
         }
-        match self.backup.page {
-            Page::Home => {
+        match route {
+            Route::Home => {
                 self.shown_page = Some(Page::Home);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.show_adapter(ui);
                     self.show_main(ui);
                 });
             }
-            Page::Protection => self.show_protection(ui),
+            Route::Protection => self.show_protection(ui),
+            _ => self.show_feature(ui),
+        }
+    }
+
+    fn show_feature(&mut self, ui: &mut egui::Ui) {
+        self.shown_page = None;
+        let mut commands = Vec::new();
+        let leave = egui::ScrollArea::vertical()
+            .show(ui, |ui| {
+                self.shell.feature(ui, self.language, &mut commands)
+            })
+            .inner;
+        self.send_all(commands);
+        if let Some(leave) = leave {
+            self.leave(leave);
         }
     }
 
     fn show_protection(&mut self, ui: &mut egui::Ui) {
         let texts = self.texts();
         if ui.button(texts.tr("action.restore_backup")).clicked() {
-            self.open(Overlay::Restore(RestoreState::open()));
+            self.leave(Leave::Restore);
             return;
         }
         let model = backup_model::model(&self.backup, texts);
@@ -432,6 +505,7 @@ impl eframe::App for App {
         self.guard_close();
         egui::CentralPanel::default().show(ctx, |ui| self.ui(ui));
         self.show_confirmation(ctx);
+        self.show_guard(ctx);
         let texts = self.texts();
         if let Some(action) = backup_view::confirm_plaintext(ctx, &mut self.backup, texts) {
             self.act_backup(action);
@@ -470,7 +544,13 @@ fn run_worker(
         ctx.request_repaint();
     };
     match GuiBackend::open() {
-        Ok(backend) => worker::run(&backend, generation, &commands, &emit),
+        Ok(backend) => {
+            let records = Records {
+                business: &backend,
+                settings: &backend,
+            };
+            worker::run(&backend, records, generation, &commands, &emit);
+        }
         Err(error) => emit(Event::Loaded {
             generation,
             language: None,
