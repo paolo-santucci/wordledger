@@ -220,7 +220,7 @@ setup_wine_prefix() {
     [[ -f $PREFIX/system.reg ]] || die "Wine prefix initialization failed: $PREFIX"
   fi
   require_cmd vulkaninfo
-  if ! VK_DRIVER_FILES="$manifest" VK_ICD_FILENAMES="$manifest" vulkaninfo --summary >"$DEV_DIR/vulkaninfo.txt" 2>&1 ||
+  if ! VK_DRIVER_FILES="$manifest" VK_ICD_FILENAMES="$manifest" env -u DISPLAY -u WAYLAND_DISPLAY vulkaninfo --summary >"$DEV_DIR/vulkaninfo.txt" 2>&1 ||
     ! grep -q 'PHYSICAL_DEVICE_TYPE_CPU' "$DEV_DIR/vulkaninfo.txt"; then
     die "Lavapipe CPU Vulkan probe failed. See $DEV_DIR/vulkaninfo.txt"
   fi

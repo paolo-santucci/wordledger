@@ -49,7 +49,10 @@ shellcheck_works() {
 
 lavapipe_works() {
     local out
-    out=$(VK_DRIVER_FILES="$1" VK_ICD_FILENAMES="$1" vulkaninfo --summary 2>&1) \
+    # No display: this checks the driver, and vulkaninfo exits non-zero when
+    # DISPLAY or WAYLAND_DISPLAY names a server it cannot reach.
+    out=$(env -u DISPLAY -u WAYLAND_DISPLAY \
+            VK_DRIVER_FILES="$1" VK_ICD_FILENAMES="$1" vulkaninfo --summary 2>&1) \
         && grep -q 'PHYSICAL_DEVICE_TYPE_CPU' <<<"$out"
 }
 
