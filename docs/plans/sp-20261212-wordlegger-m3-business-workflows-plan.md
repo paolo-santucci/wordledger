@@ -858,7 +858,7 @@ Quote and items round-trip in position order; replace_items refused after conver
 ### TASK-20 — CRM service
 
 **Wave**: 14
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-16
 **Spec refs**: FR-01, FR-02, FR-03, FR-04, FR-05, FR-36, FR-37
@@ -875,18 +875,18 @@ Zero or two primaries -> PrimaryChannelRequired; foreign PM contact -> ClientMis
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::crm` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::crm` pass
 
 ---
 
 ### TASK-21 — Service catalogue, units and conversion ratios service
 
 **Wave**: 14
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-17
 **Spec refs**: FR-05, FR-06, FR-07, FR-34, FR-36, FR-37
@@ -903,18 +903,18 @@ Self and transitive group cycles -> HierarchyCycle; ratio zero, negative, >10 de
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::catalog` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::catalog` pass
 
 ---
 
 ### TASK-22 — Price service, resolution, preview and snapshot
 
 **Wave**: 14
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-17
 **Spec refs**: FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-34
@@ -931,18 +931,18 @@ Client then general then None (other unit/currency -> None, never zero); per-uni
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::pricing` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::pricing` pass
 
 ---
 
 ### TASK-23 — Workflow mode rules, settings and special statuses
 
 **Wave**: 14
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-18
 **Spec refs**: FR-14, FR-15, FR-17, FR-25
@@ -959,11 +959,11 @@ Table over 3 modes x {create project, job with/without project, attach, move, de
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::settings` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::settings` pass
 
 ---
 
@@ -1647,6 +1647,8 @@ Come per la guida inglese: i comandi di conteggio e somma includono le nuove tab
 ---
 
 ## 6. Plan Changes
+
+- 2026-12-12 — TASK-48 (fix, after wave 14, rust-engineer): the two `Unsupported` tests in `crates/backend-local/src/business/mod.rs` name operations wave 14 implemented; point them at still-unimplemented ones. Also reproduce and fix a suspected paging defect: a long accented sort key at a page boundary overflows the 512-byte cursor (`crates/application/src/query.rs`, `crates/backend-api/src/query.rs`).
 
 - 2026-12-12 | TASK-46, TASK-47 | changed | `technical-writer`, the canonical help-doc specialist, is not deployed in `.claude/agents/`; `rust-engineer` is assigned explicitly because the guides are embedded in the GUI and checked by Rust tests
 - 2026-12-12 | TASK-46, TASK-47 | changed | [fallback] `AGENTS.md` declares no `help-root`; the `docs/help/` fallback does not exist, so the tasks use the paths named in spec §6.3 (OQ-32), each covering its embedded copy

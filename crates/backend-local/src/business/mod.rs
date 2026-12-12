@@ -560,9 +560,11 @@ impl BusinessSettingsAdmin for GuiBackend {
 #[cfg(test)]
 mod tests {
     use wl_backend_api::{
-        AccessMode, BackendError, BusinessSettingsAdmin, CatalogQuery, ClientQuery, CrmBackend,
-        ExternalInterface, PageRequest, PricingBackend, QuoteBackend, QuoteQuery, Result,
-        WorkBackend, WorkflowMode,
+        AccessMode, AppliesTo, BackendError, BusinessSettingsAdmin, CatalogQuery, ClientQuery,
+        ContactQuery, CrmBackend, Cursor, Execution, ExternalInterface, JobQuery, NewClient,
+        NewContact, NewService, NewServiceGroup, NewSpecialStatus, NewUnit, Outcome, Page,
+        PageRequest, PartyKind, PricingBackend, QuoteBackend, QuoteQuery, Result, ServiceQuery,
+        StatusColour, UnitKind, UserConfirmed, WorkBackend, WorkflowMode,
     };
 
     use super::test_support::Profile;
@@ -577,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn owner_reaches_every_trait_and_gets_unsupported() {
+    fn owner_reaches_every_trait() {
         let profile = Profile::new();
         let page = PageRequest::default();
         let crm: &dyn CrmBackend = &profile.gui;
@@ -586,28 +588,148 @@ mod tests {
         let quotes: &dyn QuoteBackend = &profile.gui;
         let settings: &dyn BusinessSettingsAdmin = &profile.gui;
 
-        assert!(unsupported(
-            crm.list_clients(&ClientQuery::default(), &page)
-        ));
-        assert!(unsupported(
-            pricing.list_units(&CatalogQuery::default(), &page)
-        ));
-        assert!(unsupported(work.workflow()));
+        let clients = crm.list_clients(&ClientQuery::default(), &page);
+        assert!(clients.unwrap().rows.is_empty());
+        let units = pricing.list_units(&CatalogQuery::default(), &page);
+        assert!(units.unwrap().rows.is_empty());
+        let revision = work.workflow().unwrap().revision;
+        let switched = settings.set_workflow_mode(WorkflowMode::Project, revision);
+        assert_eq!(switched.unwrap().mode.value, Some(WorkflowMode::Project));
+        assert!(unsupported(work.list_jobs(&JobQuery::default(), &page)));
         assert!(unsupported(
             quotes.list_quotes(&QuoteQuery::default(), &page)
-        ));
-        assert!(unsupported(
-            settings.set_workflow_mode(WorkflowMode::Mixed, 0)
         ));
     }
 
     #[test]
-    fn admitted_external_caller_gets_unsupported() {
+    fn admitted_external_caller_reaches_the_operation() {
         let profile = Profile::new();
         for interface in [ExternalInterface::Cli, ExternalInterface::Mcp] {
             profile.set_mode(interface, AccessMode::ReadOnly);
             let work: &dyn WorkBackend = &profile.external(interface);
-            assert!(unsupported(work.workflow()));
+            assert!(work.workflow().is_ok());
+            assert!(unsupported(
+                work.list_jobs(&JobQuery::default(), &PageRequest::default())
+            ));
+        }
+    }
+
+    /// Two rows of one row per page: the first page must issue a cursor that
+    /// reaches the second.
+    fn pages_twice<T>(list: impl Fn(&PageRequest) -> Result<Page<T>>) {
+        let mut page = PageRequest {
+            limit: Some(1),
+            cursor: None,
+        };
+        let first = list(&page).unwrap();
+        assert_eq!(first.rows.len(), 1);
+        page.cursor = Some(first.next.expect("a second page"));
+        page.cursor.as_ref().map(Cursor::validate).unwrap().unwrap();
+        let second = list(&page).unwrap();
+        assert_eq!(second.rows.len(), 1);
+        assert_eq!(second.next, None);
+    }
+
+    #[test]
+    fn the_longest_accepted_names_are_pageable() {
+        // 512 four-byte characters, the second name sorting after the first.
+        let longest = |last: char| format!("{}{last}", "\u{1d11e}".repeat(511));
+        let profile = Profile::new();
+        let gui = &profile.gui;
+        let client = gui.create_client(&new_client(), None).expect("a client").id;
+        let parent = gui
+            .create_service_group(
+                &NewServiceGroup {
+                    parent: None,
+                    name: "Root".into(),
+                },
+                None,
+            )
+            .unwrap()
+            .id;
+        for name in [longest('a'), longest('b')] {
+            let contact = NewContact {
+                client,
+                salutation: None,
+                name: name.clone(),
+                role: None,
+                notes: None,
+                emails: Vec::new(),
+                phones: Vec::new(),
+            };
+            gui.create_contact(&contact, None).unwrap();
+            let group = NewServiceGroup {
+                parent: Some(parent),
+                name: name.clone(),
+            };
+            gui.create_service_group(&group, None).unwrap();
+            let service = NewService {
+                group: parent,
+                name: name.clone(),
+                service_type: "translation".into(),
+                source_language: None,
+                target_language: None,
+            };
+            gui.create_service(&service, None).unwrap();
+            let unit = NewUnit {
+                kind: UnitKind::Words,
+                name: name.clone(),
+            };
+            let owner = Execution::Owner(UserConfirmed::by_owner());
+            let created = gui.create_unit(&unit, None, owner).unwrap();
+            assert!(matches!(created, Outcome::Applied(_)));
+            let status = NewSpecialStatus {
+                name,
+                colour: StatusColour::Amber,
+                applies_to: AppliesTo::Both,
+            };
+            gui.define_special_status(&status).unwrap();
+        }
+
+        let contacts = ContactQuery {
+            client,
+            archived: Default::default(),
+        };
+        let services = ServiceQuery::default();
+        let all = CatalogQuery::default();
+        pages_twice(|page| gui.list_contacts(&contacts, page));
+        pages_twice(|page| gui.list_services(&services, page));
+        pages_twice(|page| gui.list_units(&all, page));
+        pages_twice(|page| gui.list_special_statuses(&all, page));
+        // Three groups: "Root" first, then the two long names.
+        let mut page = PageRequest {
+            limit: Some(2),
+            cursor: None,
+        };
+        page.cursor = gui.list_service_groups(&all, &page).unwrap().next;
+        assert!(page.cursor.is_some());
+        let rest = gui.list_service_groups(&all, &page).unwrap();
+        assert_eq!(rest.rows.len(), 1);
+        assert_eq!(rest.rows[0].name, longest('b'));
+    }
+
+    fn new_client() -> NewClient {
+        NewClient {
+            kind: PartyKind::Client,
+            name: "Synthetic".into(),
+            company: None,
+            salutation: None,
+            address: None,
+            country: None,
+            website: None,
+            application_info: None,
+            vat_id: None,
+            tax_code: None,
+            categories: Vec::new(),
+            notes: None,
+            locale: None,
+            emails: Vec::new(),
+            phones: Vec::new(),
+            currency: None,
+            minimum_fee: None,
+            invoice_threshold: None,
+            invoice_period: None,
+            payment_terms_days: None,
         }
     }
 
