@@ -399,12 +399,8 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> Catalog<
     where
         R::View: Audited,
     {
-        // Without a flag the answer is "confirm", whatever the values are.
-        let checked = !matches!(execution, Execution::Unconfirmed);
         let plan = |tx: &mut S::Tx<'_>, ctx: &Ctx| {
-            if checked {
-                draft(tx, ctx.ids.next_id(), ctx.now)?;
-            }
+            draft(tx, ctx.ids.next_id(), ctx.now)?;
             Ok(PlanBody {
                 affected: Vec::new(),
                 consequences: vec![once(ConsequenceCode::RecordCreated)],
@@ -445,7 +441,6 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> Catalog<
     where
         R::View: Audited,
     {
-        let checked = !matches!(execution, Execution::Unconfirmed);
         let plan = |tx: &mut S::Tx<'_>, ctx: &Ctx| {
             let record = current::<R, _>(tx, id, rev)?;
             let mut consequences = vec![once(consequence)];
@@ -458,9 +453,7 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> Catalog<
                     });
                 }
             }
-            if checked {
-                change(tx, ctx, record)?;
-            }
+            change(tx, ctx, record)?;
             Ok(PlanBody {
                 affected: vec![PlannedRecord {
                     kind: R::KIND,
@@ -950,29 +943,18 @@ fn check_free_pair(tx: &mut impl PricingTx, ratio: &StoredUnitRatio) -> Result<(
 /// The canonical form of a ratio above zero with at most 10 fractional digits.
 fn canonical_ratio(text: &str) -> Result<String> {
     let refuse = |reason| invalid(FieldId::RatioRatio, reason);
-    let unsigned = text.strip_prefix('-').unwrap_or(text);
-    let (integer, fraction) = match unsigned.split_once('.') {
-        Some((_, "")) => return Err(refuse(FieldReason::Malformed)),
-        Some(parts) => parts,
-        None => (unsigned, ""),
-    };
-    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
-    if integer.is_empty() || !digits(integer) || !digits(fraction) {
-        return Err(refuse(FieldReason::Malformed));
-    }
-    let integer = integer.trim_start_matches('0');
-    let fraction = fraction.trim_end_matches('0');
-    let zero = integer.is_empty() && fraction.is_empty();
-    if zero || text.starts_with('-') {
+    let ratio = ExactDecimal::normalize(text).map_err(|_| refuse(FieldReason::Malformed))?;
+    if ratio == "0" || ratio.starts_with('-') {
         return Err(refuse(FieldReason::OutOfRange));
     }
-    if fraction.len() > MAX_RATIO_SCALE {
+    let scale = ratio
+        .split_once('.')
+        .map_or(0, |(_, fraction)| fraction.len());
+    if scale > MAX_RATIO_SCALE {
         return Err(refuse(FieldReason::ExcessScale));
     }
-    let integer = if integer.is_empty() { "0" } else { integer };
-    let point = if fraction.is_empty() { "" } else { "." };
-    ExactDecimal::parse(&format!("{integer}{point}{fraction}"))
-        .map(|value| value.to_canonical_string())
+    ExactDecimal::parse(&ratio)
+        .map(|_| ratio)
         .map_err(|_| refuse(FieldReason::OutOfRange))
 }
 

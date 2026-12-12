@@ -19,8 +19,9 @@ use wl_backend_api::{
     AccessMode, Amount, ArchivedFilter, Backend, BackendError, CatalogQuery, ClientPatch,
     ClientQuery, ContactQuery, CrmBackend, Cursor, Execution, Exposure, ExternalInterface,
     HistoryQuery, IdempotencyKey, InvoicePeriod, JobQuery, MinimumFee, MinimumFeeScope,
-    OperationId, Page, PageRequest, Patch, PlanToken, PriceQuery, PricingBackend, ProjectQuery,
-    QuoteBackend, QuoteQuery, RequestProblem, Result, ServiceQuery, WorkBackend,
+    OperationId, Outcome, Page, PageRequest, Patch, PlanToken, PricePatch, PriceQuery,
+    PricingBackend, ProjectQuery, QuoteBackend, QuoteQuery, RequestProblem, Result, ServiceQuery,
+    UserConfirmed, WorkBackend,
 };
 use wl_backend_local::LocalBackend;
 
@@ -325,7 +326,6 @@ fn a_request_breaking_two_checks_reports_the_earlier() {
 }
 
 #[test]
-#[ignore = "defect: the plan of a confirmed operation validates before ConfirmationRequired"]
 fn confirmation_is_reported_before_validation() {
     isolated("confirmation_is_reported_before_validation", |profile| {
         let world = World::new(&profile.gui);
@@ -341,6 +341,46 @@ fn confirmation_is_reported_before_validation() {
                 cli.create_price(&price, None, Execution::Unconfirmed)
                     .map(drop)
             },
+        );
+
+        let mut orphan = price.clone();
+        orphan.service = unknown();
+        refused(
+            profile,
+            BackendError::NotFound,
+            "existence, confirmation",
+            || {
+                cli.create_price(&orphan, None, Execution::Unconfirmed)
+                    .map(drop)
+            },
+        );
+
+        let request = world.new_price("0.1");
+        let Ok(Outcome::Applied(stored)) =
+            profile
+                .gui
+                .create_price(&request, None, Execution::Owner(UserConfirmed::by_owner()))
+        else {
+            panic!("the price was not created");
+        };
+        let invalid = PricePatch {
+            unit_price: Some("-1".into()),
+        };
+        let update = |revision| {
+            cli.update_price(stored.id, revision, &invalid, Execution::Unconfirmed)
+                .map(drop)
+        };
+        refused(
+            profile,
+            BackendError::Conflict,
+            "revision, confirmation, validation",
+            || update(stored.revision + 1),
+        );
+        refused(
+            profile,
+            BackendError::ConfirmationRequired,
+            "confirmation, validation of an update",
+            || update(stored.revision),
         );
     });
 }

@@ -8,6 +8,7 @@ use wl_backend_api::{
 };
 
 use crate::forms::input::Input;
+use crate::widgets::special_status;
 
 /// The fields of the form, in reading order.
 pub const FIELDS: [FieldId; 6] = [
@@ -72,12 +73,7 @@ impl Form {
     }
 
     pub fn toggle(&mut self, status: SpecialStatusId) {
-        match self.statuses.binary_search(&status) {
-            Ok(index) => {
-                self.statuses.remove(index);
-            }
-            Err(index) => self.statuses.insert(index, status),
-        }
+        special_status::toggle(&mut self.statuses, status);
     }
 
     pub fn new_project(&self, language: Language) -> Result<NewProject, Vec<FieldError>> {

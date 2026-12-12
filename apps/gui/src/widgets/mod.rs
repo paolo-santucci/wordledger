@@ -10,6 +10,7 @@ pub mod mode;
 pub mod paged;
 pub mod picker;
 pub mod scroll;
+pub mod special_status;
 pub mod state;
 pub mod status;
 #[cfg(test)]

@@ -3,13 +3,11 @@
 // <!-- CANON GAP: V14/V60 name an editable project code, a PM contact and a
 // Completed choice; the code is allocated by the backend, projects have no
 // contact and completion is an action of the record. -->
-// <!-- CANON GAP: V137 special status colours have no canon palette here; the
-// colour is named in words and not painted (OQ-27). -->
 // <!-- CANON GAP: C31 asks for a fixed commit bar; it scrolls with the shell's
 // one scroll area. -->
 
 use eframe::egui;
-use wl_backend_api::{BackendError, FieldId, SpecialStatusView, StatusColour};
+use wl_backend_api::{BackendError, FieldId, SpecialStatusView};
 
 use super::form::Form;
 use super::model::{Editor, Intent, Model, Target};
@@ -19,6 +17,7 @@ use crate::messages::Failure;
 use crate::widgets::conflict::{self, Difference};
 use crate::widgets::form::{self, Commit, Field};
 use crate::widgets::metrics::FIELD_GAP;
+use crate::widgets::special_status;
 use crate::widgets::state;
 
 pub fn show(
@@ -125,25 +124,6 @@ fn field_name(field: FieldId, texts: &'static Catalog) -> &'static str {
     }
 }
 
-/// A special status with its colour in words and whether it is archived.
-pub fn status_name(status: &SpecialStatusView, texts: &'static Catalog) -> String {
-    let colour = match status.colour.value {
-        Some(StatusColour::Amber) => texts.tr("projects.colour.amber"),
-        Some(StatusColour::Blue) => texts.tr("projects.colour.blue"),
-        Some(StatusColour::Green) => texts.tr("projects.colour.green"),
-        Some(StatusColour::Red) => texts.tr("projects.colour.red"),
-        Some(StatusColour::Violet) => texts.tr("projects.colour.violet"),
-        Some(StatusColour::Grey) => texts.tr("projects.colour.grey"),
-        None => &status.colour.code,
-    };
-    let context = if status.archived_at.is_some() {
-        "projects.special.archived"
-    } else {
-        "projects.special.named"
-    };
-    texts.tr_args(context, &[("name", &status.name), ("colour", colour)])
-}
-
 fn special_statuses(
     ui: &mut egui::Ui,
     editor: &Editor,
@@ -155,15 +135,9 @@ fn special_statuses(
     if offered.is_empty() {
         ui.weak(texts.tr("projects.special.none"));
     }
-    for status in offered {
-        let mut assigned = editor.draft.value().statuses.contains(&status.id);
-        if ui
-            .checkbox(&mut assigned, status_name(status, texts))
-            .changed()
-        {
-            intents.push(Intent::ToggleStatus(status.id));
-        }
-    }
+    let assigned = &editor.draft.value().statuses;
+    let toggled = special_status::checklist(ui, offered, assigned, false, texts);
+    intents.extend(toggled.map(Intent::ToggleStatus));
     if let Some(reason) = editor.draft.error(FieldId::ProjectSpecialStatuses) {
         form::validation(ui, reason, texts);
     }
@@ -186,7 +160,7 @@ fn shown(
             let names: Vec<String> = offered
                 .iter()
                 .filter(|status| form.statuses.contains(&status.id))
-                .map(|status| status_name(status, texts))
+                .map(|status| special_status::name(status, texts))
                 .collect();
             names.join(", ")
         }

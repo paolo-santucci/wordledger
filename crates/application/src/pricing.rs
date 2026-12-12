@@ -440,11 +440,13 @@ fn flat(currency: Currency, pricing: &ItemPricing) -> Result<StoredPricing> {
     let RateChoice::Manual(text) = &pricing.rate else {
         return Err(pricing_invalid(FieldReason::Required));
     };
-    let total = Money::parse(currency, text).map_err(|error| match error {
-        DomainError::ExcessScale => pricing_invalid(FieldReason::ExcessScale),
-        DomainError::InvalidDecimal => pricing_invalid(FieldReason::Malformed),
-        other => other.into(),
-    })?;
+    let total = ExactDecimal::normalize(text)
+        .and_then(|text| Money::parse(currency, &text))
+        .map_err(|error| match error {
+            DomainError::ExcessScale => pricing_invalid(FieldReason::ExcessScale),
+            DomainError::InvalidDecimal => pricing_invalid(FieldReason::Malformed),
+            other => other.into(),
+        })?;
     if total.minor() < 0 {
         return Err(pricing_invalid(FieldReason::OutOfRange));
     }
@@ -554,10 +556,12 @@ fn mantissa(text: &str) -> Result<(i128, usize)> {
 }
 
 fn parse_quantity(text: &str) -> Result<Quantity> {
-    let quantity = Quantity::parse(text).map_err(|error| match error {
-        DomainError::ExcessScale => pricing_invalid(FieldReason::ExcessScale),
-        _ => pricing_invalid(FieldReason::Malformed),
-    })?;
+    let quantity = ExactDecimal::normalize(text)
+        .and_then(|text| Quantity::parse(&text))
+        .map_err(|error| match error {
+            DomainError::ExcessScale => pricing_invalid(FieldReason::ExcessScale),
+            _ => pricing_invalid(FieldReason::Malformed),
+        })?;
     if quantity.to_canonical_string().starts_with('-') {
         return Err(pricing_invalid(FieldReason::OutOfRange));
     }
@@ -565,7 +569,10 @@ fn parse_quantity(text: &str) -> Result<Quantity> {
 }
 
 fn parse_unit_price(currency: Currency, text: &str, field: FieldId) -> Result<UnitPrice> {
-    UnitPrice::parse(currency, text).map_err(|error| invalid(field, reason(error)))
+    ExactDecimal::normalize(text)
+        .map_err(|_| ValueError::Malformed)
+        .and_then(|text| UnitPrice::parse(currency, &text))
+        .map_err(|error| invalid(field, reason(error)))
 }
 
 fn reason(error: ValueError) -> FieldReason {
@@ -624,9 +631,10 @@ fn new_price<T: PricingTx + ReferenceTx + ?Sized>(
     tx: &mut T,
     request: &NewPrice,
 ) -> Result<UnitPrice> {
+    // The references first: a missing one is reported before a bad value.
+    require_usable(tx, request.client, request.service, request.unit)?;
     let currency = CurrencyTable::builtin().get(&request.currency)?;
     let unit_price = parse_unit_price(currency, &request.unit_price, FieldId::PriceUnitPrice)?;
-    require_usable(tx, request.client, request.service, request.unit)?;
     require_free_key(
         tx,
         &StoredPriceKey {

@@ -46,6 +46,21 @@ pub struct PlanBody {
     pub consequences: Vec<Consequence>,
 }
 
+/// Whether a refusal is of field validation or a rule, the check that follows
+/// confirmation.
+fn is_about_values(cause: &BackendError) -> bool {
+    matches!(
+        cause,
+        BackendError::Validation(_)
+            | BackendError::Rule(_)
+            | BackendError::InvalidValue
+            | BackendError::NeedsReview
+            | BackendError::ArithmeticOverflow
+            | BackendError::UnknownCurrency
+            | BackendError::CurrencyMismatch
+    )
+}
+
 /// A keyed request: the key and the digest of the payload sent with it.
 struct Keyed<'k> {
     key: &'k IdempotencyKey,
@@ -143,7 +158,8 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
     }
 
     /// Runs an operation that needs a confirmation. `plan` checks that the
-    /// records exist and reports what `apply` would change.
+    /// records exist and are current before it checks values or rules, and
+    /// reports what `apply` would change.
     pub fn sensitive<T: Audited, P: Serialize>(
         &self,
         op: OperationId,
@@ -178,10 +194,12 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
             let request = self.keyed(key, payload)?;
             let ctx = self.ctx(grant);
             let token = match &execution {
+                // The plan finds the records and their revisions; what it
+                // would refuse about the values is told after the confirmation.
                 Execution::Unconfirmed => {
-                    return self.store.read(|tx| {
-                        plan(tx, &ctx)?;
-                        Err(BackendError::ConfirmationRequired)
+                    return self.store.read(|tx| match plan(tx, &ctx) {
+                        Err(cause) if !is_about_values(&cause) => Err(cause),
+                        _ => Err(BackendError::ConfirmationRequired),
                     });
                 }
                 Execution::DryRun => {

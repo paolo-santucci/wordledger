@@ -38,7 +38,8 @@ app_version() {
 # toolchain inside the offline sandbox.
 list_flatpak_sources() {
   git ls-files -- Cargo.toml Cargo.lock 'apps/*' 'crates/*' 'locales/*.po' \
-    'templates/*' 'packaging/flatpak/*.desktop'
+    'templates/*' 'packaging/flatpak/*.desktop' \
+    'tests/fixtures/schema/v3-rows.sql'
 }
 
 stage_flatpak_sources() {

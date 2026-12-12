@@ -3,7 +3,7 @@
 
 use wl_backend_api::{
     BackendError, ClientId, ContactId, Cursor, FieldId, FieldReason, ItemPreview, JobId, JobQuery,
-    Language, Membership, ProjectId, RecordId, WorkStatus,
+    Language, Membership, ProjectId, RecordId, SpecialStatusId, WorkStatus,
 };
 
 use super::form::JobForm;
@@ -79,6 +79,7 @@ pub enum Intent {
     ClearProject,
     ClearContact,
     ChangePricing,
+    ToggleStatus(SpecialStatusId),
     Editor(EditIntent),
     AskComplete,
     AskReassign,
@@ -433,6 +434,11 @@ impl Model {
                     form.reprice = true;
                 }
             }
+            Intent::ToggleStatus(status) => {
+                if let Some(form) = self.form_mut() {
+                    form.toggle(status);
+                }
+            }
             Intent::Editor(intent) => {
                 if let Some((tag, write)) = self.edit.act(intent, cx, WRITE) {
                     cx.send(Command::Jobs(tag, Request::Write(write)));
@@ -486,6 +492,8 @@ impl Model {
         self.pricing = PricingEditor::default();
         self.panel = None;
         self.failure = None;
+        // Status definitions may have changed since they were read.
+        self.refs.invalidate();
         self.edit.start(target, form);
     }
 

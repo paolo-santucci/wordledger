@@ -6,13 +6,14 @@ use wl_backend_api::input::{ForLanguage, RegionalFormat, format_date_time};
 use wl_backend_api::{
     CivilDateTime, ClientId, ContactId, FieldError, FieldId, FieldReason, ItemPricing, JobId,
     JobPatch, Language, NewJob, Patch, PriceSource, PricingMode, PricingView, ProjectId, RecordId,
-    ServiceGroupId, ServiceId, UnitRatioView,
+    ServiceGroupId, ServiceId, SpecialStatusId, UnitRatioView,
 };
 
 use super::worker::{Record, Write};
 use crate::features::catalog::editing::{Form, Target, refused};
 use crate::forms::input::Input;
 use crate::forms::pricing_editor::{PricingForm, localized};
+use crate::widgets::special_status;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct JobForm {
@@ -32,9 +33,14 @@ pub struct JobForm {
     pub deadline_at: String,
     pub work_notes: String,
     pub instructions: String,
+    /// The assigned special statuses, sorted.
+    pub statuses: Vec<SpecialStatusId>,
     /// The job as it was read; `None` for a new one.
     pub saved: Option<Box<Saved>>,
 }
+
+/// Between the identifiers of the statuses in a compared entry.
+pub const STATUS_SEPARATOR: &str = ",";
 
 /// What an edit is compared with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,7 +100,10 @@ impl JobForm {
         };
         let text = |value: &Option<String>| value.clone().unwrap_or_default();
         let named = |name: &Option<String>| name.clone().unwrap_or_default();
+        let mut statuses = job.special_statuses.clone();
+        statuses.sort();
         let form = Self {
+            statuses,
             client: Some((job.client, record.client.clone())),
             project: job.project.map(|id| (id, named(&record.project))),
             contact: job.contact.map(|id| (id, named(&record.contact))),
@@ -169,8 +178,13 @@ impl JobForm {
             deadline_at,
             work_notes: present(&self.work_notes),
             instructions: present(&self.instructions),
-            special_statuses: Vec::new(),
+            special_statuses: self.statuses.clone(),
         })))
+    }
+
+    /// Assigns or removes a special status.
+    pub fn toggle(&mut self, status: SpecialStatusId) {
+        special_status::toggle(&mut self.statuses, status);
     }
 
     fn require_name(&self, errors: &mut Vec<FieldError>) {
@@ -231,7 +245,7 @@ impl JobForm {
             deadline_at,
             work_notes: text_patch(&self.work_notes, &old.work_notes),
             instructions: text_patch(&self.instructions, &old.instructions),
-            special_statuses: None,
+            special_statuses: (self.statuses != old.statuses).then(|| self.statuses.clone()),
         };
         Ok(Write::Update(
             JobId(target.id),
@@ -289,6 +303,7 @@ impl Form for JobForm {
         let contact = self.contact.as_ref().map(|(_, name)| name.clone());
         let pricing = &self.pricing;
         let price = format!("{} · {}", pricing.quantity, pricing.rate);
+        let statuses: Vec<String> = self.statuses.iter().map(|id| id.0.to_string()).collect();
         vec![
             (FieldId::JobContact, contact.unwrap_or_default()),
             (FieldId::JobName, self.name.clone()),
@@ -304,6 +319,7 @@ impl Form for JobForm {
             (FieldId::JobDeadlineAt, self.deadline_at.clone()),
             (FieldId::JobWorkNotes, self.work_notes.clone()),
             (FieldId::JobInstructions, self.instructions.clone()),
+            (FieldId::JobSpecialStatuses, statuses.join(STATUS_SEPARATOR)),
         ]
     }
 
@@ -325,6 +341,7 @@ impl Form for JobForm {
             FieldId::JobDeadlineAt => self.deadline_at.clone_from(&current.deadline_at),
             FieldId::JobWorkNotes => self.work_notes.clone_from(&current.work_notes),
             FieldId::JobInstructions => self.instructions.clone_from(&current.instructions),
+            FieldId::JobSpecialStatuses => self.statuses.clone_from(&current.statuses),
             _ => {}
         }
     }

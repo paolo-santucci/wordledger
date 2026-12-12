@@ -188,8 +188,6 @@ pub fn cancel_job<S: BusinessStore>(
     revision: i64,
     execution: Execution,
 ) -> Result<Outcome<JobView>> {
-    // Without a confirmation, that refusal comes before the state rule.
-    let confirming = !matches!(execution, Execution::Unconfirmed);
     run.sensitive(
         OperationId::JobCancel,
         &[],
@@ -197,9 +195,7 @@ pub fn cancel_job<S: BusinessStore>(
         &(id, revision),
         |tx, _| {
             let job = current_job(tx, id, revision)?;
-            if confirming {
-                require_cancellable(&job)?;
-            }
+            require_cancellable(&job)?;
             Ok(PlanBody {
                 affected: vec![PlannedRecord {
                     kind: RecordKind::Job,

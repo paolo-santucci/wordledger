@@ -29,6 +29,12 @@ pub fn show(
     {
         intents.push(Intent::Retry);
     }
+    // Without the references the assigned statuses have no names.
+    if let Some(failure) = model.refs.failure()
+        && state::error(ui, failure, texts).is_some()
+    {
+        intents.push(Intent::Retry);
+    }
     if let Some(failure) = model.record.failure() {
         if state::error(ui, failure, texts).is_some() {
             intents.push(Intent::Retry);
@@ -199,6 +205,15 @@ fn details(ui: &mut egui::Ui, model: &Model, record: &Record, texts: &'static Ca
     row(ui, "field.job.service_group", service_group);
     row(ui, "field.job.service", service);
     stored_pricing(ui, &job.pricing, model, texts);
+    let assigned: Vec<String> = job
+        .special_statuses
+        .iter()
+        .map(|&id| match model.refs.value() {
+            Some(refs) => refs.status_name(id, texts),
+            None => texts.tr("shell.state.loading").to_owned(),
+        })
+        .collect();
+    row(ui, "field.job.special_statuses", Some(&assigned.join("\n")));
     for (label, at) in [
         ("field.job.assigned_at", job.assigned_at),
         ("field.job.deadline_at", job.deadline_at),

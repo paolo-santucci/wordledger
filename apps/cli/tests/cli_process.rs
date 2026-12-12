@@ -280,7 +280,15 @@ fn hold(profile: &Profile, lock: &str) -> std::fs::File {
         .write(true)
         .open(profile.path.join(lock))
         .unwrap();
-    file.try_lock().unwrap();
+    // Another process can still hold the lock for a moment as it exits.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while let Err(refused) = file.try_lock() {
+        assert!(
+            matches!(refused, std::fs::TryLockError::WouldBlock) && Instant::now() < deadline,
+            "cannot lock {lock}: {refused}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
     file
 }
 

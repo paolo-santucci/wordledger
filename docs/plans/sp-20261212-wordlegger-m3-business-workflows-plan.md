@@ -1591,7 +1591,7 @@ Record M3 rows (FR-CRM, FR-PRICE, FR-WF, FR-ARCH-01/02, FR-ACCESS, FR-CLI, NFRs,
 ### TASK-46 — Update docs/recovery/recovery.en.md §4-check-the-database (and embedded copy)
 
 **Wave**: 22
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-45
 **Spec refs**: §6.3 (serves FR-40)
@@ -1611,7 +1611,7 @@ Both "4. Check the database" sections (Windows and Linux) cover the new tables a
 ### TASK-47 — Update docs/recovery/recovery.it.md §4-controllare-il-database (and embedded copy)
 
 **Wave**: 22
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-45
 **Spec refs**: §6.3 (serves FR-40)
@@ -1647,6 +1647,11 @@ Come per la guida inglese: i comandi di conteggio e somma includono le nuove tab
 ---
 
 ## 6. Plan Changes
+
+- 2026-12-12 — TASK-52 (fix, wave 22, orchestrator): recovery test appended its own schema-4 SQL although TASK-46/47 added it to the guides, double counting; duplicate removed from crates/backend-local/tests/recovery.rs, so the test now runs only the guide's commands.
+
+- 2026-12-12 — TASK-50 (fix, after wave 21, rust-engineer): final-gate failures and defects found by waves 17-21: clippy (`unused unsupported` in apps/cli/src/commands/mod.rs, concurrency_m3.rs lint, unused `anyhow`), `tests/test_package_sources.py` (v3-rows.sql not staged), ConfirmationRequired must precede field validation (spec 5.1.2), request unit prices such as "0.10" must be normalized (spec 5.1), flaky lock test helper.
+- 2026-12-12 — TASK-51 (fix, after wave 21, rust-engineer): FR-25 (Must) gap: the GUI job form and record cannot show or assign special statuses.
 
 - 2026-12-12 — TASK-49 (fix, after wave 15, rust-engineer): TASK-25 left `reassign_job` returning `Unsupported` because the membership change record needs the audit row's sequence number, which `UseCase::write` creates after the work closure. Extends scope to `crates/application/src/runner.rs`. Also make the two placeholder tests in `backend-local/src/business/mod.rs` independent of which operations are unimplemented.
 

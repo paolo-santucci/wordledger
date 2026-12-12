@@ -180,3 +180,7 @@ msgstr "Totale salvato"
 msgctxt "jobs.pricing_needs_review"
 msgid "Saved price needs review: it is read-only until you change it."
 msgstr "Il prezzo salvato è da verificare: è di sola lettura finché non lo modifichi."
+
+msgctxt "jobs.special.none"
+msgid "No special status is defined for jobs."
+msgstr "Nessuno stato speciale definito per le commesse."

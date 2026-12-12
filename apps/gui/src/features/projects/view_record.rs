@@ -10,7 +10,6 @@ use wl_backend_api::{BackendError, FieldId, Language};
 
 use super::model::{Completion, Intent, Model, Record};
 use super::view::{action, shown_date, work_status};
-use super::view_form::status_name;
 use super::worker::ProjectRecord;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
@@ -18,7 +17,7 @@ use crate::widgets::form::{self, Field};
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::state::{self, Panel, PanelAction};
-use crate::widgets::status;
+use crate::widgets::{special_status, status};
 
 pub fn show(
     ui: &mut egui::Ui,
@@ -191,7 +190,7 @@ fn details(
                 true => texts.tr("shell.state.loading").to_owned(),
                 false => id.0.to_string(),
             };
-            found.map_or_else(unread, |status| status_name(status, texts))
+            found.map_or_else(unread, |status| special_status::name(status, texts))
         })
         .collect();
     let values = [

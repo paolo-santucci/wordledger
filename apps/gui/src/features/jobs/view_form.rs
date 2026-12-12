@@ -10,7 +10,7 @@ use eframe::egui;
 use wl_backend_api::{BackendError, FieldError, FieldId, RuleViolation, ServiceId};
 
 use super::Model;
-use super::form::{JobForm, needs_review};
+use super::form::{JobForm, STATUS_SEPARATOR, needs_review};
 use super::model::{Intent, Pick};
 use super::view_record::stored_pricing;
 use super::worker::Refs;
@@ -19,7 +19,9 @@ use crate::forms::pricing_editor::{Entry, localized};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::form::{self, Field};
+use crate::widgets::metrics::FIELD_GAP;
 use crate::widgets::scroll;
+use crate::widgets::special_status;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -102,21 +104,32 @@ pub fn show(
                 let mut model = shared.borrow_mut();
                 context(ui, &mut model, &marks, texts, intents);
                 work(ui, &mut model, &marks, texts, intents);
+                special_statuses(ui, &mut model, &marks, texts, intents);
             },
             |ui| timeline(ui, &mut shared.borrow_mut(), &marks, texts),
         );
-        model
-            .edit
-            .footer(ui, |field, value| shown(&model.refs, field, value), texts)
+        model.edit.footer(
+            ui,
+            |field, value| shown(&model.refs, field, value, texts),
+            texts,
+        )
     });
     intents.extend(footer.map(Intent::Editor));
 }
 
 /// A compared entry as the owner reads it.
-fn shown(refs: &crate::widgets::paged::Remote<Box<Refs>>, field: FieldId, value: String) -> String {
+fn shown(
+    refs: &crate::widgets::paged::Remote<Box<Refs>>,
+    field: FieldId,
+    value: String,
+    texts: &'static Catalog,
+) -> String {
     let Some(refs) = refs.value() else {
         return value;
     };
+    if field == FieldId::JobSpecialStatuses {
+        return status_names(refs, &value, texts);
+    }
     let name = match field {
         FieldId::JobServiceGroup => refs
             .groups
@@ -131,6 +144,18 @@ fn shown(refs: &crate::widgets::paged::Remote<Box<Refs>>, field: FieldId, value:
         _ => None,
     };
     name.unwrap_or(value)
+}
+
+/// The names behind a compared list of status identifiers.
+fn status_names(refs: &Refs, value: &str, texts: &'static Catalog) -> String {
+    let compared: Vec<&str> = value.split(STATUS_SEPARATOR).collect();
+    let names: Vec<String> = refs
+        .statuses
+        .iter()
+        .filter(|status| compared.contains(&status.id.0.to_string().as_str()))
+        .map(|status| special_status::name(status, texts))
+        .collect();
+    names.join(", ")
 }
 
 /// A C19 field: the chosen name and the actions that change it.
@@ -356,4 +381,36 @@ fn timeline(ui: &mut egui::Ui, model: &mut Model, marks: &Marks, texts: &'static
     ] {
         form::multiline(ui, marks.field(texts.tr(label), id, false), text, texts);
     }
+}
+
+/// The special statuses (FR-25); assigning one changes nothing else.
+fn special_statuses(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    marks: &Marks,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
+    let (Some(open), Some(refs)) = (&model.edit.open, model.refs.value()) else {
+        return;
+    };
+    let value = open.draft.value();
+    let saved = value.saved.as_ref();
+    let stored = saved.map_or(&[][..], |saved| &saved.form.statuses);
+    let offered = refs.offered_statuses(&[stored, &value.statuses]);
+    let field = marks.field(
+        texts.tr("field.job.special_statuses"),
+        FieldId::JobSpecialStatuses,
+        false,
+    );
+    ui.label(field.label);
+    if offered.is_empty() {
+        ui.weak(texts.tr("jobs.special.none"));
+    }
+    let toggled = special_status::checklist(ui, &offered, &value.statuses, field.focus, texts);
+    intents.extend(toggled.map(Intent::ToggleStatus));
+    if let Some(reason) = field.error {
+        form::validation(ui, reason, texts);
+    }
+    ui.add_space(FIELD_GAP);
 }

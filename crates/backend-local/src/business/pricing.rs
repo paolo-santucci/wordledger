@@ -799,6 +799,38 @@ mod tests {
     }
 
     #[test]
+    fn request_decimals_are_normalized_before_they_are_priced() {
+        let profile = seeded();
+        let created = create(&profile, &general("00.10"));
+        assert_eq!(created.unit_price, "0.1");
+        let patch = PricePatch {
+            unit_price: Some("0.2500000".into()),
+        };
+        let updated = applied(profile.gui.update_price(
+            created.id,
+            created.revision,
+            &patch,
+            owner(),
+        ));
+        assert_eq!(updated.unit_price, "0.25");
+
+        let manual = ItemPricing {
+            rate: RateChoice::Manual("0.50".into()),
+            ..per_unit("100.0")
+        };
+        let manual = preview(&profile, CLIENT, manual);
+        assert_eq!(manual.rate.as_deref(), Some("0.5"));
+        assert_eq!(manual.quantity, "100");
+
+        let flat = preview(
+            &profile,
+            CLIENT,
+            fixed(PricingMode::Flat, RateChoice::Manual("12.500".into())),
+        );
+        assert_eq!(flat.total.amount, "12.50");
+    }
+
+    #[test]
     fn a_converted_quantity_captures_the_ratio_and_source_quantity() {
         let profile = seeded();
         create(&profile, &general("0.1"));

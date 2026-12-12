@@ -26,7 +26,7 @@ pub mod prices;
 pub mod quotes;
 pub mod work;
 
-use wl_backend_api::{BackendError, BusinessBackend};
+use wl_backend_api::BusinessBackend;
 
 use crate::args::Command;
 use crate::exit::Failure;
@@ -49,11 +49,6 @@ pub fn run<B: BusinessBackend>(backend: &B, command: Command) -> Result<Reply, F
         Command::Quotes { action } => quotes::run(backend, action),
         Command::Demo { action } => demo::run(backend, action),
     }
-}
-
-/// The answer of a command whose request is built but not yet sent.
-fn unsupported<R>(_request: R) -> Result<Reply, Failure> {
-    Err(BackendError::Unsupported.into())
 }
 
 #[cfg(test)]

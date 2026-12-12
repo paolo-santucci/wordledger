@@ -140,8 +140,6 @@ pub fn cancel_project<S: BusinessStore>(
     revision: i64,
     execution: Execution,
 ) -> Result<Outcome<ProjectView>> {
-    // Without a confirmation, that refusal comes before the state rule.
-    let confirming = !matches!(execution, Execution::Unconfirmed);
     run.sensitive(
         OperationId::ProjectCancel,
         &[],
@@ -149,7 +147,7 @@ pub fn cancel_project<S: BusinessStore>(
         &(id, revision),
         |tx, _| {
             let project = current_project(tx, id, revision)?;
-            if confirming && known_status(&project)? != WorkStatus::Open {
+            if known_status(&project)? != WorkStatus::Open {
                 return Err(BackendError::Rule(RuleViolation::InvalidTransition));
             }
             Ok(PlanBody {

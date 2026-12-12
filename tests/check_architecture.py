@@ -38,7 +38,7 @@ SQLITE_DEPENDENCIES = {"rusqlite", "libsqlite3-sys", "sqlx", "sqlite"}
 
 ALLOWED_EXTERNAL = {
     "wordlegger": {"eframe", "wgpu"},
-    "wordlegger-cli": {"anyhow", "clap", "serde_json"},
+    "wordlegger-cli": {"clap", "serde_json"},
     "wordlegger-diagnostics": {"clap", "serde_json"},
     "wordlegger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
     "wordlegger-render-worker": {"serde_json", "typst", "typst-assets", "typst-pdf"},

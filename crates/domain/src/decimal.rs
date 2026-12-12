@@ -69,6 +69,32 @@ impl ExactDecimal {
             .map_err(|_| DomainError::InvalidDecimal)
     }
 
+    /// The canonical text of a request value, `-?digits(.digits)?`: leading
+    /// zeros, trailing fraction zeros and the sign of zero are dropped. Nothing
+    /// is rounded. Stored and archived text is read with [`ExactDecimal::parse`].
+    pub fn normalize(text: &str) -> Result<String, DomainError> {
+        let unsigned = text.strip_prefix('-');
+        let negative = unsigned.is_some();
+        let unsigned = unsigned.unwrap_or(text);
+        let (integer, fraction) = match unsigned.split_once('.') {
+            Some((integer, fraction)) if is_digits(fraction) => (integer, fraction),
+            Some(_) => return Err(DomainError::InvalidDecimal),
+            None => (unsigned, ""),
+        };
+        if !is_digits(integer) {
+            return Err(DomainError::InvalidDecimal);
+        }
+        let integer = match integer.trim_start_matches('0') {
+            "" => "0",
+            significant => significant,
+        };
+        let fraction = fraction.trim_end_matches('0');
+        let zero = integer == "0" && fraction.is_empty();
+        let sign = if negative && !zero { "-" } else { "" };
+        let point = if fraction.is_empty() { "" } else { "." };
+        Ok(format!("{sign}{integer}{point}{fraction}"))
+    }
+
     pub fn to_canonical_string(&self) -> String {
         self.0.to_string()
     }
@@ -152,3 +178,33 @@ macro_rules! string_conversions {
 }
 
 string_conversions!(ExactDecimal, Rate, Quantity);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn request_text_is_normalized_to_the_canonical_form() {
+        for (entered, canonical) in [
+            ("0.10", "0.1"),
+            ("007", "7"),
+            ("000.000", "0"),
+            ("-0.0", "0"),
+            ("-01.50", "-1.5"),
+            ("12", "12"),
+        ] {
+            assert_eq!(ExactDecimal::normalize(entered), Ok(canonical.into()));
+        }
+        for malformed in ["", "-", ".5", "1.", "1,5", "1e3", "+1", " 1"] {
+            assert_eq!(
+                ExactDecimal::normalize(malformed),
+                Err(DomainError::InvalidDecimal),
+                "{malformed:?}"
+            );
+        }
+        assert_eq!(
+            ExactDecimal::parse("0.10"),
+            Err(DomainError::InvalidDecimal)
+        );
+    }
+}

@@ -109,6 +109,7 @@ struct Desk {
     model: Model,
     job: JobView,
     services: Vec<ServiceView>,
+    statuses: Vec<SpecialStatusView>,
     writes: Vec<(RequestTag, Write)>,
     reads: Vec<(RequestTag, Request)>,
 }
@@ -120,6 +121,7 @@ impl Desk {
             model: Model::default(),
             job,
             services: Vec::new(),
+            statuses: Vec::new(),
             writes: Vec::new(),
             reads: Vec::new(),
         };
@@ -183,6 +185,7 @@ impl Desk {
             Request::Refs => Reply::Refs(Box::new(Refs {
                 groups: Vec::new(),
                 services: self.services.clone(),
+                statuses: self.statuses.clone(),
             })),
             Request::Units => Reply::Units(Box::default()),
             Request::Preview(_) => Reply::Preview(Box::new(pricing())),
@@ -265,6 +268,96 @@ fn patch(write: Write) -> JobPatch {
             *patch
         }
         other => panic!("not an update: {other:?}"),
+    }
+}
+
+fn special(n: u8, name: &str, applies_to: AppliesTo, archived: bool) -> SpecialStatusView {
+    let code = match applies_to {
+        AppliesTo::Jobs => "jobs",
+        AppliesTo::Projects => "projects",
+        AppliesTo::Both => "both",
+    };
+    SpecialStatusView {
+        id: SpecialStatusId(id(n)),
+        name: name.to_owned(),
+        colour: coded(StatusColour::Amber, "amber"),
+        applies_to: coded(applies_to, code),
+        archived_at: archived.then(|| UtcTimestamp::from_unix_millis(0).expect("a time")),
+        revision: 1,
+    }
+}
+
+fn definitions() -> Vec<SpecialStatusView> {
+    vec![
+        special(40, "On hold", AppliesTo::Jobs, false),
+        special(41, "Retired", AppliesTo::Both, true),
+        special(42, "Funding", AppliesTo::Projects, false),
+    ]
+}
+
+/// The accessible name of a definition: its name, colour and archived state.
+fn status_name(desk: &Desk, context: &'static str, name: &str) -> String {
+    let colour = desk.screen.tr("projects.colour.amber");
+    let template = desk.screen.tr(context);
+    template
+        .replace("{name}", name)
+        .replace("{colour}", &colour)
+}
+
+#[test]
+fn a_new_job_offers_only_active_job_statuses_and_sends_the_chosen_one() {
+    for language in [Language::It, Language::En] {
+        let mut desk = Desk::new(language, job());
+        desk.statuses = definitions();
+        desk.new_job();
+        let shown = desk.sync();
+        assert!(shown.shows(&desk.screen.tr("field.job.special_statuses")));
+        for (context, name) in [
+            ("projects.special.archived", "Retired"),
+            ("projects.special.named", "Funding"),
+        ] {
+            let refused = status_name(&desk, context, name);
+            assert!(!shown.shows(&refused), "{:?}", shown.texts);
+        }
+        let on_hold = status_name(&desk, "projects.special.named", "On hold");
+        desk.press_named(&on_hold);
+        let (_, write) = desk.save();
+        assert_eq!(new_job(write).special_statuses, [SpecialStatusId(id(40))]);
+    }
+}
+
+#[test]
+fn a_held_archived_status_stays_shown_and_assigning_changes_nothing_else() {
+    for language in [Language::It, Language::En] {
+        let mut completed = job();
+        completed.status = coded(WorkStatus::Completed, "completed");
+        completed.special_statuses = vec![SpecialStatusId(id(41))];
+        let mut desk = Desk::new(language, completed);
+        desk.statuses = definitions();
+        let retired = status_name(&desk, "projects.special.archived", "Retired");
+        let shown = desk.open_record();
+        assert!(shown.shows(&retired), "{:?}", shown.texts);
+        let shown = desk.press("jobs.edit");
+        assert!(shown.shows(&retired), "{:?}", shown.texts);
+        assert!(!desk.model.is_dirty());
+        let on_hold = status_name(&desk, "projects.special.named", "On hold");
+        desk.press_named(&on_hold);
+        let (_, write) = desk.save();
+        let expected = JobPatch {
+            special_statuses: Some(vec![SpecialStatusId(id(40)), SpecialStatusId(id(41))]),
+            ..JobPatch::default()
+        };
+        assert_eq!(patch(write), expected);
+    }
+}
+
+#[test]
+fn a_job_without_job_statuses_says_so() {
+    for language in [Language::It, Language::En] {
+        let mut desk = Desk::new(language, job());
+        desk.new_job();
+        let shown = desk.sync();
+        assert!(shown.shows(&desk.screen.tr("jobs.special.none")));
     }
 }
 

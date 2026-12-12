@@ -4,15 +4,17 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use wl_backend_api::{
-    ArchivedFilter, BackendError, CatalogQuery, CivilDateTime, ClientId, ClientQuery, ContactQuery,
-    CrmBackend, Cursor, Execution, ItemPreview, JobId, JobPatch, JobQuery, JobRow, JobView,
-    Membership, NewJob, Outcome, Page, PageRequest, PartyKind, PricingBackend, PricingView,
-    ProjectQuery, RecordId, ServiceGroupView, ServiceQuery, ServiceView, UserConfirmed,
-    WorkBackend,
+    AppliesTo, ArchivedFilter, BackendError, CatalogQuery, CivilDateTime, ClientId, ClientQuery,
+    ContactQuery, CrmBackend, Cursor, Execution, ItemPreview, JobId, JobPatch, JobQuery, JobRow,
+    JobView, Membership, NewJob, Outcome, Page, PageRequest, PartyKind, PricingBackend,
+    PricingView, ProjectQuery, RecordId, ServiceGroupView, ServiceQuery, ServiceView,
+    SpecialStatusId, SpecialStatusView, UserConfirmed, WorkBackend,
 };
 
 use crate::forms::pricing_editor::{Choices, all_rows, load_choices, preview};
+use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::special_status;
 
 /// A job of the list with the name of its client.
 pub struct Listed {
@@ -33,6 +35,34 @@ pub struct Record {
 pub struct Refs {
     pub groups: Vec<ServiceGroupView>,
     pub services: Vec<ServiceView>,
+    /// Every special status, archived ones too: jobs may still hold them.
+    pub statuses: Vec<SpecialStatusView>,
+}
+
+impl Refs {
+    /// The statuses a job form offers: the active ones for jobs and those the
+    /// job already holds (FR-25).
+    pub fn offered_statuses(&self, held: &[&[SpecialStatusId]]) -> Vec<SpecialStatusView> {
+        let assignable = |status: &SpecialStatusView| {
+            let applies = status.applies_to.value;
+            status.archived_at.is_none()
+                && matches!(applies, Some(AppliesTo::Jobs | AppliesTo::Both))
+        };
+        let held = |id| held.iter().any(|ids| ids.contains(&id));
+        let all = self.statuses.iter();
+        all.filter(|status| assignable(status) || held(status.id))
+            .cloned()
+            .collect()
+    }
+
+    /// The name of one status; its identifier while it is not known.
+    pub fn status_name(&self, id: SpecialStatusId, texts: &'static Catalog) -> String {
+        let found = self.statuses.iter().find(|status| status.id == id);
+        found.map_or_else(
+            || id.0.to_string(),
+            |status| special_status::name(status, texts),
+        )
+    }
 }
 
 /// A write, at the revision last read.
@@ -155,7 +185,7 @@ fn record(backend: &(impl WorkBackend + CrmBackend), id: JobId) -> wl_backend_ap
     })
 }
 
-fn refs(backend: &impl PricingBackend) -> Result<Refs, Failure> {
+fn refs(backend: &(impl WorkBackend + PricingBackend)) -> Result<Refs, Failure> {
     let catalog = CatalogQuery {
         archived: ArchivedFilter::All,
     };
@@ -166,6 +196,7 @@ fn refs(backend: &impl PricingBackend) -> Result<Refs, Failure> {
     Ok(Refs {
         groups: all_rows(|page| backend.list_service_groups(&catalog, page))?,
         services: all_rows(|page| backend.list_services(&services, page))?,
+        statuses: all_rows(|page| backend.list_special_statuses(&catalog, page))?,
     })
 }
 

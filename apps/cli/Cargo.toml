@@ -9,7 +9,6 @@ wl-backend-api = { path = "../../crates/backend-api" }
 wl-backend-local = { path = "../../crates/backend-local" }
 clap.workspace = true
 serde_json.workspace = true
-anyhow.workspace = true
 
 [dev-dependencies]
 wl-backend-api = { path = "../../crates/backend-api", features = ["mock"] }

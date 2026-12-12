@@ -12,8 +12,8 @@ use wl_backend_api::{
     Result, RuleViolation,
 };
 use wl_domain::{
-    ChannelKind, CivilDate, CodeSet, Currency, CurrencyTable, DomainError, HistoryKind,
-    InvoicePeriod, MinimumFeeScope, Money, PartyKind, RecordId,
+    ChannelKind, CivilDate, CodeSet, Currency, CurrencyTable, DomainError, ExactDecimal,
+    HistoryKind, InvoicePeriod, MinimumFeeScope, Money, PartyKind, RecordId,
 };
 
 use crate::query::{Keyset, decode_row_cursor, encode_row_cursor};
@@ -147,8 +147,6 @@ pub fn archive_client<S: BusinessStore>(
     revision: i64,
     execution: Execution,
 ) -> Result<Outcome<ClientView>> {
-    // Without a confirmation, that refusal comes before the state rule.
-    let confirming = !matches!(execution, Execution::Unconfirmed);
     run.sensitive(
         OperationId::ClientArchive,
         &[],
@@ -156,9 +154,7 @@ pub fn archive_client<S: BusinessStore>(
         &(id, revision),
         |tx, _| {
             let client = current_client(tx, id, revision)?;
-            if confirming {
-                require_transition(client.archived_at.is_none())?;
-            }
+            require_transition(client.archived_at.is_none())?;
             Ok(PlanBody {
                 affected: vec![PlannedRecord {
                     kind: RecordKind::Client,
@@ -962,11 +958,13 @@ fn minor(field: FieldId, currency: &str, amount: &Amount) -> Result<i64> {
     if amount.currency != currency.code().as_str() {
         return Err(BackendError::CurrencyMismatch);
     }
-    let money = Money::parse(currency, &amount.amount).map_err(|error| match error {
-        DomainError::ExcessScale => invalid(field, FieldReason::ExcessScale),
-        DomainError::Overflow => BackendError::ArithmeticOverflow,
-        _ => invalid(field, FieldReason::Malformed),
-    })?;
+    let money = ExactDecimal::normalize(&amount.amount)
+        .and_then(|text| Money::parse(currency, &text))
+        .map_err(|error| match error {
+            DomainError::ExcessScale => invalid(field, FieldReason::ExcessScale),
+            DomainError::Overflow => BackendError::ArithmeticOverflow,
+            _ => invalid(field, FieldReason::Malformed),
+        })?;
     if money.minor() < 0 {
         return Err(invalid(field, FieldReason::OutOfRange));
     }
