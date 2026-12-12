@@ -1,17 +1,25 @@
 mod admin;
+mod backup;
 mod error;
 mod fixtures;
+mod restore;
 
 pub use admin::{
     AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
     DatasetState, DatasetStatus, DestinationId, Language, OperationStage, PreOperationBackup,
     PreferenceAdmin, ProgressSink, ProtectionInfo, UpgradeReport, UserConfirmed,
 };
+pub use backup::{
+    AddDestination, BackupAdmin, BackupHealth, BackupOverview, BackupRunReport, BackupSettingsView,
+    BackupTrigger, CopyFailure, CopyStatus, DestinationKind, DestinationStatus, EncryptionSetting,
+    OnboardingState, RemoteStatus, RetentionPolicy, RunOutcome,
+};
 pub use error::{ArchiveRejection, BackendError, PathRejection};
 pub use fixtures::{
     BenchmarkOperation, BenchmarkReport, BuildInfo, DatasetInfo, FixtureAdmin, FixtureReport,
     OracleFailure, OracleReport,
 };
+pub use restore::{ActivationReport, RestoreAdmin, StageRestore, StagedRestore, StagedRestoreId};
 pub use wl_domain::{
     AccessMode, DemoRecord, ExternalInterface, FixtureSize, PolicyRecord, RecordCounts, RecordId,
 };

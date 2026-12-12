@@ -1,6 +1,7 @@
 //! What an audit row records. Its category follows from the action, so no
 //! caller can choose it.
 
+use wl_backend_api::BackendError;
 use wl_domain::{RecordId, UtcTimestamp};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +88,19 @@ pub enum AuditOutcome {
 }
 
 impl AuditOutcome {
+    /// How an attempt that ended in `error` is recorded: a fault while doing
+    /// it failed, anything else was refused.
+    pub(crate) fn of_error(error: BackendError) -> Self {
+        match error {
+            BackendError::DiskFull
+            | BackendError::PermissionDenied
+            | BackendError::Storage
+            | BackendError::Cancelled
+            | BackendError::PreOperationBackupFailed => Self::Failed,
+            _ => Self::Refused,
+        }
+    }
+
     pub fn code(self) -> &'static str {
         match self {
             Self::Succeeded => "succeeded",

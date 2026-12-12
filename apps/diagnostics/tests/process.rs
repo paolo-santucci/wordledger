@@ -176,8 +176,64 @@ fn benchmark_output_describes_the_run_and_the_build() {
         text(key).parse::<u64>().expect(key);
     }
 
-    let unavailable = home.on("benchmark", &["--operation", "backup", "--size", "small"]);
-    assert_eq!(unavailable, (5, refusal("benchmark", "INVALID_VALUE")));
+    for operation in ["backup", "restore"] {
+        let (code, line) = home.on("benchmark", &["--operation", operation, "--size", "small"]);
+        assert_eq!(code, 0, "{line}");
+        let head = format!(r#"{{"ok":true,"command":"benchmark","operation":"{operation}","#);
+        assert!(line.starts_with(&head), "{line}");
+    }
+    // The throwaway profile, archives and identity are gone.
+    let left = fs::read_dir(home.0.join("wordleggerdev/profiles")).unwrap();
+    let left: Vec<_> = left.map(|entry| entry.unwrap().file_name()).collect();
+    assert_eq!(left, ["dev-diag"]);
+}
+
+#[test]
+fn backup_and_restore_report_names_and_counts_but_no_paths() {
+    let home = DataHome::new("archive");
+    assert_eq!(home.seed().0, 0);
+    let destination = home.0.join("copies");
+    fs::create_dir(&destination).unwrap();
+    let destination = destination.to_str().unwrap();
+
+    let (code, line) = home.on("backup", &["--destination", destination, "--plaintext"]);
+    assert_eq!(code, 0, "{line}");
+    assert_keys(&line, &["ok", "command", "file", "encrypted"]);
+    let report: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(report["encrypted"], false);
+    let archive = Path::new(destination).join(report["file"].as_str().unwrap());
+    let archive = archive.to_str().unwrap();
+
+    let restore = ["restore", "--profile", "second", "--archive", archive];
+    let unconfirmed = home.run(&restore);
+    assert_eq!(unconfirmed.status.code(), Some(2));
+    assert!(unconfirmed.stdout.is_empty());
+    assert!(!home.0.join("wordleggerdev/profiles/dev-second").exists());
+
+    let mut confirmed = restore.to_vec();
+    confirmed.push("--confirm");
+    let (code, line) = outcome(&home.run(&confirmed));
+    assert_eq!(code, 0, "{line}");
+    assert!(line.starts_with(r#"{"ok":true,"command":"restore","schema_version":"3","encrypted":false,"replaced_previous":false,"summary":{"counts":{"client":""#));
+    assert!(!line.contains(home.0.to_str().unwrap()), "{line}");
+    let (code, line) = outcome(&home.run(&["check", "--profile", "second"]));
+    assert_eq!(code, 0, "{line}");
+}
+
+#[test]
+fn bad_archive_arguments_are_refused_without_creating_anything() {
+    let home = DataHome::new("arguments");
+    let backup = ["backup", "--profile", PROFILE, "--destination", "/nowhere"];
+    let both = ["--plaintext", "--recipient", "age1x"];
+    for protection in [&both[..], &[]] {
+        let output = home.run(&[&backup[..], protection].concat());
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+    }
+    assert!(home.is_empty());
+    let missing = home.on("backup", &["--destination", "/nowhere", "--plaintext"]);
+    assert_eq!(missing, (4, refusal("backup", "DATASET_NOT_INITIALIZED")));
+    assert!(!home.profile().exists());
 }
 
 #[test]
@@ -261,6 +317,11 @@ fn a_dataset_not_marked_synthetic_exits_5() {
     assert!(created.status.success(), "{created:?}");
     assert!(home.profile().is_dir());
     assert_all_refused(&home, &COMMANDS, 5, "SYNTHETIC_DATASET_REQUIRED");
+    let archives: [(&str, &[&str]); 2] = [
+        ("backup", &["--destination", "/nowhere", "--plaintext"]),
+        ("restore", &["--archive", "/nowhere", "--confirm"]),
+    ];
+    assert_all_refused(&home, &archives, 5, "SYNTHETIC_DATASET_REQUIRED");
 }
 
 #[test]

@@ -8,10 +8,13 @@ use std::{
     time::{Duration, Instant},
 };
 use wl_application::{
-    AuditAction, AuditEntry, BusinessStore, BusinessTx, DatasetFiles, DatasetLocation,
-    SnapshotInfo, StoredDemo,
+    AuditAction, AuditEntry, BusinessStore, BusinessTx, CopyRecord, DatasetFiles, DatasetLocation,
+    Publisher, SealedArchive, SnapshotInfo, StoredDemo,
 };
-use wl_backend_api::{DatasetState, OperationStage, UpgradeReport};
+use wl_backend_api::{
+    AddDestination, BackupAdmin, BackupRunId, BackupTrigger, CopyFailure, CopyStatus, DatasetState,
+    DestinationKind, OperationStage, RunOutcome, UpgradeReport,
+};
 use wl_persistence::SqliteDatasetFiles;
 
 const CHILD_ACTION: &str = "WL_AUTHORIZATION_TEST_ACTION";
@@ -32,7 +35,7 @@ fn wait_for<T>(mut probe: impl FnMut() -> Option<T>) -> T {
     }
 }
 
-struct TestChild(Child);
+pub(crate) struct TestChild(Child);
 
 impl TestChild {
     fn spawn(root: &Path, action: &str) -> Self {
@@ -53,7 +56,7 @@ impl TestChild {
     }
 
     /// Runs `action` until it acknowledges, returns what it printed and kills it.
-    fn kill_after_acknowledgement(root: &Path, action: &str) -> String {
+    pub(crate) fn kill_after_acknowledgement(root: &Path, action: &str) -> String {
         let mut child = Self::launch(root, action, Stdio::piped());
         let output = BufReader::new(child.0.stdout.take().unwrap());
         let (sender, receiver) = mpsc::channel();
@@ -200,6 +203,11 @@ fn child_operation() {
         "loop-shared" => loop_shared_holders(&root),
         "upgrade-pause-at-snapshotted" => upgrade_until(&root, OperationStage::Migrating),
         "upgrade-pause-at-migrated" => upgrade_until(&root, OperationStage::Activating),
+        "backup-hang-while-publishing" => hang_while_publishing(&root),
+        "restore-hang-promoted" => crate::restore_kill_tests::hang_activation(&root, false),
+        "restore-hang-committed" => crate::restore_kill_tests::hang_activation(&root, true),
+        "restore-hang-activated" => crate::recovery_audit_tests::hang_after_registry_commit(&root),
+        "backup-hang-published" => crate::recovery_audit_tests::hang_after_publishing(&root),
         _ => panic!("unknown test subprocess action"),
     }
 }
@@ -287,7 +295,7 @@ fn restrictive_update_times_out_without_acknowledging_a_change() {
 }
 
 /// Tells the parent how far this child got, then waits to be killed.
-fn acknowledge_and_wait(text: &str) -> ! {
+pub(crate) fn acknowledge_and_wait(text: &str) -> ! {
     let mut stdout = std::io::stdout().lock();
     // The test harness leaves its own line unterminated.
     writeln!(stdout, "\n{ACKNOWLEDGED}{text}").unwrap();
@@ -598,4 +606,76 @@ fn a_restrictive_policy_change_commits_during_a_slow_migration() {
 
     assert_eq!(cli.read_demo(), Err(BackendError::AccessDenied));
     assert_eq!(cli.increment_demo(0), Err(BackendError::AccessDenied));
+}
+
+/// Writes what a publication leaves half way, acknowledges and waits.
+struct HangingPublisher;
+
+impl Publisher for HangingPublisher {
+    fn publish(
+        &self,
+        _: &SealedArchive,
+        destination: &Path,
+        run: BackupRunId,
+    ) -> Result<CopyRecord> {
+        let partial = destination.join(format!(".wordlegger-partial-{}.tmp", run.0));
+        fs::write(partial, b"half").unwrap();
+        println!("\n{ACKNOWLEDGED}publishing");
+        std::io::stdout().flush().unwrap();
+        loop {
+            thread::sleep(Duration::from_secs(1));
+        }
+    }
+
+    fn prune(&self, _: &Path, _: &CopyRecord, _: &[CopyRecord]) -> Result<Vec<CopyRecord>> {
+        Ok(Vec::new())
+    }
+}
+
+fn hang_while_publishing(root: &Path) {
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let backups = gui
+        .0
+        .backups_with(wl_backup::ZipAgeCodec::new(SystemClock), HangingPublisher)
+        .unwrap();
+    let _ = backups.run_backup(BackupTrigger::Manual, &Silent, &CancelToken::default());
+}
+
+struct Silent;
+impl ProgressSink for Silent {
+    fn stage(&self, _: OperationStage) {}
+}
+
+#[test]
+fn a_kill_during_a_partial_write_is_reported_interrupted_at_the_next_start() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("profile");
+    let destination = directory.path().join("destination");
+    fs::create_dir(&destination).unwrap();
+    let gui = gui_with_dataset(&root);
+    gui.add_destination(AddDestination {
+        label: "disk".to_owned(),
+        path: destination.clone(),
+        kind: DestinationKind::External,
+        separate_storage: UserConfirmed::by_owner(),
+    })
+    .unwrap();
+    let revision = gui.backup_overview().unwrap().settings.revision;
+    gui.set_plaintext(UserConfirmed::by_owner(), revision)
+        .unwrap();
+    gui.run_backup(BackupTrigger::Manual, &Silent, &CancelToken::default())
+        .unwrap();
+
+    TestChild::kill_after_acknowledgement(&root, "backup-hang-while-publishing");
+    assert_eq!(fs::read_dir(&destination).unwrap().count(), 2);
+    let gui = GuiBackend::initialize(&root, Arc::new(SystemClock)).unwrap();
+
+    let run = gui.backup_overview().unwrap().last_run.unwrap();
+    assert_eq!(run.outcome, RunOutcome::Failed);
+    assert_eq!(
+        run.copies[0].copy,
+        CopyStatus::Failed(CopyFailure::Interrupted)
+    );
+    assert_eq!(fs::read_dir(&destination).unwrap().count(), 1);
+    assert_eq!(fs::read_dir(root.join("staging")).unwrap().count(), 0);
 }

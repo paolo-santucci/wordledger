@@ -7,16 +7,30 @@ use eframe::egui;
 use wl_backend_api::Language;
 use wl_backend_local::GuiBackend;
 
+use crate::backup::{Action as BackupAction, BackupState, Page};
+use crate::i18n::{self, Catalog};
 use crate::main_view::{Busy, Confirmation, DemoState, PolicyView, initial_policies};
 use crate::messages::Failure;
-use crate::startup::{Action, CloseDecision, Job, Startup};
+use crate::restore::{Effect, RestoreState};
+use crate::startup::{Action, CloseDecision, CopyEnd, Job, Startup};
 use crate::startup_view;
 use crate::view_model::{ViewModel, ViewState, view};
 use crate::worker::{self, Command, Event, Notice};
+use crate::{backup_model, backup_view, manual, restore_view};
 
 pub struct Worker {
     pub commands: Sender<Command>,
     events: Receiver<Event>,
+}
+
+/// A screen opened over the startup check or the main window.
+enum Overlay {
+    None,
+    /// Canon V70. Dropped when left, with the paths typed in it.
+    Restore(RestoreState),
+    /// Canon V124, reached from a blocked upgrade.
+    Destination,
+    ManualRecovery,
 }
 
 pub struct App {
@@ -24,7 +38,7 @@ pub struct App {
     pub worker: Worker,
     pub startup: Startup,
     graphics: Option<wgpu::AdapterInfo>,
-    pub english: bool,
+    pub language: Language,
     /// The startup screen whose heading already received the initial focus.
     focused: Option<ViewState>,
     pub demo: DemoState,
@@ -32,6 +46,12 @@ pub struct App {
     pub busy: Option<Busy>,
     pub confirmation: Option<Confirmation>,
     pub notice: Option<Notice>,
+    pub backup: BackupState,
+    /// The page whose safe default already received the initial focus.
+    shown_page: Option<Page>,
+    overlay: Overlay,
+    /// The overlay's safe default still has to receive the initial focus.
+    overlay_entered: bool,
 }
 
 impl App {
@@ -56,13 +76,17 @@ impl App {
             worker,
             startup,
             graphics,
-            english: false,
+            language: Language::default(),
             focused: None,
             demo: DemoState::Loading,
             policies: initial_policies(),
             busy: None,
             confirmation: None,
             notice: None,
+            backup: BackupState::default(),
+            shown_page: None,
+            overlay: Overlay::None,
+            overlay_entered: false,
         }
     }
 
@@ -76,7 +100,47 @@ impl App {
         self.busy = None;
         self.confirmation = None;
         self.notice = None;
+        // A run of the replaced worker must not go on unseen.
+        self.backup.close_requested();
+        self.backup = BackupState::default();
+        self.shown_page = None;
+        // A review of the replaced worker is cleared at the next start.
+        self.overlay = Overlay::None;
         self.ctx.request_repaint();
+    }
+
+    fn open(&mut self, overlay: Overlay) {
+        self.overlay = overlay;
+        self.overlay_entered = true;
+        self.ctx.request_repaint();
+    }
+
+    /// Back to what the overlay covered, which takes the focus again.
+    fn close_overlay(&mut self) {
+        self.overlay = Overlay::None;
+        self.focused = None;
+        self.shown_page = None;
+        self.ctx.request_repaint();
+    }
+
+    fn send(&mut self, command: Command) {
+        if self.worker.commands.send(command).is_err() {
+            self.close_overlay();
+            self.startup.unavailable(Failure::BackendUnavailable);
+        }
+    }
+
+    fn run_effect(&mut self, effect: Option<Effect>) {
+        match effect {
+            None => {}
+            Some(Effect::Send(request)) => self.send(Command::Restore(request)),
+            Some(Effect::Leave) => self.close_overlay(),
+            Some(Effect::Reload) => self.retry(),
+            Some(Effect::CloseWindow) => {
+                self.close_overlay();
+                self.close_window();
+            }
+        }
     }
 
     fn drain_events(&mut self) {
@@ -103,7 +167,7 @@ impl App {
                 if generation == 0
                     && let Some(language) = language
                 {
-                    self.english = language == Language::En;
+                    self.language = language;
                 }
                 self.startup.loaded(generation, status);
             }
@@ -117,6 +181,24 @@ impl App {
                 }
             }
             Event::State { snapshot, notice } => self.apply_state(snapshot, notice),
+            Event::Backup(event) => {
+                if self.backup.apply(event) {
+                    self.close_window();
+                }
+            }
+            Event::CopiedAside { generation, result } => {
+                match self.startup.copied_aside(generation, result) {
+                    CopyEnd::Stay => {}
+                    CopyEnd::Restore => self.open(Overlay::Restore(RestoreState::open())),
+                    CopyEnd::Close => self.close_window(),
+                }
+            }
+            Event::Restore(event) => {
+                if let Overlay::Restore(state) = &mut self.overlay {
+                    let effect = state.apply(event);
+                    self.run_effect(effect);
+                }
+            }
         }
     }
 
@@ -128,8 +210,11 @@ impl App {
         ) {
             self.startup.unavailable(Failure::BackendUnavailable);
         }
+        self.overlay = Overlay::None;
         self.busy = None;
         self.confirmation = None;
+        self.backup.run = None;
+        self.backup.saving = false;
     }
 
     fn close_window(&self) {
@@ -138,11 +223,30 @@ impl App {
 
     /// Holds the window open while a job must not be interrupted.
     fn guard_close(&mut self) {
-        if self.ctx.input(|input| input.viewport().close_requested())
-            && self.startup.close_requested() == CloseDecision::Wait
-        {
+        if !self.ctx.input(|input| input.viewport().close_requested()) {
+            return;
+        }
+        // All are asked: a running backup is told to stop.
+        let backing_up = self.backup.close_requested();
+        let restoring = match &mut self.overlay {
+            Overlay::Restore(state) => {
+                let (wait, effect) = state.close_requested();
+                self.run_effect(effect);
+                wait
+            }
+            _ => false,
+        };
+        if self.startup.close_requested() == CloseDecision::Wait || backing_up || restoring {
             self.ctx
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+    }
+
+    fn act_backup(&mut self, action: BackupAction) {
+        if let Some(request) = self.backup.act(action)
+            && self.worker.commands.send(Command::Backup(request)).is_err()
+        {
+            self.startup.unavailable(Failure::BackendUnavailable);
         }
     }
 
@@ -155,48 +259,149 @@ impl App {
             Action::CreateDataset
             | Action::Upgrade
             | Action::RetryUpgrade
-            | Action::RetryBackup => self.start_job(action),
+            | Action::RetryBackup
+            | Action::CopyAside => self.start_job(action),
+            Action::RestoreBackup if self.startup.opens_restore() => {
+                self.open(Overlay::Restore(RestoreState::open()));
+            }
+            Action::RestoreBackup => self.start_job(action),
+            Action::ShowRecovery => self.open(Overlay::ManualRecovery),
+            Action::ChooseDestination => {
+                self.open(Overlay::Destination);
+                self.send(Command::Backup(crate::backup::Request::Overview));
+            }
         }
     }
 
     fn start_job(&mut self, action: Action) {
-        let Some(job) = self.startup.begin(action) else {
-            return;
-        };
+        if let Some(job) = self.startup.begin(action) {
+            self.send_job(job);
+        }
+    }
+
+    fn send_job(&mut self, job: Job) {
         let generation = self.startup.generation();
         let command = match job {
             Job::Create => Command::Create { generation },
             Job::Upgrade { cancel } => Command::Upgrade { generation, cancel },
+            Job::CopyAside => Command::CopyAside { generation },
         };
-        if self.worker.commands.send(command).is_err() {
-            self.startup.unavailable(Failure::BackendUnavailable);
-        }
+        self.send(command);
+    }
+
+    pub fn texts(&self) -> &'static Catalog {
+        i18n::catalog(self.language)
+    }
+
+    pub fn tr(&self, context: &'static str) -> &'static str {
+        self.texts().tr(context)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
         ui.heading("WordLegger");
-        ui.label(self.tr(
-            "Prototipo tecnico: solo dati sintetici",
-            "Technical prototype: synthetic data only",
-        ));
-        let english_before = self.english;
+        ui.label(self.tr("app.prototype_notice"));
+        let language_before = self.language;
+        let italian = self.tr("app.language.italian");
+        let english = self.tr("app.language.english");
         ui.horizontal(|ui| {
-            ui.radio_value(&mut self.english, false, "Italiano");
-            ui.radio_value(&mut self.english, true, "English");
+            ui.radio_value(&mut self.language, Language::It, italian);
+            ui.radio_value(&mut self.language, Language::En, english);
         });
-        if english_before != self.english {
+        if language_before != self.language {
             // Redraw the labels rendered before the selector this pass.
             ui.ctx().request_repaint();
         }
         ui.separator();
-        match view(&self.startup, self.english) {
+        if !matches!(self.overlay, Overlay::None) {
+            return self.show_overlay(ui);
+        }
+        match view(&self.startup, self.texts()) {
             Some(model) => self.show_startup(ui, &model),
-            None => {
+            None => self.show_ready(ui),
+        }
+    }
+
+    fn show_overlay(&mut self, ui: &mut egui::Ui) {
+        let texts = self.texts();
+        let entered = std::mem::take(&mut self.overlay_entered);
+        match &mut self.overlay {
+            Overlay::None => {}
+            Overlay::Restore(state) => {
+                if let Some(action) = restore_view::show(ui, state, texts) {
+                    let effect = state.act(action);
+                    ui.ctx().request_repaint();
+                    self.run_effect(effect);
+                }
+            }
+            Overlay::ManualRecovery => {
+                let copied = self.startup.copied();
+                let location = copied.map(|report| report.location_display.as_str());
+                if manual::show(ui, self.language, location, texts, entered) {
+                    self.close_overlay();
+                }
+            }
+            Overlay::Destination => {
+                let model = backup_model::model(&self.backup, texts);
+                let (back, action) = backup_view::show_destination_choice(
+                    ui,
+                    model,
+                    &mut self.backup,
+                    texts,
+                    entered,
+                );
+                if back {
+                    self.close_overlay();
+                } else if let Some(action) = action {
+                    self.act_backup(action);
+                }
+            }
+        }
+    }
+
+    /// A ready dataset: the warning, then the chosen page.
+    fn show_ready(&mut self, ui: &mut egui::Ui) {
+        let mut page = self.backup.page;
+        let home = self.tr("app.page.home");
+        let protection = self.tr("app.page.protection");
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut page, Page::Home, home);
+            ui.selectable_value(&mut page, Page::Protection, protection);
+        });
+        if page != self.backup.page {
+            self.act_backup(BackupAction::Open(page));
+        }
+        let texts = self.texts();
+        if let Some(message) = backup_model::banner(&self.backup, texts)
+            && backup_view::show_banner(ui, message, texts, page == Page::Home)
+        {
+            self.act_backup(BackupAction::Open(Page::Protection));
+        }
+        match self.backup.page {
+            Page::Home => {
+                self.shown_page = Some(Page::Home);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.show_adapter(ui);
                     self.show_main(ui);
                 });
             }
+            Page::Protection => self.show_protection(ui),
+        }
+    }
+
+    fn show_protection(&mut self, ui: &mut egui::Ui) {
+        let texts = self.texts();
+        if ui.button(texts.tr("action.restore_backup")).clicked() {
+            self.open(Overlay::Restore(RestoreState::open()));
+            return;
+        }
+        let model = backup_model::model(&self.backup, texts);
+        // Focus once, and only when there is an action to focus.
+        let entered = !model.loading && self.shown_page != Some(Page::Protection);
+        if entered {
+            self.shown_page = Some(Page::Protection);
+        }
+        if let Some(action) = backup_view::show(ui, &model, &mut self.backup, texts, entered) {
+            self.act_backup(action);
         }
     }
 
@@ -207,19 +412,16 @@ impl App {
             // One extra frame so the focus ring is visible without idling.
             ui.ctx().request_repaint();
         }
-        if let Some(action) = startup_view::show(ui, model, self.english, entered) {
+        if let Some(action) = startup_view::show(ui, model, self.texts(), entered) {
             self.act(action, model);
         }
     }
 
     fn show_adapter(&self, ui: &mut egui::Ui) {
         if let Some(adapter) = &self.graphics {
-            ui.small(format!(
-                "{}: {} ({:?})",
-                self.tr("Adattatore grafico", "Graphics adapter"),
-                adapter.name,
-                adapter.backend
-            ));
+            let backend = format!("{:?}", adapter.backend);
+            let args = [("name", adapter.name.as_str()), ("backend", &backend)];
+            ui.small(self.texts().tr_args("main.adapter", &args));
         }
     }
 }
@@ -230,6 +432,15 @@ impl eframe::App for App {
         self.guard_close();
         egui::CentralPanel::default().show(ctx, |ui| self.ui(ui));
         self.show_confirmation(ctx);
+        let texts = self.texts();
+        if let Some(action) = backup_view::confirm_plaintext(ctx, &mut self.backup, texts) {
+            self.act_backup(action);
+        }
+        if let Some(accepted) = startup_view::confirm_create(ctx, &mut self.startup, texts)
+            && let Some(job) = self.startup.answer_create(accepted)
+        {
+            self.send_job(job);
+        }
     }
 }
 

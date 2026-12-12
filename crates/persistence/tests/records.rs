@@ -55,6 +55,7 @@ impl Profile {
                 epoch: 0,
                 activated_at: now(),
                 replaced: None,
+                staged_restore: None,
             })
             .unwrap();
         Self {

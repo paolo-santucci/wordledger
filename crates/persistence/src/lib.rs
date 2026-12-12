@@ -3,16 +3,22 @@ mod bulk_load;
 mod connection;
 mod copy_aside;
 mod dataset_files;
+mod dictionary;
 mod error;
+mod export;
 mod fault;
 mod files;
 mod inspection;
 mod migrations;
 mod profile;
+mod profile_backup;
 mod records;
 mod snapshot;
+mod staged;
 mod store;
 
+#[cfg(test)]
+mod backup_catalog_tests;
 #[cfg(test)]
 mod migration_tests;
 #[cfg(test)]

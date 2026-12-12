@@ -3,18 +3,21 @@
 
 use eframe::egui;
 
-use crate::startup::Action;
+use crate::i18n::Catalog;
+use crate::startup::{Action, Startup};
 use crate::view_model::{ViewModel, action_label};
 
 const COLUMN_WIDTH: f32 = 600.0;
 const ACTION_HEIGHT: f32 = 36.0;
 const SECTION_GAP: f32 = 16.0;
 const TITLE_SIZE: f32 = 24.0;
+/// Below this width every action may need its own line.
+const TWO_PER_LINE_WIDTH: f32 = 520.0;
 
 pub fn show(
     ui: &mut egui::Ui,
     model: &ViewModel,
-    english: bool,
+    texts: &'static Catalog,
     focus_heading: bool,
 ) -> Option<Action> {
     let width = ui.available_width().min(COLUMN_WIDTH);
@@ -23,15 +26,20 @@ pub fn show(
         ui.add_space(margin);
         ui.vertical(|ui| {
             ui.set_width(width);
-            // Room for the actions even when they wrap onto separate lines.
-            let rows = model.actions.len() as f32;
-            let reserved = rows * (ACTION_HEIGHT + SECTION_GAP);
+            // Room for the actions even when they wrap.
+            let count = model.actions.len();
+            let rows = if width < TWO_PER_LINE_WIDTH {
+                count
+            } else {
+                count.min(1) + count / 2
+            };
+            let reserved = rows as f32 * (ACTION_HEIGHT + SECTION_GAP);
             egui::ScrollArea::vertical()
                 .max_height((ui.available_height() - reserved).max(0.0))
                 .auto_shrink([false, true])
                 .show(ui, |ui| content(ui, model, focus_heading));
             ui.add_space(SECTION_GAP);
-            actions(ui, model, english)
+            actions(ui, model, texts)
         })
         .inner
     })
@@ -62,15 +70,16 @@ fn content(ui: &mut egui::Ui, model: &ViewModel, focus_heading: bool) {
     }
 }
 
-fn actions(ui: &mut egui::Ui, model: &ViewModel, english: bool) -> Option<Action> {
+fn actions(ui: &mut egui::Ui, model: &ViewModel, texts: &'static Catalog) -> Option<Action> {
     let layout = egui::Layout::right_to_left(egui::Align::Min).with_main_wrap(true);
     let size = egui::vec2(ui.available_width(), ACTION_HEIGHT);
     ui.allocate_ui_with_layout(size, layout, |ui| {
         let mut chosen = None;
         for &action in &model.actions {
-            let button = egui::Button::new(action_label(action, english))
+            let button = egui::Button::new(action_label(action, texts))
                 .min_size(egui::vec2(0.0, ACTION_HEIGHT));
-            let clicked = ui.add(button).clicked();
+            let enabled = model.disabled != Some(action);
+            let clicked = ui.add_enabled(enabled, button).clicked();
             // egui reports Enter on a focused button as a click.
             let by_enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
             if clicked && (action.activates_on_enter() || !by_enter) {
@@ -82,12 +91,52 @@ fn actions(ui: &mut egui::Ui, model: &ViewModel, english: bool) -> Option<Action
     .inner
 }
 
+/// The second confirmation of a new dataset over a damaged one (C51): the safe
+/// button is focused first and Enter never accepts. `Some(true)` accepts.
+pub fn confirm_create(
+    ctx: &egui::Context,
+    startup: &mut Startup,
+    texts: &'static Catalog,
+) -> Option<bool> {
+    if !startup.confirming_create() {
+        return None;
+    }
+    let focus = startup.take_confirm_focus();
+    // CANON GAP: no canon view confirms the creation of a new dataset.
+    let modal = egui::Modal::new(egui::Id::new("create-confirmation")).show(ctx, |ui| {
+        ui.strong(texts.tr("startup.create.heading"));
+        ui.label(texts.tr("startup.create.confirm_damaged"));
+        let mut answer = None;
+        ui.horizontal(|ui| {
+            let cancel = ui.button(texts.tr("policy.confirm.cancel"));
+            if focus {
+                cancel.request_focus();
+            }
+            let accept = ui.button(texts.tr("action.create_dataset"));
+            let by_enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+            if cancel.clicked() {
+                answer = Some(false);
+            } else if accept.clicked() && !by_enter {
+                answer = Some(true);
+            }
+        });
+        answer
+    });
+    if focus {
+        ctx.request_repaint();
+    }
+    modal
+        .inner
+        .or_else(|| modal.should_close().then_some(false))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::catalog;
     use crate::startup::tests::{LEGACY, loaded};
     use crate::view_model::view;
-    use wl_backend_api::DatasetState;
+    use wl_backend_api::{DamageReason, DatasetState, Language};
 
     fn frame(
         ctx: &egui::Context,
@@ -116,7 +165,7 @@ mod tests {
         let mut chosen = None;
         let _ = ctx.run(input, |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
-                chosen = show(ui, model, true, focus_heading);
+                chosen = show(ui, model, catalog(Language::En), focus_heading);
             });
         });
         chosen
@@ -125,7 +174,7 @@ mod tests {
     /// What `activate` triggers after each number of Tab presses from the
     /// initial focus, without duplicates and in Tab order.
     fn reachable(state: DatasetState, activate: egui::Key) -> Vec<Action> {
-        let model = view(&loaded(state), true).expect("a startup screen");
+        let model = view(&loaded(state), catalog(Language::En)).expect("a startup screen");
         let mut found = Vec::new();
         for tabs in 0..12 {
             let ctx = egui::Context::default();
@@ -146,20 +195,99 @@ mod tests {
 
     #[test]
     fn enter_never_creates_or_upgrades() {
-        for state in [DatasetState::NotInitialized, LEGACY] {
-            assert_eq!(reachable(state, egui::Key::Enter), [Action::Close]);
-        }
+        assert_eq!(reachable(LEGACY, egui::Key::Enter), [Action::Close]);
+        // Restoring only opens a screen; nothing is written.
+        assert_eq!(
+            reachable(DatasetState::NotInitialized, egui::Key::Enter),
+            [Action::Close, Action::RestoreBackup]
+        );
     }
 
     #[test]
     fn every_action_is_reachable_by_keyboard_with_the_safe_one_first() {
         assert_eq!(
             reachable(DatasetState::NotInitialized, egui::Key::Space),
-            [Action::Close, Action::CreateDataset]
+            [Action::Close, Action::CreateDataset, Action::RestoreBackup]
         );
         assert_eq!(
             reachable(LEGACY, egui::Key::Space),
             [Action::Close, Action::Upgrade]
         );
+    }
+
+    #[test]
+    fn damage_offers_no_creation_before_a_copy_and_the_registry_only_two_actions() {
+        let truncated = DatasetState::Damaged(DamageReason::Truncated);
+        assert_eq!(
+            reachable(truncated, egui::Key::Space),
+            [
+                Action::Close,
+                Action::RestoreBackup,
+                Action::CopyAside,
+                Action::ShowRecovery,
+                Action::CopyDiagnostics
+            ]
+        );
+        let registry = DatasetState::Damaged(DamageReason::RegistryDamaged);
+        assert_eq!(
+            reachable(registry, egui::Key::Space),
+            [Action::Close, Action::CopyAside, Action::ShowRecovery]
+        );
+    }
+
+    /// The answers reachable in the second confirmation of a creation.
+    fn confirmation_answers(activate: egui::Key) -> Vec<bool> {
+        let mut found = Vec::new();
+        for tabs in 0..6 {
+            let ctx = egui::Context::default();
+            let mut startup = loaded(DatasetState::Damaged(DamageReason::Truncated));
+            startup.begin(Action::CopyAside);
+            let report = wl_backend_api::CopyAsideReport {
+                location_display: "/synthetic/quarantine".to_owned(),
+                files: 1,
+                bytes: 1,
+            };
+            startup.copied_aside(startup.generation(), Ok(report));
+            startup.begin(Action::CreateDataset);
+            let mut press = |key: Option<egui::Key>| {
+                let events = key
+                    .map(|key| egui::Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::default(),
+                    })
+                    .into_iter()
+                    .collect();
+                let input = egui::RawInput {
+                    events,
+                    ..Default::default()
+                };
+                let mut answer = None;
+                let _ = ctx.run(input, |ctx| {
+                    answer = confirm_create(ctx, &mut startup, catalog(Language::En));
+                });
+                answer
+            };
+            press(None);
+            press(None);
+            for _ in 0..tabs {
+                press(Some(egui::Key::Tab));
+                press(None);
+            }
+            if let Some(answer) = press(Some(activate))
+                && !found.contains(&answer)
+            {
+                found.push(answer);
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_second_confirmation_defaults_to_cancel_and_enter_never_creates() {
+        assert_eq!(confirmation_answers(egui::Key::Space), [false, true]);
+        assert_eq!(confirmation_answers(egui::Key::Enter), [false]);
     }
 }

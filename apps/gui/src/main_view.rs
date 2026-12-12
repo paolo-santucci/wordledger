@@ -78,10 +78,6 @@ impl App {
         self.show_notice(ui);
     }
 
-    pub fn tr(&self, it: &'static str, en: &'static str) -> &'static str {
-        if self.english { en } else { it }
-    }
-
     fn interface_label(&self, interface: ExternalInterface) -> &'static str {
         match interface {
             ExternalInterface::Cli => "CLI",
@@ -90,28 +86,19 @@ impl App {
     }
 
     fn mode_label(&self, mode: AccessMode) -> &'static str {
-        match mode {
-            AccessMode::Disabled => self.tr("Disabilitato", "Disabled"),
-            AccessMode::ReadOnly => self.tr("Sola lettura", "Read-only"),
-            AccessMode::ReadWrite => self.tr("Lettura e scrittura", "Read & write"),
-        }
+        self.tr(match mode {
+            AccessMode::Disabled => "policy.mode.disabled",
+            AccessMode::ReadOnly => "policy.mode.read_only",
+            AccessMode::ReadWrite => "policy.mode.read_write",
+        })
     }
 
     fn mode_consequence(&self, mode: AccessMode) -> &'static str {
-        match mode {
-            AccessMode::Disabled => self.tr(
-                "Nessun accesso esterno consentito.",
-                "No external access allowed.",
-            ),
-            AccessMode::ReadOnly => self.tr(
-                "Solo lettura: nessuna modifica ai dati.",
-                "Read-only: no data changes.",
-            ),
-            AccessMode::ReadWrite => self.tr(
-                "Lettura e scrittura consentite.",
-                "Reading and writing allowed.",
-            ),
-        }
+        self.tr(match mode {
+            AccessMode::Disabled => "policy.consequence.disabled",
+            AccessMode::ReadOnly => "policy.consequence.read_only",
+            AccessMode::ReadWrite => "policy.consequence.read_write",
+        })
     }
 
     pub fn apply_state(&mut self, snapshot: Snapshot, notice: Option<Notice>) {
@@ -141,16 +128,16 @@ impl App {
     fn show_demo(&mut self, ui: &mut egui::Ui) {
         match self.demo.clone() {
             DemoState::Loading => {
-                ui.label(self.tr("Caricamento del contatore…", "Loading counter…"));
+                ui.label(self.tr("main.counter.loading"));
             }
             DemoState::Failed(error) => {
-                ui.label(self.tr("Contatore non disponibile", "Counter unavailable"));
+                ui.label(self.tr("main.counter.unavailable"));
                 let color = ui.visuals().error_fg_color;
-                ui.colored_label(color, error.message(self.english));
+                ui.colored_label(color, error.message(self.texts()));
                 if ui
                     .add_enabled(
                         self.busy.is_none(),
-                        egui::Button::new(self.tr("Riprova contatore", "Retry counter")),
+                        egui::Button::new(self.tr("main.counter.retry")),
                     )
                     .clicked()
                 {
@@ -158,21 +145,17 @@ impl App {
                 }
             }
             DemoState::Loaded(record) => {
-                ui.label(format!(
-                    "{}: {}",
-                    self.tr("Contatore di prova", "Test counter"),
-                    record.value
-                ));
-                ui.label(format!(
-                    "{}: {}",
-                    self.tr("Revisione", "Revision"),
-                    record.revision
-                ));
+                let value = record.value.to_string();
+                let args = [("value", value.as_str())];
+                ui.label(self.texts().tr_args("main.counter.value", &args));
+                let revision = record.revision.to_string();
+                let args = [("revision", revision.as_str())];
+                ui.label(self.texts().tr_args("main.counter.revision", &args));
                 let updating = matches!(self.busy, Some(Busy::Demo));
                 let label = if updating {
-                    self.tr("Aggiornamento in corso…", "Updating…")
+                    self.tr("main.counter.updating")
                 } else {
-                    self.tr("Incrementa", "Increment")
+                    self.tr("main.counter.increment")
                 };
                 if ui
                     .add_enabled(self.busy.is_none(), egui::Button::new(label))
@@ -189,11 +172,8 @@ impl App {
     }
 
     fn show_policies(&mut self, ui: &mut egui::Ui) {
-        ui.heading(self.tr("Accesso esterno", "External access"));
-        ui.label(egui::RichText::new(self.tr(
-            "La policy della GUI non protegge i file da altri programmi con lo stesso utente.",
-            "The GUI policy does not protect files from other programs running as the same user.",
-        )).small());
+        ui.heading(self.tr("policy.heading"));
+        ui.label(egui::RichText::new(self.tr("policy.limitation")).small());
 
         for index in 0..self.policies.len() {
             self.show_policy(ui, index);
@@ -203,7 +183,7 @@ impl App {
             && ui
                 .add_enabled(
                     self.busy.is_none(),
-                    egui::Button::new(self.tr("Riprova configurazione", "Retry configuration")),
+                    egui::Button::new(self.tr("policy.retry")),
                 )
                 .clicked()
         {
@@ -246,10 +226,10 @@ impl App {
                 }
             }
             None => {
-                ui.label(self.tr("Configurazione non disponibile", "Policy unavailable"));
+                ui.label(self.tr("policy.unavailable"));
                 if let Some(error) = error {
                     let color = ui.visuals().error_fg_color;
-                    ui.colored_label(color, error.message(self.english));
+                    ui.colored_label(color, error.message(self.texts()));
                 }
             }
         }
@@ -260,11 +240,8 @@ impl App {
         }) = self.busy
             && busy_interface == interface
         {
-            ui.label(format!(
-                "{}: {}",
-                self.tr("Salvataggio in corso", "Saving"),
-                self.mode_label(desired)
-            ));
+            let args = [("mode", self.mode_label(desired))];
+            ui.label(self.texts().tr_args("policy.saving", &args));
         }
         ui.separator();
     }
@@ -315,28 +292,20 @@ impl App {
 
         let mut focus_requested = false;
         let modal = egui::Modal::new(egui::Id::new("policy-confirmation")).show(ctx, |ui| {
-            ui.label(
-                egui::RichText::new(self.tr(
-                    "Confermare l'aumento dei permessi?",
-                    "Confirm permission increase?",
-                ))
-                .strong(),
-            );
-            ui.label(format!(
-                "{}: {} {} {} {}",
-                self.interface_label(confirmation.interface),
-                self.tr("da", "from"),
-                self.mode_label(confirmation.expected),
-                self.tr("a", "to"),
-                self.mode_label(confirmation.desired)
-            ));
+            ui.label(egui::RichText::new(self.tr("policy.confirm.title")).strong());
+            let args = [
+                ("interface", self.interface_label(confirmation.interface)),
+                ("from", self.mode_label(confirmation.expected)),
+                ("to", self.mode_label(confirmation.desired)),
+            ];
+            ui.label(self.texts().tr_args("policy.confirm.change", &args));
             ui.label(self.mode_consequence(confirmation.desired));
 
             let mut confirmed = false;
             let mut cancelled = false;
             ui.horizontal(|ui| {
-                confirmed = ui.button(self.tr("Conferma", "Confirm")).clicked();
-                let cancel = ui.button(self.tr("Annulla", "Cancel"));
+                confirmed = ui.button(self.tr("policy.confirm.accept")).clicked();
+                let cancel = ui.button(self.tr("policy.confirm.cancel"));
                 if confirmation.focus_cancel {
                     cancel.request_focus();
                     focus_requested = true;
@@ -372,23 +341,17 @@ impl App {
         };
         match notice {
             Notice::Saved => {
-                ui.label(self.tr("Preferenze salvate", "Preferences saved"));
+                ui.label(self.tr("notice.saved"));
             }
             Notice::DemoConflict => {
-                ui.label(self.tr(
-                    "I dati sono cambiati in un'altra sessione. Revisione aggiornata; riprova.",
-                    "Data changed in another session. Revision refreshed; try again.",
-                ));
+                ui.label(self.tr("notice.demo_conflict"));
             }
             Notice::PolicyConflict => {
-                ui.label(self.tr(
-                    "La configurazione è cambiata in un'altra sessione. Modalità aggiornata; riprova.",
-                    "Configuration changed in another session. Mode refreshed; try again.",
-                ));
+                ui.label(self.tr("notice.policy_conflict"));
             }
             Notice::Failed(error) => {
                 let color = ui.visuals().error_fg_color;
-                ui.colored_label(color, error.message(self.english));
+                ui.colored_label(color, error.message(self.texts()));
             }
         }
     }

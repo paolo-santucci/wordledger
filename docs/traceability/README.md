@@ -14,7 +14,7 @@ python3 tests/check_traceability.py
 python3 -m unittest tests/test_check_traceability.py
 ```
 
-The first command checks both matrices and exits 1 on any error. It runs `cargo test --workspace --locked -- --list` to verify `rust:` references; `--test-list PATH` reads that output from a file instead. `--only requirements` or `--only canon` checks one matrix. It checks completeness and consistency, not whether a recorded result is true. No CI step runs it.
+The first command checks both matrices and exits 1 on any error. It runs `cargo test --workspace --locked -- --list` to verify `rust:` references; `--test-list PATH` reads that output from a file instead. `--only requirements` or `--only canon` checks one matrix. It checks completeness and consistency, not whether a recorded result is true. The `Native` job of `.github/workflows/ci.yml` runs both commands.
 
 The canon view IDs are read from the JSON inventory in section 20.3 of the design bible.
 
@@ -26,9 +26,7 @@ Finding IDs: `CR-C`, `CR-I` and `CR-S` come from `canon-review.md`, `EV-C` and `
 
 Architecture and build:
 
-- FR-ARCH-03 (EV-C1): move `wl-application` behind a repository port, or amend the requirement.
-- Fix milestone for EV-C1 and EV-C2 (unassigned, M2 proposed). Confirm M7 for EV-C3 (VC++ runtime missing from the installer).
-- LP spec section 1.1 says "CI-enforced dependency directions", which overstates the check (EV-C1, EV-C2).
+- LP spec section 1.1 says "CI-enforced dependency directions": confirm once CI has run the extended architecture check (FR-ARCH-03; EV-C1 and EV-C2 were addressed in M2). Confirm M7 for EV-C3 (VC++ runtime missing from the installer).
 - Correct `docs/PHASE-0-VALIDATION.md`: it describes an optional cargo-xwin CI job that does not exist (EV-I2, also a next step in `STATUS.yaml`) and says CI runs on every push (EV-I3).
 
 Milestones chosen while building the matrices, to confirm:

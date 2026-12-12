@@ -45,6 +45,7 @@ fn activation(root: &Path, byte: u8, epoch: u32) -> Activation {
         epoch,
         activated_at: now(),
         replaced: None,
+        staged_restore: None,
     }
 }
 

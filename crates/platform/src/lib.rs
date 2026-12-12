@@ -1,6 +1,8 @@
 mod layout;
 mod lock;
 mod owner_only;
+mod partial;
+mod path_policy;
 mod sources;
 
 use std::{env, path::PathBuf};
@@ -8,8 +10,12 @@ use wl_backend_api::{BackendError, Result};
 
 pub use layout::ProfileLayout;
 pub use lock::FileProfileLock;
+pub use partial::remove_partial_copy;
+pub use path_policy::FilesystemPathPolicy;
 pub use sources::{RandomIdSource, SystemClock};
 
+#[cfg(test)]
+mod path_policy_tests;
 #[cfg(test)]
 mod profile_tests;
 

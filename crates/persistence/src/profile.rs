@@ -12,10 +12,15 @@ use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
 use wl_application::{
-    Activation, ActiveDataset, DatasetLocation, DatasetOrigin, InspectDepth, ProfileCatalog,
-    ProtectionRecord, ReplacedDataset, ReplacedState,
+    Activation, ActiveDataset, CopyRecord, DatasetLocation, DatasetOrigin, DestinationRecord,
+    InspectDepth, MaintenanceEntry, NewDestination, ProfileCatalog, ProtectionRecord,
+    ReplacedDataset, ReplacedState, RunRecord, SettingsChange, StagedRestoreRecord,
+    StagedRestoreState,
 };
-use wl_backend_api::{BackendError, Language, ProtectionInfo, Result};
+use wl_backend_api::{
+    BackendError, BackupSettingsView, DestinationId, Language, ProtectionInfo, Result,
+    StagedRestoreId,
+};
 use wl_domain::{RecordId, UtcTimestamp};
 
 use crate::{
@@ -23,7 +28,7 @@ use crate::{
     error::{self, sql},
     files,
     inspection::{REGISTRY_FILE, is_instance, open_read_only, registry_damaged},
-    migrations,
+    migrations, profile_backup,
 };
 
 const DATASETS: &str = "datasets";
@@ -132,6 +137,29 @@ impl SqliteProfileCatalog {
     }
 }
 
+impl SqliteProfileCatalog {
+    /// How a staged restore stands: `None` while it is still verified, or when
+    /// there is no such restore.
+    pub fn staged_restore_state(&self, id: StagedRestoreId) -> Result<Option<StagedRestoreState>> {
+        let state: Option<String> = self.read(|database| {
+            database
+                .query_row(
+                    "SELECT state FROM staged_restore WHERE id=?1",
+                    [id.0.to_string()],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(sql)
+        })?;
+        Ok(match state.as_deref() {
+            Some("activated") => Some(StagedRestoreState::Activated),
+            Some("discarded") => Some(StagedRestoreState::Discarded),
+            Some("failed") => Some(StagedRestoreState::Failed),
+            _ => None,
+        })
+    }
+}
+
 impl ProfileCatalog for SqliteProfileCatalog {
     fn prepare(&self) -> Result<()> {
         if self.exists()? {
@@ -172,7 +200,10 @@ impl ProfileCatalog for SqliteProfileCatalog {
             if let (Some(replaced), Some(path)) = (&change.replaced, &replaced_path) {
                 record_replaced(transaction, replaced, path, change.activated_at)?;
             }
-            activate(transaction, &change, &rel_path)
+            activate(transaction, &change, &rel_path)?;
+            change.staged_restore.map_or(Ok(()), |id| {
+                end_staged(transaction, id, StagedRestoreState::Activated)
+            })
         })?;
         Ok(ActiveDataset {
             instance: change.instance,
@@ -303,6 +334,85 @@ impl ProfileCatalog for SqliteProfileCatalog {
             Ok(())
         })
     }
+
+    fn settings(&self) -> Result<BackupSettingsView> {
+        self.read(profile_backup::settings)
+    }
+
+    fn update_settings(
+        &self,
+        change: SettingsChange,
+        expected_revision: i64,
+    ) -> Result<BackupSettingsView> {
+        profile_backup::check_change(&change)?;
+        self.write(|transaction| {
+            profile_backup::update_settings(transaction, &change, expected_revision)
+        })
+    }
+
+    fn destinations(&self) -> Result<Vec<DestinationRecord>> {
+        self.read(profile_backup::destinations)
+    }
+
+    fn add_destination(&self, destination: NewDestination) -> Result<DestinationRecord> {
+        self.write(|transaction| profile_backup::add_destination(transaction, destination))
+    }
+
+    fn remove_destination(
+        &self,
+        id: DestinationId,
+        expected_revision: i64,
+        removed_at: UtcTimestamp,
+    ) -> Result<()> {
+        self.write(|transaction| {
+            profile_backup::remove_destination(transaction, id, expected_revision, removed_at)
+        })
+    }
+
+    fn record_run(&self, run: &RunRecord) -> Result<()> {
+        self.write(|transaction| profile_backup::record_run(transaction, run))
+    }
+
+    fn runs(&self) -> Result<Vec<RunRecord>> {
+        self.read(profile_backup::runs)
+    }
+
+    fn copies(&self, destination: DestinationId) -> Result<Vec<CopyRecord>> {
+        self.read(|database| profile_backup::copies(database, destination))
+    }
+
+    fn log(&self, entry: MaintenanceEntry) -> Result<()> {
+        self.write(|transaction| profile_backup::log(transaction, entry))
+    }
+
+    fn record_staged_restore(&self, staged: &StagedRestoreRecord) -> Result<()> {
+        self.write(|transaction| {
+            transaction
+                .execute(
+                    "INSERT INTO staged_restore(id, created_at, manifest_sha256, schema_version,
+                        synthetic, staged_db_sha256, state)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'verified')",
+                    params![
+                        staged.id.0.to_string(),
+                        staged.created_at.to_rfc3339(),
+                        staged.files_digest,
+                        staged.schema_version,
+                        staged.synthetic,
+                        staged.database_sha256,
+                    ],
+                )
+                .map_err(sql)?;
+            Ok(())
+        })
+    }
+
+    fn end_staged_restore(&self, id: StagedRestoreId, state: StagedRestoreState) -> Result<()> {
+        // Nothing was staged in a profile without a registry: none is created.
+        if !self.exists()? {
+            return Ok(());
+        }
+        self.write(|transaction| end_staged(transaction, id, state))
+    }
 }
 
 /// Writes `snapshot.json` beside the snapshot, so that the copy stays
@@ -367,6 +477,26 @@ fn record_replaced(
                 state,
                 now.to_rfc3339()
             ],
+        )
+        .map_err(sql)?;
+    Ok(())
+}
+
+/// Only a restore still verified can end.
+fn end_staged(
+    transaction: &Transaction<'_>,
+    id: StagedRestoreId,
+    state: StagedRestoreState,
+) -> Result<()> {
+    let state = match state {
+        StagedRestoreState::Activated => "activated",
+        StagedRestoreState::Discarded => "discarded",
+        StagedRestoreState::Failed => "failed",
+    };
+    transaction
+        .execute(
+            "UPDATE staged_restore SET state=?2 WHERE id=?1 AND state='verified'",
+            [id.0.to_string().as_str(), state],
         )
         .map_err(sql)?;
     Ok(())

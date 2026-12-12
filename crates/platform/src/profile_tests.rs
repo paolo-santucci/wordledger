@@ -132,6 +132,59 @@ fn abandoned_staging_is_removed_and_reviewed_staging_survives() {
     assert!(!reviewed.exists());
 }
 
+const HOLDER_ROOT: &str = "WL_PLATFORM_TEST_HOLDER_ROOT";
+const HOLDER_READY: &str = "holder-ready";
+
+/// Kills the child even when an assertion fails first.
+struct Killed(std::process::Child);
+
+impl Drop for Killed {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// The reviewer is a child of this binary, killed while it holds the lock.
+#[test]
+fn staging_of_a_killed_reviewer_is_removed() {
+    if let Some(root) = std::env::var_os(HOLDER_ROOT) {
+        let root = Path::new(&root);
+        let _review = layout(root).lock_review(id(5)).unwrap();
+        fs::write(root.join(HOLDER_READY), b"").unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let layout = layout(directory.path());
+    let staging = layout.new_staging(id(5)).unwrap();
+    let holder = Killed(
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "profile_tests::staging_of_a_killed_reviewer_is_removed",
+            ])
+            .env(HOLDER_ROOT, directory.path())
+            .spawn()
+            .unwrap(),
+    );
+    let started = Instant::now();
+    while !directory.path().join(HOLDER_READY).exists() {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "no lock holder"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(layout.remove_abandoned_staging(), Ok(Vec::new()));
+    assert!(staging.is_dir());
+
+    drop(holder);
+
+    assert_eq!(layout.remove_abandoned_staging(), Ok(vec![id(5)]));
+    assert!(!staging.exists());
+}
+
 #[test]
 fn finished_staging_is_removed_by_id() {
     let directory = tempfile::tempdir().unwrap();

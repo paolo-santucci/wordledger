@@ -27,8 +27,12 @@ jobs:
         include:
           - os: ubuntu-24.04
             python: python3
+            sqlite_zip: sqlite-tools-linux-x64-3550000.zip
+            sqlite_sha3: e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
           - os: windows-2022
             python: python
+            sqlite_zip: sqlite-tools-win-x64-3550000.zip
+            sqlite_sha3: 44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -41,21 +45,35 @@ jobs:
             libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
             libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \
             libudev-dev libdbus-1-dev libxcb-render0-dev libxcb-shape0-dev \
-            libxcb-xfixes0-dev age sqlite3 unzip
+            libxcb-xfixes0-dev age unzip gettext
 
       - name: Windows recovery tools
         if: runner.os == 'Windows'
         shell: bash
         run: |
           choco install age.portable --version=1.4.0 -y --no-progress
-          choco install sqlite --version=3.55.0 -y --no-progress
           choco install unzip --version=6.0.0.20250209 -y --no-progress
+
+      # Distribution builds lack `.recover`; the hashes are the SHA3-256 values
+      # published on https://sqlite.org/download.html.
+      - name: SQLite command-line tools (official, checksum-pinned)
+        shell: bash
+        env:
+          SQLITE_ZIP: ${{ matrix.sqlite_zip }}
+          SQLITE_SHA3: ${{ matrix.sqlite_sha3 }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --proto '=https' --retry 3 -o "$SQLITE_ZIP" "https://sqlite.org/2026/$SQLITE_ZIP"
+          ${{ matrix.python }} -I -c 'import hashlib, sys; data = open(sys.argv[1], "rb").read(); sys.exit(hashlib.sha3_256(data).hexdigest() != sys.argv[2])' "$SQLITE_ZIP" "$SQLITE_SHA3"
+          unzip -q -o "$SQLITE_ZIP" -d sqlite-tools
+          echo "$RUNNER_TEMP/sqlite-tools" >> "$GITHUB_PATH"
 
       - name: Recovery tool versions
         shell: bash
         run: |
           age --version
           sqlite3 --version
+          sqlite3 :memory: "SELECT count(*) FROM sqlite_dbpage"
           unzip -v
 
       - name: Toolchain (pinned by rust-toolchain.toml)
@@ -89,6 +107,41 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --locked
+
+      - name: MC-01 with the medium fixture
+        if: runner.os == 'Linux'
+        run: cargo test -p wl-backend-local --locked --test mc01 -- --ignored
+
+      - name: Publish the cross-OS recovery archive
+        run: cargo test -p wl-backend-local --locked --test recovery cross_os_publish -- --ignored --exact
+        env:
+          WL_RECOVERY_EXCHANGE: ${{ runner.temp }}/recovery-exchange
+
+      # Synthetic data and a throwaway identity, kept for one day.
+      - name: Upload the cross-OS recovery archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: recovery-${{ matrix.os }}
+          path: ${{ runner.temp }}/recovery-exchange
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Flatpak source coverage
+        if: runner.os == 'Linux'
+        run: python3 tests/test_package_sources.py
+
+      - name: Traceability
+        run: ${{ matrix.python }} tests/check_traceability.py
+
+      - name: Traceability check self-test
+        run: ${{ matrix.python }} -m unittest tests/test_check_traceability.py
+
+      - name: Translation catalogs
+        if: runner.os == 'Linux'
+        run: |
+          for catalog in locales/*/LC_MESSAGES/*.po locales/*.pot; do
+            msgfmt --check -o /dev/null "$catalog"
+          done
 
       - name: Architecture boundaries
         run: ${{ matrix.python }} tests/check_architecture.py
@@ -153,3 +206,92 @@ jobs:
           name: wordlegger-windows-installer
           path: dist/*.exe
           if-no-files-found: error
+
+  cross-restore:
+    name: Cross-OS restore (${{ matrix.from }} to ${{ matrix.os }})
+    needs: native
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            from: windows-2022
+            python: python3
+            sqlite_zip: sqlite-tools-linux-x64-3550000.zip
+            sqlite_sha3: e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
+          - os: windows-2022
+            from: ubuntu-24.04
+            python: python
+            sqlite_zip: sqlite-tools-win-x64-3550000.zip
+            sqlite_sha3: 44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Linux recovery tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age unzip
+
+      - name: Windows recovery tools
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install age.portable --version=1.4.0 -y --no-progress
+          choco install unzip --version=6.0.0.20250209 -y --no-progress
+
+      # Distribution builds lack `.recover`; the hashes are the SHA3-256 values
+      # published on https://sqlite.org/download.html.
+      - name: SQLite command-line tools (official, checksum-pinned)
+        shell: bash
+        env:
+          SQLITE_ZIP: ${{ matrix.sqlite_zip }}
+          SQLITE_SHA3: ${{ matrix.sqlite_sha3 }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --proto '=https' --retry 3 -o "$SQLITE_ZIP" "https://sqlite.org/2026/$SQLITE_ZIP"
+          ${{ matrix.python }} -I -c 'import hashlib, sys; data = open(sys.argv[1], "rb").read(); sys.exit(hashlib.sha3_256(data).hexdigest() != sys.argv[2])' "$SQLITE_ZIP" "$SQLITE_SHA3"
+          unzip -q -o "$SQLITE_ZIP" -d sqlite-tools
+          echo "$RUNNER_TEMP/sqlite-tools" >> "$GITHUB_PATH"
+
+      - name: Recovery tool versions
+        shell: bash
+        run: |
+          age --version
+          sqlite3 --version
+          sqlite3 :memory: "SELECT count(*) FROM sqlite_dbpage"
+          unzip -v
+
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        shell: bash
+        run: |
+          toolchain=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -n 1)
+          test -n "$toolchain"
+          rustup toolchain install "$toolchain" --profile minimal \
+            --component rustfmt --component clippy --no-self-update
+          rustup default "$toolchain"
+
+      - name: Cache cargo and build outputs
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Download the other system's archive
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: recovery-${{ matrix.from }}
+          path: ${{ runner.temp }}/recovery-exchange
+
+      - name: Restore and recover it
+        run: cargo test -p wl-backend-local --locked --test recovery cross_os_restore -- --ignored --exact
+        env:
+          WL_RECOVERY_EXCHANGE: ${{ runner.temp }}/recovery-exchange

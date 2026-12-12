@@ -2,12 +2,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use wl_application::{
     AccessGate, AuditActor, DatasetEnvironment, DatasetService, DemoService, HeldLock, LockKind,
-    ProfileCatalog, ProfileLock,
+    ProfileCatalog, ProfileLock, StagedReviews, last_verified,
 };
 use wl_backend_api::{
-    AccessMode, Backend, BackendError, CancelToken, CopyAsideReport, DatasetAdmin, DatasetState,
-    DatasetStatus, DemoRecord, ExternalInterface, Language, PolicyAdmin, PolicyRecord,
-    PreferenceAdmin, ProgressSink, Result, UpgradeReport, UserConfirmed,
+    AccessMode, ActivationReport, AddDestination, Backend, BackendError, BackupAdmin,
+    BackupOverview, BackupRunReport, BackupSettingsView, BackupTrigger, CancelToken,
+    CopyAsideReport, DamageReason, DatasetAdmin, DatasetState, DatasetStatus, DemoRecord,
+    DestinationId, DestinationStatus, ExternalInterface, Language, PolicyAdmin, PolicyRecord,
+    PreferenceAdmin, ProgressSink, RestoreAdmin, Result, StageRestore, StagedRestore,
+    StagedRestoreId, UpgradeReport, UserConfirmed,
 };
 use wl_domain::{Capability, Clock, UtcTimestamp};
 use wl_persistence::{
@@ -16,10 +19,14 @@ use wl_persistence::{
 use wl_platform::{FileProfileLock, ProfileLayout, RandomIdSource, SystemClock};
 
 mod artifacts;
+mod backups;
 mod diagnostics;
+mod restores;
 mod startup;
 
-pub use diagnostics::DiagnosticsBackend;
+pub use diagnostics::{
+    ArchiveProtection, DiagnosticsBackend, DiagnosticsBackup, DiagnosticsRestore,
+};
 
 /// A version-1 store (`tests/fixtures/schema/m1.sql` in WAL mode). No shipped code
 /// can create one any more.
@@ -27,15 +34,25 @@ pub use diagnostics::DiagnosticsBackend;
 const M1_STORE: &[u8] = include_bytes!("../tests/fixtures/m1-store.bin");
 
 #[cfg(test)]
+mod backup_tests;
+#[cfg(test)]
 mod composition_tests;
 #[cfg(test)]
 mod diagnostics_tests;
 #[cfg(test)]
 mod process_tests;
+#[cfg(test)]
+mod recovery_audit_tests;
+#[cfg(test)]
+mod restore_kill_tests;
+#[cfg(test)]
+mod restore_tests;
 
 #[derive(Clone, Copy)]
 enum Caller {
     Gui,
+    /// The development tool: the owner's authority, under its own audit actor.
+    Diagnostics,
     External(ExternalInterface),
 }
 /// Authorization checkpoint chosen by the composed caller, never by a request.
@@ -46,7 +63,7 @@ struct CallerGate {
 impl AccessGate for CallerGate {
     fn guarded<T>(&self, capability: Capability, action: impl FnOnce() -> Result<T>) -> Result<T> {
         match self.caller {
-            Caller::Gui => action(),
+            Caller::Gui | Caller::Diagnostics => action(),
             Caller::External(interface) => {
                 wl_authorization::guarded(&self.policy, interface, capability, |_| action())
             }
@@ -76,6 +93,8 @@ pub struct LocalBackend {
     root: PathBuf,
     caller: Caller,
     clock: Arc<dyn Clock>,
+    /// The restores this process is reviewing, shared by its clones.
+    reviews: Arc<StagedReviews>,
 }
 pub struct GuiBackend(LocalBackend);
 impl LocalBackend {
@@ -96,6 +115,7 @@ impl LocalBackend {
             root,
             caller: Caller::External(interface),
             clock: Arc::new(SystemClock),
+            reviews: Arc::default(),
         }
     }
     fn gate(&self) -> CallerGate {
@@ -134,6 +154,7 @@ impl LocalBackend {
     fn actor(&self) -> AuditActor {
         match self.caller {
             Caller::Gui => AuditActor::Gui,
+            Caller::Diagnostics => AuditActor::Diagnostics,
             Caller::External(ExternalInterface::Cli) => AuditActor::Cli,
             Caller::External(ExternalInterface::Mcp) => AuditActor::Mcp,
         }
@@ -148,6 +169,18 @@ impl Backend for LocalBackend {
     }
     fn increment_demo(&self, expected: i64) -> Result<DemoRecord> {
         self.demo()?.increment(expected)
+    }
+}
+impl LocalBackend {
+    fn environment(&self, layout: ProfileLayout) -> DatasetEnvironment {
+        DatasetEnvironment {
+            layout: Box::new(layout),
+            clock: Box::new(SharedClock(Arc::clone(&self.clock))),
+            ids: Box::new(RandomIdSource),
+            actor: self.actor(),
+            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            supported_schema: SUPPORTED_SCHEMA,
+        }
     }
 }
 impl GuiBackend {
@@ -174,10 +207,11 @@ impl GuiBackend {
             root: root.to_path_buf(),
             caller: Caller::Gui,
             clock,
+            reviews: Arc::default(),
         };
         let layout = backend.layout()?;
         wl_authorization::initialize(&backend.policy_path())?;
-        startup::clean_up(&layout, &backend.catalog());
+        startup::clean_up(&layout, &backend.catalog(), backend.clock.now());
         Ok(Self(backend))
     }
 
@@ -190,20 +224,21 @@ impl GuiBackend {
             SqliteDatasetFiles,
             self.0.catalog(),
             locks,
-            DatasetEnvironment {
-                layout: Box::new(layout),
-                clock: Box::new(SharedClock(Arc::clone(&self.0.clock))),
-                ids: Box::new(RandomIdSource),
-                actor: self.0.actor(),
-                app_version: env!("CARGO_PKG_VERSION").to_owned(),
-                supported_schema: SUPPORTED_SCHEMA,
-            },
+            self.0.environment(layout),
         ))
     }
 }
 impl DatasetAdmin for GuiBackend {
     fn dataset_status(&self) -> Result<DatasetStatus> {
-        self.datasets()?.status()
+        let mut status = self.datasets()?.status()?;
+        // An unreadable registry has no records to tell from.
+        if !matches!(
+            status.state,
+            DatasetState::Damaged(DamageReason::RegistryDamaged) | DatasetState::Inaccessible(_)
+        ) {
+            status.last_verified_backup = last_verified(&self.0.catalog())?;
+        }
+        Ok(status)
     }
     fn create_dataset(&self, confirmed: UserConfirmed) -> Result<DatasetStatus> {
         self.datasets()?.create(confirmed)
@@ -222,7 +257,9 @@ impl DatasetAdmin for GuiBackend {
                 legacy_layout: true,
                 ..
             } => datasets.adopt_legacy(confirmed, progress, cancel),
-            _ => datasets.upgrade(confirmed, progress, cancel),
+            _ => datasets
+                .with_archive(Box::new(self.0.backups()?))
+                .upgrade(confirmed, progress, cancel),
         }
     }
     fn copy_aside_damaged(&self, progress: &dyn ProgressSink) -> Result<CopyAsideReport> {
@@ -240,6 +277,89 @@ impl PreferenceAdmin for GuiBackend {
     fn set_language(&self, language: Language) -> Result<()> {
         let _held = self.0.locks()?.acquire(LockKind::MaintenanceExclusive)?;
         self.0.catalog().set_language(language)
+    }
+}
+impl BackupAdmin for GuiBackend {
+    fn backup_overview(&self) -> Result<BackupOverview> {
+        self.0.backups()?.backup_overview()
+    }
+    fn add_destination(&self, request: AddDestination) -> Result<DestinationStatus> {
+        self.0.backups()?.add_destination(request)
+    }
+    fn remove_destination(&self, id: DestinationId, expected_revision: i64) -> Result<()> {
+        self.0.backups()?.remove_destination(id, expected_revision)
+    }
+    fn generate_identity(
+        &self,
+        save_to: PathBuf,
+        expected_revision: i64,
+    ) -> Result<BackupSettingsView> {
+        self.0
+            .backups()?
+            .generate_identity(save_to, expected_revision)
+    }
+    fn set_recipient(
+        &self,
+        recipient: String,
+        expected_revision: i64,
+    ) -> Result<BackupSettingsView> {
+        self.0
+            .backups()?
+            .set_recipient(recipient, expected_revision)
+    }
+    fn set_plaintext(
+        &self,
+        acknowledged: UserConfirmed,
+        expected_revision: i64,
+    ) -> Result<BackupSettingsView> {
+        self.0
+            .backups()?
+            .set_plaintext(acknowledged, expected_revision)
+    }
+    fn set_schedule(
+        &self,
+        interval_hours: u16,
+        expected_revision: i64,
+    ) -> Result<BackupSettingsView> {
+        self.0
+            .backups()?
+            .set_schedule(interval_hours, expected_revision)
+    }
+    fn defer_onboarding(&self) -> Result<BackupSettingsView> {
+        self.0.backups()?.defer_onboarding()
+    }
+    fn run_backup(
+        &self,
+        trigger: BackupTrigger,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<BackupRunReport> {
+        self.0.backups()?.run_backup(trigger, progress, cancel)
+    }
+}
+/// A staged restore belongs to the backend that staged it: keep that one alive
+/// through the review.
+impl RestoreAdmin for GuiBackend {
+    fn stage_restore(
+        &self,
+        request: StageRestore,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<StagedRestore> {
+        self.0.restores()?.stage_restore(request, progress, cancel)
+    }
+    fn activate_restore(
+        &self,
+        staged: StagedRestoreId,
+        confirmed: UserConfirmed,
+        progress: &dyn ProgressSink,
+    ) -> Result<ActivationReport> {
+        self.0
+            .restores()?
+            .activate_restore(staged, confirmed, progress)
+    }
+    fn discard_staged(&self, staged: StagedRestoreId) -> Result<()> {
+        self.0.restores()?.discard_staged(staged)
     }
 }
 impl Backend for GuiBackend {

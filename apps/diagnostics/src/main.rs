@@ -6,14 +6,18 @@
 
 use std::{
     io::{self, Write},
+    path::PathBuf,
     process::ExitCode,
 };
 
 use clap::{Parser, Subcommand, ValueEnum};
 use wl_backend_api::{
     BackendError, BenchmarkOperation, BuildInfo, FixtureAdmin, FixtureSize, OracleFailure, Result,
+    UserConfirmed,
 };
-use wl_backend_local::DiagnosticsBackend;
+use wl_backend_local::{
+    ArchiveProtection, DiagnosticsBackend, DiagnosticsBackup, DiagnosticsRestore,
+};
 
 const DEFAULT_SEED: u64 = 20_261_212;
 const ORACLE_MISMATCH: &str = "ORACLE_MISMATCH";
@@ -64,6 +68,50 @@ enum Command {
         #[arg(long, default_value_t = DEFAULT_SEED)]
         seed: u64,
     },
+    /// Back the dataset up into a folder, which becomes a destination of the profile.
+    Backup {
+        #[arg(long)]
+        profile: String,
+        #[arg(long)]
+        destination: PathBuf,
+        #[command(flatten)]
+        protection: Protection,
+    },
+    /// Verify an archive and make it the dataset of the profile.
+    Restore {
+        #[arg(long)]
+        profile: String,
+        #[arg(long)]
+        archive: PathBuf,
+        /// The identity file of an encrypted archive.
+        #[arg(long)]
+        identity: Option<PathBuf>,
+        /// Required: the current dataset is replaced (and retained).
+        #[arg(long, required = true)]
+        confirm: bool,
+    },
+}
+
+/// Exactly one of the two.
+#[derive(clap::Args)]
+#[group(required = true, multiple = false)]
+struct Protection {
+    /// Encrypt to this age recipient.
+    #[arg(long)]
+    recipient: Option<String>,
+    /// Write an unencrypted archive.
+    #[arg(long)]
+    plaintext: bool,
+}
+
+impl From<&Protection> for ArchiveProtection {
+    fn from(protection: &Protection) -> Self {
+        // The group admits a recipient or the plaintext flag, never neither.
+        match &protection.recipient {
+            Some(recipient) => Self::Recipient(recipient.clone()),
+            None => Self::Plaintext,
+        }
+    }
 }
 
 impl Command {
@@ -73,6 +121,8 @@ impl Command {
             Self::Check { .. } => "check",
             Self::Info { .. } => "info",
             Self::Benchmark { .. } => "benchmark",
+            Self::Backup { .. } => "backup",
+            Self::Restore { .. } => "restore",
         }
     }
 
@@ -81,7 +131,9 @@ impl Command {
             Self::Seed { profile, .. }
             | Self::Check { profile }
             | Self::Info { profile }
-            | Self::Benchmark { profile, .. } => profile,
+            | Self::Benchmark { profile, .. }
+            | Self::Backup { profile, .. }
+            | Self::Restore { profile, .. } => profile,
         }
     }
 }
@@ -150,6 +202,25 @@ macro_rules! to_json {
     };
 }
 
+/// A JSON string. File names and summaries only: never a path.
+fn backup_json(backup: &DiagnosticsBackup) -> Result<String> {
+    Ok(format!(
+        r#"{{"file":{},"encrypted":{}}}"#,
+        to_json!(backup.file_name),
+        backup.encrypted
+    ))
+}
+
+fn restore_json(restore: &DiagnosticsRestore) -> Result<String> {
+    Ok(format!(
+        r#"{{"schema_version":"{}","encrypted":{},"replaced_previous":{},"summary":{}}}"#,
+        restore.schema_version,
+        restore.encrypted,
+        restore.replaced_previous,
+        to_json!(restore.summary)
+    ))
+}
+
 fn execute(command: &Command) -> Result<Outcome> {
     let backend = DiagnosticsBackend::open(command.profile(), build_info())?;
     let report = match *command {
@@ -168,6 +239,20 @@ fn execute(command: &Command) -> Result<Outcome> {
             seed,
             ..
         } => to_json!(backend.benchmark(operation.into(), size.into(), seed)?),
+        Command::Backup {
+            ref destination,
+            ref protection,
+            ..
+        } => backup_json(&backend.backup(destination, protection.into())?)?,
+        Command::Restore {
+            ref archive,
+            ref identity,
+            ..
+        } => {
+            // `--confirm` is required, so the owner has confirmed.
+            let confirmed = UserConfirmed::by_owner();
+            restore_json(&backend.restore(archive, identity.as_deref(), confirmed)?)?
+        }
     };
     Ok(Outcome::Success(report))
 }

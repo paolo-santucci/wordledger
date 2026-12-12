@@ -23,6 +23,11 @@ const PROTECTION: &str = "protection";
 const QUARANTINE: &str = "quarantine";
 const STAGING: &str = "staging";
 
+/// The file a reviewer of one staged restore holds.
+pub(crate) fn review_lock(root: &Path, id: RecordId) -> PathBuf {
+    root.join(STAGING).join(id.to_string()).join(REVIEW_LOCK)
+}
+
 /// The owner-only directory tree of one profile.
 #[derive(Clone)]
 pub struct ProfileLayout {
@@ -68,7 +73,7 @@ impl ProfileLayout {
     /// Held by the process reviewing a staged restore, so that the cleanup of
     /// another process leaves it alone.
     pub fn lock_review(&self, id: RecordId) -> Result<HeldLock> {
-        lock_file(&self.staging(id).join(REVIEW_LOCK), Mode::Exclusive)
+        lock_file(&review_lock(&self.root, id), Mode::Exclusive)
     }
 
     /// The staging directories present, in id order. Other entries are ignored.
@@ -112,7 +117,7 @@ impl ProfileLayout {
     pub fn remove_abandoned_staging(&self) -> Result<Vec<RecordId>> {
         let mut removed = Vec::new();
         for id in self.staging_entries()? {
-            let review = self.staging(id).join(REVIEW_LOCK);
+            let review = review_lock(&self.root, id);
             // Released before deleting: Windows may refuse to remove an open file.
             if try_lock_file(&review, Mode::Exclusive)?.is_some() {
                 self.remove_staging(id)?;

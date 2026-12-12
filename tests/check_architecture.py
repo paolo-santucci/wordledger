@@ -18,9 +18,9 @@ EXPECTED_INTERNAL = {
     "wl-backend-api": {"wl-domain"},
     "wl-backend-local": {
         "wl-application", "wl-authorization", "wl-backend-api",
-        "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
+        "wl-backup", "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
     },
-    "wl-backup": set(),
+    "wl-backup": {"wl-application", "wl-backend-api", "wl-domain"},
     "wl-design-system": set(),
     "wl-documents": set(),
     "wl-domain": set(),

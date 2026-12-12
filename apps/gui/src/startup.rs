@@ -2,7 +2,10 @@
 //! shown, which job an owner action starts and what a completion means. No
 //! widgets and no backend calls, so every rule is testable.
 
-use wl_backend_api::{BackendError, CancelToken, DatasetState, DatasetStatus, OperationStage};
+use wl_backend_api::{
+    BackendError, CancelToken, CopyAsideReport, DamageReason, DatasetState, DatasetStatus,
+    OperationStage,
+};
 
 use crate::messages::Failure;
 
@@ -14,6 +17,10 @@ pub enum Screen {
         failure: Option<Failure>,
     },
     Creating,
+    /// The damaged store is being copied; `back` is shown again afterwards.
+    CopyingAside {
+        back: Box<Screen>,
+    },
     UpgradeRequired,
     BackingUp {
         stage: OperationStage,
@@ -51,6 +58,11 @@ pub enum Action {
     RetryBackup,
     Retry,
     CopyDiagnostics,
+    RestoreBackup,
+    CopyAside,
+    ShowRecovery,
+    /// Opens the backup setup from a blocked upgrade (canon V126).
+    ChooseDestination,
 }
 
 /// A long operation the worker must run.
@@ -58,6 +70,16 @@ pub enum Action {
 pub enum Job {
     Create,
     Upgrade { cancel: CancelToken },
+    CopyAside,
+}
+
+/// What the window must do when a copy aside has ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyEnd {
+    Stay,
+    /// The copy was the first step of a restore.
+    Restore,
+    Close,
 }
 
 /// What the worker found after a job: its error, if any, and a fresh inspection.
@@ -83,6 +105,13 @@ pub struct Startup {
     cancel: CancelToken,
     close_after_job: bool,
     wait_explained: bool,
+    /// The damaged store copied by this window; creating needs it.
+    copied: Option<CopyAsideReport>,
+    /// Why the last recovery step failed.
+    problem: Option<Failure>,
+    restore_after_copy: bool,
+    /// The second confirmation of a creation; `true` until it takes focus.
+    confirm_create: Option<bool>,
 }
 
 impl Action {
@@ -105,7 +134,59 @@ impl Startup {
             cancel: CancelToken::default(),
             close_after_job: false,
             wait_explained: false,
+            copied: None,
+            problem: None,
+            restore_after_copy: false,
+            confirm_create: None,
         }
+    }
+
+    pub fn copied(&self) -> Option<&CopyAsideReport> {
+        self.copied.as_ref()
+    }
+
+    pub fn problem(&self) -> Option<Failure> {
+        self.problem
+    }
+
+    pub fn confirming_create(&self) -> bool {
+        self.confirm_create.is_some()
+    }
+
+    /// True once per confirmation: its safe button takes the focus then.
+    pub fn take_confirm_focus(&mut self) -> bool {
+        self.confirm_create.as_mut().is_some_and(std::mem::take)
+    }
+
+    /// Whether the restore screen may open now; a damaged store is copied
+    /// aside first (canon V139, V70).
+    pub fn opens_restore(&self) -> bool {
+        match &self.screen {
+            Screen::NotInitialized { .. } => true,
+            Screen::UpgradeFailed {
+                rollback_confirmed: false,
+                ..
+            } => !self.needs_copy(),
+            Screen::Blocked { .. } => self.replaceable_damage() && !self.needs_copy(),
+            _ => false,
+        }
+    }
+
+    fn damage(&self) -> Option<DamageReason> {
+        match self.status.as_ref()?.state {
+            DatasetState::Damaged(reason) => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// Damage a restore or a new dataset may replace: never a damaged registry.
+    fn replaceable_damage(&self) -> bool {
+        self.damage()
+            .is_some_and(|reason| reason != DamageReason::RegistryDamaged)
+    }
+
+    fn needs_copy(&self) -> bool {
+        self.damage().is_some() && self.copied.is_none()
     }
 
     pub fn screen(&self) -> &Screen {
@@ -148,10 +229,28 @@ impl Startup {
     /// The job an owner action starts, only from the screen that offers it.
     pub fn begin(&mut self, action: Action) -> Option<Job> {
         let job = match (&self.screen, action) {
-            (Screen::NotInitialized { .. }, Action::CreateDataset) => {
-                self.screen = Screen::Creating;
-                Job::Create
+            (Screen::NotInitialized { .. }, Action::CreateDataset) => self.start_create(),
+            (Screen::Blocked { .. }, Action::CreateDataset)
+                if self.replaceable_damage() && !self.needs_copy() =>
+            {
+                self.confirm_create = Some(true);
+                return None;
             }
+            (Screen::Blocked { .. }, Action::CopyAside) if self.damage().is_some() => {
+                self.start_copy(false)
+            }
+            (Screen::Blocked { .. }, Action::RestoreBackup)
+                if self.replaceable_damage() && self.needs_copy() =>
+            {
+                self.start_copy(true)
+            }
+            (
+                Screen::UpgradeFailed {
+                    rollback_confirmed: false,
+                    ..
+                },
+                Action::RestoreBackup,
+            ) if self.needs_copy() => self.start_copy(true),
             (Screen::UpgradeRequired, Action::Upgrade)
             | (
                 Screen::UpgradeFailed {
@@ -163,9 +262,64 @@ impl Startup {
             | (Screen::BackupBlocked { .. }, Action::RetryBackup) => self.start_upgrade(),
             _ => return None,
         };
+        Some(self.started(job))
+    }
+
+    /// The answer to the second confirmation of a creation.
+    pub fn answer_create(&mut self, accepted: bool) -> Option<Job> {
+        self.confirm_create.take()?;
+        if !accepted {
+            return None;
+        }
+        let job = self.start_create();
+        Some(self.started(job))
+    }
+
+    fn started(&mut self, job: Job) -> Job {
         self.generation += 1;
         self.wait_explained = false;
-        Some(job)
+        self.problem = None;
+        job
+    }
+
+    fn start_create(&mut self) -> Job {
+        self.screen = Screen::Creating;
+        Job::Create
+    }
+
+    fn start_copy(&mut self, then_restore: bool) -> Job {
+        self.restore_after_copy = then_restore;
+        self.screen = Screen::CopyingAside {
+            back: Box::new(self.screen.clone()),
+        };
+        Job::CopyAside
+    }
+
+    /// Applies the end of a copy aside.
+    pub fn copied_aside(
+        &mut self,
+        generation: u64,
+        result: Result<CopyAsideReport, Failure>,
+    ) -> CopyEnd {
+        let Screen::CopyingAside { back } = &self.screen else {
+            return CopyEnd::Stay;
+        };
+        if generation != self.generation {
+            return CopyEnd::Stay;
+        }
+        self.screen = (**back).clone();
+        let restore = std::mem::take(&mut self.restore_after_copy) && result.is_ok();
+        match result {
+            Ok(report) => self.copied = Some(report),
+            Err(failure) => self.problem = Some(failure),
+        }
+        if std::mem::take(&mut self.close_after_job) {
+            CopyEnd::Close
+        } else if restore {
+            CopyEnd::Restore
+        } else {
+            CopyEnd::Stay
+        }
     }
 
     fn start_upgrade(&mut self) -> Job {
@@ -208,8 +362,10 @@ impl Startup {
             }
             (_, error) => {
                 self.loaded(generation, completion.status);
-                if let Screen::NotInitialized { failure } = &mut self.screen {
-                    *failure = error;
+                match &mut self.screen {
+                    Screen::NotInitialized { failure } => *failure = error,
+                    Screen::Blocked { .. } => self.problem = error,
+                    _ => {}
                 }
             }
         }
@@ -253,6 +409,10 @@ impl Startup {
                 self.close_after_job = true;
             }
             Screen::Creating | Screen::Upgrading { .. } => self.wait_explained = true,
+            Screen::CopyingAside { .. } => {
+                self.close_after_job = true;
+                self.wait_explained = true;
+            }
             _ => return CloseDecision::Close,
         }
         CloseDecision::Wait
@@ -471,6 +631,86 @@ pub(crate) mod tests {
             assert!(startup.wait_explained());
         }
         assert_eq!(loaded(LEGACY).close_requested(), CloseDecision::Close);
+    }
+
+    fn copy_report() -> CopyAsideReport {
+        CopyAsideReport {
+            location_display: "/home/synthetic/quarantine/x".to_owned(),
+            files: 3,
+            bytes: 4096,
+        }
+    }
+
+    const BROKEN: DatasetState = DatasetState::Damaged(DamageReason::Truncated);
+
+    #[test]
+    fn creating_over_damage_needs_a_copy_and_a_second_confirmation() {
+        let mut startup = loaded(BROKEN);
+        assert!(startup.begin(Action::CreateDataset).is_none());
+        assert!(!startup.confirming_create(), "nothing is copied yet");
+
+        assert!(matches!(
+            startup.begin(Action::CopyAside),
+            Some(Job::CopyAside)
+        ));
+        let failed = Err(Failure::from(BackendError::DiskFull));
+        assert_eq!(
+            startup.copied_aside(startup.generation(), failed),
+            CopyEnd::Stay
+        );
+        assert_eq!(startup.problem(), Some(BackendError::DiskFull.into()));
+        assert!(startup.begin(Action::CreateDataset).is_none());
+        assert!(!startup.confirming_create(), "the copy failed");
+
+        startup.begin(Action::CopyAside);
+        startup.copied_aside(startup.generation(), Ok(copy_report()));
+        assert!(startup.begin(Action::CreateDataset).is_none());
+        assert!(startup.confirming_create());
+        assert!(startup.answer_create(false).is_none());
+        assert_eq!(startup.screen(), &Screen::Blocked { state: BROKEN });
+        assert!(startup.answer_create(true).is_none(), "nothing was asked");
+
+        startup.begin(Action::CreateDataset);
+        assert!(matches!(startup.answer_create(true), Some(Job::Create)));
+        assert_eq!(startup.screen(), &Screen::Creating);
+    }
+
+    #[test]
+    fn restoring_over_damage_copies_it_aside_first() {
+        let mut startup = loaded(BROKEN);
+        assert!(!startup.opens_restore());
+        assert!(matches!(
+            startup.begin(Action::RestoreBackup),
+            Some(Job::CopyAside)
+        ));
+        assert_eq!(
+            startup.copied_aside(startup.generation(), Ok(copy_report())),
+            CopyEnd::Restore
+        );
+        assert!(startup.opens_restore());
+    }
+
+    #[test]
+    fn a_damaged_registry_only_allows_a_copy_aside() {
+        let mut startup = loaded(DatasetState::Damaged(DamageReason::RegistryDamaged));
+        assert!(startup.begin(Action::RestoreBackup).is_none());
+        assert!(!startup.opens_restore());
+        assert!(startup.begin(Action::CopyAside).is_some());
+        startup.copied_aside(startup.generation(), Ok(copy_report()));
+        assert!(startup.begin(Action::CreateDataset).is_none());
+        assert!(!startup.confirming_create());
+        assert!(!startup.opens_restore());
+    }
+
+    #[test]
+    fn closing_during_a_copy_aside_waits_for_it() {
+        let mut startup = loaded(BROKEN);
+        startup.begin(Action::CopyAside);
+        assert_eq!(startup.close_requested(), CloseDecision::Wait);
+        assert_eq!(
+            startup.copied_aside(startup.generation(), Ok(copy_report())),
+            CopyEnd::Close
+        );
     }
 
     #[test]

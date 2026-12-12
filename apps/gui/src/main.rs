@@ -1,8 +1,18 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
+mod backup;
+mod backup_model;
+mod backup_view;
+mod backup_worker;
+mod i18n;
 mod main_view;
+mod manual;
 mod messages;
+#[cfg(test)]
+mod recovery_guide_tests;
+mod restore;
+mod restore_view;
 mod startup;
 mod startup_view;
 mod view_model;

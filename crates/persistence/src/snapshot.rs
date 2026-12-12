@@ -85,7 +85,7 @@ fn sync(target: &Path) -> io::Result<()> {
     target.parent().map_or(Ok(()), files::sync_directory)
 }
 
-fn require_sound(database: &Connection) -> Result<()> {
+pub(crate) fn require_sound(database: &Connection) -> Result<()> {
     let integrity: String = database
         .query_row("PRAGMA integrity_check", [], |row| row.get(0))
         .map_err(sql)?;
@@ -114,14 +114,19 @@ fn contents(snapshot: &Path) -> Result<(u32, Option<AuditSeq>)> {
     let database = open_read_only(snapshot)?;
     let version = number(&database, "PRAGMA user_version")?;
     let version = u32::try_from(version).map_err(|_| BackendError::DatasetDamaged)?;
-    let latest: Option<i64> = if has_table(&database, "audit_event")? {
-        database
-            .query_row("SELECT max(seq) FROM audit_event", [], |row| row.get(0))
-            .map_err(sql)?
+    let latest = if has_table(&database, "audit_event")? {
+        latest_audit_seq(&database)?
     } else {
         None
     };
-    Ok((version, latest.map(AuditSeq)))
+    Ok((version, latest))
+}
+
+pub(crate) fn latest_audit_seq(database: &Connection) -> Result<Option<AuditSeq>> {
+    let latest: Option<i64> = database
+        .query_row("SELECT max(seq) FROM audit_event", [], |row| row.get(0))
+        .map_err(sql)?;
+    Ok(latest.map(AuditSeq))
 }
 
 #[cfg(test)]

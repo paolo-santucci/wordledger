@@ -21,6 +21,10 @@ use wl_platform::{FileProfileLock, ProfileLayout, RandomIdSource, SystemClock};
 
 use crate::{SharedClock, artifacts::ProfileArtifacts};
 
+mod archive;
+
+pub use archive::{ArchiveProtection, DiagnosticsBackup, DiagnosticsRestore};
+
 type Reconcile<A> = ReconcileService<
     SqliteBusinessStore,
     SqliteDatasetFiles,
@@ -99,7 +103,7 @@ impl DiagnosticsBackend {
         })
     }
 
-    /// Times one operation. Backup and restore do not exist yet.
+    /// Times one operation.
     fn measure(
         &self,
         operation: BenchmarkOperation,
@@ -127,7 +131,7 @@ impl DiagnosticsBackend {
             BenchmarkOperation::Backup | BenchmarkOperation::Restore => {
                 // The synthetic guard comes before any other answer.
                 self.info()?;
-                Err(BackendError::InvalidValue)
+                self.measure_archive(operation, size, seed)
             }
         }
     }

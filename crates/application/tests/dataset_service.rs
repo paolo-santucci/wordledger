@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use wl_application::{
-    Activation, ActiveDataset, AuditAction, AuditActor, AuditCategory, AuditEntry,
+    Activation, ActiveDataset, AuditAction, AuditActor, AuditCategory, AuditEntry, AuditOutcome,
     DatasetEnvironment, DatasetFiles, DatasetLayout, DatasetLocation, DatasetOrigin,
     DatasetService, HeldLock, InspectDepth, LockKind, MigrationOutcome, NewDatasetInfo,
     ProfileCatalog, ProfileLock, ProtectionRecord, ReplacedState, SnapshotInfo,
@@ -29,6 +29,7 @@ struct World {
     activations: Vec<Activation>,
     protections: Vec<ProtectionRecord>,
     migrations: Vec<AuditEntry>,
+    audits: Vec<AuditEntry>,
     ids: u8,
 }
 
@@ -49,6 +50,7 @@ impl Fake {
             activations: Vec::new(),
             protections: Vec::new(),
             migrations: Vec::new(),
+            audits: Vec::new(),
             ids: 0,
         })))
     }
@@ -193,7 +195,10 @@ impl DatasetFiles for Fake {
     }
     fn migrate(&self, _location: &DatasetLocation, audit: AuditEntry) -> Result<MigrationOutcome> {
         self.record("migrate");
-        self.with(|world| world.migrations.push(audit));
+        self.with(|world| {
+            world.migrations.push(audit);
+            world.state = DatasetState::Ready { schema: SUPPORTED };
+        });
         Ok(MigrationOutcome {
             from: 1,
             to: SUPPORTED,
@@ -210,6 +215,11 @@ impl DatasetFiles for Fake {
         self.record("verify_snapshot");
         let unverifiable = self.with(|world| world.unverifiable_snapshot);
         Ok(snapshot_info(if unverifiable { "b" } else { "a" }))
+    }
+    fn append_audit(&self, _location: &DatasetLocation, entry: AuditEntry) -> Result<()> {
+        self.record("append_audit");
+        self.with(|world| world.audits.push(entry));
+        Ok(())
     }
     fn copy_aside(&self, _source: &DatasetLocation, _target: &Path) -> Result<CopyAsideReport> {
         unreachable!("no use case here copies aside")
@@ -474,9 +484,17 @@ fn upgrade_records_a_verified_snapshot_before_it_migrates() {
             "record_protection",
             "stage Migrating",
             "migrate",
+            "inspect",
+            "append_audit",
             "release",
             "release",
         ]
+    );
+    let row = fake.with(|world| world.audits.remove(0));
+    assert_eq!(row.action, AuditAction::BackupSnapshot);
+    assert_eq!(
+        (row.outcome, row.occurred_at),
+        (AuditOutcome::Succeeded, now())
     );
     let record = fake.with(|world| world.protections.remove(0));
     assert_eq!(record.instance, RecordId::from_bytes([9; 16]));

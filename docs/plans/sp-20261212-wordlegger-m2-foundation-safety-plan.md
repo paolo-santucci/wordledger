@@ -798,10 +798,10 @@ Settings default 24 h and 14/8/12, encryption Unset; update_settings with stale 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] No signature in §5.1 changes after this task without a §6 entry
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] No signature in §5.1 changes after this task without a §6 entry
 
 ---
 
@@ -825,9 +825,9 @@ Two builds of the same staging tree are byte-identical; manifest key order and f
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -851,12 +851,12 @@ Parser handles msgctxt, plurals, multi-line and escapes; malformed input errors;
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `msgfmt --check` passes on both `.po` files
-- [ ] Italian default, never from OS locale
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `msgfmt --check` passes on both `.po` files
+- [x] Italian default, never from OS locale
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
@@ -880,9 +880,9 @@ Exports read the snapshot only; values are strings or null; CSV CRLF/RFC 4180 ke
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -906,9 +906,9 @@ Accepts a normal folder; rejects relative, missing, file, unwritable, equal/insi
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -932,9 +932,9 @@ Accepts a normal folder; rejects relative, missing, file, unwritable, equal/insi
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -958,9 +958,9 @@ Each §7.1 hostile entry returns its ArchiveRejection and writes nothing outside
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
 
 ---
 
@@ -984,10 +984,10 @@ Two destinations receive identical verified bytes, staging empty; one failing �
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Policy guard never held during backup; a policy change commits within 3 s during a run
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Policy guard never held during backup; a policy change commits within 3 s during a run
 
 ---
 
@@ -1011,10 +1011,10 @@ Activate → epoch+1, prior retained, access.sqlite and settings unchanged, one 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every `ArchiveRejection` variant is produced through `stage_restore` with staging deleted
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every `ArchiveRejection` variant is produced through `stage_restore` with staging deleted
 
 ---
 
@@ -1038,11 +1038,11 @@ View models: each BackupHealth, CopyFailure and PathRejection has a distinct it/
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] No filesystem, SQL or schedule formula in the GUI (backend supplies `next_due_at`)
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] No filesystem, SQL or schedule formula in the GUI (backend supplies `next_due_at`)
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
@@ -1066,11 +1066,11 @@ Enter never activates, Cancel discards staging; every ArchiveRejection has a dis
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Parity test and `msgfmt --check` pass
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Parity test and `msgfmt --check` pass
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
@@ -1094,10 +1094,10 @@ Seed medium, back up, restore into a second profile: summary and file digest equ
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Large-fixture release benchmarks run once and recorded (dataset, seed, hardware, SHA, toolchain), or recorded as not run
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Large-fixture release benchmarks run once and recorded (dataset, seed, hardware, SHA, toolchain), or recorded as not run
 
 ---
 
@@ -1121,11 +1121,11 @@ Publish an encrypted archive, then run the guide's commands (age -d -i, unzip, s
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] A local opt-out run is reported as "not run"
-- [ ] Windows↔Linux result is claimed only from a CI run
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] A local opt-out run is reported as "not run"
+- [x] Windows↔Linux result is claimed only from a CI run
 
 ---
 
@@ -1149,10 +1149,10 @@ python3 tests/check_traceability.py and python3 -m unittest tests/test_check_tra
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] No PASS without a recorded command and result
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] No PASS without a recorded command and result
 
 ---
 
@@ -1174,6 +1174,30 @@ python3 tests/check_traceability.py and python3 -m unittest tests/test_check_tra
 ---
 
 ## 6. Plan Changes
+
+- TASK-32: added a totals query to step 4 of the recovery guides (no command produced the money totals), copied to apps/gui/recovery. CI uses official SQLite 3.55.0 tools pinned by SHA3-256. Encrypted recovery, .recover and Windows/Linux exchange are proven only by CI (age missing and sqlite3 3.45.1 locally).
+
+- TASK-30: recovery guides copied to apps/gui/recovery (docs/ is not in the Flatpak sources; a test checks the copies match, so docs/recovery edits must be copied). Restore also offered on Protection page, fresh profile and after an unconfirmed upgrade failure.
+- TASK-31: --archive/--identity do not pass PathPolicy (no read-check in the policy; spec §5.1.6 says all paths do): open for owner. Medium MC-01 is #[ignore]; a small variant runs by default. Large release benchmarks once: seed 63.5 s, check 0.4 s, backup 7.7 s, restore 71.2 s (tree 1d42182-dirty, 4 CPUs, shared machine).
+- TASK-35: synthetic-data refusals are not audited; no dataset audit row without a registered dataset or over a legacy/damaged store; unplugged destinations are not cleaned.
+
+- TASK-28: scope extended to wl-platform lock.rs/layout.rs (match arm for LockKind::StagingReview); new DatasetFiles/ProfileCatalog methods and a RestoreWorkspace port; TooNew/Foreign active stores refused at staging. Open for owner: creating a new dataset after damage restarts the revision epoch at 0, so an old revision could be accepted again.
+- TASK-35 scope additions: refused/failed restore rows; a kill just after activation commit must not record the staged_restore row as discarded; a run refused before being recorded must retry after 1 h, not every 60 s.
+- TASK-30 scope addition: V126 "Choose backup destination" action on the blocked-upgrade screen (spec requires it; no task covered it).
+
+- TASK-27 (G4): new BackupWorkspace and PreOperationArchive ports, ProfileCatalog::runs(). Choices accepted: cancel honoured only until the first copy is published; busy scheduled runs saved as failed (MAINTENANCE_BUSY); no destination gives INVALID_VALUE.
+- TASK-35 (added, runs with wave 20): write the missing audit rows (backup.snapshot and refused; FR-17) and remove, at recovery, a published file left unrecorded by a kill between link and record, as the spec requires.
+
+- TASK-21: enabled age's "legacy" feature in crates/backup/Cargo.toml (age 0.13 has X25519 only there). Truncated and altered ciphertext both report Truncated.
+- TASK-22: sqlite3 3.45.1 (Ubuntu 24.04, this container and CI apt) cannot run '.recover' (no sqlite_dbpage). Guides say to use official sqlite.org tools; the .recover path is NOT verified. TASK-32 must give CI a capable, checksum-pinned sqlite3 for that test or report it as not run; TASK-33 records the limitation.
+- TASK-23: ExportReport carries summary, lineage_id, synthetic; verify_staged also requires WAL mode; schema.sql is not replayable as a script (guides must not tell users to execute it).
+- TASK-24: TASK-27 must build the path policy with_destinations; partial file name is .wordlegger-partial-<run-id>.tmp.
+- TASK-25 choices accepted: undated/future copies are kept and take no retention slot; retention counts periods that hold a copy.
+
+- TASK-20: ProfileCatalog gained destinations/add_destination/remove_destination; port types add CopyState::MissingOrChanged and CopyId = BackupRunId; new methods fail closed by default. TASK-27 must add a way to read backup runs back (latest, and runs left 'running' after a crash).
+- TASK-26 decision (orchestrator): no free-space pre-check (no allowed crate offers it; no new dependency). Disk-full during extraction must fail as DiskFull, delete staging and leave active data untouched; this is tested instead. Deviation from spec to report to the owner.
+
+- TASK-32 addendum (orchestrator): also add CI steps for tests/test_package_sources.py and tests/check_traceability.py (+ its unittest), so those checks run on the PR.
 
 - TASK-18: accepted wl_persistence::sha256_hex (wl-backend-local may not depend on sha2). benchmark --operation seed may create the profile (spec says benchmark refuses a missing one; seed could otherwise never be benchmarked). Column/currency naming in the totals oracle is not available yet (limitation).
 

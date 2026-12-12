@@ -358,10 +358,24 @@ fn a_benchmark_records_what_ran_and_where() {
         backend.benchmark(BenchmarkOperation::Check, SMALL, 1),
         Err(BackendError::InvalidValue)
     );
-    for later in [BenchmarkOperation::Backup, BenchmarkOperation::Restore] {
-        assert_eq!(
-            backend.benchmark(later, SMALL, SEED),
-            Err(BackendError::InvalidValue)
-        );
+}
+
+#[test]
+fn a_backup_or_restore_benchmark_leaves_the_profile_as_it_was() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("profile");
+    let backend = seeded(&root);
+    let rows = business_rows(backend.info().unwrap().counts);
+    let before = data_files(&root);
+
+    for operation in [BenchmarkOperation::Backup, BenchmarkOperation::Restore] {
+        let report = backend.benchmark(operation, SMALL, SEED).unwrap();
+
+        assert_eq!(report.operation, operation);
+        assert_eq!((report.rows, report.seed, report.size), (rows, SEED, SMALL));
     }
+
+    assert_eq!(data_files(&root), before);
+    // Only the profile: the throwaway one beside it is removed.
+    assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
 }

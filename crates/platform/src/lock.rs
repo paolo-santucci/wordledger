@@ -46,6 +46,10 @@ impl FileProfileLock {
             LockKind::MaintenanceExclusive => (MAINTENANCE_LOCK, Mode::Exclusive),
             LockKind::DatasetShared => (DATASET_LOCK, Mode::Shared),
             LockKind::DatasetExclusive => (DATASET_LOCK, Mode::Exclusive),
+            LockKind::StagingReview(staged) => {
+                let review = crate::layout::review_lock(&self.root, staged.0);
+                return (review, Mode::Exclusive);
+            }
         };
         (self.root.join(name), mode)
     }

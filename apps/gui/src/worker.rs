@@ -1,15 +1,26 @@
-//! The one thread that owns the backend. Commands are serialized here, so a
-//! long operation never blocks drawing.
+//! The thread that owns the backend. Commands are serialized here, so nothing
+//! blocks drawing; only a backup run has its own long-job thread.
 
-use std::sync::mpsc::Receiver;
+/// How often the schedule is looked at. Whether a run is due is the backend's
+/// answer.
+const CHECK_EVERY: Duration = Duration::from_secs(60);
+
+use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use wl_backend_api::{
-    AccessMode, Backend, BackendError, CancelToken, DatasetAdmin, DatasetState, DatasetStatus,
-    DemoRecord, ExternalInterface, Language, OperationStage, PolicyAdmin, PolicyRecord,
-    PreferenceAdmin, ProgressSink, UserConfirmed,
+    AccessMode, Backend, BackendError, BackupAdmin, BackupTrigger, CancelToken, CopyAsideReport,
+    DatasetAdmin, DatasetState, DatasetStatus, DemoRecord, ExternalInterface, Language,
+    OperationStage, PolicyAdmin, PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin,
+    UserConfirmed,
 };
 
+use crate::backup::{BackupEvent, Request};
+use crate::backup_worker::Jobs;
 use crate::messages::Failure;
+use crate::restore::{Request as RestoreRequest, RestoreEvent};
 use crate::startup::Completion;
 
 /// The complete state the main window renders. The worker re-reads it after
@@ -49,6 +60,13 @@ pub enum Command {
         generation: u64,
         cancel: CancelToken,
     },
+    Backup(Request),
+    /// Sent only from a damaged-database screen.
+    CopyAside {
+        generation: u64,
+    },
+    /// Staging, activation and discard must reach the same backend instance.
+    Restore(RestoreRequest),
 }
 
 pub enum Event {
@@ -69,6 +87,12 @@ pub enum Event {
         snapshot: Snapshot,
         notice: Option<Notice>,
     },
+    Backup(BackupEvent),
+    CopiedAside {
+        generation: u64,
+        result: Result<CopyAsideReport, Failure>,
+    },
+    Restore(RestoreEvent),
 }
 
 /// Delivers an event to the UI thread.
@@ -89,10 +113,23 @@ impl ProgressSink for Progress<'_> {
 }
 
 /// Inspects the dataset, then serves commands until the UI goes away. Nothing
-/// is created or migrated without the matching command.
+/// is created or migrated without the matching command, and a backup runs
+/// unasked only when the backend says it is overdue.
 pub fn run<B>(backend: &B, generation: u64, commands: &Receiver<Command>, emit: &Emit)
 where
-    B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin,
+    B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
+{
+    run_every(backend, generation, commands, emit, CHECK_EVERY);
+}
+
+fn run_every<B>(
+    backend: &B,
+    generation: u64,
+    commands: &Receiver<Command>,
+    emit: &Emit,
+    every: Duration,
+) where
+    B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
 {
     let status = backend.dataset_status().map_err(Failure::from);
     let ready = is_ready(&status);
@@ -104,15 +141,55 @@ where
     if ready {
         send_state(backend, emit, None);
     }
-    while let Ok(command) = commands.recv() {
-        execute(backend, command, emit);
+    let running = AtomicBool::new(false);
+    thread::scope(|scope| {
+        let jobs = Jobs {
+            scope,
+            backend,
+            emit,
+            running: &running,
+        };
+        // Set once the dataset can be backed up.
+        let mut due = None;
+        if ready {
+            jobs.check(BackupTrigger::StartupOverdue);
+            due = Some(Instant::now() + every);
+        }
+        loop {
+            match next_command(commands, due) {
+                Ok(command) => {
+                    if execute(&jobs, command) && due.is_none() {
+                        jobs.check(BackupTrigger::StartupOverdue);
+                        due = Some(Instant::now() + every);
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    jobs.check(BackupTrigger::Scheduled);
+                    due = Some(Instant::now() + every);
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+    });
+}
+
+/// Waits for a command, no longer than until the next schedule check.
+fn next_command(
+    commands: &Receiver<Command>,
+    due: Option<Instant>,
+) -> Result<Command, RecvTimeoutError> {
+    match due {
+        Some(due) => commands.recv_timeout(due.saturating_duration_since(Instant::now())),
+        None => commands.recv().map_err(|_| RecvTimeoutError::Disconnected),
     }
 }
 
-fn execute<B>(backend: &B, command: Command, emit: &Emit)
+/// `true` when the command left a ready dataset behind.
+fn execute<B>(jobs: &Jobs<'_, '_, B>, command: Command) -> bool
 where
-    B: Backend + PolicyAdmin + DatasetAdmin,
+    B: Backend + PolicyAdmin + DatasetAdmin + BackupAdmin + RestoreAdmin,
 {
+    let (backend, emit) = (jobs.backend, jobs.emit);
     match command {
         Command::Increment { expected_revision } => {
             let notice = match backend.increment_demo(expected_revision) {
@@ -138,20 +215,58 @@ where
         }
         Command::Create { generation } => {
             let error = backend.create_dataset(UserConfirmed::by_owner()).err();
-            finish(backend, generation, error, emit);
+            return finish(backend, generation, error, emit);
         }
         Command::Upgrade { generation, cancel } => {
             let progress = Progress { generation, emit };
             let error = backend
                 .upgrade_dataset(UserConfirmed::by_owner(), &progress, &cancel)
                 .err();
-            finish(backend, generation, error, emit);
+            return finish(backend, generation, error, emit);
         }
+        Command::Backup(request) => jobs.execute(request),
+        Command::CopyAside { generation } => {
+            let progress = Progress { generation, emit };
+            let result = backend.copy_aside_damaged(&progress).map_err(Failure::from);
+            emit(Event::CopiedAside { generation, result });
+        }
+        Command::Restore(request) => restore(backend, request, emit),
+    }
+    false
+}
+
+struct RestoreProgress<'a>(&'a Emit);
+
+impl ProgressSink for RestoreProgress<'_> {
+    fn stage(&self, stage: OperationStage) {
+        (self.0)(Event::Restore(RestoreEvent::Stage(stage)));
     }
 }
 
+fn restore<B: RestoreAdmin>(backend: &B, request: RestoreRequest, emit: &Emit) {
+    let progress = RestoreProgress(emit);
+    let event = match request {
+        RestoreRequest::Stage { request, cancel } => RestoreEvent::Staged(
+            backend
+                .stage_restore(request, &progress, &cancel)
+                .map(Box::new)
+                .map_err(Failure::from),
+        ),
+        RestoreRequest::Activate(id) => RestoreEvent::Activated(
+            backend
+                .activate_restore(id, UserConfirmed::by_owner(), &progress)
+                .map(Box::new)
+                .map_err(Failure::from),
+        ),
+        RestoreRequest::Discard(id) => {
+            RestoreEvent::Discarded(backend.discard_staged(id).map_err(Failure::from))
+        }
+    };
+    emit(Event::Restore(event));
+}
+
 /// Ends a job with a fresh inspection: only that proves what the data is now.
-fn finish<B>(backend: &B, generation: u64, error: Option<BackendError>, emit: &Emit)
+fn finish<B>(backend: &B, generation: u64, error: Option<BackendError>, emit: &Emit) -> bool
 where
     B: Backend + PolicyAdmin + DatasetAdmin,
 {
@@ -167,6 +282,7 @@ where
     if ready {
         send_state(backend, emit, None);
     }
+    ready
 }
 
 fn is_ready(status: &Result<DatasetStatus, Failure>) -> bool {
@@ -194,14 +310,24 @@ fn send_state<B: Backend + PolicyAdmin>(backend: &B, emit: &Emit, notice: Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backup::tests::{overview, report};
     use crate::startup::tests::{LEGACY, status};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Mutex, mpsc};
-    use wl_backend_api::{CopyAsideReport, UpgradeReport};
+    use wl_backend_api::{
+        ActivationReport, AddDestination, BackupHealth, BackupOverview, BackupRunReport,
+        BackupSettingsView, BackupTrigger, DestinationId, DestinationStatus, RecordId,
+        StageRestore, StagedRestore, StagedRestoreId, UpgradeReport,
+    };
 
     /// Records which dataset operations the worker asked for.
     struct FakeOwner {
         state: Mutex<DatasetState>,
         calls: Mutex<Vec<&'static str>>,
+        overviews: AtomicUsize,
+        /// The first overview, counted from zero, that says a run is overdue.
+        overdue_from: usize,
     }
 
     impl FakeOwner {
@@ -209,6 +335,8 @@ mod tests {
             Self {
                 state: Mutex::new(state),
                 calls: Mutex::default(),
+                overviews: AtomicUsize::new(0),
+                overdue_from: usize::MAX,
             }
         }
 
@@ -291,6 +419,210 @@ mod tests {
         }
     }
 
+    impl BackupAdmin for FakeOwner {
+        fn backup_overview(&self) -> wl_backend_api::Result<BackupOverview> {
+            let mut overview = overview(BackupHealth::NeverVerified);
+            let calls = self.overviews.fetch_add(1, Ordering::SeqCst);
+            overview.overdue = calls >= self.overdue_from;
+            Ok(overview)
+        }
+
+        fn add_destination(&self, _: AddDestination) -> wl_backend_api::Result<DestinationStatus> {
+            Err(BackendError::Storage)
+        }
+
+        fn remove_destination(&self, _: DestinationId, _: i64) -> wl_backend_api::Result<()> {
+            Err(BackendError::Storage)
+        }
+
+        fn generate_identity(
+            &self,
+            _: PathBuf,
+            _: i64,
+        ) -> wl_backend_api::Result<BackupSettingsView> {
+            Err(BackendError::Storage)
+        }
+
+        fn set_recipient(&self, _: String, _: i64) -> wl_backend_api::Result<BackupSettingsView> {
+            Err(BackendError::RecipientInvalid)
+        }
+
+        fn set_plaintext(
+            &self,
+            _: UserConfirmed,
+            _: i64,
+        ) -> wl_backend_api::Result<BackupSettingsView> {
+            Err(BackendError::Storage)
+        }
+
+        fn set_schedule(&self, _: u16, _: i64) -> wl_backend_api::Result<BackupSettingsView> {
+            Err(BackendError::Storage)
+        }
+
+        fn defer_onboarding(&self) -> wl_backend_api::Result<BackupSettingsView> {
+            Ok(BackupSettingsView::default())
+        }
+
+        fn run_backup(
+            &self,
+            trigger: BackupTrigger,
+            progress: &dyn ProgressSink,
+            _: &CancelToken,
+        ) -> wl_backend_api::Result<BackupRunReport> {
+            self.call(match trigger {
+                BackupTrigger::Manual => "manual",
+                BackupTrigger::Scheduled => "scheduled",
+                BackupTrigger::StartupOverdue => "startup_overdue",
+                BackupTrigger::PreOperation => "pre_operation",
+            });
+            progress.stage(OperationStage::Snapshotting);
+            Ok(report())
+        }
+    }
+
+    impl RestoreAdmin for FakeOwner {
+        fn stage_restore(
+            &self,
+            _: StageRestore,
+            progress: &dyn ProgressSink,
+            _: &CancelToken,
+        ) -> wl_backend_api::Result<StagedRestore> {
+            self.call("stage");
+            progress.stage(OperationStage::Decrypting);
+            Ok(*crate::restore::tests::staged())
+        }
+
+        fn activate_restore(
+            &self,
+            _: StagedRestoreId,
+            _: UserConfirmed,
+            _: &dyn ProgressSink,
+        ) -> wl_backend_api::Result<ActivationReport> {
+            self.call("activate");
+            Err(BackendError::Busy)
+        }
+
+        fn discard_staged(&self, _: StagedRestoreId) -> wl_backend_api::Result<()> {
+            self.call("discard");
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn copy_aside_and_restore_requests_reach_the_backend_and_report_back() {
+        let owner = FakeOwner::new(LEGACY);
+        let id = StagedRestoreId(RecordId::from_bytes([3; 16]));
+        let request = StageRestore {
+            archive: PathBuf::from("/synthetic/archive.zip"),
+            identity: None,
+        };
+        let cancel = CancelToken::default();
+        let events = drive(
+            &owner,
+            vec![
+                Command::CopyAside { generation: 8 },
+                Command::Restore(RestoreRequest::Stage { request, cancel }),
+                Command::Restore(RestoreRequest::Activate(id)),
+                Command::Restore(RestoreRequest::Discard(id)),
+            ],
+        );
+        assert_eq!(
+            events,
+            [
+                "loaded",
+                "copied",
+                "stage",
+                "staged",
+                "activated",
+                "discarded"
+            ]
+        );
+        assert_eq!(owner.calls(), ["copy", "stage", "activate", "discard"]);
+    }
+
+    fn name(event: &Event) -> &'static str {
+        match event {
+            Event::Loaded { .. } => "loaded",
+            Event::Progress { .. } => "progress",
+            Event::Completed { .. } => "completed",
+            Event::State { .. } => "state",
+            Event::Backup(BackupEvent::Overview(_)) => "overview",
+            Event::Backup(BackupEvent::Saved(_, Ok(()))) => "saved",
+            Event::Backup(BackupEvent::Saved(..)) => "refused",
+            Event::Backup(BackupEvent::Started(_)) => "started",
+            Event::Backup(BackupEvent::Stage(_)) => "stage",
+            Event::Backup(BackupEvent::Finished(_)) => "finished",
+            Event::CopiedAside { .. } => "copied",
+            Event::Restore(RestoreEvent::Stage(_)) => "stage",
+            Event::Restore(RestoreEvent::Staged(_)) => "staged",
+            Event::Restore(RestoreEvent::Activated(_)) => "activated",
+            Event::Restore(RestoreEvent::Discarded(_)) => "discarded",
+        }
+    }
+
+    fn ready() -> FakeOwner {
+        FakeOwner::new(DatasetState::Ready { schema: 3 })
+    }
+
+    #[test]
+    fn a_manual_backup_reports_its_stages_end_and_new_status() {
+        let owner = ready();
+        let events = drive(&owner, vec![Command::Backup(Request::Run)]);
+        assert_eq!(
+            events,
+            [
+                "loaded", "state", "overview", "started", "stage", "finished", "overview"
+            ]
+        );
+        assert_eq!(owner.calls(), ["read", "manual"]);
+    }
+
+    #[test]
+    fn a_refused_change_reports_why_and_reads_the_settings_again() {
+        let owner = ready();
+        let request = Request::UsePublicKey {
+            recipient: "not a key".to_owned(),
+            revision: 7,
+        };
+        let events = drive(&owner, vec![Command::Backup(request)]);
+        assert_eq!(events[3..], ["refused", "overview"]);
+    }
+
+    #[test]
+    fn an_overdue_backup_runs_at_startup() {
+        let mut owner = ready();
+        owner.overdue_from = 0;
+        drive(&owner, Vec::new());
+        assert_eq!(owner.calls(), ["read", "startup_overdue"]);
+    }
+
+    #[test]
+    fn a_backup_that_becomes_due_runs_at_a_later_check() {
+        let mut owner = ready();
+        owner.overdue_from = 2;
+        let (sender, receiver) = mpsc::channel::<Command>();
+        let sender = Mutex::new(Some(sender));
+        run_every(
+            &owner,
+            7,
+            &receiver,
+            &move |event| {
+                if matches!(event, Event::Backup(BackupEvent::Finished(_))) {
+                    sender.lock().unwrap().take();
+                }
+            },
+            Duration::from_millis(5),
+        );
+        assert_eq!(owner.calls(), ["read", "scheduled"]);
+    }
+
+    #[test]
+    fn nothing_is_backed_up_before_the_dataset_is_ready() {
+        let mut owner = FakeOwner::new(LEGACY);
+        owner.overdue_from = 0;
+        assert_eq!(drive(&owner, Vec::new()), ["loaded"]);
+    }
+
     fn drive(owner: &FakeOwner, commands: Vec<Command>) -> Vec<&'static str> {
         let (sender, receiver) = mpsc::channel();
         for command in commands {
@@ -300,13 +632,14 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let log = std::sync::Arc::clone(&seen);
         run(owner, 7, &receiver, &move |event| {
-            log.lock().unwrap().push(match event {
-                Event::Loaded { generation: 7, .. } => "loaded",
-                Event::Progress { generation: 8, .. } => "progress",
-                Event::Completed { generation: 8, .. } => "completed",
-                Event::State { .. } => "state",
-                _ => "wrong generation",
-            });
+            if let Event::Loaded { generation, .. } = &event {
+                assert_eq!(*generation, 7);
+            }
+            if let Event::Progress { generation, .. } | Event::Completed { generation, .. } = &event
+            {
+                assert_eq!(*generation, 8);
+            }
+            log.lock().unwrap().push(name(&event));
         });
         std::mem::take(&mut *seen.lock().unwrap())
     }
@@ -322,7 +655,7 @@ mod tests {
     fn a_confirmed_creation_runs_once_and_then_opens_the_main_window() {
         let owner = FakeOwner::new(DatasetState::NotInitialized);
         let events = drive(&owner, vec![Command::Create { generation: 8 }]);
-        assert_eq!(events, ["loaded", "completed", "state"]);
+        assert_eq!(events, ["loaded", "completed", "state", "overview"]);
         assert_eq!(owner.calls(), ["create", "read"]);
     }
 

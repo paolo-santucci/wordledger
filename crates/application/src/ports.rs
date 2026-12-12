@@ -1,4 +1,4 @@
-use wl_backend_api::{BackendError, Result};
+use wl_backend_api::{BackendError, Result, StagedRestoreId};
 use wl_domain::{
     Capability, DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp,
 };
@@ -101,6 +101,8 @@ pub enum LockKind {
     MaintenanceExclusive,
     DatasetShared,
     DatasetExclusive,
+    /// Exclusive, on one staged restore, by the process reviewing it.
+    StagingReview(StagedRestoreId),
 }
 
 /// An acquired profile lock, released on drop.

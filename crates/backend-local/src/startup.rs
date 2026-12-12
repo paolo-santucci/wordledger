@@ -4,19 +4,28 @@ use std::{
     fs::{self, DirBuilder},
     io,
 };
-use wl_application::{DatasetFiles, DatasetLayout, InspectDepth, LockKind, ProfileCatalog};
-use wl_backend_api::{BackendError, DamageReason, DatasetState, Result};
-use wl_domain::RecordId;
+use wl_application::{
+    DatasetFiles, DatasetLayout, InspectDepth, LockKind, ProfileCatalog, StagedRestoreState,
+    recover_interrupted,
+};
+use wl_backend_api::{BackendError, DamageReason, DatasetState, Result, StagedRestoreId};
+use wl_domain::{RecordId, UtcTimestamp};
 use wl_persistence::{SqliteDatasetFiles, SqliteProfileCatalog};
 use wl_platform::ProfileLayout;
 
+use crate::backups::ProfileWorkspace;
+
 /// Best effort: skipped while a maintenance operation runs, and a failure never
 /// stops the GUI from opening. Whatever stays behind is retried at next start.
-pub(crate) fn clean_up(layout: &ProfileLayout, catalog: &SqliteProfileCatalog) {
+pub(crate) fn clean_up(layout: &ProfileLayout, catalog: &SqliteProfileCatalog, now: UtcTimestamp) {
     let Ok(Some(_held)) = layout.locks().try_acquire(LockKind::MaintenanceExclusive) else {
         return;
     };
-    let _ = layout.remove_abandoned_staging();
+    for id in layout.remove_abandoned_staging().unwrap_or_default() {
+        // Backup staging has no restore record, and is ignored.
+        let _ = catalog.end_staged_restore(StagedRestoreId(id), StagedRestoreState::Discarded);
+    }
+    let _ = recover_interrupted(catalog, &ProfileWorkspace(layout.clone()), now);
     let _ = quarantine_orphans(layout, catalog);
 }
 

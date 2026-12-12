@@ -9,9 +9,10 @@ use wl_backend_api::{
 use wl_domain::{Clock, IdSource, RecordId, UtcTimestamp};
 
 use crate::{
-    Activation, ActiveDataset, AuditAction, AuditActor, AuditEntry, DatasetFiles, DatasetLayout,
-    DatasetLocation, DatasetOrigin, HeldLock, InspectDepth, LockKind, MigrationOutcome,
-    NewDatasetInfo, ProfileCatalog, ProfileLock, ProtectionRecord, ReplacedDataset, ReplacedState,
+    Activation, ActiveDataset, AuditAction, AuditActor, AuditEntry, AuditSubject, DatasetFiles,
+    DatasetLayout, DatasetLocation, DatasetOrigin, HeldLock, InspectDepth, LockKind,
+    MaintenanceEntry, MigrationOutcome, NewDatasetInfo, PreOperationArchive, ProfileCatalog,
+    ProfileLock, ProtectionRecord, ReplacedDataset, ReplacedState,
 };
 
 /// What the composition root supplies besides the storage and lock ports.
@@ -24,11 +25,18 @@ pub struct DatasetEnvironment {
     pub supported_schema: u32,
 }
 
+/// The maintenance log's name for snapshots taken as backups.
+const BACKUP: &str = "backup";
+
+/// Archives start at this schema: an older store gets a protection snapshot.
+const FIRST_ARCHIVE_SCHEMA: u32 = 3;
+
 pub struct DatasetService<F, C, L> {
     files: F,
     catalog: C,
     lock: L,
     environment: DatasetEnvironment,
+    archive: Option<Box<dyn PreOperationArchive>>,
 }
 
 /// What tells one new dataset from another.
@@ -40,11 +48,11 @@ struct NewActive {
 }
 
 /// The store the profile points at, as just inspected.
-struct Current {
-    state: DatasetState,
+pub(crate) struct Current {
+    pub(crate) state: DatasetState,
     /// `None` before the first registration, or when the registry is unreadable.
-    active: Option<ActiveDataset>,
-    location: DatasetLocation,
+    pub(crate) active: Option<ActiveDataset>,
+    pub(crate) location: DatasetLocation,
     registry_readable: bool,
 }
 
@@ -55,7 +63,15 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
             catalog,
             lock,
             environment,
+            archive: None,
         }
+    }
+
+    /// Lets an upgrade take a full backup when one is configured. Without it
+    /// every upgrade takes a protection snapshot.
+    pub fn with_archive(mut self, archive: Box<dyn PreOperationArchive>) -> Self {
+        self.archive = Some(archive);
+        self
     }
 
     pub fn status(&self) -> Result<DatasetStatus> {
@@ -136,11 +152,14 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
             epoch: 0,
             activated_at: now,
             replaced: new.replaced,
+            staged_restore: None,
         })
     }
 
-    /// Migrates the active dataset, only after a verified snapshot of it exists.
-    /// Cancellation is honoured until the migration starts.
+    /// Migrates the active dataset, only after a verified backup of it exists: a
+    /// full archive when one can be made of its schema and is configured,
+    /// otherwise a protection snapshot. Cancellation is honoured until the
+    /// migration starts.
     pub fn upgrade(
         &self,
         _confirmed: UserConfirmed,
@@ -150,17 +169,77 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         progress.stage(OperationStage::WaitingForLock);
         let _held = self.lock_for_maintenance()?;
         ensure_not_cancelled(cancel)?;
-        let active = upgradable(self.current()?)?;
+        let (active, found) = upgradable(self.current()?)?;
         progress.stage(OperationStage::PreOperationBackup);
-        let protection = self
-            .protect(active.instance, &active.location, progress)
-            .map_err(|_| BackendError::PreOperationBackupFailed)?;
-        ensure_not_cancelled(cancel)?;
-        progress.stage(OperationStage::Migrating);
-        let outcome = self
-            .files
-            .migrate(&active.location, self.migration_audit())?;
-        Ok(upgrade_report(outcome, protection))
+        let source = (active.instance, &active.location);
+        let (pre_operation, snapshot_row) = self
+            .back_up(source, found, AuditAction::SchemaMigrate, progress, cancel)
+            .map_err(|error| match error {
+                BackendError::Cancelled => error,
+                _ => BackendError::PreOperationBackupFailed,
+            })?;
+        let outcome = ensure_not_cancelled(cancel).and_then(|()| {
+            progress.stage(OperationStage::Migrating);
+            self.files.migrate(&active.location, self.migration_audit())
+        });
+        // Recorded after the migration: an older store has nowhere to hold it.
+        if let Some(row) = snapshot_row {
+            self.record_audit(BACKUP, active.instance, Some(&active.location), row);
+        }
+        Ok(upgrade_report(outcome?, pre_operation))
+    }
+
+    /// A verified backup of `source`, of schema `found`, before `operation`. The
+    /// caller holds the maintenance and the exclusive dataset lock, and records
+    /// the audit row a protection snapshot comes with. An archive run records
+    /// its own.
+    pub(crate) fn back_up(
+        &self,
+        (instance, location): (RecordId, &DatasetLocation),
+        found: u32,
+        operation: AuditAction,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<(PreOperationBackup, Option<AuditEntry>)> {
+        if found >= FIRST_ARCHIVE_SCHEMA
+            && let Some(archive) = &self.archive
+            && let Some(run) = archive.archive(progress, cancel)?
+        {
+            return Ok((PreOperationBackup::Archive(run), None));
+        }
+        let (protection, row) = self.protect(instance, location, operation, progress)?;
+        Ok((
+            PreOperationBackup::ProtectionSnapshot(protection),
+            Some(row),
+        ))
+    }
+
+    /// Adds `entry` to the store at `dataset`, if it is ready to hold it, and to
+    /// the maintenance log. Best effort: the outcome of the operation stands.
+    /// Give a dataset only while holding a dataset lock.
+    pub(crate) fn record_audit(
+        &self,
+        operation: &'static str,
+        instance: RecordId,
+        dataset: Option<&DatasetLocation>,
+        entry: AuditEntry,
+    ) {
+        let ready = dataset.filter(|location| {
+            let state = self.files.inspect(location, InspectDepth::Ordinary);
+            matches!(state, Ok(DatasetState::Ready { .. }))
+        });
+        let unavailable =
+            ready.is_some_and(|location| self.files.append_audit(location, entry.clone()).is_err());
+        let _ = self.catalog.log(MaintenanceEntry {
+            occurred_at: entry.occurred_at,
+            operation,
+            outcome: entry.outcome,
+            instance: Some(instance),
+            detail_code: match unavailable {
+                true => Some("AUDIT_UNAVAILABLE"),
+                false => entry.detail_code,
+            },
+        });
     }
 
     /// Adopts the version-1 store of the profile root: snapshots it, migrates a
@@ -181,22 +260,22 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
             state: ReplacedState::Retained,
         };
         progress.stage(OperationStage::PreOperationBackup);
-        let protection = self
+        let (protection, snapshot_row) = self
             .catalog
             .prepare()
-            .and_then(|()| self.protect(legacy.instance, &legacy.location, progress))
+            .and_then(|()| {
+                let operation = AuditAction::SchemaMigrate;
+                self.protect(legacy.instance, &legacy.location, operation, progress)
+            })
             .map_err(|_| BackendError::PreOperationBackupFailed)?;
-        ensure_not_cancelled(cancel)?;
-        progress.stage(OperationStage::Migrating);
-        let instance = self.environment.ids.next_id();
-        let location = self.environment.layout.new_dataset(instance)?;
-        self.files
-            .snapshot(&legacy.location, &location.database())?;
-        let outcome = self.files.migrate(&location, self.migration_audit())?;
-        let state = self.files.inspect(&location, InspectDepth::Startup)?;
-        if !matches!(state, DatasetState::Ready { .. }) {
-            return Err(refusal(state));
-        }
+        let migrated = ensure_not_cancelled(cancel).and_then(|()| {
+            progress.stage(OperationStage::Migrating);
+            self.migrate_copy(&legacy.location)
+        });
+        // Into the migrated copy: the legacy store is only read.
+        let holder = migrated.as_ref().ok().map(|(_, location, _)| location);
+        self.record_audit(BACKUP, legacy.instance, holder, snapshot_row);
+        let (instance, location, outcome) = migrated?;
         let lineage_id = self.files.lineage_id(&location)?;
         progress.stage(OperationStage::Activating);
         self.catalog.register_and_activate(Activation {
@@ -208,8 +287,27 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
             epoch: 0,
             activated_at: self.environment.clock.now(),
             replaced: Some(legacy),
+            staged_restore: None,
         })?;
-        Ok(upgrade_report(outcome, protection))
+        let pre_operation = PreOperationBackup::ProtectionSnapshot(protection);
+        Ok(upgrade_report(outcome, pre_operation))
+    }
+
+    /// A ready copy of the version-1 store at `source`, in a new dataset
+    /// directory.
+    fn migrate_copy(
+        &self,
+        source: &DatasetLocation,
+    ) -> Result<(RecordId, DatasetLocation, MigrationOutcome)> {
+        let instance = self.environment.ids.next_id();
+        let location = self.environment.layout.new_dataset(instance)?;
+        self.files.snapshot(source, &location.database())?;
+        let outcome = self.files.migrate(&location, self.migration_audit())?;
+        let state = self.files.inspect(&location, InspectDepth::Startup)?;
+        if !matches!(state, DatasetState::Ready { .. }) {
+            return Err(refusal(state));
+        }
+        Ok((instance, location, outcome))
     }
 
     /// Byte copy of a damaged store into quarantine; the originals are only
@@ -221,10 +319,34 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         if !matches!(current.state, DatasetState::Damaged(_)) {
             return Err(refusal(current.state));
         }
+        self.quarantine(&current.location, progress)
+    }
+
+    fn quarantine(
+        &self,
+        location: &DatasetLocation,
+        progress: &dyn ProgressSink,
+    ) -> Result<CopyAsideReport> {
         progress.stage(OperationStage::CopyingAside);
-        let id = self.environment.ids.next_id();
-        let target = self.environment.layout.new_quarantine(id)?;
-        self.files.copy_aside(&current.location, &target)
+        let target = self.environment.layout.new_quarantine(self.new_id())?;
+        self.files.copy_aside(location, &target)
+    }
+
+    /// Copies a damaged store aside unless a current copy exists already.
+    pub(crate) fn ensure_copied_aside(
+        &self,
+        location: &DatasetLocation,
+        progress: &dyn ProgressSink,
+    ) -> Result<()> {
+        let quarantine = self.environment.layout.quarantine();
+        if !self.files.copied_aside(location, &quarantine)? {
+            self.quarantine(location, progress)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn new_id(&self) -> RecordId {
+        self.environment.ids.next_id()
     }
 
     fn migration_audit(&self) -> AuditEntry {
@@ -237,6 +359,10 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
 
     pub(crate) fn lock_shared(&self) -> Result<HeldLock> {
         self.lock.acquire(LockKind::DatasetShared)
+    }
+
+    pub(crate) fn acquire(&self, kind: LockKind) -> Result<HeldLock> {
+        self.lock.acquire(kind)
     }
 
     pub(crate) fn files(&self) -> &F {
@@ -263,7 +389,7 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         Ok((maintenance, dataset))
     }
 
-    fn current(&self) -> Result<Current> {
+    pub(crate) fn current(&self) -> Result<Current> {
         let legacy = || self.environment.layout.legacy();
         match self.catalog.active() {
             Ok(active) => {
@@ -301,7 +427,8 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
             supported_schema: self.environment.supported_schema,
             app_version: self.environment.app_version.clone(),
             synthetic: current.active.is_some_and(|active| active.synthetic),
-            // No backup run exists yet; protection snapshots never count.
+            // Filled by the composition, which keeps the backup records.
+            // Protection snapshots never count.
             last_verified_backup: None,
             pre_upgrade_backup,
         })
@@ -331,13 +458,15 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         self.files.copied_aside(&current.location, &quarantine)
     }
 
-    /// Snapshots the dataset, verifies the copy and records it.
+    /// Snapshots the dataset, verifies the copy and records it. Returns the
+    /// audit row of the snapshot, still to be written.
     fn protect(
         &self,
         instance: RecordId,
         source: &DatasetLocation,
+        operation: AuditAction,
         progress: &dyn ProgressSink,
-    ) -> Result<ProtectionInfo> {
+    ) -> Result<(ProtectionInfo, AuditEntry)> {
         let id = self.environment.ids.next_id();
         let target = self.environment.layout.new_protection_snapshot(id)?;
         progress.stage(OperationStage::Snapshotting);
@@ -352,23 +481,35 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
             id,
             location: target,
             instance,
-            operation: AuditAction::SchemaMigrate,
+            operation,
             snapshot: taken,
             created_at,
         })?;
-        Ok(ProtectionInfo {
+        let row = AuditEntry {
+            subject: Some(AuditSubject {
+                kind: "protection_snapshot",
+                id,
+            }),
+            ..AuditEntry::succeeded(
+                created_at,
+                self.environment.actor,
+                AuditAction::BackupSnapshot,
+            )
+        };
+        let protection = ProtectionInfo {
             created_at,
             location_display,
             verified: true,
-        })
+        };
+        Ok((protection, row))
     }
 }
 
 /// Only a registered dataset is migrated in place: the legacy store in the
 /// profile root is never written.
-fn upgradable(current: Current) -> Result<ActiveDataset> {
+fn upgradable(current: Current) -> Result<(ActiveDataset, u32)> {
     match (current.state, current.active) {
-        (DatasetState::UpgradeRequired { .. }, Some(active)) => Ok(active),
+        (DatasetState::UpgradeRequired { found, .. }, Some(active)) => Ok((active, found)),
         (state, _) => Err(refusal(state)),
     }
 }
@@ -387,15 +528,15 @@ fn adoptable(current: Current) -> Result<DatasetLocation> {
     }
 }
 
-fn upgrade_report(outcome: MigrationOutcome, protection: ProtectionInfo) -> UpgradeReport {
+fn upgrade_report(outcome: MigrationOutcome, pre_operation: PreOperationBackup) -> UpgradeReport {
     UpgradeReport {
         from: outcome.from,
         to: outcome.to,
-        pre_operation: PreOperationBackup::ProtectionSnapshot(protection),
+        pre_operation,
     }
 }
 
-fn ensure_not_cancelled(cancel: &CancelToken) -> Result<()> {
+pub(crate) fn ensure_not_cancelled(cancel: &CancelToken) -> Result<()> {
     if cancel.is_cancelled() {
         return Err(BackendError::Cancelled);
     }

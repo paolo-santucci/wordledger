@@ -1,22 +1,24 @@
 //! The business database files.
 
 use crate::{
+    audit,
     connection::{self, Access},
     copy_aside,
     error::sql,
+    export,
     files::{claim, discard},
     inspection,
     migrations::{CHAIN, DatasetIdentity, initialize_empty, migrate_chain},
-    snapshot,
+    snapshot, staged,
 };
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 use std::path::Path;
 use wl_application::{
-    AuditAction, AuditEntry, DatasetFiles, DatasetLocation, InspectDepth, MigrationOutcome,
-    NewDatasetInfo, SnapshotInfo,
+    AuditAction, AuditEntry, AuditSeq, DatasetFiles, DatasetLocation, ExportReport, InspectDepth,
+    MigrationOutcome, NewDatasetInfo, SnapshotInfo,
 };
 use wl_backend_api::{BackendError, CopyAsideReport, DatasetState, Result};
-use wl_domain::RecordId;
+use wl_domain::{DatasetSummary, RecordId};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SqliteDatasetFiles;
@@ -43,6 +45,50 @@ impl DatasetFiles for SqliteDatasetFiles {
 
     fn verify_snapshot(&self, snapshot: &Path) -> Result<SnapshotInfo> {
         snapshot::verify(snapshot)
+    }
+
+    fn export(&self, snapshot: &Path, out_dir: &Path) -> Result<ExportReport> {
+        export::export(snapshot, out_dir)
+    }
+
+    fn verify_staged(
+        &self,
+        staged: &DatasetLocation,
+        expected: &DatasetSummary,
+    ) -> Result<SnapshotInfo> {
+        staged::verify(staged, expected)
+    }
+
+    fn staged_identity(&self, staged: &DatasetLocation) -> Result<(RecordId, bool)> {
+        staged::identity(staged)
+    }
+
+    fn staged_digest(&self, staged: &DatasetLocation) -> Result<String> {
+        staged::digest(staged)
+    }
+
+    fn append_audit(&self, location: &DatasetLocation, entry: AuditEntry) -> Result<()> {
+        let mut database = connection::open(&location.database(), Access::Write).map_err(sql)?;
+        let transaction = database
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(sql)?;
+        audit::append_audit(&transaction, &entry)?;
+        transaction.commit().map_err(sql)
+    }
+
+    fn append_staged_audit(&self, staged: &DatasetLocation, entry: AuditEntry) -> Result<()> {
+        staged::append_audit(staged, &entry)
+    }
+
+    fn business_write_after(&self, source: &DatasetLocation, seq: AuditSeq) -> Result<bool> {
+        inspection::open_read_only(&source.database())?
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM audit_event
+                    WHERE category='business' AND seq>?1)",
+                [seq.0],
+                |row| row.get(0),
+            )
+            .map_err(sql)
     }
 
     fn copy_aside(&self, source: &DatasetLocation, target: &Path) -> Result<CopyAsideReport> {
