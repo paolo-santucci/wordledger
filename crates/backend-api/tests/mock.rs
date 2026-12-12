@@ -1,4 +1,5 @@
 //! The in-memory backend behind the `mock` feature (FR-26, EC-32).
+#![cfg(feature = "mock")]
 
 use wl_backend_api::mock::MockBackend;
 use wl_backend_api::*;

@@ -738,7 +738,15 @@ fn restriction_waits_for_a_max_page_read() {
 /// Every entry below `root` with its permissions, time and content.
 fn tree(root: &Path) -> Vec<String> {
     let metadata = fs::symlink_metadata(root).unwrap();
-    let content = metadata.is_file().then(|| fs::read(root).unwrap());
+    let content = metadata.is_file().then(|| match fs::read(root) {
+        Ok(bytes) => format!("{bytes:?}"),
+        // Windows refuses to read a locked region (error 33). The length and
+        // the modification time still show a change.
+        Err(error) if cfg!(windows) && error.raw_os_error() == Some(33) => {
+            format!("locked, {} bytes", metadata.len())
+        }
+        Err(error) => panic!("{}: {error}", root.display()),
+    });
     let mut entries = vec![format!(
         "{} {:?} {:?} {content:?}",
         root.display(),

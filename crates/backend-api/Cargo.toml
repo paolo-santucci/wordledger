@@ -8,10 +8,6 @@ publish.workspace = true
 # In-memory test double; enable it from dev-dependencies only.
 mock = []
 
-[[test]]
-name = "mock"
-required-features = ["mock"]
-
 [dependencies]
 wl-domain = { path = "../domain" }
 serde.workspace = true
