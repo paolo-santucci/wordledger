@@ -1,33 +1,33 @@
 schema-version: 2
 last-updated: "2026-12-12T15:52:00Z"
-active-plan: null
+active-plan: docs/plans/sp-20261212-wordlegger-m3-business-workflows-plan.md
 last-plan: docs/plans/archive/sp-20261212-wordlegger-m2-foundation-safety-plan.md
 
 short-plan:
-  feature: null
-  slug: null
-  auto: false
-  request-type: null      # bug-fix | feature
-  workflow: null          # quick | canonical
-  parent:                 # null fields when standalone
-    spec: null            # LP-spec path
-    plan: null            # LP-plan path
-    milestone: null       # milestone number
-    frs: null             # comma-separated FR IDs from LP milestone brief
+  feature: "LP milestone 3 — CRM, pricing, workflow, quotations and jobs (lp-20261207-wordlegger-mvp). Implement the business core — clients/prospects, prices, the three workflow modes, projects, multi-item quotes and jobs — behind the capability registry. FRs in scope: FR-CRM-01, FR-CRM-02, FR-PRICE-01, FR-PRICE-02, FR-PRICE-03, FR-WF-01, FR-WF-02, FR-WF-03, FR-WF-04, FR-WF-05, FR-ARCH-01, FR-ARCH-02, FR-ACCESS-01, FR-ACCESS-02, FR-CLI-01, FR-CLI-02. NFRs: NFR-01, NFR-05, NFR-06, NFR-07. Risks: AR-04, AR-05, AR-13. Success criteria: MC-01 a job created through the GUI is reproduced and verified through the CLI on an isolated synthetic dataset, with prices, notes, timeline and mode rules intact; MC-02 all nine CLI/MCP mode combinations and the AUTH-T01–T07 subset pass for the implemented operations; MC-03 price and unit changes never alter a posted job, proven by test. Input from M2: money, persistence, fixtures and policy guard."
+  slug: wordlegger-m3-business-workflows
+  auto: true
+  request-type: feature
+  workflow: canonical
+  parent:
+    spec: docs/specs/lp-20261207-wordlegger-mvp-spec.md
+    plan: docs/plans/lp-20261207-wordlegger-mvp-plan.md
+    milestone: 3
+    frs: "FR-CRM-01, FR-CRM-02, FR-PRICE-01, FR-PRICE-02, FR-PRICE-03, FR-WF-01, FR-WF-02, FR-WF-03, FR-WF-04, FR-WF-05, FR-ARCH-01, FR-ARCH-02, FR-ACCESS-01, FR-ACCESS-02, FR-CLI-01, FR-CLI-02"
   paths:
-    spec: null
-    plan: null
-    assess-dir: null
+    spec: docs/specs/sp-20261212-wordlegger-m3-business-workflows-spec.md
+    plan: docs/plans/sp-20261212-wordlegger-m3-business-workflows-plan.md
+    assess-dir: docs/specs/sp-20261212-wordlegger-m3-business-workflows-assessment
   phases:
-    brainstorm: pending   # pending | done | skipped
-    assess: pending
-    triage: pending
-    spec: pending
-    plan: pending
+    brainstorm: skipped
+    assess: done
+    triage: done
+    spec: done
+    plan: done
     build: pending
   approvals:
-    spec: null            # null | approved | "<rejection note>"
-    plan: null
+    spec: approved
+    plan: approved
   rejection-note: null
   build-progress:
     current-wave: null
