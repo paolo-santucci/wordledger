@@ -1,0 +1,631 @@
+//! The business contract composed over the local profile.
+//!
+//! A trait impl cannot be split, so every impl block is written here and each
+//! method calls the function of the same name in the module that owns it.
+//! Unimplemented operations admit the caller first, then report
+//! `Unsupported`.
+
+use std::sync::Arc;
+
+use wl_application::runner::UseCase;
+use wl_backend_api::{
+    BusinessSettingsAdmin, CatalogQuery, CivilDateTime, ClientId, ClientPatch, ClientQuery,
+    ClientRow, ClientView, ContactId, ContactPatch, ContactQuery, ContactView, ConversionTarget,
+    ConversionView, CopyPrices, CrmBackend, Execution, HistoryEntryId, HistoryEntryView,
+    HistoryPatch, HistoryQuery, IdempotencyKey, ItemPreview, JobId, JobPatch, JobQuery, JobRow,
+    JobView, Membership, NewClient, NewContact, NewHistoryEntry, NewJob, NewPrice, NewProject,
+    NewQuote, NewService, NewServiceGroup, NewSpecialStatus, NewUnit, NewUnitRatio, OperationId,
+    Outcome, Page, PageRequest, PriceId, PriceKey, PricePatch, PriceQuery, PriceResolution,
+    PriceView, PricingBackend, PricingView, ProjectId, ProjectPatch, ProjectQuery, ProjectRow,
+    ProjectView, QuoteBackend, QuoteDecision, QuoteId, QuotePatch, QuoteQuery, QuoteRow, QuoteView,
+    Result, ServiceGroupId, ServiceGroupPatch, ServiceGroupView, ServiceId, ServicePatch,
+    ServiceQuery, ServiceView, SpecialStatusId, SpecialStatusPatch, SpecialStatusView, UnitId,
+    UnitPatch, UnitRatioId, UnitRatioPatch, UnitRatioView, UnitView, WorkBackend, WorkflowMode,
+    WorkflowView,
+};
+use wl_persistence::{Sha256Fingerprinter, SqliteBusinessStore};
+use wl_platform::RandomIdSource;
+
+use crate::{CallerGate, GuiBackend, LocalBackend, Locks, SharedClock};
+
+mod catalog;
+mod crm;
+mod pricing;
+mod projects;
+mod quotes;
+mod settings;
+#[cfg(test)]
+mod test_support;
+mod work;
+
+type Runner = UseCase<SqliteBusinessStore, Locks, CallerGate, Sha256Fingerprinter>;
+
+/// The use-case runner, composed for a caller that may run `op`. A refused
+/// external caller is turned away before the profile is touched.
+fn runner(backend: &LocalBackend, op: OperationId) -> Result<Runner> {
+    backend.precheck(op)?;
+    Ok(UseCase::new(
+        backend.store(),
+        backend.locks()?,
+        backend.gate(),
+        Sha256Fingerprinter,
+        Box::new(SharedClock(Arc::clone(&backend.clock))),
+        Box::new(RandomIdSource),
+        backend.actor(),
+    ))
+}
+
+impl LocalBackend {
+    fn local(&self) -> &LocalBackend {
+        self
+    }
+}
+
+impl GuiBackend {
+    fn local(&self) -> &LocalBackend {
+        &self.0
+    }
+}
+
+/// The external contract, identical for both backends.
+macro_rules! compose_business {
+    ($backend:ty) => {
+        impl CrmBackend for $backend {
+            fn list_clients(&self, q: &ClientQuery, p: &PageRequest) -> Result<Page<ClientRow>> {
+                crm::list_clients(self.local(), q, p)
+            }
+
+            fn client(&self, id: ClientId) -> Result<ClientView> {
+                crm::client(self.local(), id)
+            }
+
+            fn create_client(
+                &self,
+                r: &NewClient,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<ClientView> {
+                crm::create_client(self.local(), r, key)
+            }
+
+            fn update_client(&self, id: ClientId, rev: i64, p: &ClientPatch) -> Result<ClientView> {
+                crm::update_client(self.local(), id, rev, p)
+            }
+
+            fn convert_prospect(&self, id: ClientId, rev: i64) -> Result<ClientView> {
+                crm::convert_prospect(self.local(), id, rev)
+            }
+
+            fn archive_client(
+                &self,
+                id: ClientId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<ClientView>> {
+                crm::archive_client(self.local(), id, rev, ex)
+            }
+
+            fn unarchive_client(&self, id: ClientId, rev: i64) -> Result<ClientView> {
+                crm::unarchive_client(self.local(), id, rev)
+            }
+
+            fn list_contacts(
+                &self,
+                q: &ContactQuery,
+                p: &PageRequest,
+            ) -> Result<Page<ContactView>> {
+                crm::list_contacts(self.local(), q, p)
+            }
+
+            fn contact(&self, id: ContactId) -> Result<ContactView> {
+                crm::contact(self.local(), id)
+            }
+
+            fn create_contact(
+                &self,
+                r: &NewContact,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<ContactView> {
+                crm::create_contact(self.local(), r, key)
+            }
+
+            fn update_contact(
+                &self,
+                id: ContactId,
+                rev: i64,
+                p: &ContactPatch,
+            ) -> Result<ContactView> {
+                crm::update_contact(self.local(), id, rev, p)
+            }
+
+            fn archive_contact(&self, id: ContactId, rev: i64) -> Result<ContactView> {
+                crm::archive_contact(self.local(), id, rev)
+            }
+
+            fn unarchive_contact(&self, id: ContactId, rev: i64) -> Result<ContactView> {
+                crm::unarchive_contact(self.local(), id, rev)
+            }
+
+            fn list_history(
+                &self,
+                q: &HistoryQuery,
+                p: &PageRequest,
+            ) -> Result<Page<HistoryEntryView>> {
+                crm::list_history(self.local(), q, p)
+            }
+
+            fn create_history_entry(
+                &self,
+                r: &NewHistoryEntry,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<HistoryEntryView> {
+                crm::create_history_entry(self.local(), r, key)
+            }
+
+            fn update_history_entry(
+                &self,
+                id: HistoryEntryId,
+                rev: i64,
+                p: &HistoryPatch,
+            ) -> Result<HistoryEntryView> {
+                crm::update_history_entry(self.local(), id, rev, p)
+            }
+        }
+
+        impl PricingBackend for $backend {
+            fn list_service_groups(
+                &self,
+                q: &CatalogQuery,
+                p: &PageRequest,
+            ) -> Result<Page<ServiceGroupView>> {
+                catalog::list_service_groups(self.local(), q, p)
+            }
+
+            fn create_service_group(
+                &self,
+                r: &NewServiceGroup,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<ServiceGroupView> {
+                catalog::create_service_group(self.local(), r, key)
+            }
+
+            fn update_service_group(
+                &self,
+                id: ServiceGroupId,
+                rev: i64,
+                p: &ServiceGroupPatch,
+            ) -> Result<ServiceGroupView> {
+                catalog::update_service_group(self.local(), id, rev, p)
+            }
+
+            fn archive_service_group(
+                &self,
+                id: ServiceGroupId,
+                rev: i64,
+            ) -> Result<ServiceGroupView> {
+                catalog::archive_service_group(self.local(), id, rev)
+            }
+
+            fn unarchive_service_group(
+                &self,
+                id: ServiceGroupId,
+                rev: i64,
+            ) -> Result<ServiceGroupView> {
+                catalog::unarchive_service_group(self.local(), id, rev)
+            }
+
+            fn list_services(
+                &self,
+                q: &ServiceQuery,
+                p: &PageRequest,
+            ) -> Result<Page<ServiceView>> {
+                catalog::list_services(self.local(), q, p)
+            }
+
+            fn service(&self, id: ServiceId) -> Result<ServiceView> {
+                catalog::service(self.local(), id)
+            }
+
+            fn create_service(
+                &self,
+                r: &NewService,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<ServiceView> {
+                catalog::create_service(self.local(), r, key)
+            }
+
+            fn update_service(
+                &self,
+                id: ServiceId,
+                rev: i64,
+                p: &ServicePatch,
+            ) -> Result<ServiceView> {
+                catalog::update_service(self.local(), id, rev, p)
+            }
+
+            fn archive_service(&self, id: ServiceId, rev: i64) -> Result<ServiceView> {
+                catalog::archive_service(self.local(), id, rev)
+            }
+
+            fn unarchive_service(&self, id: ServiceId, rev: i64) -> Result<ServiceView> {
+                catalog::unarchive_service(self.local(), id, rev)
+            }
+
+            fn list_units(&self, q: &CatalogQuery, p: &PageRequest) -> Result<Page<UnitView>> {
+                catalog::list_units(self.local(), q, p)
+            }
+
+            fn create_unit(
+                &self,
+                r: &NewUnit,
+                key: Option<&IdempotencyKey>,
+                ex: Execution,
+            ) -> Result<Outcome<UnitView>> {
+                catalog::create_unit(self.local(), r, key, ex)
+            }
+
+            fn update_unit(
+                &self,
+                id: UnitId,
+                rev: i64,
+                p: &UnitPatch,
+                ex: Execution,
+            ) -> Result<Outcome<UnitView>> {
+                catalog::update_unit(self.local(), id, rev, p, ex)
+            }
+
+            fn archive_unit(
+                &self,
+                id: UnitId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<UnitView>> {
+                catalog::archive_unit(self.local(), id, rev, ex)
+            }
+
+            fn unarchive_unit(
+                &self,
+                id: UnitId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<UnitView>> {
+                catalog::unarchive_unit(self.local(), id, rev, ex)
+            }
+
+            fn list_ratios(
+                &self,
+                q: &CatalogQuery,
+                p: &PageRequest,
+            ) -> Result<Page<UnitRatioView>> {
+                catalog::list_ratios(self.local(), q, p)
+            }
+
+            fn create_ratio(
+                &self,
+                r: &NewUnitRatio,
+                key: Option<&IdempotencyKey>,
+                ex: Execution,
+            ) -> Result<Outcome<UnitRatioView>> {
+                catalog::create_ratio(self.local(), r, key, ex)
+            }
+
+            fn update_ratio(
+                &self,
+                id: UnitRatioId,
+                rev: i64,
+                p: &UnitRatioPatch,
+                ex: Execution,
+            ) -> Result<Outcome<UnitRatioView>> {
+                catalog::update_ratio(self.local(), id, rev, p, ex)
+            }
+
+            fn archive_ratio(
+                &self,
+                id: UnitRatioId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<UnitRatioView>> {
+                catalog::archive_ratio(self.local(), id, rev, ex)
+            }
+
+            fn list_prices(&self, q: &PriceQuery, p: &PageRequest) -> Result<Page<PriceView>> {
+                pricing::list_prices(self.local(), q, p)
+            }
+
+            fn price(&self, id: PriceId) -> Result<PriceView> {
+                pricing::price(self.local(), id)
+            }
+
+            fn create_price(
+                &self,
+                r: &NewPrice,
+                key: Option<&IdempotencyKey>,
+                ex: Execution,
+            ) -> Result<Outcome<PriceView>> {
+                pricing::create_price(self.local(), r, key, ex)
+            }
+
+            fn update_price(
+                &self,
+                id: PriceId,
+                rev: i64,
+                p: &PricePatch,
+                ex: Execution,
+            ) -> Result<Outcome<PriceView>> {
+                pricing::update_price(self.local(), id, rev, p, ex)
+            }
+
+            fn archive_price(
+                &self,
+                id: PriceId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<PriceView>> {
+                pricing::archive_price(self.local(), id, rev, ex)
+            }
+
+            fn unarchive_price(
+                &self,
+                id: PriceId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<PriceView>> {
+                pricing::unarchive_price(self.local(), id, rev, ex)
+            }
+
+            fn copy_prices_to_client(
+                &self,
+                r: &CopyPrices,
+                key: Option<&IdempotencyKey>,
+                ex: Execution,
+            ) -> Result<Outcome<Vec<PriceView>>> {
+                pricing::copy_prices_to_client(self.local(), r, key, ex)
+            }
+
+            fn resolve_price(&self, r: &PriceKey) -> Result<PriceResolution> {
+                pricing::resolve_price(self.local(), r)
+            }
+
+            fn preview_item(&self, r: &ItemPreview) -> Result<PricingView> {
+                pricing::preview_item(self.local(), r)
+            }
+        }
+
+        impl WorkBackend for $backend {
+            fn workflow(&self) -> Result<WorkflowView> {
+                settings::workflow(self.local())
+            }
+
+            fn list_special_statuses(
+                &self,
+                q: &CatalogQuery,
+                p: &PageRequest,
+            ) -> Result<Page<SpecialStatusView>> {
+                settings::list_special_statuses(self.local(), q, p)
+            }
+
+            fn list_projects(&self, q: &ProjectQuery, p: &PageRequest) -> Result<Page<ProjectRow>> {
+                projects::list_projects(self.local(), q, p)
+            }
+
+            fn project(&self, id: ProjectId) -> Result<ProjectView> {
+                projects::project(self.local(), id)
+            }
+
+            fn create_project(
+                &self,
+                r: &NewProject,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<ProjectView> {
+                projects::create_project(self.local(), r, key)
+            }
+
+            fn update_project(
+                &self,
+                id: ProjectId,
+                rev: i64,
+                p: &ProjectPatch,
+            ) -> Result<ProjectView> {
+                projects::update_project(self.local(), id, rev, p)
+            }
+
+            fn complete_project(
+                &self,
+                id: ProjectId,
+                rev: i64,
+                completed_at: CivilDateTime,
+            ) -> Result<ProjectView> {
+                projects::complete_project(self.local(), id, rev, completed_at)
+            }
+
+            fn reopen_project(&self, id: ProjectId, rev: i64) -> Result<ProjectView> {
+                projects::reopen_project(self.local(), id, rev)
+            }
+
+            fn cancel_project(
+                &self,
+                id: ProjectId,
+                rev: i64,
+                ex: Execution,
+            ) -> Result<Outcome<ProjectView>> {
+                projects::cancel_project(self.local(), id, rev, ex)
+            }
+
+            fn list_jobs(&self, q: &JobQuery, p: &PageRequest) -> Result<Page<JobRow>> {
+                work::list_jobs(self.local(), q, p)
+            }
+
+            fn job(&self, id: JobId) -> Result<JobView> {
+                work::job(self.local(), id)
+            }
+
+            fn create_job(&self, r: &NewJob, key: Option<&IdempotencyKey>) -> Result<JobView> {
+                work::create_job(self.local(), r, key)
+            }
+
+            fn update_job(&self, id: JobId, rev: i64, p: &JobPatch) -> Result<JobView> {
+                work::update_job(self.local(), id, rev, p)
+            }
+
+            fn complete_job(
+                &self,
+                id: JobId,
+                rev: i64,
+                completed_at: CivilDateTime,
+            ) -> Result<JobView> {
+                work::complete_job(self.local(), id, rev, completed_at)
+            }
+
+            fn reopen_job(&self, id: JobId, rev: i64) -> Result<JobView> {
+                work::reopen_job(self.local(), id, rev)
+            }
+
+            fn reassign_job(&self, id: JobId, rev: i64, to: Membership) -> Result<JobView> {
+                work::reassign_job(self.local(), id, rev, to)
+            }
+
+            fn cancel_job(&self, id: JobId, rev: i64, ex: Execution) -> Result<Outcome<JobView>> {
+                work::cancel_job(self.local(), id, rev, ex)
+            }
+        }
+
+        impl QuoteBackend for $backend {
+            fn list_quotes(&self, q: &QuoteQuery, p: &PageRequest) -> Result<Page<QuoteRow>> {
+                quotes::list_quotes(self.local(), q, p)
+            }
+
+            fn quote(&self, id: QuoteId) -> Result<QuoteView> {
+                quotes::quote(self.local(), id)
+            }
+
+            fn create_quote(
+                &self,
+                r: &NewQuote,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<QuoteView> {
+                quotes::create_quote(self.local(), r, key)
+            }
+
+            fn update_quote(&self, id: QuoteId, rev: i64, p: &QuotePatch) -> Result<QuoteView> {
+                quotes::update_quote(self.local(), id, rev, p)
+            }
+
+            fn decide_quote(&self, id: QuoteId, rev: i64, d: QuoteDecision) -> Result<QuoteView> {
+                quotes::decide_quote(self.local(), id, rev, d)
+            }
+
+            fn clone_quote(&self, id: QuoteId, key: Option<&IdempotencyKey>) -> Result<QuoteView> {
+                quotes::clone_quote(self.local(), id, key)
+            }
+
+            fn convert_quote(
+                &self,
+                id: QuoteId,
+                rev: i64,
+                to: ConversionTarget,
+                key: Option<&IdempotencyKey>,
+            ) -> Result<ConversionView> {
+                quotes::convert_quote(self.local(), id, rev, to, key)
+            }
+        }
+    };
+}
+
+compose_business!(LocalBackend);
+compose_business!(GuiBackend);
+
+/// Owner-only: no external backend implements it.
+impl BusinessSettingsAdmin for GuiBackend {
+    fn set_workflow_mode(&self, mode: WorkflowMode, rev: i64) -> Result<WorkflowView> {
+        settings::set_workflow_mode(self.local(), mode, rev)
+    }
+
+    fn define_special_status(&self, r: &NewSpecialStatus) -> Result<SpecialStatusView> {
+        settings::define_special_status(self.local(), r)
+    }
+
+    fn update_special_status(
+        &self,
+        id: SpecialStatusId,
+        rev: i64,
+        p: &SpecialStatusPatch,
+    ) -> Result<SpecialStatusView> {
+        settings::update_special_status(self.local(), id, rev, p)
+    }
+
+    fn archive_special_status(&self, id: SpecialStatusId, rev: i64) -> Result<SpecialStatusView> {
+        settings::archive_special_status(self.local(), id, rev)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wl_backend_api::{
+        AccessMode, BackendError, BusinessSettingsAdmin, CatalogQuery, ClientQuery, CrmBackend,
+        ExternalInterface, PageRequest, PricingBackend, QuoteBackend, QuoteQuery, Result,
+        WorkBackend, WorkflowMode,
+    };
+
+    use super::test_support::Profile;
+    use crate::LocalBackend;
+
+    fn unsupported<T>(result: Result<T>) -> bool {
+        matches!(result, Err(BackendError::Unsupported))
+    }
+
+    fn denied<T>(result: Result<T>) -> bool {
+        matches!(result, Err(BackendError::AccessDenied))
+    }
+
+    #[test]
+    fn owner_reaches_every_trait_and_gets_unsupported() {
+        let profile = Profile::new();
+        let page = PageRequest::default();
+        let crm: &dyn CrmBackend = &profile.gui;
+        let pricing: &dyn PricingBackend = &profile.gui;
+        let work: &dyn WorkBackend = &profile.gui;
+        let quotes: &dyn QuoteBackend = &profile.gui;
+        let settings: &dyn BusinessSettingsAdmin = &profile.gui;
+
+        assert!(unsupported(
+            crm.list_clients(&ClientQuery::default(), &page)
+        ));
+        assert!(unsupported(
+            pricing.list_units(&CatalogQuery::default(), &page)
+        ));
+        assert!(unsupported(work.workflow()));
+        assert!(unsupported(
+            quotes.list_quotes(&QuoteQuery::default(), &page)
+        ));
+        assert!(unsupported(
+            settings.set_workflow_mode(WorkflowMode::Mixed, 0)
+        ));
+    }
+
+    #[test]
+    fn admitted_external_caller_gets_unsupported() {
+        let profile = Profile::new();
+        for interface in [ExternalInterface::Cli, ExternalInterface::Mcp] {
+            profile.set_mode(interface, AccessMode::ReadOnly);
+            let work: &dyn WorkBackend = &profile.external(interface);
+            assert!(unsupported(work.workflow()));
+        }
+    }
+
+    #[test]
+    fn disabled_caller_on_an_absent_profile_is_denied_and_creates_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("absent");
+        let cli = LocalBackend::external(root.clone(), ExternalInterface::Cli);
+        let page = PageRequest::default();
+        let crm: &dyn CrmBackend = &cli;
+        let pricing: &dyn PricingBackend = &cli;
+        let work: &dyn WorkBackend = &cli;
+        let quotes: &dyn QuoteBackend = &cli;
+
+        assert!(denied(crm.list_clients(&ClientQuery::default(), &page)));
+        assert!(denied(pricing.list_units(&CatalogQuery::default(), &page)));
+        assert!(denied(work.workflow()));
+        assert!(denied(quotes.list_quotes(&QuoteQuery::default(), &page)));
+        assert!(!root.exists());
+    }
+}

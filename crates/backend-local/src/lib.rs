@@ -20,6 +20,7 @@ use wl_platform::{FileProfileLock, ProfileLayout, RandomIdSource, SystemClock};
 
 mod artifacts;
 mod backups;
+mod business;
 mod diagnostics;
 mod restores;
 mod startup;

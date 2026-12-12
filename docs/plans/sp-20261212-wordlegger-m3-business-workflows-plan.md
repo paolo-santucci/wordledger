@@ -722,7 +722,7 @@ Denying gate -> no transaction; failing work or audit insert commits nothing; Un
 ### TASK-15 — backend-local business composition with delegating trait impls
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-13, TASK-14
 **Spec refs**: FR-26
@@ -739,11 +739,11 @@ Through the trait object, one method per trait returns Unsupported for the GUI c
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Later service tasks need to edit only their own `business/*.rs` and application module
-- [ ] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Later service tasks need to edit only their own `business/*.rs` and application module
+- [x] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` passes
 
 ---
 
