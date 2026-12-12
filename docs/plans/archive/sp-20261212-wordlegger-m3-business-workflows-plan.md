@@ -1,3 +1,5 @@
+> **⚠ ARCHIVED — NOT current truth.** This document captured state at planning time. Current behavior may have diverged. Consult the current codebase or active spec docs.
+
 # [SP-PLAN] WordLegger M3 — CRM, pricing, workflow, quotations and jobs
 
 ```yaml
@@ -11,7 +13,8 @@ parent_milestone: 3
 
 **Date**: 2026-12-12
 **Author**: sp-planner
-**Status**: draft
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Spec ref**: `docs/specs/sp-20261212-wordlegger-m3-business-workflows-spec.md`
 
 ---
@@ -331,7 +334,8 @@ graph TD
 ### TASK-01 — Commit schema-3 fixtures and characterization tests
 
 **Wave**: 1
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: —
 **Spec refs**: FR-38, FR-39
@@ -361,7 +365,8 @@ Red: both fail while the fixture files are absent.
 ### TASK-02 — Version-aware dictionary, export, summary, inspection and staged verification
 
 **Wave**: 2
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-01
 **Spec refs**: FR-38, FR-39, FR-40
@@ -390,7 +395,8 @@ Version-parameterized export and summary of a store built from v3-rows.sql at ve
 ### TASK-03 — Domain: UnitPrice, price_item, CivilDateTime, locale input, code sets
 
 **Wave**: 3
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-02
 **Spec refs**: FR-08, FR-11, FR-43, FR-07, FR-18, FR-22, NFR-06, NFR-07
@@ -418,7 +424,8 @@ AD-03, AD-10, AD-11, §5.1.5. `UnitPrice` (currency plus non-negative decimal, s
 ### TASK-04 — Architecture check: adapter source rules and float-free backend-api
 
 **Wave**: 3
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: —
 **Spec refs**: FR-26, NFR-07
@@ -445,7 +452,8 @@ For each banned name a fixture tree with it in apps/cli non-test code yields one
 ### TASK-05 — Migration 0004 and every table-registration list; upgrade and v3 restore tests
 
 **Wave**: 4
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-03
 **Spec refs**: FR-38, FR-39, FR-40, FR-02, FR-07, FR-08, FR-21
@@ -474,7 +482,8 @@ REG-8: schema-3 store from v3-rows.sql with a destination -> pre-operation archi
 ### TASK-06 — Synthetic fixtures populate every new table; schema-4 round trip
 
 **Wave**: 5
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-05
 **Spec refs**: FR-40, NFR-07, NFR-01
@@ -502,7 +511,8 @@ A seeded fixture has a non-zero count in every M3 table; export -> archive -> re
 ### TASK-07 — backend-api: registry, errors, paging, plan and value types
 
 **Wave**: 6
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-06, TASK-04
 **Spec refs**: FR-26, FR-27, FR-32, FR-33, FR-34, FR-35, FR-28
@@ -531,7 +541,8 @@ Codes are unique `<entity>.<action>`; class and CLI/MCP exposure equal a literal
 ### TASK-08 — backend-api: CRM and pricing DTOs and traits
 
 **Wave**: 7
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-07
 **Spec refs**: FR-26, FR-01, FR-02, FR-04, FR-06, FR-07, FR-08, FR-09, FR-10, FR-36
@@ -558,7 +569,8 @@ A DTO with every field set reports every writable field of its operation; Keep i
 ### TASK-09 — Authorization hardening: precheck, busy mapping, permissive unversioned store
 
 **Wave**: 7
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-07
 **Spec refs**: FR-28, FR-29
@@ -585,7 +597,8 @@ REG-3: precheck on missing, Disabled, corrupt and unknown-code policy denies and
 ### TASK-10 — backend-api: work and quote DTOs, traits, BusinessSettingsAdmin
 
 **Wave**: 8
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-08
 **Spec refs**: FR-26, FR-14, FR-18, FR-20, FR-22, FR-23, FR-25
@@ -612,7 +625,8 @@ Same field-report and unknown-field checks as CRM for NewJob, JobPatch, NewProje
 ### TASK-11 — Switch the access gate to operation ids, add pre-check, fingerprint and business audit action
 
 **Wave**: 9
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-10, TASK-09
 **Spec refs**: FR-27, FR-28, FR-29, FR-34, FR-37
@@ -640,7 +654,8 @@ CallerGate denies: unexposed operation, insufficient mode, a field outside the i
 ### TASK-12 — Application store ports, shared repositories and stubbed modules
 
 **Wave**: 10
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-11
 **Spec refs**: FR-35, FR-36, FR-26, FR-22
@@ -667,7 +682,8 @@ On a schema-4 temp store: party/contact_owner/project_owner return inserted refs
 ### TASK-13 — UseCase runner and keyset cursor
 
 **Wave**: 11
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-12
 **Spec refs**: FR-29, FR-33, FR-34, FR-35, FR-37
@@ -694,7 +710,8 @@ Denying gate -> no transaction; failing work or audit insert commits nothing; Un
 ### TASK-14 — MockBackend behind the `mock` feature
 
 **Wave**: 11
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-10
 **Spec refs**: FR-26, FR-33, FR-35, FR-36
@@ -722,7 +739,8 @@ Denying gate -> no transaction; failing work or audit insert commits nothing; Un
 ### TASK-15 — backend-local business composition with delegating trait impls
 
 **Wave**: 12
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-13, TASK-14
 **Spec refs**: FR-26
@@ -750,7 +768,8 @@ Through the trait object, one method per trait returns Unsupported for the GUI c
 ### TASK-16 — CRM repository
 
 **Wave**: 13
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-01, FR-02, FR-04, FR-33
@@ -777,7 +796,8 @@ Client, contact and history round-trip every column; CRLF/emoji/RTL text byte-eq
 ### TASK-17 — Pricing repository
 
 **Wave**: 13
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-06, FR-07, FR-08, FR-09, FR-33
@@ -804,7 +824,8 @@ Groups, services, units, ratios, prices round-trip; active_price and active_rati
 ### TASK-18 — Work and settings repository
 
 **Wave**: 13
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-14, FR-22, FR-23, FR-25, FR-17
@@ -831,7 +852,8 @@ Project, job (all P columns and legacy NULL pricing) and special status round-tr
 ### TASK-19 — Quote repository
 
 **Wave**: 13
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-18, FR-20, FR-21
@@ -858,7 +880,8 @@ Quote and items round-trip in position order; replace_items refused after conver
 ### TASK-20 — CRM service
 
 **Wave**: 14
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-16
 **Spec refs**: FR-01, FR-02, FR-03, FR-04, FR-05, FR-36, FR-37
@@ -886,7 +909,8 @@ Zero or two primaries -> PrimaryChannelRequired; foreign PM contact -> ClientMis
 ### TASK-21 — Service catalogue, units and conversion ratios service
 
 **Wave**: 14
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-17
 **Spec refs**: FR-05, FR-06, FR-07, FR-34, FR-36, FR-37
@@ -914,7 +938,8 @@ Self and transitive group cycles -> HierarchyCycle; ratio zero, negative, >10 de
 ### TASK-22 — Price service, resolution, preview and snapshot
 
 **Wave**: 14
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-17
 **Spec refs**: FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-34
@@ -942,7 +967,8 @@ Client then general then None (other unit/currency -> None, never zero); per-uni
 ### TASK-23 — Workflow mode rules, settings and special statuses
 
 **Wave**: 14
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-18
 **Spec refs**: FR-14, FR-15, FR-17, FR-25
@@ -970,7 +996,8 @@ Table over 3 modes x {create project, job with/without project, attach, move, de
 ### TASK-24 — Project service and lifecycle
 
 **Wave**: 15
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-23, TASK-22, TASK-20
 **Spec refs**: FR-22, FR-24, FR-25, FR-16, FR-34
@@ -998,7 +1025,8 @@ Create allowed only in Project/Mixed; update and lifecycle ignore mode; deadline
 ### TASK-25 — Job service, lifecycle, reassignment and legacy rows
 
 **Wave**: 15
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-23, TASK-22, TASK-20
 **Spec refs**: FR-13, FR-15, FR-16, FR-17, FR-23, FR-24, FR-10, FR-05
@@ -1026,7 +1054,8 @@ Mode and same-client rules on create and reassign; prospect -> ProspectNotAllowe
 ### TASK-26 — CLI core: modules, arguments, exit codes, output formats, command skeletons
 
 **Wave**: 15
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-30, FR-31, FR-32, FR-33, FR-34, FR-35, FR-36
@@ -1054,7 +1083,8 @@ Declared OPs == OperationId::ALL with cli != Hidden; every error -> its exit cod
 ### TASK-27 — GUI base: design tokens, translation fragments, draft forms and regional input
 
 **Wave**: 15
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-41, FR-42, FR-43, NFR-05, NFR-06
@@ -1083,7 +1113,8 @@ Duplicate msgctxt+msgid across fragments, a missing it/en entry or placeholder m
 ### TASK-28 — Quote service: items, decide, clone, atomic conversion
 
 **Wave**: 16
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-24, TASK-25
 **Spec refs**: FR-18, FR-19, FR-20, FR-21
@@ -1111,7 +1142,8 @@ Total equals item sum at 0/1/200, 201 refused; omitted ids removed, order kept; 
 ### TASK-29 — GUI shell, shared widgets, nested worker and feature stubs
 
 **Wave**: 16
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-27
 **Spec refs**: FR-41, FR-42, NFR-05
@@ -1140,7 +1172,8 @@ Dirty form + navigate/close/retry/restore -> V43 with Keep editing focused; stal
 ### TASK-30 — CLI commands: clients, contacts, history
 
 **Wave**: 16
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-20
 **Spec refs**: FR-30, FR-31, FR-32, FR-34
@@ -1168,7 +1201,8 @@ create with --input then show returns equal JSON; list --kind/--search/--limit/-
 ### TASK-31 — CLI commands: catalogue and prices
 
 **Wave**: 16
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-21, TASK-22
 **Spec refs**: FR-30, FR-31, FR-32, FR-34, FR-35
@@ -1196,7 +1230,8 @@ unit and price create via dry-run/confirm; wrong token exit 6; duplicate key exi
 ### TASK-32 — CLI commands: workflow, special statuses, projects, jobs
 
 **Wave**: 17
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-24, TASK-25
 **Spec refs**: FR-30, FR-32, FR-34, FR-36
@@ -1224,7 +1259,8 @@ jobs create/show/list with --client/--project/--independent/--status; reassign, 
 ### TASK-33 — CLI commands: quotes
 
 **Wave**: 17
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-28
 **Spec refs**: FR-30, FR-32, FR-35
@@ -1252,7 +1288,8 @@ create, accept, convert with --idempotency-key twice returns the same ids; conve
 ### TASK-34 — GUI: clients, contacts, marketing history
 
 **Wave**: 17
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-20
 **Spec refs**: FR-41, FR-42, FR-01, FR-02, FR-03, FR-04, FR-05
@@ -1281,7 +1318,8 @@ Save failure keeps draft; conflict -> V73/C53; second primary selection moves pr
 ### TASK-35 — GUI: catalogue, units, prices and the shared pricing editor
 
 **Wave**: 17
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-21, TASK-22
 **Spec refs**: FR-41, FR-42, FR-43, FR-06, FR-07, FR-08, FR-09, FR-10
@@ -1310,7 +1348,8 @@ Confirm ops go through C51 with Owner(UserConfirmed); no-price result shown per 
 ### TASK-36 — GUI: workflow mode, membership and special statuses
 
 **Wave**: 18
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-23
 **Spec refs**: FR-41, FR-14, FR-25
@@ -1339,7 +1378,8 @@ Selecting a mode changes nothing until Apply; V75 shows counts; duplicate status
 ### TASK-37 — GUI: projects
 
 **Wave**: 18
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-24
 **Spec refs**: FR-41, FR-42, FR-22, FR-24, FR-16
@@ -1368,7 +1408,8 @@ Lifecycle actions enabled by status; cancel uses C51; dates entered in regional 
 ### TASK-38 — GUI: jobs and reassignment
 
 **Wave**: 18
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-25, TASK-35, TASK-24
 **Spec refs**: FR-41, FR-42, FR-43, FR-15, FR-17, FR-23, FR-24
@@ -1397,7 +1438,8 @@ Keyboard-only job creation in each of the three modes; mode error keeps draft; e
 ### TASK-39 — GUI: quotes, items and conversion
 
 **Wave**: 19
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-28, TASK-38
 **Spec refs**: FR-41, FR-42, FR-18, FR-19, FR-20, FR-21
@@ -1426,7 +1468,8 @@ Items read-only after accept; V74 preview commits nothing before confirm; double
 ### TASK-40 — Nine-mode matrix, operation samples and mock conformance (MC-02)
 
 **Wave**: 19
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-28, TASK-30, TASK-31, TASK-32, TASK-33
 **Spec refs**: FR-27, FR-28, FR-26, FR-32, FR-33
@@ -1453,7 +1496,8 @@ Outcome equals §5.1.1 exposure for the caller mode only; denials leave database
 ### TASK-41 — AUTH-T02 to T06 and concurrency tests
 
 **Wave**: 20
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-40
 **Spec refs**: FR-29, FR-21, FR-36, FR-28
@@ -1480,7 +1524,8 @@ GUI restriction returns only after commit or rollback and the next call exits 3;
 ### TASK-42 — MC-01 and MC-03 end to end, mode switching, restore with old state
 
 **Wave**: 20
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-40, TASK-39
 **Spec refs**: FR-30, FR-13, FR-14, FR-16, FR-17, FR-37, FR-39, FR-41
@@ -1507,7 +1552,8 @@ Price snapshot, notes, timeline, client, project, contact, totals equal in each 
 ### TASK-43 — Headless GUI acceptance: keyboard, accessibility, scaling, language
 
 **Wave**: 20
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-34, TASK-35, TASK-36, TASK-37, TASK-38, TASK-39
 **Spec refs**: FR-41, FR-42, FR-43, NFR-05, NFR-06
@@ -1536,7 +1582,8 @@ For every M3 view at 900x640 and 200% in it and en: ordered visible focus, every
 ### TASK-44 — NFR-01 measurement on a 100k-job fixture
 
 **Wave**: 20
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-06, TASK-40
 **Spec refs**: NFR-01, FR-33
@@ -1563,7 +1610,8 @@ Over >=100 runs: first list page p95 <= 500 ms, detail p95 <= 150 ms, no page ab
 ### TASK-45 — Traceability matrix, architecture doc and full verification
 
 **Wave**: 21
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-41, TASK-42, TASK-43, TASK-44
 **Spec refs**: NFR-07, NFR-01, NFR-05, NFR-06
@@ -1591,7 +1639,8 @@ Record M3 rows (FR-CRM, FR-PRICE, FR-WF, FR-ARCH-01/02, FR-ACCESS, FR-CLI, NFRs,
 ### TASK-46 — Update docs/recovery/recovery.en.md §4-check-the-database (and embedded copy)
 
 **Wave**: 22
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-45
 **Spec refs**: §6.3 (serves FR-40)
@@ -1611,7 +1660,8 @@ Both "4. Check the database" sections (Windows and Linux) cover the new tables a
 ### TASK-47 — Update docs/recovery/recovery.it.md §4-controllare-il-database (and embedded copy)
 
 **Wave**: 22
-**Status**: [x]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-45
 **Spec refs**: §6.3 (serves FR-40)

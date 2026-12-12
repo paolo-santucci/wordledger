@@ -1,3 +1,5 @@
+> **⚠ ARCHIVED — NOT current truth.** This document captured state at planning time. Current behavior may have diverged. Consult the current codebase or active spec docs.
+
 # [SP-SPEC] WordLegger M3 — CRM, pricing, workflow, quotations and jobs
 
 ```yaml
@@ -12,7 +14,8 @@ milestone: 3
 **Date**: 2026-12-12
 **Authors**: sp-pm · sp-architect · sp-qa
 **Approved by**: <name, YYYY-MM-DD> · <name, YYYY-MM-DD>
-**Status**: review
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Plan ref**: `docs/plans/sp-20261212-wordlegger-m3-business-workflows-plan.md`
 
 ---
