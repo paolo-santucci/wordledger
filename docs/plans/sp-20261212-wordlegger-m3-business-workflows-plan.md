@@ -1310,7 +1310,7 @@ Confirm ops go through C51 with Owner(UserConfirmed); no-price result shown per 
 ### TASK-36 — GUI: workflow mode, membership and special statuses
 
 **Wave**: 18
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-23
 **Spec refs**: FR-41, FR-14, FR-25
@@ -1327,19 +1327,19 @@ Selecting a mode changes nothing until Apply; V75 shows counts; duplicate status
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
 ### TASK-37 — GUI: projects
 
 **Wave**: 18
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-24
 **Spec refs**: FR-41, FR-42, FR-22, FR-24, FR-16
@@ -1356,19 +1356,19 @@ Lifecycle actions enabled by status; cancel uses C51; dates entered in regional 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
 ### TASK-38 — GUI: jobs and reassignment
 
 **Wave**: 18
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-25, TASK-35, TASK-24
 **Spec refs**: FR-41, FR-42, FR-43, FR-15, FR-17, FR-23, FR-24
@@ -1385,12 +1385,12 @@ Keyboard-only job creation in each of the three modes; mode error keeps draft; e
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 

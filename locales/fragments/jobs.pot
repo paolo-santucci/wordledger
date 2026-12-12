@@ -16,3 +16,167 @@ msgstr ""
 msgctxt "jobs.title"
 msgid "Jobs"
 msgstr ""
+
+msgctxt "jobs.new"
+msgid "New job"
+msgstr ""
+
+msgctxt "jobs.open"
+msgid "Open job"
+msgstr ""
+
+msgctxt "jobs.back"
+msgid "Back to jobs"
+msgstr ""
+
+msgctxt "jobs.edit"
+msgid "Edit job"
+msgstr ""
+
+msgctxt "jobs.complete"
+msgid "Mark completed…"
+msgstr ""
+
+msgctxt "jobs.complete_apply"
+msgid "Mark completed"
+msgstr ""
+
+msgctxt "jobs.reopen"
+msgid "Reopen job"
+msgstr ""
+
+msgctxt "jobs.reassign"
+msgid "Review reassignment"
+msgstr ""
+
+msgctxt "jobs.reassign_apply"
+msgid "Apply reassignment"
+msgstr ""
+
+msgctxt "jobs.reassign_independent"
+msgid "Independent job"
+msgstr ""
+
+msgctxt "jobs.reassign.title"
+msgid "Project membership review"
+msgstr ""
+
+msgctxt "jobs.reassign.current"
+msgid "Current membership"
+msgstr ""
+
+msgctxt "jobs.reassign.proposed"
+msgid "Proposed membership"
+msgstr ""
+
+msgctxt "jobs.reassign.folder"
+msgid "Folder effect"
+msgstr ""
+
+msgctxt "jobs.reassign.folder_none"
+msgid "No folder is moved"
+msgstr ""
+
+msgctxt "jobs.cancel_job"
+msgid "Cancel job…"
+msgstr ""
+
+msgctxt "jobs.cancel_accept"
+msgid "Cancel job"
+msgstr ""
+
+msgctxt "jobs.cancel.title"
+msgid "Cancel job {code}?"
+msgstr ""
+
+msgctxt "jobs.cancel.body"
+msgid "The record and its price are kept. A cancelled job cannot be reopened."
+msgstr ""
+
+msgctxt "jobs.filter.any"
+msgid "Any status"
+msgstr ""
+
+msgctxt "jobs.filter.all_clients"
+msgid "All clients"
+msgstr ""
+
+msgctxt "jobs.filter.client"
+msgid "One client…"
+msgstr ""
+
+msgctxt "jobs.filter.of_client"
+msgid "Client: {client}"
+msgstr ""
+
+msgctxt "jobs.column.code"
+msgid "Code"
+msgstr ""
+
+msgctxt "jobs.column.status"
+msgid "Work status"
+msgstr ""
+
+msgctxt "jobs.status.open"
+msgid "Open"
+msgstr ""
+
+msgctxt "jobs.status.completed"
+msgid "Completed"
+msgstr ""
+
+msgctxt "jobs.status.cancelled"
+msgid "Cancelled"
+msgstr ""
+
+msgctxt "jobs.status.needs_review"
+msgid "Needs review ({code})"
+msgstr ""
+
+msgctxt "jobs.form.new"
+msgid "New job"
+msgstr ""
+
+msgctxt "jobs.form.edit"
+msgid "Edit job"
+msgstr ""
+
+msgctxt "jobs.choose_client"
+msgid "Choose client"
+msgstr ""
+
+msgctxt "jobs.choose_client_first"
+msgid "Choose the client to see its projects and contacts."
+msgstr ""
+
+msgctxt "jobs.choose_project"
+msgid "Choose project"
+msgstr ""
+
+msgctxt "jobs.clear_project"
+msgid "Remove project"
+msgstr ""
+
+msgctxt "jobs.choose_contact"
+msgid "Choose contact"
+msgstr ""
+
+msgctxt "jobs.clear_contact"
+msgid "Remove contact"
+msgstr ""
+
+msgctxt "jobs.value.none"
+msgid "None"
+msgstr ""
+
+msgctxt "jobs.change_pricing"
+msgid "Change pricing"
+msgstr ""
+
+msgctxt "jobs.stored_total"
+msgid "Saved total"
+msgstr ""
+
+msgctxt "jobs.pricing_needs_review"
+msgid "Saved price needs review: it is read-only until you change it."
+msgstr ""

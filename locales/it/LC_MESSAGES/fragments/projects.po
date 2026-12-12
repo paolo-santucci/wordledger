@@ -16,3 +16,159 @@ msgstr ""
 msgctxt "projects.title"
 msgid "Projects"
 msgstr "Progetti"
+
+msgctxt "projects.status.open"
+msgid "Open"
+msgstr "Aperto"
+
+msgctxt "projects.status.completed"
+msgid "Completed"
+msgstr "Completato"
+
+msgctxt "projects.status.cancelled"
+msgid "Cancelled"
+msgstr "Annullato"
+
+msgctxt "projects.status.needs_review"
+msgid "Needs review"
+msgstr "Da verificare"
+
+msgctxt "projects.filter.all"
+msgid "All statuses"
+msgstr "Tutti gli stati"
+
+msgctxt "projects.column.code"
+msgid "Code"
+msgstr "Codice"
+
+msgctxt "projects.column.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "projects.action.new"
+msgid "New project"
+msgstr "Nuovo progetto"
+
+msgctxt "projects.action.back"
+msgid "Back to the list"
+msgstr "Torna all'elenco"
+
+msgctxt "projects.action.edit"
+msgid "Edit project"
+msgstr "Modifica progetto"
+
+msgctxt "projects.action.complete"
+msgid "Complete project"
+msgstr "Completa progetto"
+
+msgctxt "projects.action.reopen"
+msgid "Reopen project"
+msgstr "Riapri progetto"
+
+msgctxt "projects.action.cancel"
+msgid "Cancel project"
+msgstr "Annulla progetto"
+
+msgctxt "projects.action.confirm_completion"
+msgid "Confirm completion"
+msgstr "Conferma completamento"
+
+msgctxt "projects.action.close_completion"
+msgid "Close without completing"
+msgstr "Chiudi senza completare"
+
+msgctxt "projects.action.choose_client"
+msgid "Choose client"
+msgstr "Scegli cliente"
+
+msgctxt "projects.client.choose_title"
+msgid "Choose the client"
+msgstr "Scegli il cliente"
+
+msgctxt "projects.client.none"
+msgid "No client chosen"
+msgstr "Nessun cliente scelto"
+
+msgctxt "projects.form.new"
+msgid "New project"
+msgstr "Nuovo progetto"
+
+msgctxt "projects.form.edit"
+msgid "Edit project"
+msgstr "Modifica progetto"
+
+msgctxt "projects.completion.title"
+msgid "Complete project {code}"
+msgstr "Completa il progetto {code}"
+
+msgctxt "projects.value.none"
+msgid "Not set"
+msgstr "Non impostato"
+
+msgctxt "projects.locked.cancelled"
+msgid "This project is cancelled and can no longer be changed."
+msgstr "Questo progetto è annullato e non può più essere modificato."
+
+msgctxt "projects.locked.completed"
+msgid "Reopen the project before cancelling it."
+msgstr "Riapri il progetto prima di annullarlo."
+
+msgctxt "projects.locked.unknown"
+msgid "This project has a status this version does not know; it is read-only."
+msgstr "Questo progetto ha uno stato che questa versione non conosce; è in sola lettura."
+
+msgctxt "projects.cancel.title"
+msgid "Cancel {name} ({code})?"
+msgstr "Annullare {name} ({code})?"
+
+msgctxt "projects.cancel.kept"
+msgid "The project stays on record and can still be read."
+msgstr "Il progetto resta registrato e può ancora essere consultato."
+
+msgctxt "projects.cancel.final"
+msgid "A cancelled project cannot be changed or reopened."
+msgstr "Un progetto annullato non può essere modificato né riaperto."
+
+msgctxt "projects.cancel.accept"
+msgid "Cancel project"
+msgstr "Annulla progetto"
+
+msgctxt "projects.jobs.title"
+msgid "Jobs"
+msgstr "Incarichi"
+
+msgctxt "projects.special.named"
+msgid "{name} ({colour})"
+msgstr "{name} ({colour})"
+
+msgctxt "projects.special.archived"
+msgid "{name} ({colour}, archived)"
+msgstr "{name} ({colour}, archiviato)"
+
+msgctxt "projects.special.none"
+msgid "No special status is defined."
+msgstr "Nessuno stato speciale definito."
+
+msgctxt "projects.colour.amber"
+msgid "Amber"
+msgstr "Ambra"
+
+msgctxt "projects.colour.blue"
+msgid "Blue"
+msgstr "Blu"
+
+msgctxt "projects.colour.green"
+msgid "Green"
+msgstr "Verde"
+
+msgctxt "projects.colour.red"
+msgid "Red"
+msgstr "Rosso"
+
+msgctxt "projects.colour.violet"
+msgid "Violet"
+msgstr "Viola"
+
+msgctxt "projects.colour.grey"
+msgid "Grey"
+msgstr "Grigio"

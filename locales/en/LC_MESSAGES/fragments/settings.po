@@ -16,3 +16,167 @@ msgstr ""
 msgctxt "settings.title"
 msgid "Settings"
 msgstr "Settings"
+
+msgctxt "settings.mode.change"
+msgid "Change mode"
+msgstr "Change mode"
+
+msgctxt "settings.mode.change_title"
+msgid "Change workflow mode"
+msgstr "Change workflow mode"
+
+msgctxt "settings.mode.current"
+msgid "Current mode"
+msgstr "Current mode"
+
+msgctxt "settings.mode.new"
+msgid "New mode"
+msgstr "New mode"
+
+msgctxt "settings.mode.jobs"
+msgid "New jobs"
+msgstr "New jobs"
+
+msgctxt "settings.mode.projects"
+msgid "New projects"
+msgstr "New projects"
+
+msgctxt "settings.mode.jobs_project"
+msgid "New jobs must belong to a client project."
+msgstr "New jobs must belong to a client project."
+
+msgctxt "settings.mode.jobs_independent"
+msgid "New jobs go directly under a client."
+msgstr "New jobs go directly under a client."
+
+msgctxt "settings.mode.jobs_mixed"
+msgid "New jobs can belong to a project or go directly under a client."
+msgstr "New jobs can belong to a project or go directly under a client."
+
+msgctxt "settings.mode.projects_allowed"
+msgid "You can create new projects."
+msgstr "You can create new projects."
+
+msgctxt "settings.mode.projects_forbidden"
+msgid "New projects and project jobs cannot be created."
+msgstr "New projects and project jobs cannot be created."
+
+msgctxt "settings.mode.existing"
+msgid "Existing projects and jobs"
+msgstr "Existing projects and jobs"
+
+msgctxt "settings.mode.counts"
+msgid "Projects: {projects}. Jobs: {jobs}. All remain visible; eligible jobs remain billable."
+msgstr "Projects: {projects}. Jobs: {jobs}. All remain visible; eligible jobs remain billable."
+
+msgctxt "settings.mode.changed"
+msgid "Records and folders changed"
+msgstr "Records and folders changed"
+
+msgctxt "settings.mode.changed_none"
+msgid "None"
+msgstr "None"
+
+msgctxt "settings.mode.changed_detail"
+msgid "No existing record or folder will be created, moved, reassigned or deleted."
+msgstr "No existing record or folder will be created, moved, reassigned or deleted."
+
+msgctxt "settings.mode.counts_unavailable"
+msgid "Record counts are not available. The mode cannot be applied."
+msgstr "Record counts are not available. The mode cannot be applied."
+
+msgctxt "settings.mode.unchanged"
+msgid "The mode was not changed."
+msgstr "The mode was not changed."
+
+msgctxt "settings.mode.changed_elsewhere"
+msgid "The mode was changed elsewhere. Review the current mode."
+msgstr "The mode was changed elsewhere. Review the current mode."
+
+msgctxt "settings.mode.apply"
+msgid "Apply mode"
+msgstr "Apply mode"
+
+msgctxt "settings.status.title"
+msgid "Special statuses"
+msgstr "Special statuses"
+
+msgctxt "settings.status.new"
+msgid "New status"
+msgstr "New status"
+
+msgctxt "settings.status.edit"
+msgid "Edit status"
+msgstr "Edit status"
+
+msgctxt "settings.status.archive"
+msgid "Archive status"
+msgstr "Archive status"
+
+msgctxt "settings.status.archive_title"
+msgid "Archive this status?"
+msgstr "Archive this status?"
+
+msgctxt "settings.status.archive_body"
+msgid "Records that have it keep showing it. It cannot be assigned to other records."
+msgstr "Records that have it keep showing it. It cannot be assigned to other records."
+
+msgctxt "settings.status.archive_accept"
+msgid "Archive the status"
+msgstr "Archive the status"
+
+msgctxt "settings.status.structural"
+msgid "Structural status"
+msgstr "Structural status"
+
+msgctxt "settings.status.unchanged"
+msgid "Unchanged"
+msgstr "Unchanged"
+
+msgctxt "settings.status.references"
+msgid "Existing references"
+msgstr "Existing references"
+
+msgctxt "settings.status.retained"
+msgid "Retained"
+msgstr "Retained"
+
+msgctxt "settings.colour.amber"
+msgid "Amber"
+msgstr "Amber"
+
+msgctxt "settings.colour.blue"
+msgid "Blue"
+msgstr "Blue"
+
+msgctxt "settings.colour.green"
+msgid "Green"
+msgstr "Green"
+
+msgctxt "settings.colour.red"
+msgid "Red"
+msgstr "Red"
+
+msgctxt "settings.colour.violet"
+msgid "Violet"
+msgstr "Violet"
+
+msgctxt "settings.colour.grey"
+msgid "Grey"
+msgstr "Grey"
+
+msgctxt "settings.applies.jobs"
+msgid "Jobs"
+msgstr "Jobs"
+
+msgctxt "settings.applies.projects"
+msgid "Projects"
+msgstr "Projects"
+
+msgctxt "settings.applies.both"
+msgid "Jobs and projects"
+msgstr "Jobs and projects"
+
+msgctxt "settings.value.unrecognised"
+msgid "Unrecognised value"
+msgstr "Unrecognised value"
