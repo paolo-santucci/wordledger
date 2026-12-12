@@ -824,8 +824,15 @@ fn a_refused_cli_leaves_the_file_system_identical() {
             let profiles = profile.root.parent().unwrap();
             let own = env::var(DEVELOPMENT_PROFILE_ENV).unwrap();
             let sibling = |case: &str| format!("m3-{case}-{}", std::process::id());
+            // Linux gives each test its own data directory, so all of it is
+            // watched. Windows cannot: other tests change the shared one, and
+            // only the profile under test is watched.
+            let watched = |own: &Path| {
+                let whole = if cfg!(windows) { own } else { profiles };
+                whole.to_owned()
+            };
 
-            assert_cli_denied_untouched(&own, profiles, "disabled");
+            assert_cli_denied_untouched(&own, &watched(&profile.root), "disabled");
 
             let held: Vec<File> = ["maintenance.lock", "dataset.lock"]
                 .iter()
@@ -840,25 +847,25 @@ fn a_refused_cli_leaves_the_file_system_identical() {
                     file
                 })
                 .collect();
-            assert_cli_denied_untouched(&own, profiles, "maintenance held");
+            assert_cli_denied_untouched(&own, &watched(&profile.root), "maintenance held");
             drop(held);
 
             let absent = sibling("absent");
-            assert_cli_denied_untouched(&absent, profiles, "absent");
+            assert_cli_denied_untouched(&absent, &watched(&profile.root), "absent");
             assert!(!development_profile_dir(&absent).unwrap().exists());
 
             let old = sibling("schema3");
             let old_root = development_profile_dir(&old).unwrap();
             GuiBackend::open_profile(&old).unwrap();
             write_schema_3_store(&old_root);
-            assert_cli_denied_untouched(&old, profiles, "schema 3");
+            assert_cli_denied_untouched(&old, &watched(&old_root), "schema 3");
 
             let corrupt = sibling("corrupt");
             let gui = GuiBackend::open_profile(&corrupt).unwrap();
             gui.create_dataset(UserConfirmed::by_owner()).unwrap();
             let root = development_profile_dir(&corrupt).unwrap();
             fs::write(root.join("access.sqlite"), b"not a database").unwrap();
-            assert_cli_denied_untouched(&corrupt, profiles, "corrupt policy");
+            assert_cli_denied_untouched(&corrupt, &watched(&root), "corrupt policy");
             let listed = profile
                 .gui
                 .list_clients(&ClientQuery::default(), &PageRequest::default());
