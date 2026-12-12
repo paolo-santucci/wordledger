@@ -82,20 +82,6 @@ impl ExternalInterface {
         }
     }
 }
-#[derive(Debug, Clone, Copy)]
-pub enum Capability {
-    Read,
-    Write,
-}
-impl Capability {
-    pub fn permitted(self, mode: AccessMode) -> bool {
-        matches!(
-            (self, mode),
-            (Self::Read, AccessMode::ReadOnly | AccessMode::ReadWrite)
-                | (Self::Write, AccessMode::ReadWrite)
-        )
-    }
-}
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DemoRecord {
     pub value: i64,
@@ -136,25 +122,3 @@ mod property_tests;
 mod time_tests;
 #[cfg(test)]
 mod value_tests;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn permission_matrix() {
-        for mode in [
-            AccessMode::Disabled,
-            AccessMode::ReadOnly,
-            AccessMode::ReadWrite,
-        ] {
-            assert_eq!(
-                Capability::Read.permitted(mode),
-                mode != AccessMode::Disabled
-            );
-            assert_eq!(
-                Capability::Write.permitted(mode),
-                mode == AccessMode::ReadWrite
-            );
-        }
-    }
-}

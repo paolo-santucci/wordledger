@@ -54,15 +54,10 @@ fn locked_store_is_busy_and_the_action_does_not_run() {
     writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
     let mut ran = false;
 
-    let outcome = guarded(
-        &dir.store(),
-        ExternalInterface::Cli,
-        Capability::Read,
-        |_| {
-            ran = true;
-            Ok(())
-        },
-    );
+    let outcome = guarded(&dir.store(), ExternalInterface::Cli, Exposure::Read, |_| {
+        ran = true;
+        Ok(())
+    });
 
     assert_eq!(outcome, Err(BackendError::Busy));
     assert!(!ran);

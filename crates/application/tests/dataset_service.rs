@@ -8,8 +8,8 @@ use wl_application::{
 };
 use wl_backend_api::{
     AccessProblem, BackendError, CancelToken, CopyAsideReport, DamageReason, DatasetState,
-    Language, OperationStage, PreOperationBackup, ProgressSink, ProtectionInfo, Result,
-    UserConfirmed,
+    Language, OperationId, OperationStage, PreOperationBackup, ProgressSink, ProtectionInfo,
+    Result, UserConfirmed,
 };
 use wl_domain::{FixedClock, IdSource, RecordId, UtcTimestamp};
 
@@ -586,6 +586,16 @@ fn cancellation_is_honoured_until_the_migration_starts() {
             !cancelled,
             "{stage:?}"
         );
+    }
+}
+
+#[test]
+fn a_business_operation_is_audited_as_business_under_its_own_code() {
+    for &op in OperationId::ALL {
+        let action = AuditAction::Business(op);
+
+        assert_eq!(action.category(), AuditCategory::Business);
+        assert_eq!(action.code(), op.code());
     }
 }
 

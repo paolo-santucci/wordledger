@@ -612,7 +612,7 @@ Same field-report and unknown-field checks as CRM for NewJob, JobPatch, NewProje
 ### TASK-11 — Switch the access gate to operation ids, add pre-check, fingerprint and business audit action
 
 **Wave**: 9
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-10, TASK-09
 **Spec refs**: FR-27, FR-28, FR-29, FR-34, FR-37
@@ -629,11 +629,11 @@ CallerGate denies: unexposed operation, insufficient mode, a field outside the i
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Existing demo mode-pair and guard tests pass without being renamed
-- [ ] `cargo build --workspace --locked`; `cargo test -p wl-authorization -p wl-application -p wl-persistence -p wordlegger-mcp -p wordlegger-cli --locked`; `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked`
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Existing demo mode-pair and guard tests pass without being renamed
+- [x] `cargo build --workspace --locked`; `cargo test -p wl-authorization -p wl-application -p wl-persistence -p wordlegger-mcp -p wordlegger-cli --locked`; `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked`
 
 ---
 

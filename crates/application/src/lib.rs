@@ -39,7 +39,8 @@ pub use dataset_ports::{
 };
 pub use demo::DemoService;
 pub use ports::{
-    AccessGate, BusinessStore, BusinessTx, CodeSeries, HeldLock, LockKind, ProfileLock, StoredDemo,
+    AccessGate, BusinessStore, BusinessTx, CodeSeries, Fingerprinter, Grant, HeldLock, LockKind,
+    ProfileLock, StoredDemo,
 };
 pub use reconcile::{Expected, FixtureLoad, LoadOutcome, ReconcileService};
 pub use restore::{RestorePorts, RestoreService, RestoreWorkspace, StagedReviews};

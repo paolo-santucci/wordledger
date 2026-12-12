@@ -1,10 +1,10 @@
 use std::sync::{Arc, Mutex};
 use wl_application::{
-    AccessGate, AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, DemoService, HeldLock,
-    LockKind, ProfileLock, StoredDemo,
+    AccessGate, AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, DemoService, Grant,
+    HeldLock, LockKind, ProfileLock, StoredDemo,
 };
-use wl_backend_api::{BackendError, DemoRecord, Result};
-use wl_domain::{Capability, FixedClock, UtcTimestamp};
+use wl_backend_api::{BackendError, DemoRecord, FieldId, OperationId, Result};
+use wl_domain::{FixedClock, UtcTimestamp};
 
 /// Shared state of the three fake ports, so their calls land in one ordered log.
 #[derive(Default)]
@@ -123,15 +123,24 @@ impl ProfileLock for Fake {
 }
 
 impl AccessGate for Fake {
-    fn guarded<T>(&self, capability: Capability, action: impl FnOnce() -> Result<T>) -> Result<T> {
-        self.record(match capability {
-            Capability::Read => "gate_read",
-            Capability::Write => "gate",
+    fn guarded<T>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        action: impl FnOnce(Grant) -> Result<T>,
+    ) -> Result<T> {
+        assert!(fields.is_empty(), "the demo operations take no field");
+        self.record(match op {
+            OperationId::DemoRead => "gate_read",
+            OperationId::DemoIncrement => "gate",
+            _ => "gate_other",
         });
         if self.with(|world| world.deny) {
             return Err(BackendError::AccessDenied);
         }
-        action()
+        action(Grant {
+            policy_revision: None,
+        })
     }
 }
 

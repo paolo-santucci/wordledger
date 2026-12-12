@@ -1,7 +1,7 @@
 use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior, params};
 use std::{path::Path, time::Duration};
 use wl_backend_api::{BackendError, Exposure, PolicyRecord, Result};
-use wl_domain::{AccessMode, Capability, ExternalInterface, UtcTimestamp};
+use wl_domain::{AccessMode, ExternalInterface, UtcTimestamp};
 
 /// Bounded wait for a concurrent SQLite lock. Keeps every authorization path
 /// fail-closed under contention instead of blocking indefinitely.
@@ -198,17 +198,17 @@ pub fn precheck(path: &Path, interface: ExternalInterface, exposure: Exposure) -
 pub fn guarded<T>(
     path: &Path,
     interface: ExternalInterface,
-    capability: Capability,
-    action: impl FnOnce(AccessMode) -> Result<T>,
+    exposure: Exposure,
+    action: impl FnOnce(PolicyRecord) -> Result<T>,
 ) -> Result<T> {
     let mut c = open_read_only(path)?;
     let tx = c.transaction().map_err(read_failure)?;
     validate(&tx)?;
     let current = policy(&tx, interface)?;
-    if !capability.permitted(current.mode) {
+    if !exposure.permits(current.mode) {
         return Err(BackendError::AccessDenied);
     }
-    let result = action(current.mode);
+    let result = action(current);
     // Drop rolls back the read transaction; the business operation is already complete.
     drop(tx);
     result
@@ -296,6 +296,23 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
+    #[test]
+    fn permission_matrix() {
+        for mode in [
+            AccessMode::Disabled,
+            AccessMode::ReadOnly,
+            AccessMode::ReadWrite,
+        ] {
+            assert!(!Exposure::Hidden.permits(mode));
+            assert_eq!(Exposure::Read.permits(mode), mode != AccessMode::Disabled);
+            assert_eq!(Exposure::Write.permits(mode), mode == AccessMode::ReadWrite);
+            assert_eq!(
+                Exposure::Confirm.permits(mode),
+                mode == AccessMode::ReadWrite
+            );
+        }
+    }
+
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
     struct TempStore(PathBuf);
@@ -374,9 +391,7 @@ mod tests {
             Err(BackendError::AccessDenied)
         ));
         assert!(matches!(
-            guarded(&store.0, ExternalInterface::Cli, Capability::Read, |_| Ok(
-                ()
-            )),
+            guarded(&store.0, ExternalInterface::Cli, Exposure::Read, |_| Ok(())),
             Err(BackendError::AccessDenied)
         ));
     }
@@ -460,15 +475,16 @@ mod tests {
             Err(BackendError::AccessDenied)
         ));
         assert!(matches!(
-            guarded(&store.0, ExternalInterface::Cli, Capability::Read, |_| Ok(
-                ()
-            )),
+            guarded(&store.0, ExternalInterface::Cli, Exposure::Read, |_| Ok(())),
             Err(BackendError::AccessDenied)
         ));
         assert!(matches!(
-            guarded(&store.0, ExternalInterface::Cli, Capability::Write, |_| Ok(
-                ()
-            )),
+            guarded(
+                &store.0,
+                ExternalInterface::Cli,
+                Exposure::Write,
+                |_| Ok(())
+            ),
             Err(BackendError::AccessDenied)
         ));
         assert!(matches!(

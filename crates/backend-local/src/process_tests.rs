@@ -13,7 +13,7 @@ use wl_application::{
 };
 use wl_backend_api::{
     AddDestination, BackupAdmin, BackupRunId, BackupTrigger, CopyFailure, CopyStatus, DatasetState,
-    DestinationKind, OperationStage, RunOutcome, UpgradeReport,
+    DestinationKind, FieldId, OperationId, OperationStage, RunOutcome, UpgradeReport,
 };
 use wl_persistence::SqliteDatasetFiles;
 
@@ -100,11 +100,16 @@ struct HoldingGate {
     root: PathBuf,
 }
 impl AccessGate for HoldingGate {
-    fn guarded<T>(&self, capability: Capability, action: impl FnOnce() -> Result<T>) -> Result<T> {
-        self.inner.guarded(capability, || {
+    fn guarded<T>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        action: impl FnOnce(Grant) -> Result<T>,
+    ) -> Result<T> {
+        self.inner.guarded(op, fields, |grant| {
             fs::write(self.root.join("guard-held"), []).unwrap();
             wait_for(|| self.root.join("commit-now").exists().then_some(()));
-            action()
+            action(grant)
         })
     }
 }
@@ -591,6 +596,10 @@ fn a_restrictive_policy_change_commits_during_a_slow_migration() {
         .set_policy(interface, AccessMode::ReadWrite, 0, true)
         .unwrap();
     let cli = LocalBackend::external(root.into(), interface);
+    let other = ExternalInterface::Mcp;
+    gui.set_policy(other, AccessMode::ReadOnly, 0, true)
+        .unwrap();
+    let mcp = LocalBackend::external(root.into(), other);
     let slowed = OnStage(|stage| {
         if stage != OperationStage::Migrating {
             return;
@@ -599,7 +608,10 @@ fn a_restrictive_policy_change_commits_during_a_slow_migration() {
         gui.set_policy(interface, AccessMode::Disabled, allowed.revision, false)
             .unwrap();
         assert!(start.elapsed() < Duration::from_secs(3));
-        assert_eq!(cli.increment_demo(0), Err(BackendError::Busy));
+        // Refused by policy before the lock is asked for (AD-12); a caller that
+        // is still allowed finds the dataset busy.
+        assert_eq!(cli.increment_demo(0), Err(BackendError::AccessDenied));
+        assert_eq!(mcp.read_demo(), Err(BackendError::Busy));
     });
 
     upgrade(&gui, &slowed).unwrap();

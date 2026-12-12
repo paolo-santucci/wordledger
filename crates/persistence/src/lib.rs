@@ -8,6 +8,7 @@ mod error;
 mod export;
 mod fault;
 mod files;
+mod fingerprint;
 mod inspection;
 mod migrations;
 mod profile;
@@ -27,6 +28,7 @@ mod profile_tests;
 mod schema4_tests;
 
 pub use dataset_files::SqliteDatasetFiles;
+pub use fingerprint::Sha256Fingerprinter;
 pub use migrations::{SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, schema_fingerprint};
 
 pub use profile::SqliteProfileCatalog;
