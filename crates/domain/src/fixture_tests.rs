@@ -41,6 +41,7 @@ fn job_row_round_trips_with_numbers_as_strings() {
         payments: Vec::new(),
         allocations: Vec::new(),
         files: Vec::new(),
+        business: Default::default(),
     };
     let json = serde_json::to_string(&batch).expect("serialize");
     assert!(json.contains(JOB_JSON), "{json}");

@@ -259,11 +259,46 @@ fn assert_hashes(restored: &Path, manifest: &ArchiveManifest) {
     assert_eq!(managed, manifest.summary.files.count);
 }
 
+/// What the guide's commands do not name yet: the schema-4 tables and money
+/// columns, in the same output format.
+const SCHEMA_4_COUNTS: &str = "sqlite3 -readonly database/business.sqlite \"\
+    SELECT 'contact', count(*) FROM contact UNION ALL \
+    SELECT 'party_channel', count(*) FROM party_channel UNION ALL \
+    SELECT 'client_category', count(*) FROM client_category UNION ALL \
+    SELECT 'client_history', count(*) FROM client_history UNION ALL \
+    SELECT 'service_group', count(*) FROM service_group UNION ALL \
+    SELECT 'service', count(*) FROM service UNION ALL \
+    SELECT 'unit', count(*) FROM unit UNION ALL \
+    SELECT 'unit_ratio', count(*) FROM unit_ratio UNION ALL \
+    SELECT 'price', count(*) FROM price UNION ALL \
+    SELECT 'special_status', count(*) FROM special_status UNION ALL \
+    SELECT 'project', count(*) FROM project UNION ALL \
+    SELECT 'quote', count(*) FROM quote UNION ALL \
+    SELECT 'quote_item', count(*) FROM quote_item UNION ALL \
+    SELECT 'job_special_status', count(*) FROM job_special_status UNION ALL \
+    SELECT 'project_special_status', count(*) FROM project_special_status UNION ALL \
+    SELECT 'job_membership_change', count(*) FROM job_membership_change UNION ALL \
+    SELECT 'idempotency_record', count(*) FROM idempotency_record;\"";
+const SCHEMA_4_TOTALS: &str = "sqlite3 -readonly database/business.sqlite \"\
+    SELECT 'client.minimum_fee_minor', default_currency, sum(minimum_fee_minor) FROM client \
+        WHERE minimum_fee_minor IS NOT NULL GROUP BY default_currency UNION ALL \
+    SELECT 'client.invoice_threshold_minor', default_currency, sum(invoice_threshold_minor) \
+        FROM client WHERE invoice_threshold_minor IS NOT NULL GROUP BY default_currency UNION ALL \
+    SELECT 'job.minimum_fee_minor', currency, sum(minimum_fee_minor) FROM job \
+        WHERE minimum_fee_minor IS NOT NULL GROUP BY currency UNION ALL \
+    SELECT 'quote.total_minor', currency, sum(total_minor) FROM quote GROUP BY currency UNION ALL \
+    SELECT 'quote_item.amount_minor', q.currency, sum(i.amount_minor) FROM quote_item i \
+        JOIN quote q ON q.id=i.quote_id GROUP BY q.currency UNION ALL \
+    SELECT 'quote_item.minimum_fee_minor', q.currency, sum(i.minimum_fee_minor) FROM quote_item i \
+        JOIN quote q ON q.id=i.quote_id WHERE i.minimum_fee_minor IS NOT NULL GROUP BY q.currency;\"";
+
 /// The database passes the guide's checks and holds the manifest's counts and
 /// totals. A line has one field (the check), two (a count) or three (a total).
 fn assert_records(restored: &Path, manifest: &ArchiveManifest) {
     let report: String = commands("en", SYSTEM, 4)
         .iter()
+        .map(String::as_str)
+        .chain([SCHEMA_4_COUNTS, SCHEMA_4_TOTALS])
         .map(|line| succeeds(restored, line))
         .collect();
     let mut checks = Vec::new();
@@ -291,8 +326,23 @@ fn assert_records(restored: &Path, manifest: &ArchiveManifest) {
         allocation: counts["allocation"],
         file: counts["file"],
         audit_event: counts["audit_event"],
-        // The guide's commands name no schema-4 table; its rows are all zero here.
-        ..RecordCounts::default()
+        contact: counts["contact"],
+        party_channel: counts["party_channel"],
+        client_category: counts["client_category"],
+        client_history: counts["client_history"],
+        service_group: counts["service_group"],
+        service: counts["service"],
+        unit: counts["unit"],
+        unit_ratio: counts["unit_ratio"],
+        price: counts["price"],
+        special_status: counts["special_status"],
+        project: counts["project"],
+        quote: counts["quote"],
+        quote_item: counts["quote_item"],
+        job_special_status: counts["job_special_status"],
+        project_special_status: counts["project_special_status"],
+        job_membership_change: counts["job_membership_change"],
+        idempotency_record: counts["idempotency_record"],
     };
     assert_eq!(counted, manifest.summary.counts);
     assert_eq!(totals, manifest.summary.totals);

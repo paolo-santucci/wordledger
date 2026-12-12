@@ -474,7 +474,7 @@ REG-8: schema-3 store from v3-rows.sql with a destination -> pre-operation archi
 ### TASK-06 — Synthetic fixtures populate every new table; schema-4 round trip
 
 **Wave**: 5
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-05
 **Spec refs**: FR-40, NFR-07, NFR-01
@@ -491,11 +491,11 @@ A seeded fixture has a non-zero count in every M3 table; export -> archive -> re
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-fixtures -p wl-persistence -p wl-domain -p wordlegger-diagnostics --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` pass
-- [ ] Synthetic data only
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-fixtures -p wl-persistence -p wl-domain -p wordlegger-diagnostics --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` pass
+- [x] Synthetic data only
 
 ---
 

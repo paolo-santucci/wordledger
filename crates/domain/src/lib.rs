@@ -18,8 +18,12 @@ pub use currency::{Currency, CurrencyCode, CurrencyTable};
 pub use decimal::{ExactDecimal, Quantity, Rate};
 pub use error::{DomainError, ValueError};
 pub use fixtures::{
-    AllocationRow, ClientRow, FileRow, FixtureBatch, FixtureSize, InvoiceLineRow, InvoiceRow,
-    JobRow, KnownValueProbe, PaymentRow, ProbeEntity, ProbeField,
+    AllocationRow, BusinessRows, ClientCategoryRow, ClientDetailRow, ClientHistoryRow, ClientRow,
+    ContactRow, ConversionRow, FileRow, FixtureBatch, FixtureSize, IdempotencyRow, InvoiceLineRow,
+    InvoiceRow, JobDetailRow, JobRow, KnownValueProbe, MembershipChangeRow, PartyChannelRow,
+    PaymentRow, PriceRow, PricingRow, ProbeEntity, ProbeField, ProjectRow, QuoteItemRow, QuoteRow,
+    ServiceGroupRow, ServiceRow, SpecialStatusLink, SpecialStatusRow, UnitRatioRow, UnitRow,
+    UnitSnapshotRow,
 };
 pub use identity::{HumanCode, IdSource, RecordId};
 pub use money::Money;

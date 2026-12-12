@@ -201,6 +201,7 @@ impl FixtureManifest {
 }
 
 fn counts(batch: &FixtureBatch) -> ManifestCounts {
+    let business = &batch.business;
     ManifestCounts {
         client: batch.clients.len() as u64,
         job: batch.jobs.len() as u64,
@@ -209,24 +210,23 @@ fn counts(batch: &FixtureBatch) -> ManifestCounts {
         payment: batch.payments.len() as u64,
         allocation: batch.allocations.len() as u64,
         file: batch.files.len() as u64,
-        // No rows are generated for these tables yet.
-        contact: 0,
-        party_channel: 0,
-        client_category: 0,
-        client_history: 0,
-        service_group: 0,
-        service: 0,
-        unit: 0,
-        unit_ratio: 0,
-        price: 0,
-        special_status: 0,
-        project: 0,
-        quote: 0,
-        quote_item: 0,
-        job_special_status: 0,
-        project_special_status: 0,
-        job_membership_change: 0,
-        idempotency_record: 0,
+        contact: business.contacts.len() as u64,
+        party_channel: business.party_channels.len() as u64,
+        client_category: business.client_categories.len() as u64,
+        client_history: business.client_history.len() as u64,
+        service_group: business.service_groups.len() as u64,
+        service: business.services.len() as u64,
+        unit: business.units.len() as u64,
+        unit_ratio: business.unit_ratios.len() as u64,
+        price: business.prices.len() as u64,
+        special_status: business.special_statuses.len() as u64,
+        project: business.projects.len() as u64,
+        quote: business.quotes.len() as u64,
+        quote_item: business.quote_items.len() as u64,
+        job_special_status: business.job_special_statuses.len() as u64,
+        project_special_status: business.project_special_statuses.len() as u64,
+        job_membership_change: business.membership_changes.len() as u64,
+        idempotency_record: business.idempotency_records.len() as u64,
     }
 }
 
@@ -235,9 +235,7 @@ fn totals(batch: &FixtureBatch) -> Result<ColumnTotals, DomainError> {
     let mut totals = ColumnTotals::default();
     let mut add =
         |column: &str, currency: &str, minor: i64| totals.add(column, currency, i128::from(minor));
-    for job in &batch.jobs {
-        add("job.amount_minor", &job.currency, job.amount_minor)?;
-    }
+    business_totals(batch, &mut add)?;
     let mut invoices = BTreeMap::new();
     for row in &batch.invoices {
         add("invoice.total_minor", &row.currency, row.total_minor)?;
@@ -273,6 +271,55 @@ fn totals(batch: &FixtureBatch) -> Result<ColumnTotals, DomainError> {
         )?;
     }
     Ok(totals)
+}
+
+/// The money of jobs and of the business rows, under the currency of the job,
+/// client or quote that holds it.
+fn business_totals(
+    batch: &FixtureBatch,
+    add: &mut impl FnMut(&str, &str, i64) -> Result<(), DomainError>,
+) -> Result<(), DomainError> {
+    let business = &batch.business;
+    let mut jobs = BTreeMap::new();
+    for job in &batch.jobs {
+        add("job.amount_minor", &job.currency, job.amount_minor)?;
+        jobs.insert(job.id, job.currency.as_str());
+    }
+    for detail in &business.job_details {
+        if let Some(fee) = detail.pricing.minimum_fee_minor {
+            let currency = jobs.get(&detail.job_id).ok_or(DomainError::InvalidValue)?;
+            add("job.minimum_fee_minor", currency, fee)?;
+        }
+    }
+    let clients: BTreeMap<_, _> = (batch.clients.iter())
+        .map(|client| (client.id, client.default_currency.as_str()))
+        .collect();
+    for detail in &business.client_details {
+        let currency = clients
+            .get(&detail.client_id)
+            .ok_or(DomainError::InvalidValue)?;
+        if let Some(fee) = detail.minimum_fee_minor {
+            add("client.minimum_fee_minor", currency, fee)?;
+        }
+        if let Some(threshold) = detail.invoice_threshold_minor {
+            add("client.invoice_threshold_minor", currency, threshold)?;
+        }
+    }
+    let mut quotes = BTreeMap::new();
+    for quote in &business.quotes {
+        add("quote.total_minor", &quote.currency, quote.total_minor)?;
+        quotes.insert(quote.id, quote.currency.as_str());
+    }
+    for item in &business.quote_items {
+        let currency = quotes
+            .get(&item.quote_id)
+            .ok_or(DomainError::InvalidValue)?;
+        add("quote_item.amount_minor", currency, item.amount_minor)?;
+        if let Some(fee) = item.pricing.minimum_fee_minor {
+            add("quote_item.minimum_fee_minor", currency, fee)?;
+        }
+    }
+    Ok(())
 }
 
 /// The digest covers one sorted `<sha256> <byte_len>` line per file.

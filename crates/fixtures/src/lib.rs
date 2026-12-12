@@ -6,15 +6,18 @@
 
 mod attachments;
 mod billing;
+mod catalogue;
+mod crm;
 mod manifest;
 mod parties;
 mod rng;
 mod sizes;
+mod work;
 
 #[cfg(test)]
 mod tests;
 
-use wl_domain::{DomainError, FixtureBatch, FixtureSize};
+use wl_domain::{BusinessRows, DomainError, FixtureBatch, FixtureSize};
 
 pub use manifest::{FixtureManifest, GENERATOR_VERSION, KnownValue, ManifestCounts};
 
@@ -32,11 +35,22 @@ pub fn generate(size: FixtureSize, seed: u64) -> Result<Fixture, DomainError> {
     let mut stamps = rng::Stamps::new(seed)?;
     let lineage_id = rng::lineage_id(seed, size);
     let clients = parties::clients(&plan, seed, &mut stamps)?;
-    let jobs = parties::jobs(&plan, seed, &clients, &mut stamps)?;
+    let mut jobs = parties::jobs(&plan, seed, &clients, &mut stamps)?;
     let mut invoicing = billing::invoices(&plan, seed, &clients, &jobs, &mut stamps)?;
     let settlement = billing::settle(&plan, seed, &mut invoicing.invoices, &mut stamps)?;
     let (files, file_contents) = attachments::files(seed, &invoicing.invoices, &jobs, &mut stamps)?;
+    // Drawn after every older row, whose identifiers and times stay as they were.
+    let mut business = BusinessRows::default();
+    let catalogue = catalogue::catalogue(&mut business, &mut stamps)?;
+    let contacts = crm::parties(&mut business, &clients, &mut stamps)?;
+    let work = work::Work {
+        catalogue,
+        clients: &clients,
+        contacts,
+    };
+    work.generate(&mut business, &mut jobs, &mut stamps)?;
     let batch = FixtureBatch {
+        business,
         lineage_id,
         clients,
         jobs,

@@ -192,6 +192,7 @@ fn batch() -> FixtureBatch {
             created_at: now(),
         }],
         files: vec![file(70, 'b', 9), file(71, 'a', 10)],
+        business: Default::default(),
     }
 }
 
