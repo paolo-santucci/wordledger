@@ -19,7 +19,7 @@
 #   - Wine64 and Lavapipe (CPU Vulkan) to run the Windows test binaries
 #   - flatpak-builder with the Freedesktop 25.08 Platform, SDK and Rust
 #     extension, installed system-wide
-#   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, GDB
+#   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, age, GDB
 #   - a crate cache seed for Cargo.lock (Linux and Windows targets), copied
 #     into the user's ~/.cargo by wordlegger-bootstrap
 #   - a non-root user `dev` (uid/gid 1000), without sudo
@@ -63,14 +63,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   GUI:      the D-Bus, fontconfig, OpenSSL, udev, Vulkan, Wayland, X11 and
 #             xkbcommon development files
 #   Windows:  Wine64, Lavapipe (mesa-vulkan-drivers), vulkan-tools
-#   other:    flatpak flatpak-builder, sqlite3, poppler-utils, qpdf, Xvfb,
-#             D-Bus, x11-utils, wayland-utils
+#   other:    flatpak flatpak-builder, sqlite3, age (independent backup
+#             recovery; unzip is in the common set), poppler-utils, qpdf,
+#             Xvfb, D-Bus, x11-utils, wayland-utils
 # then a clang-cl shim if LLVM has none, and the user and the directories
 # Rust and the crate seed go into.
 # ---------------------------------------------------------------------------
 COPY container/common/install/ /usr/local/lib/common-container/install/
 RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
-        sqlite3 \
+        sqlite3 age \
         build-essential clang cmake elfutils gdb gettext lld llvm ninja-build \
         pkg-config \
         libdbus-1-dev libfontconfig1-dev libssl-dev libudev-dev libvulkan-dev \

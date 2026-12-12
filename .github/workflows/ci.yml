@@ -41,7 +41,22 @@ jobs:
             libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
             libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \
             libudev-dev libdbus-1-dev libxcb-render0-dev libxcb-shape0-dev \
-            libxcb-xfixes0-dev
+            libxcb-xfixes0-dev age sqlite3 unzip
+
+      - name: Windows recovery tools
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install age.portable --version=1.4.0 -y --no-progress
+          choco install sqlite --version=3.55.0 -y --no-progress
+          choco install unzip --version=6.0.0.20250209 -y --no-progress
+
+      - name: Recovery tool versions
+        shell: bash
+        run: |
+          age --version
+          sqlite3 --version
+          unzip -v
 
       - name: Toolchain (pinned by rust-toolchain.toml)
         shell: bash
@@ -77,6 +92,9 @@ jobs:
 
       - name: Architecture boundaries
         run: ${{ matrix.python }} tests/check_architecture.py
+
+      - name: Architecture check self-test
+        run: ${{ matrix.python }} -m unittest tests/test_check_architecture.py
 
       - name: Linux debug build
         if: runner.os == 'Linux'

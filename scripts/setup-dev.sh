@@ -92,7 +92,7 @@ sudo_apt() {
 
 install_base_packages() {
   sudo_apt \
-    ca-certificates curl git build-essential pkg-config file \
+    ca-certificates curl git build-essential pkg-config file age sqlite3 unzip \
     clang lld llvm cmake ninja-build python3 \
     libssl-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
     libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \

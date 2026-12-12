@@ -9,7 +9,8 @@
 #
 #   (default)   image: the pinned Rust toolchain with rustfmt, Clippy,
 #               rust-analyzer, the MSVC target and cargo-xwin (a crate is
-#               built and run), the native GUI build dependencies, Lavapipe
+#               built and run), age (an encryption round trip), the native GUI
+#               build dependencies, Lavapipe
 #               (a CPU Vulkan device), Wine, the Flatpak runtimes, Xvfb, D-Bus,
 #               the crate cache seed, the per-user environment if
 #               wordlegger-bootstrap has written it (a warning if not). No
@@ -27,7 +28,7 @@
 
 CC_PROJECT=wordlegger
 CC_ENV_VARS=(RUSTUP_HOME WL_PREBUILT_DEV)
-CC_EXTRA_TOOLS=(curl jq shellcheck python3 sqlite3 cargo rustc cargo-xwin clang clang-cl lld cmake ninja pkg-config gdb wine vulkaninfo qpdf pdfinfo flatpak flatpak-builder xvfb-run dbus-run-session bash)
+CC_EXTRA_TOOLS=(curl jq shellcheck python3 sqlite3 unzip age age-keygen cargo rustc cargo-xwin clang clang-cl lld cmake ninja pkg-config gdb wine vulkaninfo qpdf pdfinfo flatpak flatpak-builder xvfb-run dbus-run-session bash)
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {
@@ -47,6 +48,15 @@ shellcheck_works() {
     printf '#!/usr/bin/env bash\necho "ok"\n' > "$CC_WORK/s.sh" && shellcheck "$CC_WORK/s.sh"
 }
 
+age_works() {
+    local recipient
+    age-keygen -o "$CC_WORK/age.key" \
+        && recipient=$(age-keygen -y "$CC_WORK/age.key") \
+        && printf 'smoke\n' >"$CC_WORK/age.txt" \
+        && age -r "$recipient" -o "$CC_WORK/age.enc" "$CC_WORK/age.txt" \
+        && [[ "$(age -d -i "$CC_WORK/age.key" "$CC_WORK/age.enc")" == smoke ]]
+}
+
 lavapipe_works() {
     local out
     # No display: this checks the driver, and vulkaninfo exits non-zero when
@@ -59,6 +69,7 @@ lavapipe_works() {
 cc_smoke_image() {
     local xv pc lavapipe ref prefix
     cc_check "shellcheck lints a script" shellcheck_works
+    cc_check "age encrypts and decrypts with a generated identity" age_works
     cc_rust_smoke rustfmt clippy rust-analyzer --target x86_64-pc-windows-msvc
     xv=$(cargo-xwin --version 2>/dev/null)
     if [[ "$xv" == "cargo-xwin $WL_XWIN_VERSION" ]]; then

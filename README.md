@@ -17,7 +17,7 @@ podman run -it --rm --init --userns=keep-id:uid=1000,gid=1000 \
 wordlegger-bootstrap            # add --accept-sdk-license only after reading the Microsoft terms
 ```
 
-`wordlegger-bootstrap` sets up git, GitHub CLI, the crate cache, the Wine prefix and, with your acceptance, the Windows cross toolchain; `wordlegger-smoke-test` checks the environment. See the **[container guide](CONTAINER.md)** for registry login, Podman and airtight-box options, Linux/Windows builds, probes, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
+`wordlegger-bootstrap` sets up git, GitHub CLI, the crate cache, the Wine prefix and, with your acceptance, the Windows cross toolchain; `wordlegger-smoke-test` checks the environment. The image also has `age`, `sqlite3` and `unzip`, the standard tools for recovering a backup without WordLegger. See the **[container guide](CONTAINER.md)** for registry login, Podman and airtight-box options, Linux/Windows builds, probes, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
 
 ```bash
 ./scripts/setup-dev.sh --linux-only
