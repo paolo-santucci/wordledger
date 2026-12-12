@@ -1,5 +1,6 @@
 //! The embedded gettext catalogs. A message is named by its `msgctxt`; the
 //! `msgid` is the English source and the fallback of a missing translation.
+//! The shared catalog and the feature fragments form one text domain.
 //! The language is the owner's preference, never the one of the OS locale.
 
 pub mod po;
@@ -8,8 +9,34 @@ use std::{collections::HashMap, sync::LazyLock};
 
 use wl_backend_api::Language;
 
-const ITALIAN: &str = include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po");
-const ENGLISH: &str = include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po");
+/// The features that own a fragment, so that each edits only its own files.
+const FEATURES: [&str; 8] = [
+    "shell", "clients", "catalog", "prices", "projects", "jobs", "quotes", "settings",
+];
+
+/// The shared catalog, then the fragment of each of [`FEATURES`] in that order.
+const ITALIAN: [&str; 1 + FEATURES.len()] = [
+    include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/shell.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/clients.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/catalog.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/prices.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/projects.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/jobs.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/quotes.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/settings.po"),
+];
+const ENGLISH: [&str; 1 + FEATURES.len()] = [
+    include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/shell.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/clients.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/catalog.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/prices.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/projects.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/jobs.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/quotes.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/settings.po"),
+];
 
 pub struct Catalog {
     /// The forms of each context: one, or singular and plural.
@@ -17,8 +44,8 @@ pub struct Catalog {
 }
 
 pub fn catalog(language: Language) -> &'static Catalog {
-    static IT: LazyLock<Catalog> = LazyLock::new(|| Catalog::new(ITALIAN, ENGLISH));
-    static EN: LazyLock<Catalog> = LazyLock::new(|| Catalog::new(ENGLISH, ENGLISH));
+    static IT: LazyLock<Catalog> = LazyLock::new(|| Catalog::new(&ITALIAN, &ENGLISH));
+    static EN: LazyLock<Catalog> = LazyLock::new(|| Catalog::new(&ENGLISH, &ENGLISH));
     match language {
         Language::It => &IT,
         Language::En => &EN,
@@ -26,15 +53,15 @@ pub fn catalog(language: Language) -> &'static Catalog {
 }
 
 impl Catalog {
-    pub fn new(translated: &str, english: &str) -> Self {
+    pub fn new(translated: &[&str], english: &[&str]) -> Self {
         let mut messages = HashMap::new();
-        for entry in entries(english) {
+        for entry in english.iter().copied().flat_map(entries) {
             if let Some(context) = entry.context {
                 let forms = [Some(entry.id), entry.plural_id];
                 messages.insert(context, forms.into_iter().flatten().collect());
             }
         }
-        for entry in entries(translated) {
+        for entry in translated.iter().copied().flat_map(entries) {
             if let Some(context) = entry.context
                 && !entry.translations.iter().any(String::is_empty)
             {
@@ -105,7 +132,10 @@ fn fill(template: &str, args: &[(&str, &str)]) -> String {
 mod tests {
     use super::*;
     use std::collections::{BTreeMap, BTreeSet};
-    use std::{fs, path::Path};
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+    };
 
     fn entry(context: &str, id: &str, translation: &str) -> String {
         format!("msgctxt \"{context}\"\nmsgid \"{id}\"\nmsgstr \"{translation}\"\n\n")
@@ -121,7 +151,7 @@ mod tests {
     fn a_missing_translation_falls_back_to_the_english_source() {
         let english = entry("a.kept", "Kept", "Kept") + &entry("a.empty", "Empty", "Empty");
         let italian = entry("a.empty", "Empty", "");
-        let catalog = Catalog::new(&italian, &english);
+        let catalog = Catalog::new(&[&italian], &[&english]);
         assert_eq!(catalog.tr("a.kept"), "Kept");
         assert_eq!(catalog.tr("a.empty"), "Empty");
         assert_eq!(catalog.tr("a.unknown"), "a.unknown");
@@ -129,14 +159,14 @@ mod tests {
 
     #[test]
     fn a_malformed_catalog_falls_back_instead_of_panicking() {
-        let catalog = Catalog::new("msgid \"", &entry("a.b", "Source", "Source"));
+        let catalog = Catalog::new(&["msgid \""], &[&entry("a.b", "Source", "Source")]);
         assert_eq!(catalog.tr("a.b"), "Source");
     }
 
     #[test]
     fn arguments_replace_named_placeholders_once() {
         let english = entry("a.b", "{from} to {to}", "{from} to {to}");
-        let catalog = Catalog::new(&english, &english);
+        let catalog = Catalog::new(&[&english], &[&english]);
         assert_eq!(
             catalog.tr_args("a.b", &[("to", "{from}"), ("from", "{to}")]),
             "{to} to {from}"
@@ -146,7 +176,7 @@ mod tests {
     #[test]
     fn plurals_use_the_first_form_only_for_one() {
         let source = "msgctxt \"a.runs\"\nmsgid \"{n} run\"\nmsgid_plural \"{n} runs\"\nmsgstr[0] \"{n} volta\"\nmsgstr[1] \"{n} volte\"\n";
-        let catalog = Catalog::new(source, "");
+        let catalog = Catalog::new(&[source], &[]);
         let text = |n: u64| catalog.tr_plural("a.runs", n, &[("n", &n.to_string())]);
         assert_eq!(
             [text(0), text(1), text(2)],
@@ -201,17 +231,19 @@ mod tests {
         found
     }
 
-    /// Everything that keeps the two catalogs from being equivalent and complete.
-    fn defects(
-        italian: &str,
-        english: &str,
-        template: &str,
-        used: &BTreeSet<String>,
-    ) -> Vec<String> {
-        let mut found = Vec::new();
-        let english = entries("en", english, &mut found);
-        for (name, source) in [("it", italian), ("pot", template)] {
-            let other = entries(name, source, &mut found);
+    /// The three files of one feature.
+    #[derive(Clone, Copy)]
+    struct Set<'a> {
+        italian: &'a str,
+        english: &'a str,
+        template: &'a str,
+    }
+
+    /// What keeps one set from being equivalent and complete.
+    fn set_defects(set: Set, found: &mut Vec<String>) -> BTreeSet<String> {
+        let english = entries("en", set.english, found);
+        for (name, source) in [("it", set.italian), ("pot", set.template)] {
+            let other = entries(name, source, found);
             for context in english
                 .keys()
                 .filter(|context| !other.contains_key(*context))
@@ -236,10 +268,21 @@ mod tests {
         for (context, entry) in &english {
             found.extend(translation_defects("en", context, entry));
         }
-        for context in used
-            .iter()
-            .filter(|context| !english.contains_key(*context))
-        {
+        english.into_keys().collect()
+    }
+
+    /// Everything that keeps the catalogs from being equivalent and complete.
+    fn defects(sets: &[Set], used: &BTreeSet<String>) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut known = BTreeSet::new();
+        for set in sets {
+            for context in set_defects(*set, &mut found) {
+                if !known.insert(context.clone()) {
+                    found.push(format!("in more than one fragment: {context}"));
+                }
+            }
+        }
+        for context in used.difference(&known) {
             found.push(format!("used in code but in no catalog: {context}"));
         }
         found
@@ -275,9 +318,37 @@ mod tests {
     }
 
     /// Read at run time: the package stages only what the build compiles in.
-    fn template() -> String {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales/wordlegger.pot");
-        fs::read_to_string(path).expect("the message template")
+    fn template(name: &str) -> String {
+        let path = locales().join(name);
+        fs::read_to_string(path).expect("a message template")
+    }
+
+    fn locales() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales")
+    }
+
+    fn file_stems(directory: &str) -> BTreeSet<String> {
+        fs::read_dir(locales().join(directory))
+            .expect("a fragment directory")
+            .map(|item| item.expect("a fragment").path())
+            .filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn every_fragment_on_disk_is_loaded() {
+        let loaded: BTreeSet<String> = FEATURES.iter().map(|name| (*name).to_owned()).collect();
+        for directory in [
+            "it/LC_MESSAGES/fragments",
+            "en/LC_MESSAGES/fragments",
+            "fragments",
+        ] {
+            assert_eq!(file_stems(directory), loaded, "{directory}");
+        }
+        assert_eq!(
+            (ITALIAN.len(), ENGLISH.len()),
+            (1 + FEATURES.len(), 1 + FEATURES.len())
+        );
     }
 
     #[test]
@@ -288,9 +359,47 @@ mod tests {
             &mut used,
         );
         assert!(used.len() > 50, "the source scan found only {used:?}");
+        let mut templates = vec![template("wordlegger.pot")];
+        templates.extend(
+            FEATURES
+                .iter()
+                .map(|name| template(&format!("fragments/{name}.pot"))),
+        );
+        let sets: Vec<Set> = ITALIAN
+            .iter()
+            .zip(&ENGLISH)
+            .zip(&templates)
+            .map(|((italian, english), template)| Set {
+                italian,
+                english,
+                template,
+            })
+            .collect();
+        assert_eq!(defects(&sets, &used), Vec::<String>::new());
+    }
+
+    fn set<'a>(italian: &'a str, english: &'a str) -> Set<'a> {
+        Set {
+            italian,
+            english,
+            template: english,
+        }
+    }
+
+    #[test]
+    fn fragments_are_merged_into_one_catalog() {
+        let first = entry("a.one", "One", "Uno");
+        let second = entry("b.two", "Two", "Due");
+        let catalog = Catalog::new(&[&first, &second], &[]);
+        assert_eq!((catalog.tr("a.one"), catalog.tr("b.two")), ("Uno", "Due"));
+    }
+
+    #[test]
+    fn a_message_in_two_fragments_fails() {
+        let one = entry("a.one", "One", "One");
         assert_eq!(
-            defects(ITALIAN, ENGLISH, &template(), &used),
-            Vec::<String>::new()
+            defects(&[set(&one, &one), set(&one, &one)], &BTreeSet::new()),
+            ["in more than one fragment: a.one"]
         );
     }
 
@@ -300,7 +409,7 @@ mod tests {
         let used = BTreeSet::from(["a.one".to_owned(), "a.absent".to_owned()]);
         let italian = entry("a.one", "One {name}", "Uno {nome}") + &entry("a.two", "Two", "");
         assert_eq!(
-            defects(&italian, &english, &english, &used),
+            defects(&[set(&italian, &english)], &used),
             [
                 "it: a.one: placeholders differ",
                 "it: a.two: empty msgstr",
@@ -308,10 +417,15 @@ mod tests {
             ]
         );
         let lacking = entry("a.one", "One {name}", "Uno {name}");
+        let none = BTreeSet::new();
         assert_eq!(
-            defects(&lacking, &english, &english, &BTreeSet::new()),
+            defects(&[set(&lacking, &english)], &none),
             ["it: missing a.two"]
         );
-        assert!(!defects("msgid \"", &english, &english, &BTreeSet::new()).is_empty());
+        assert_eq!(
+            defects(&[set(&english, &lacking)], &none),
+            ["en: missing a.two"]
+        );
+        assert!(!defects(&[set("msgid \"", &english)], &none).is_empty());
     }
 }

@@ -970,7 +970,7 @@ Table over 3 modes x {create project, job with/without project, attach, move, de
 ### TASK-24 — Project service and lifecycle
 
 **Wave**: 15
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-23, TASK-22, TASK-20
 **Spec refs**: FR-22, FR-24, FR-25, FR-16, FR-34
@@ -987,18 +987,18 @@ Create allowed only in Project/Mixed; update and lifecycle ignore mode; deadline
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::projects` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::projects` pass
 
 ---
 
 ### TASK-25 — Job service, lifecycle, reassignment and legacy rows
 
 **Wave**: 15
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-23, TASK-22, TASK-20
 **Spec refs**: FR-13, FR-15, FR-16, FR-17, FR-23, FR-24, FR-10, FR-05
@@ -1015,18 +1015,18 @@ Mode and same-client rules on create and reassign; prospect -> ProspectNotAllowe
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
-- [ ] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::work` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Every operation has one success test (response and one audit row for mutations, none for reads), one error test with exact code and unchanged database, and REVISION_CONFLICT for every Expected operation
+- [x] `cargo test -p wl-application --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked business::work` pass
 
 ---
 
 ### TASK-26 — CLI core: modules, arguments, exit codes, output formats, command skeletons
 
 **Wave**: 15
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-30, FR-31, FR-32, FR-33, FR-34, FR-35, FR-36
@@ -1043,18 +1043,18 @@ Declared OPs == OperationId::ALL with cli != Hidden; every error -> its exit cod
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger-cli --locked` passes
-- [ ] `python3 tests/check_architecture.py` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wordlegger-cli --locked` passes
+- [x] `python3 tests/check_architecture.py` passes
 
 ---
 
 ### TASK-27 — GUI base: design tokens, translation fragments, draft forms and regional input
 
 **Wave**: 15
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-41, FR-42, FR-43, NFR-05, NFR-06
@@ -1071,12 +1071,12 @@ Duplicate msgctxt+msgid across fragments, a missing it/en entry or placeholder m
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger -p wl-design-system --locked` passes
-- [ ] msgfmt --check passes for every catalog and fragment
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wordlegger -p wl-design-system --locked` passes
+- [x] msgfmt --check passes for every catalog and fragment
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
@@ -1647,6 +1647,8 @@ Come per la guida inglese: i comandi di conteggio e somma includono le nuove tab
 ---
 
 ## 6. Plan Changes
+
+- 2026-12-12 — TASK-49 (fix, after wave 15, rust-engineer): TASK-25 left `reassign_job` returning `Unsupported` because the membership change record needs the audit row's sequence number, which `UseCase::write` creates after the work closure. Extends scope to `crates/application/src/runner.rs`. Also make the two placeholder tests in `backend-local/src/business/mod.rs` independent of which operations are unimplemented.
 
 - 2026-12-12 — TASK-48 (fix, after wave 14, rust-engineer): the two `Unsupported` tests in `crates/backend-local/src/business/mod.rs` name operations wave 14 implemented; point them at still-unimplemented ones. Also reproduce and fix a suspected paging defect: a long accented sort key at a page boundary overflows the 512-byte cursor (`crates/application/src/query.rs`, `crates/backend-api/src/query.rs`).
 

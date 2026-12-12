@@ -12,5 +12,6 @@ serde_json.workspace = true
 anyhow.workspace = true
 
 [dev-dependencies]
+wl-backend-api = { path = "../../crates/backend-api", features = ["mock"] }
 tempfile.workspace = true
 wl-platform = { path = "../../crates/platform" }

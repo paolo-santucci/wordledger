@@ -5,6 +5,8 @@ mod backup;
 mod backup_model;
 mod backup_view;
 mod backup_worker;
+#[allow(dead_code, reason = "no view uses the forms before TASK-29")]
+mod forms;
 mod i18n;
 mod main_view;
 mod manual;

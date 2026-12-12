@@ -25,6 +25,9 @@ use wl_backend_api::{
 };
 use wl_domain::{ChannelKind, FixedClock, IdSource, RecordId, UtcTimestamp};
 
+/// The sequence the fake gives every audit row.
+const AUDIT_SEQ: i64 = 7;
+
 /// What a commit makes durable.
 #[derive(Clone, Default)]
 struct Data {
@@ -106,7 +109,7 @@ impl BusinessTx for FakeTx {
             return Err(BackendError::DiskFull);
         }
         self.staged.audits.push(entry);
-        Ok(AuditSeq(1))
+        Ok(AuditSeq(AUDIT_SEQ))
     }
 }
 
@@ -462,6 +465,47 @@ fn a_result_names_its_own_audit_detail() {
         .unwrap();
 
     assert_eq!(fake.committed().audits[0].detail_code, Some("move"));
+}
+
+fn recorded_create(fake: &Fake, outcome: Result<()>) -> Result<Made> {
+    fake.runner(AuditActor::Gui).write_recorded(
+        OperationId::JobReassign,
+        &[],
+        create,
+        |tx, _, made, seq| {
+            assert_eq!((made.record, seq), (id(9), AuditSeq(AUDIT_SEQ)));
+            tx.fake.record("record");
+            tx.staged.writes += 1;
+            outcome
+        },
+    )
+}
+
+#[test]
+fn a_recorded_write_names_its_audit_row_in_the_same_transaction() {
+    let fake = Fake::default();
+
+    recorded_create(&fake, Ok(())).unwrap();
+
+    assert_eq!(
+        fake.take_log(),
+        [
+            "lock", "gate", "begin", "work", "audit", "record", "commit", "release"
+        ]
+    );
+    assert_eq!(fake.committed().audits.len(), 1);
+    assert_eq!(fake.committed().writes, 2);
+}
+
+#[test]
+fn a_failing_record_commits_neither_the_work_nor_the_audit_row() {
+    let fake = Fake::default();
+
+    assert_eq!(
+        recorded_create(&fake, Err(BackendError::DiskFull)),
+        Err(BackendError::DiskFull)
+    );
+    assert_nothing_committed(&fake);
 }
 
 #[test]

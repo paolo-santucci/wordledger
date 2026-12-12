@@ -11,8 +11,9 @@ use wl_backend_api::{
 use wl_domain::{Clock, IdSource, RecordId, UtcTimestamp};
 
 use crate::{
-    AccessGate, AuditAction, AuditActor, AuditEntry, AuditSubject, BusinessStore, BusinessTx,
-    Fingerprinter, Grant, IdempotencyTx, LockKind, ProfileLock, ReferenceTx, StoredIdempotency,
+    AccessGate, AuditAction, AuditActor, AuditEntry, AuditSeq, AuditSubject, BusinessStore,
+    BusinessTx, Fingerprinter, Grant, IdempotencyTx, LockKind, ProfileLock, ReferenceTx,
+    StoredIdempotency,
 };
 
 /// Audit detail of an operation that needed a confirmation.
@@ -108,6 +109,21 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
         })
     }
 
+    /// As [`UseCase::write`]; `record` then stores what names the audit row of
+    /// the operation, in the same transaction.
+    pub fn write_recorded<T: Audited>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        work: impl FnOnce(&mut S::Tx<'_>, &Ctx) -> Result<T>,
+        record: impl FnOnce(&mut S::Tx<'_>, &Ctx, &T, AuditSeq) -> Result<()>,
+    ) -> Result<T> {
+        self.admitted(op, fields, |grant| {
+            let replay = |_: &mut S::Tx<'_>, _: &[RecordId]| Err(BackendError::Storage);
+            self.mutate(&self.ctx(grant), op, None, None, work, replay, record)
+        })
+    }
+
     /// As [`UseCase::write`]; a repeated `key` returns what `replay` reads
     /// from the first result, without a second write or audit row.
     pub fn write_keyed<T: Audited, P: Serialize>(
@@ -121,7 +137,8 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
     ) -> Result<T> {
         self.admitted(op, fields, |grant| {
             let request = self.keyed(key, payload)?;
-            self.mutate(&self.ctx(grant), op, request, None, work, replay)
+            let ctx = self.ctx(grant);
+            self.mutate(&ctx, op, request, None, work, replay, |_, _, _, _| Ok(()))
         })
     }
 
@@ -192,8 +209,17 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
                 }
                 apply(tx, ctx)
             };
-            self.mutate(&ctx, op, request, Some(CONFIRMED), checked_apply, replay)
-                .map(Outcome::Applied)
+            let detail = Some(CONFIRMED);
+            let done = self.mutate(
+                &ctx,
+                op,
+                request,
+                detail,
+                checked_apply,
+                replay,
+                |_, _, _, _| Ok(()),
+            )?;
+            Ok(Outcome::Applied(done))
         })
     }
 
@@ -240,7 +266,11 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
     }
 
     /// One write transaction: the replay of `request`, or `work` with its
-    /// idempotency record and audit row.
+    /// idempotency record, audit row and `record`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the single path of every mutation"
+    )]
     fn mutate<T: Audited>(
         &self,
         ctx: &Ctx,
@@ -249,6 +279,7 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
         detail: Option<&'static str>,
         work: impl FnOnce(&mut S::Tx<'_>, &Ctx) -> Result<T>,
         replay: impl FnOnce(&mut S::Tx<'_>, &[RecordId]) -> Result<T>,
+        record: impl FnOnce(&mut S::Tx<'_>, &Ctx, &T, AuditSeq) -> Result<()>,
     ) -> Result<T> {
         self.store.write(|tx| {
             if let Some(request) = &request
@@ -271,11 +302,12 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
                 })?;
             }
             let action = AuditAction::Business(op);
-            tx.append_audit(AuditEntry {
+            let seq = tx.append_audit(AuditEntry {
                 subject: Some(done.subject()),
                 detail_code: done.detail_code().or(detail),
                 ..AuditEntry::succeeded(ctx.now, ctx.actor, action)
             })?;
+            record(tx, ctx, &done, seq)?;
             Ok(done)
         })
     }

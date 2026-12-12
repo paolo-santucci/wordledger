@@ -570,47 +570,51 @@ mod tests {
     use super::test_support::Profile;
     use crate::LocalBackend;
 
-    fn unsupported<T>(result: Result<T>) -> bool {
-        matches!(result, Err(BackendError::Unsupported))
-    }
-
     fn denied<T>(result: Result<T>) -> bool {
         matches!(result, Err(BackendError::AccessDenied))
+    }
+
+    /// The composition answered; what the operation answered is its own test.
+    fn admitted<T>(result: Result<T>) -> bool {
+        !denied(result)
+    }
+
+    /// One read through each external trait, each checked by `expected`.
+    fn every_external_trait(
+        backend: &(impl CrmBackend + PricingBackend + WorkBackend + QuoteBackend),
+        expected: fn(Result<()>) -> bool,
+    ) {
+        let page = PageRequest::default();
+        let clients = backend.list_clients(&ClientQuery::default(), &page);
+        assert!(expected(clients.map(drop)), "clients");
+        let units = backend.list_units(&CatalogQuery::default(), &page);
+        assert!(expected(units.map(drop)), "units");
+        let jobs = backend.list_jobs(&JobQuery::default(), &page);
+        assert!(expected(jobs.map(drop)), "jobs");
+        let quotes = backend.list_quotes(&QuoteQuery::default(), &page);
+        assert!(expected(quotes.map(drop)), "quotes");
     }
 
     #[test]
     fn owner_reaches_every_trait() {
         let profile = Profile::new();
-        let page = PageRequest::default();
-        let crm: &dyn CrmBackend = &profile.gui;
-        let pricing: &dyn PricingBackend = &profile.gui;
         let work: &dyn WorkBackend = &profile.gui;
-        let quotes: &dyn QuoteBackend = &profile.gui;
         let settings: &dyn BusinessSettingsAdmin = &profile.gui;
 
-        let clients = crm.list_clients(&ClientQuery::default(), &page);
-        assert!(clients.unwrap().rows.is_empty());
-        let units = pricing.list_units(&CatalogQuery::default(), &page);
-        assert!(units.unwrap().rows.is_empty());
+        every_external_trait(&profile.gui, admitted);
         let revision = work.workflow().unwrap().revision;
         let switched = settings.set_workflow_mode(WorkflowMode::Project, revision);
         assert_eq!(switched.unwrap().mode.value, Some(WorkflowMode::Project));
-        assert!(unsupported(work.list_jobs(&JobQuery::default(), &page)));
-        assert!(unsupported(
-            quotes.list_quotes(&QuoteQuery::default(), &page)
-        ));
     }
 
     #[test]
-    fn admitted_external_caller_reaches_the_operation() {
+    fn an_external_caller_is_gated_before_the_operation_answers() {
         let profile = Profile::new();
         for interface in [ExternalInterface::Cli, ExternalInterface::Mcp] {
+            let external = profile.external(interface);
+            every_external_trait(&external, denied);
             profile.set_mode(interface, AccessMode::ReadOnly);
-            let work: &dyn WorkBackend = &profile.external(interface);
-            assert!(work.workflow().is_ok());
-            assert!(unsupported(
-                work.list_jobs(&JobQuery::default(), &PageRequest::default())
-            ));
+            every_external_trait(&external, admitted);
         }
     }
 
