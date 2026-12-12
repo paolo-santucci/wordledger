@@ -5,8 +5,7 @@
 //! `cargo test -p wl-backend-local --release --locked --test nfr01_m3 -- --ignored --nocapture`
 //!
 //! The data directory is redirected through `XDG_DATA_HOME` by running the test
-//! again in a child process, so only Linux runs it.
-#![cfg(target_os = "linux")]
+//! again in a child process, so it runs on Linux only.
 
 use std::{
     env, fs,
@@ -342,6 +341,10 @@ fn measure(work: &Path) {
 #[test]
 #[ignore = "100k-job fixture: run explicitly, in release mode"]
 fn nfr01_m3_business_queries_stay_bounded_on_100k_jobs() {
+    // Compiled everywhere, so that the traceability check finds it on Windows.
+    if !cfg!(target_os = "linux") {
+        panic!("NFR-01 is measured on Linux only");
+    }
     if cfg!(debug_assertions) {
         panic!("NFR-01 is measured in release mode");
     }
