@@ -595,7 +595,7 @@ fn tree_of(root: &Path) -> Vec<String> {
         for entry in fs::read_dir(directory).unwrap() {
             let path = entry.unwrap().path();
             let name = path.strip_prefix(root).unwrap().to_str().unwrap();
-            found.push(name.to_owned());
+            found.push(name.replace(std::path::MAIN_SEPARATOR, "/"));
             if path.is_dir() {
                 pending.push(path);
             }
