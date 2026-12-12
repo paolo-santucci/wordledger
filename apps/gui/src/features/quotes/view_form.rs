@@ -19,6 +19,7 @@ use crate::features::catalog::editing;
 use crate::forms::pricing_editor::Entry;
 use crate::i18n::Catalog;
 use crate::widgets::form::{self, Field};
+use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -78,14 +79,13 @@ pub fn show(
     {
         intents.push(Intent::Retry);
     }
-    let footer = egui::ScrollArea::vertical()
-        .id_salt("quote-form")
-        .show(ui, |ui| {
-            header(ui, model, &marks, texts, intents);
-            items(ui, model, &marks, texts, intents);
-            model.edit.footer(ui, |_, value| value, texts)
-        });
-    intents.extend(footer.inner.map(Intent::Editor));
+    let area = egui::ScrollArea::vertical().id_salt("quote-form");
+    let footer = scroll::show(ui, area, |ui| {
+        header(ui, model, &marks, texts, intents);
+        items(ui, model, &marks, texts, intents);
+        model.edit.footer(ui, |_, value| value, texts)
+    });
+    intents.extend(footer.map(Intent::Editor));
 }
 
 /// A C19 field: the chosen name and the actions that change it.
@@ -302,59 +302,58 @@ pub fn item(
         "quotes.item.title_new"
     };
     let save = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
-    egui::ScrollArea::vertical()
-        .id_salt("quote-item")
-        .show(ui, |ui| {
-            ui.strong(texts.tr(title));
-            let field = Field {
-                label: texts.tr("quotes.item.name"),
-                required: true,
-                error: refused_name,
-                focus: focus && (refused_name.is_some() || !refused_price),
+    let area = egui::ScrollArea::vertical().id_salt("quote-item");
+    scroll::show(ui, area, |ui| {
+        ui.strong(texts.tr(title));
+        let field = Field {
+            label: texts.tr("quotes.item.name"),
+            required: true,
+            error: refused_name,
+            focus: focus && (refused_name.is_some() || !refused_price),
+        };
+        form::text(ui, field, &mut value.name, texts);
+        services(ui, value, refs, texts);
+        if value.prices() {
+            // What was refused is read again, so that a correction clears it.
+            let refused = value.pricing.pricing(language).err();
+            let refused = refused.filter(|_| refused_price).unwrap_or_default();
+            let entry = Entry {
+                refused: &refused,
+                focus: focus && refused_name.is_none(),
+                currency: &currency,
+                language,
             };
-            form::text(ui, field, &mut value.name, texts);
-            services(ui, value, refs, texts);
-            if value.prices() {
-                // What was refused is read again, so that a correction clears it.
-                let refused = value.pricing.pricing(language).err();
-                let refused = refused.filter(|_| refused_price).unwrap_or_default();
-                let entry = Entry {
-                    refused: &refused,
-                    focus: focus && refused_name.is_none(),
-                    currency: &currency,
-                    language,
-                };
-                model.pricing.show(ui, &mut value.pricing, entry, texts);
-            } else if let Some(saved) = &value.saved {
-                let price = price_text(&saved.view, language, texts);
-                form::read_only(ui, texts.tr("field.job.pricing"), &price);
-                if needs_review(&saved.view) {
-                    status::label(ui, Tone::Warning, texts.tr("quotes.pricing_needs_review"));
-                }
-                if ui.button(texts.tr("quotes.item.reprice")).clicked() {
-                    intents.push(Intent::Reprice);
-                }
+            model.pricing.show(ui, &mut value.pricing, entry, texts);
+        } else if let Some(saved) = &value.saved {
+            let price = price_text(&saved.view, language, texts);
+            form::read_only(ui, texts.tr("field.job.pricing"), &price);
+            if needs_review(&saved.view) {
+                status::label(ui, Tone::Warning, texts.tr("quotes.pricing_needs_review"));
             }
-            let field = Field {
-                label: texts.tr("quotes.item.notes"),
-                required: false,
-                error: None,
-                focus: false,
-            };
-            form::multiline(ui, field, &mut value.notes, texts);
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                if dirty {
-                    ui.label(texts.tr("shell.commit.dirty"));
-                }
-                if ui.button(texts.tr("quotes.item.apply")).clicked() || save {
-                    intents.push(Intent::ApplyItem);
-                }
-                if ui.button(texts.tr("quotes.item.cancel")).clicked() {
-                    intents.push(Intent::CancelItem);
-                }
-            });
+            if ui.button(texts.tr("quotes.item.reprice")).clicked() {
+                intents.push(Intent::Reprice);
+            }
+        }
+        let field = Field {
+            label: texts.tr("quotes.item.notes"),
+            required: false,
+            error: None,
+            focus: false,
+        };
+        form::multiline(ui, field, &mut value.notes, texts);
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            if dirty {
+                ui.label(texts.tr("shell.commit.dirty"));
+            }
+            if ui.button(texts.tr("quotes.item.apply")).clicked() || save {
+                intents.push(Intent::ApplyItem);
+            }
+            if ui.button(texts.tr("quotes.item.cancel")).clicked() {
+                intents.push(Intent::CancelItem);
+            }
         });
+    });
 }
 
 /// C18: the active groups and services, and the one already chosen.

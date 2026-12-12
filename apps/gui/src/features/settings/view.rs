@@ -19,6 +19,7 @@ use crate::widgets::form::{self, Field};
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::mode;
+use crate::widgets::scroll;
 use crate::widgets::state::{self, PanelAction};
 use crate::widgets::status::Tone;
 
@@ -87,7 +88,7 @@ fn scrolled(
     id: &str,
     add: impl FnOnce(&mut egui::Ui) -> Option<Intent>,
 ) -> Option<Intent> {
-    egui::ScrollArea::vertical().id_salt(id).show(ui, add).inner
+    scroll::show(ui, egui::ScrollArea::vertical().id_salt(id), add)
 }
 
 /// Only archiving is confirmed.

@@ -1453,7 +1453,7 @@ Outcome equals §5.1.1 exposure for the caller mode only; denials leave database
 ### TASK-41 — AUTH-T02 to T06 and concurrency tests
 
 **Wave**: 20
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-40
 **Spec refs**: FR-29, FR-21, FR-36, FR-28
@@ -1470,17 +1470,17 @@ GUI restriction returns only after commit or rollback and the next call exits 3;
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test access_m3 --test concurrency_m3` passes three consecutive times
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test access_m3 --test concurrency_m3` passes three consecutive times
 
 ---
 
 ### TASK-42 — MC-01 and MC-03 end to end, mode switching, restore with old state
 
 **Wave**: 20
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-40, TASK-39
 **Spec refs**: FR-30, FR-13, FR-14, FR-16, FR-17, FR-37, FR-39, FR-41
@@ -1497,17 +1497,17 @@ Price snapshot, notes, timeline, client, project, contact, totals equal in each 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo build -p wordlegger-cli --locked` then `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test m3_mc01 --test m3_invariants` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo build -p wordlegger-cli --locked` then `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test m3_mc01 --test m3_invariants` passes
 
 ---
 
 ### TASK-43 — Headless GUI acceptance: keyboard, accessibility, scaling, language
 
 **Wave**: 20
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-34, TASK-35, TASK-36, TASK-37, TASK-38, TASK-39
 **Spec refs**: FR-41, FR-42, FR-43, NFR-05, NFR-06
@@ -1524,19 +1524,19 @@ For every M3 view at 900x640 and 200% in it and en: ordered visible focus, every
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] List of checks not run is in the task report
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] List of checks not run is in the task report
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
 ### TASK-44 — NFR-01 measurement on a 100k-job fixture
 
 **Wave**: 20
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-06, TASK-40
 **Spec refs**: NFR-01, FR-33
@@ -1553,10 +1553,10 @@ Over >=100 runs: first list page p95 <= 500 ms, detail p95 <= 150 ms, no page ab
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-backend-local --release --locked --test nfr01_m3 -- --ignored` run and its output recorded
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-backend-local --release --locked --test nfr01_m3 -- --ignored` run and its output recorded
 
 ---
 

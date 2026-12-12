@@ -18,6 +18,7 @@ use super::worker::Record;
 use crate::forms::pricing_editor::{localized, source_text};
 use crate::i18n::Catalog;
 use crate::widgets::form::{self, Field};
+use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -41,18 +42,17 @@ pub fn show(
         }
         return;
     }
-    egui::ScrollArea::vertical()
-        .id_salt("quote-record")
-        .show(ui, |ui| {
-            if model.record.value().is_none() {
-                ui.spinner();
-                ui.label(texts.tr("shell.state.loading"));
-            } else if model.review.is_some() {
-                review(ui, model, texts, intents);
-            } else {
-                record(ui, model, texts, intents);
-            }
-        });
+    let area = egui::ScrollArea::vertical().id_salt("quote-record");
+    scroll::show(ui, area, |ui| {
+        if model.record.value().is_none() {
+            ui.spinner();
+            ui.label(texts.tr("shell.state.loading"));
+        } else if model.review.is_some() {
+            review(ui, model, texts, intents);
+        } else {
+            record(ui, model, texts, intents);
+        }
+    });
 }
 
 fn record(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {

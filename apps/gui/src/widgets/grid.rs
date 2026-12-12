@@ -6,6 +6,7 @@
 use eframe::egui;
 
 use super::metrics::{CONTROL_HEIGHT, FIELD_GAP, ROW_HEIGHT};
+use super::scroll;
 use super::status::{self, Tone};
 use crate::i18n::Catalog;
 
@@ -77,12 +78,14 @@ pub fn show(
     texts: &'static Catalog,
 ) -> Option<GridEvent> {
     let mut event = None;
-    egui::ScrollArea::horizontal()
+    let columns_area = egui::ScrollArea::horizontal()
+        .scroll_source(scroll::SOURCE)
         .id_salt((id_salt, "columns"))
         .show(ui, |ui| {
             header(ui, columns);
             let footer = CONTROL_HEIGHT + FIELD_GAP;
-            egui::ScrollArea::vertical()
+            let rows_area = egui::ScrollArea::vertical()
+                .scroll_source(scroll::SOURCE)
                 .id_salt((id_salt, "rows"))
                 .max_height((ui.available_height() - footer).max(ROW_HEIGHT * 3.0))
                 .show_rows(ui, ROW_HEIGHT, count, |ui, visible| {
@@ -92,7 +95,9 @@ pub fn show(
                         event = row_event(ui, &shown, index).or(event);
                     }
                 });
+            scroll::unfocusable(ui, rows_area.id);
         });
+    scroll::unfocusable(ui, columns_area.id);
     footer(ui, count, has_more, texts).or(event)
 }
 

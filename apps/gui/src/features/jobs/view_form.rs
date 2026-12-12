@@ -19,6 +19,7 @@ use crate::forms::pricing_editor::{Entry, localized};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::form::{self, Field};
+use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -91,25 +92,24 @@ pub fn show(
     {
         intents.push(Intent::Retry);
     }
-    let footer = egui::ScrollArea::vertical()
-        .id_salt("job-form")
-        .show(ui, |ui| {
-            // The two columns are drawn one after the other.
-            let shared = RefCell::new(&mut *model);
-            form::columns(
-                ui,
-                |ui| {
-                    let mut model = shared.borrow_mut();
-                    context(ui, &mut model, &marks, texts, intents);
-                    work(ui, &mut model, &marks, texts, intents);
-                },
-                |ui| timeline(ui, &mut shared.borrow_mut(), &marks, texts),
-            );
-            model
-                .edit
-                .footer(ui, |field, value| shown(&model.refs, field, value), texts)
-        });
-    intents.extend(footer.inner.map(Intent::Editor));
+    let area = egui::ScrollArea::vertical().id_salt("job-form");
+    let footer = scroll::show(ui, area, |ui| {
+        // The two columns are drawn one after the other.
+        let shared = RefCell::new(&mut *model);
+        form::columns(
+            ui,
+            |ui| {
+                let mut model = shared.borrow_mut();
+                context(ui, &mut model, &marks, texts, intents);
+                work(ui, &mut model, &marks, texts, intents);
+            },
+            |ui| timeline(ui, &mut shared.borrow_mut(), &marks, texts),
+        );
+        model
+            .edit
+            .footer(ui, |field, value| shown(&model.refs, field, value), texts)
+    });
+    intents.extend(footer.map(Intent::Editor));
 }
 
 /// A compared entry as the owner reads it.

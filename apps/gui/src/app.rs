@@ -16,6 +16,7 @@ use crate::shell::{Leave, Route, Shell};
 use crate::startup::{Action, CloseDecision, CopyEnd, Job, Startup};
 use crate::startup_view;
 use crate::view_model::{ViewModel, ViewState, view};
+use crate::widgets::scroll;
 use crate::worker::{self, Command, Event, Notice, Records};
 use crate::{backup_model, backup_view, manual, restore_view};
 
@@ -73,6 +74,15 @@ impl App {
                 adapter.name, adapter.backend, adapter.device_type
             );
         }
+        Self::assemble(ctx, startup, worker, graphics)
+    }
+
+    fn assemble(
+        ctx: egui::Context,
+        startup: Startup,
+        worker: Worker,
+        graphics: Option<wgpu::AdapterInfo>,
+    ) -> Self {
         Self {
             ctx,
             worker,
@@ -91,6 +101,21 @@ impl App {
             overlay: Overlay::None,
             overlay_entered: false,
         }
+    }
+
+    /// The window over channels the caller serves instead of a backend thread.
+    #[cfg(test)]
+    pub fn headless(
+        ctx: &egui::Context,
+        commands: Sender<Command>,
+        events: Receiver<Event>,
+    ) -> Self {
+        Self::assemble(
+            ctx.clone(),
+            Startup::new(),
+            Worker { commands, events },
+            None,
+        )
     }
 
     /// Opens the profile again with a new worker.
@@ -450,11 +475,9 @@ impl App {
     fn show_feature(&mut self, ui: &mut egui::Ui) {
         self.shown_page = None;
         let mut commands = Vec::new();
-        let leave = egui::ScrollArea::vertical()
-            .show(ui, |ui| {
-                self.shell.feature(ui, self.language, &mut commands)
-            })
-            .inner;
+        let leave = scroll::show(ui, egui::ScrollArea::vertical(), |ui| {
+            self.shell.feature(ui, self.language, &mut commands)
+        });
         self.send_all(commands);
         if let Some(leave) = leave {
             self.leave(leave);
@@ -501,6 +524,14 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.draw(ctx);
+    }
+}
+
+impl App {
+    /// One pass over the whole window.
+    pub fn draw(&mut self, ctx: &egui::Context) {
+        scroll::pass_over(ctx);
         self.drain_events();
         self.guard_close();
         egui::CentralPanel::default().show(ctx, |ui| self.ui(ui));

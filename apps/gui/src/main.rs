@@ -1,5 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[cfg(test)]
+mod acceptance_tests;
 mod app;
 mod backup;
 mod backup_model;

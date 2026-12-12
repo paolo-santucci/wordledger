@@ -10,6 +10,7 @@ use crate::i18n::Catalog;
 use crate::widgets::metrics::{
     EXPANDED_NAVIGATION, MARKER_WIDTH, RAIL_WIDTH, ROW_HEIGHT, SIDEBAR_WIDTH,
 };
+use crate::widgets::scroll;
 
 /// The module the owner chose.
 pub fn show(
@@ -33,9 +34,9 @@ pub fn show(
             if !listed {
                 return None;
             }
-            egui::ScrollArea::vertical()
-                .show(ui, |ui| list(ui, current, texts))
-                .inner
+            scroll::show(ui, egui::ScrollArea::vertical(), |ui| {
+                list(ui, current, texts)
+            })
         })
         .inner;
     let dismissed = ui.input(|input| input.key_pressed(egui::Key::Escape));

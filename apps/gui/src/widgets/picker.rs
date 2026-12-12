@@ -5,6 +5,7 @@ use eframe::egui;
 
 use super::metrics::{PICKER_HEIGHT, PICKER_WIDTH, ROW_HEIGHT};
 use super::paged::PagedList;
+use super::scroll;
 use super::state::{self, PanelAction};
 use crate::i18n::Catalog;
 
@@ -102,7 +103,8 @@ impl<Id: Copy> Picker<Id> {
         }
         let mut event = None;
         let rows = self.choices.rows();
-        egui::ScrollArea::vertical()
+        let shown = egui::ScrollArea::vertical()
+            .scroll_source(scroll::SOURCE)
             .max_height(PICKER_HEIGHT / 2.0)
             .show_rows(ui, ROW_HEIGHT, rows.len(), |ui, visible| {
                 for choice in &rows[visible] {
@@ -118,6 +120,7 @@ impl<Id: Copy> Picker<Id> {
                     }
                 }
             });
+        scroll::unfocusable(ui, shown.id);
         if let Some(failure) = self.choices.failure() {
             let retry = state::error(ui, failure, texts);
             event = retry.map(|_| PickerEvent::More).or(event);
