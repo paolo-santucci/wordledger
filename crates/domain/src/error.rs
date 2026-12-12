@@ -32,3 +32,26 @@ impl fmt::Display for DomainError {
 }
 
 impl std::error::Error for DomainError {}
+
+/// Why an entered or computed price, date or time was refused. Messages never
+/// echo the rejected input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ValueError {
+    Malformed,
+    OutOfRange,
+    ExcessScale,
+    Overflow,
+}
+
+impl fmt::Display for ValueError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Malformed => "malformed value",
+            Self::OutOfRange => "value out of range",
+            Self::ExcessScale => "too many fractional digits",
+            Self::Overflow => "arithmetic overflow",
+        })
+    }
+}
+
+impl std::error::Error for ValueError {}

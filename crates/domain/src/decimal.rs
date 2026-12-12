@@ -36,7 +36,7 @@ pub(crate) fn split_decimal(text: &str) -> Result<DecimalParts<'_>, DomainError>
     })
 }
 
-fn is_digits(text: &str) -> bool {
+pub(crate) fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 

@@ -15,6 +15,7 @@ const MIN_MILLIS: i64 = -62_167_219_200_000;
 const MAX_MILLIS: i64 = 253_402_300_799_999;
 /// `0` stands for any ASCII digit; every other byte stands for itself.
 const DATE_SHAPE: &str = "0000-00-00";
+const DATE_TIME_SHAPE: &str = "0000-00-00T00:00";
 const TIMESTAMP_SHAPE: &str = "0000-00-00T00:00:00.000Z";
 
 /// Unix milliseconds, limited to the years 0000 to 9999 so that the RFC 3339
@@ -207,7 +208,7 @@ impl From<CivilDate> for String {
     }
 }
 
-fn require_shape(text: &str, shape: &str) -> Result<(), DomainError> {
+pub(crate) fn require_shape(text: &str, shape: &str) -> Result<(), DomainError> {
     let matches = text.len() == shape.len()
         && text
             .bytes()
@@ -223,8 +224,72 @@ fn require_shape(text: &str, shape: &str) -> Result<(), DomainError> {
     }
 }
 
-fn number<T: std::str::FromStr>(digits: &str) -> Result<T, DomainError> {
+pub(crate) fn number<T: std::str::FromStr>(digits: &str) -> Result<T, DomainError> {
     digits.parse().map_err(|_| DomainError::InvalidValue)
+}
+
+/// A wall-clock date and time as the user entered it, with no time zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct CivilDateTime {
+    date: CivilDate,
+    hour: u8,
+    minute: u8,
+}
+
+impl CivilDateTime {
+    pub fn new(date: CivilDate, hour: u8, minute: u8) -> Result<Self, DomainError> {
+        if hour > 23 || minute > 59 {
+            return Err(DomainError::InvalidValue);
+        }
+        Ok(Self { date, hour, minute })
+    }
+
+    /// Exactly `YYYY-MM-DDTHH:MM`.
+    pub fn parse(text: &str) -> Result<Self, DomainError> {
+        require_shape(text, DATE_TIME_SHAPE)?;
+        Self::new(
+            CivilDate::parse(&text[..10])?,
+            number(&text[11..13])?,
+            number(&text[14..])?,
+        )
+    }
+
+    pub fn date(self) -> CivilDate {
+        self.date
+    }
+
+    pub fn hour(self) -> u8 {
+        self.hour
+    }
+
+    pub fn minute(self) -> u8 {
+        self.minute
+    }
+}
+
+impl fmt::Display for CivilDateTime {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{}T{:02}:{:02}",
+            self.date, self.hour, self.minute
+        )
+    }
+}
+
+impl TryFrom<String> for CivilDateTime {
+    type Error = DomainError;
+
+    fn try_from(text: String) -> Result<Self, DomainError> {
+        Self::parse(&text)
+    }
+}
+
+impl From<CivilDateTime> for String {
+    fn from(at: CivilDateTime) -> Self {
+        at.to_string()
+    }
 }
 
 /// The only source of current time for business and audit code.

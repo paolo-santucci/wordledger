@@ -390,7 +390,7 @@ Version-parameterized export and summary of a store built from v3-rows.sql at ve
 ### TASK-03 — Domain: UnitPrice, price_item, CivilDateTime, locale input, code sets
 
 **Wave**: 3
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-02
 **Spec refs**: FR-08, FR-11, FR-43, FR-07, FR-18, FR-22, NFR-06, NFR-07
@@ -407,18 +407,18 @@ AD-03, AD-10, AD-11, §5.1.5. `UnitPrice` (currency plus non-negative decimal, s
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] No float types, no `unwrap` on input
-- [ ] `cargo test -p wl-domain --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] No float types, no `unwrap` on input
+- [x] `cargo test -p wl-domain --locked` passes
 
 ---
 
 ### TASK-04 — Architecture check: adapter source rules and float-free backend-api
 
 **Wave**: 3
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: —
 **Spec refs**: FR-26, NFR-07
@@ -435,10 +435,10 @@ For each banned name a fixture tree with it in apps/cli non-test code yields one
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `python3 tests/check_architecture.py` and `python3 -m unittest tests/test_check_architecture.py` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `python3 tests/check_architecture.py` and `python3 -m unittest tests/test_check_architecture.py` pass
 
 ---
 

@@ -51,13 +51,23 @@ fn multiply(amount: Money, factor: ExactDecimal, target: Currency) -> Result<Mon
         .checked_mul(factor.mantissa())
         .ok_or(DomainError::Overflow)?;
     let source_scale = u32::from(amount.currency().scale()) + factor.scale();
+    rescale(product, source_scale, target)
+}
+
+/// `value x 10^-source_scale` in minor units of `target`, rounded once.
+/// `source_scale` may exceed the target scale by at most 38 digits.
+pub(crate) fn rescale(
+    value: i128,
+    source_scale: u32,
+    target: Currency,
+) -> Result<Money, DomainError> {
     let target_scale = u32::from(target.scale());
     let minor = if target_scale >= source_scale {
-        product
+        value
             .checked_mul(10_i128.pow(target_scale - source_scale))
             .ok_or(DomainError::Overflow)?
     } else {
-        divide_rounded(product, 10_i128.pow(source_scale - target_scale))
+        divide_rounded(value, 10_i128.pow(source_scale - target_scale))
     };
     Money::from_wide(target, minor)
 }
