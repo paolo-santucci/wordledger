@@ -585,7 +585,7 @@ REG-3: precheck on missing, Disabled, corrupt and unknown-code policy denies and
 ### TASK-10 — backend-api: work and quote DTOs, traits, BusinessSettingsAdmin
 
 **Wave**: 8
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-08
 **Spec refs**: FR-26, FR-14, FR-18, FR-20, FR-22, FR-23, FR-25
@@ -602,10 +602,10 @@ Same field-report and unknown-field checks as CRM for NewJob, JobPatch, NewProje
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-backend-api --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-backend-api --locked` passes
 
 ---
 

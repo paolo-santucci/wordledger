@@ -6,9 +6,11 @@ mod fixtures;
 mod plan;
 mod pricing;
 mod query;
+mod quotes;
 pub mod registry;
 mod restore;
 mod values;
+mod work;
 
 pub use admin::{
     AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
@@ -48,6 +50,10 @@ pub use query::{
     HistoryQuery, JobQuery, MAX_PAGE_SIZE, MembershipFilter, Page, PageRequest, PriceQuery,
     PriceScope, ProjectQuery, QuoteQuery, ServiceQuery,
 };
+pub use quotes::{
+    ConversionKind, ConversionTarget, ConversionView, NewQuote, OpenQuoteStatus, QuoteBackend,
+    QuoteDecision, QuoteItemInput, QuoteItemView, QuotePatch, QuoteRow, QuoteView,
+};
 pub use registry::{
     CapabilityClass, Exposure, FieldId, Fields, OperationId, OperationSpec, RevisionRule,
 };
@@ -62,7 +68,12 @@ pub use values::{
 pub use wl_domain::{
     AccessMode, CivilDate, CivilDateTime, DemoRecord, ExternalInterface, FixtureSize, HistoryKind,
     InvoicePeriod, MinimumFeeScope, PartyKind, PolicyRecord, PriceSource, PricingMode, QuoteStatus,
-    RecordCounts, RecordId, UnitKind, UtcTimestamp, WorkStatus,
+    RecordCounts, RecordId, UnitKind, UtcTimestamp, WorkStatus, WorkflowMode,
+};
+pub use work::{
+    AppliesTo, BusinessSettingsAdmin, JobOrigin, JobPatch, JobRow, JobView, Membership, NewJob,
+    NewProject, NewSpecialStatus, ProjectPatch, ProjectRow, ProjectView, SpecialStatusPatch,
+    SpecialStatusView, StatusColour, WorkBackend, WorkflowView,
 };
 
 /// Version of the typed contract in this crate.
@@ -92,6 +103,14 @@ pub trait Backend: Send + Sync {
     fn read_demo(&self) -> Result<DemoRecord>;
     fn increment_demo(&self, expected_revision: i64) -> Result<DemoRecord>;
 }
+
+/// The whole external contract: what an adapter is composed with.
+pub trait BusinessBackend:
+    Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend
+{
+}
+
+impl<T: Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend> BusinessBackend for T {}
 
 /// Administration is not part of the external Backend contract.
 ///
