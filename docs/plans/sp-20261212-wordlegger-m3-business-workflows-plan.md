@@ -750,7 +750,7 @@ Through the trait object, one method per trait returns Unsupported for the GUI c
 ### TASK-16 — CRM repository
 
 **Wave**: 13
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-01, FR-02, FR-04, FR-33
@@ -767,17 +767,17 @@ Client, contact and history round-trip every column; CRLF/emoji/RTL text byte-eq
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-persistence --locked repo::crm` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-persistence --locked repo::crm` passes
 
 ---
 
 ### TASK-17 — Pricing repository
 
 **Wave**: 13
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-06, FR-07, FR-08, FR-09, FR-33
@@ -794,17 +794,17 @@ Groups, services, units, ratios, prices round-trip; active_price and active_rati
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-persistence --locked repo::pricing` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-persistence --locked repo::pricing` passes
 
 ---
 
 ### TASK-18 — Work and settings repository
 
 **Wave**: 13
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-14, FR-22, FR-23, FR-25, FR-17
@@ -821,17 +821,17 @@ Project, job (all P columns and legacy NULL pricing) and special status round-tr
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-persistence --locked repo::work` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-persistence --locked repo::work` passes
 
 ---
 
 ### TASK-19 — Quote repository
 
 **Wave**: 13
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-18, FR-20, FR-21
@@ -848,10 +848,10 @@ Quote and items round-trip in position order; replace_items refused after conver
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-persistence --locked repo::quotes` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-persistence --locked repo::quotes` passes
 
 ---
 
