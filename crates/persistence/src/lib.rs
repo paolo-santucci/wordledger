@@ -23,6 +23,8 @@ mod backup_catalog_tests;
 mod migration_tests;
 #[cfg(test)]
 mod profile_tests;
+#[cfg(test)]
+mod schema4_tests;
 
 pub use dataset_files::SqliteDatasetFiles;
 pub use migrations::{SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, schema_fingerprint};

@@ -291,6 +291,8 @@ fn assert_records(restored: &Path, manifest: &ArchiveManifest) {
         allocation: counts["allocation"],
         file: counts["file"],
         audit_event: counts["audit_event"],
+        // The guide's commands name no schema-4 table; its rows are all zero here.
+        ..RecordCounts::default()
     };
     assert_eq!(counted, manifest.summary.counts);
     assert_eq!(totals, manifest.summary.totals);

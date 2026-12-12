@@ -118,7 +118,7 @@ fn activation_replaces_the_data_keeps_the_prior_dataset_and_refuses_old_revision
     assert!(staged.encrypted && staged.active_dataset_present);
     assert!(staged.writes_since_last_backup);
     assert!(!staged.synthetic);
-    assert_eq!(staged.schema_version, 3);
+    assert_eq!(staged.schema_version, 4);
     // Review holds neither the maintenance nor the dataset lock.
     increment(&gui);
 
@@ -142,7 +142,7 @@ fn activation_replaces_the_data_keeps_the_prior_dataset_and_refuses_old_revision
     }
     assert_eq!(datasets(&profile.root()), 2);
     let kept = SqliteDatasetFiles.inspect(&DatasetLocation::new(&prior), InspectDepth::Startup);
-    assert_eq!(kept, Ok(DatasetState::Ready { schema: 3 }));
+    assert_eq!(kept, Ok(DatasetState::Ready { schema: 4 }));
     assert_eq!(
         fs::read(profile.root().join("access.sqlite")).unwrap(),
         policy
@@ -599,7 +599,7 @@ fn database_cases(profile: &Profile, work: &Path) -> Vec<(ArchiveRejection, Vec<
         let manifest = ArchiveManifest {
             created_at: profile.clock.now(),
             app_version: "0.1.0".to_owned(),
-            schema_version: 3,
+            schema_version: wl_persistence::SUPPORTED_SCHEMA,
             lineage_id,
             synthetic: false,
             audit_seq: AuditSeq(1),

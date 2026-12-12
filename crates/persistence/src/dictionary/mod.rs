@@ -1,0 +1,210 @@
+//! What every table and column of the business schema means, in Italian and
+//! English. Types and nullability are read from the database itself.
+
+use rusqlite::Connection;
+use serde::Serialize;
+use wl_application::OLDEST_ARCHIVE_SCHEMA;
+use wl_backend_api::Result;
+
+use crate::error::sql;
+
+mod core;
+mod crm;
+mod pricing;
+mod quotes;
+mod snapshot;
+mod work;
+
+/// The schema that adds the business tables.
+const BUSINESS_SCHEMA: u32 = 4;
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub(crate) struct Meaning {
+    it: &'static str,
+    en: &'static str,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Column {
+    pub(crate) name: &'static str,
+    /// The first schema that has it.
+    since: u32,
+    unit: Option<&'static str>,
+    meaning: Meaning,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Table {
+    pub(crate) name: &'static str,
+    /// The first schema that has it.
+    since: u32,
+    meaning: Meaning,
+    columns: &'static [Column],
+}
+
+impl Table {
+    /// The columns a store of `schema` has, in schema order.
+    pub(crate) fn columns_at(&self, schema: u32) -> impl Iterator<Item = &'static Column> {
+        let columns: &'static [Column] = self.columns;
+        columns.iter().filter(move |column| column.since <= schema)
+    }
+}
+
+/// Whether a store of `schema` has the column written `table.column`.
+pub(crate) fn has_column(schema: u32, qualified: &str) -> bool {
+    tables_at(schema).any(|table| {
+        let column = qualified
+            .strip_prefix(table.name)
+            .and_then(|rest| rest.strip_prefix('.'));
+        column.is_some_and(|name| table.columns_at(schema).any(|column| column.name == name))
+    })
+}
+
+/// The tables a store of `schema` has, in name order.
+pub(crate) fn tables_at(schema: u32) -> impl Iterator<Item = &'static Table> {
+    let tables: &'static [Table] = &TABLES;
+    tables.iter().filter(move |table| table.since <= schema)
+}
+
+const fn table(
+    name: &'static str,
+    it: &'static str,
+    en: &'static str,
+    columns: &'static [Column],
+) -> Table {
+    Table {
+        name,
+        since: OLDEST_ARCHIVE_SCHEMA,
+        meaning: Meaning { it, en },
+        columns,
+    }
+}
+
+const fn column(
+    name: &'static str,
+    unit: Option<&'static str>,
+    it: &'static str,
+    en: &'static str,
+) -> Column {
+    Column {
+        name,
+        since: OLDEST_ARCHIVE_SCHEMA,
+        unit,
+        meaning: Meaning { it, en },
+    }
+}
+
+const fn table4(
+    name: &'static str,
+    it: &'static str,
+    en: &'static str,
+    columns: &'static [Column],
+) -> Table {
+    let mut added = table(name, it, en, columns);
+    added.since = BUSINESS_SCHEMA;
+    added
+}
+
+const fn column4(
+    name: &'static str,
+    unit: Option<&'static str>,
+    it: &'static str,
+    en: &'static str,
+) -> Column {
+    let mut added = column(name, unit, it, en);
+    added.since = BUSINESS_SCHEMA;
+    added
+}
+
+/// In name order, each with its columns in schema order.
+const TABLES: [Table; 31] = [
+    core::ALLOCATION,
+    core::AUDIT_EVENT,
+    core::BUSINESS_SETTING,
+    crm::CLIENT,
+    crm::CLIENT_CATEGORY,
+    crm::CLIENT_HISTORY,
+    core::CODE_ALLOCATION,
+    core::CODE_SERIES,
+    crm::CONTACT,
+    core::DATASET_INFO,
+    core::DEMO,
+    core::FILE,
+    core::IDEMPOTENCY_RECORD,
+    core::INVOICE,
+    core::INVOICE_LINE,
+    work::JOB,
+    work::JOB_MEMBERSHIP_CHANGE,
+    work::JOB_SPECIAL_STATUS,
+    crm::PARTY_CHANNEL,
+    core::PAYMENT,
+    pricing::PRICE,
+    work::PROJECT,
+    work::PROJECT_SPECIAL_STATUS,
+    quotes::QUOTE,
+    quotes::QUOTE_ITEM,
+    core::SCHEMA_MIGRATION,
+    pricing::SERVICE,
+    pricing::SERVICE_GROUP,
+    work::SPECIAL_STATUS,
+    pricing::UNIT,
+    pricing::UNIT_RATIO,
+];
+
+#[derive(Serialize)]
+pub(crate) struct Document {
+    tables: Vec<TableEntry>,
+}
+
+#[derive(Serialize)]
+struct TableEntry {
+    name: &'static str,
+    meaning: Meaning,
+    columns: Vec<ColumnEntry>,
+}
+
+#[derive(Serialize)]
+struct ColumnEntry {
+    name: &'static str,
+    #[serde(rename = "type")]
+    declared_type: String,
+    nullable: bool,
+    unit: Option<&'static str>,
+    meaning: Meaning,
+}
+
+/// The data dictionary of `database`, whose columns the caller has matched with
+/// those of `schema`.
+pub(crate) fn document(database: &Connection, schema: u32) -> Result<Document> {
+    let tables = tables_at(schema).map(|table| entry(database, table, schema));
+    Ok(Document {
+        tables: tables.collect::<Result<_>>()?,
+    })
+}
+
+fn entry(database: &Connection, table: &Table, schema: u32) -> Result<TableEntry> {
+    // A primary key of a STRICT table refuses NULL without saying so here.
+    let mut statement = database
+        .prepare(
+            "SELECT type, \"notnull\" = 0 AND pk = 0 FROM pragma_table_info(?1) WHERE name = ?2",
+        )
+        .map_err(sql)?;
+    let columns = table.columns_at(schema).map(|column| {
+        statement
+            .query_row([table.name, column.name], |row| {
+                Ok(ColumnEntry {
+                    name: column.name,
+                    declared_type: row.get(0)?,
+                    nullable: row.get(1)?,
+                    unit: column.unit,
+                    meaning: column.meaning,
+                })
+            })
+            .map_err(sql)
+    });
+    Ok(TableEntry {
+        name: table.name,
+        meaning: table.meaning,
+        columns: columns.collect::<Result<_>>()?,
+    })
+}

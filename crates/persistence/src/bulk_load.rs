@@ -8,7 +8,7 @@ use wl_domain::{FixtureBatch, HumanCode, UtcTimestamp};
 
 /// The tables an empty dataset has no row in. Allocated codes count: they can
 /// never be issued again, so a load could not reuse them.
-const MUST_BE_EMPTY: [&str; 8] = [
+const MUST_BE_EMPTY: [&str; 25] = [
     "SELECT EXISTS(SELECT 1 FROM client)",
     "SELECT EXISTS(SELECT 1 FROM job)",
     "SELECT EXISTS(SELECT 1 FROM invoice)",
@@ -17,6 +17,23 @@ const MUST_BE_EMPTY: [&str; 8] = [
     "SELECT EXISTS(SELECT 1 FROM allocation)",
     "SELECT EXISTS(SELECT 1 FROM file)",
     "SELECT EXISTS(SELECT 1 FROM code_allocation)",
+    "SELECT EXISTS(SELECT 1 FROM contact)",
+    "SELECT EXISTS(SELECT 1 FROM party_channel)",
+    "SELECT EXISTS(SELECT 1 FROM client_category)",
+    "SELECT EXISTS(SELECT 1 FROM client_history)",
+    "SELECT EXISTS(SELECT 1 FROM service_group)",
+    "SELECT EXISTS(SELECT 1 FROM service)",
+    "SELECT EXISTS(SELECT 1 FROM unit)",
+    "SELECT EXISTS(SELECT 1 FROM unit_ratio)",
+    "SELECT EXISTS(SELECT 1 FROM price)",
+    "SELECT EXISTS(SELECT 1 FROM special_status)",
+    "SELECT EXISTS(SELECT 1 FROM project)",
+    "SELECT EXISTS(SELECT 1 FROM quote)",
+    "SELECT EXISTS(SELECT 1 FROM quote_item)",
+    "SELECT EXISTS(SELECT 1 FROM job_special_status)",
+    "SELECT EXISTS(SELECT 1 FROM project_special_status)",
+    "SELECT EXISTS(SELECT 1 FROM job_membership_change)",
+    "SELECT EXISTS(SELECT 1 FROM idempotency_record)",
 ];
 
 /// The caller's transaction scope makes the load all or nothing.

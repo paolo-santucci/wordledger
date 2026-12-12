@@ -12,10 +12,10 @@ use wl_domain::{
 
 use crate::attachments::sha256_hex;
 
-pub const GENERATOR_VERSION: u32 = 1;
+pub const GENERATOR_VERSION: u32 = 2;
 const FORMAT: &str = "wordlegger-fixture-manifest";
 const FORMAT_VERSION: u32 = 1;
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
 
 /// Field order is the key order of the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +56,40 @@ pub struct ManifestCounts {
     pub allocation: u64,
     #[serde(with = "text")]
     pub file: u64,
+    #[serde(default, with = "text")]
+    pub contact: u64,
+    #[serde(default, with = "text")]
+    pub party_channel: u64,
+    #[serde(default, with = "text")]
+    pub client_category: u64,
+    #[serde(default, with = "text")]
+    pub client_history: u64,
+    #[serde(default, with = "text")]
+    pub service_group: u64,
+    #[serde(default, with = "text")]
+    pub service: u64,
+    #[serde(default, with = "text")]
+    pub unit: u64,
+    #[serde(default, with = "text")]
+    pub unit_ratio: u64,
+    #[serde(default, with = "text")]
+    pub price: u64,
+    #[serde(default, with = "text")]
+    pub special_status: u64,
+    #[serde(default, with = "text")]
+    pub project: u64,
+    #[serde(default, with = "text")]
+    pub quote: u64,
+    #[serde(default, with = "text")]
+    pub quote_item: u64,
+    #[serde(default, with = "text")]
+    pub job_special_status: u64,
+    #[serde(default, with = "text")]
+    pub project_special_status: u64,
+    #[serde(default, with = "text")]
+    pub job_membership_change: u64,
+    #[serde(default, with = "text")]
+    pub idempotency_record: u64,
 }
 
 impl From<RecordCounts> for ManifestCounts {
@@ -68,6 +102,23 @@ impl From<RecordCounts> for ManifestCounts {
             payment: counts.payment,
             allocation: counts.allocation,
             file: counts.file,
+            contact: counts.contact,
+            party_channel: counts.party_channel,
+            client_category: counts.client_category,
+            client_history: counts.client_history,
+            service_group: counts.service_group,
+            service: counts.service,
+            unit: counts.unit,
+            unit_ratio: counts.unit_ratio,
+            price: counts.price,
+            special_status: counts.special_status,
+            project: counts.project,
+            quote: counts.quote,
+            quote_item: counts.quote_item,
+            job_special_status: counts.job_special_status,
+            project_special_status: counts.project_special_status,
+            job_membership_change: counts.job_membership_change,
+            idempotency_record: counts.idempotency_record,
         }
     }
 }
@@ -158,6 +209,24 @@ fn counts(batch: &FixtureBatch) -> ManifestCounts {
         payment: batch.payments.len() as u64,
         allocation: batch.allocations.len() as u64,
         file: batch.files.len() as u64,
+        // No rows are generated for these tables yet.
+        contact: 0,
+        party_channel: 0,
+        client_category: 0,
+        client_history: 0,
+        service_group: 0,
+        service: 0,
+        unit: 0,
+        unit_ratio: 0,
+        price: 0,
+        special_status: 0,
+        project: 0,
+        quote: 0,
+        quote_item: 0,
+        job_special_status: 0,
+        project_special_status: 0,
+        job_membership_change: 0,
+        idempotency_record: 0,
     }
 }
 

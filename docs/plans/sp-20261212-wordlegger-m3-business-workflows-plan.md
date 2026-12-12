@@ -445,7 +445,7 @@ For each banned name a fixture tree with it in apps/cli non-test code yields one
 ### TASK-05 — Migration 0004 and every table-registration list; upgrade and v3 restore tests
 
 **Wave**: 4
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-03
 **Spec refs**: FR-38, FR-39, FR-40, FR-02, FR-07, FR-08, FR-21
@@ -462,12 +462,12 @@ REG-8: schema-3 store from v3-rows.sql with a destination -> pre-operation archi
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-persistence -p wl-domain -p wl-fixtures -p wl-backup -p wordlegger-diagnostics --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` pass
-- [ ] The test forbidding SQL SUM/TOTAL still passes
-- [ ] `cargo build --workspace --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-persistence -p wl-domain -p wl-fixtures -p wl-backup -p wordlegger-diagnostics --locked` and `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked` pass
+- [x] The test forbidding SQL SUM/TOTAL still passes
+- [x] `cargo build --workspace --locked` passes
 
 ---
 

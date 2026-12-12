@@ -16,20 +16,38 @@ use wl_backend_api::{ArchiveRejection, BackendError, Result};
 use wl_domain::{RecordId, UtcTimestamp};
 use wl_persistence::{SUPPORTED_SCHEMA, SqliteDatasetFiles};
 
-const TABLES: [&str; 13] = [
+const TABLES: [&str; 31] = [
     "allocation",
     "audit_event",
+    "business_setting",
     "client",
+    "client_category",
+    "client_history",
     "code_allocation",
     "code_series",
+    "contact",
     "dataset_info",
     "demo",
     "file",
+    "idempotency_record",
     "invoice",
     "invoice_line",
     "job",
+    "job_membership_change",
+    "job_special_status",
+    "party_channel",
     "payment",
+    "price",
+    "project",
+    "project_special_status",
+    "quote",
+    "quote_item",
     "schema_migration",
+    "service",
+    "service_group",
+    "special_status",
+    "unit",
+    "unit_ratio",
 ];
 const AWKWARD: &str = "Riga \"uno\", due\r\ntre\nquattro\rcinque; 東京";
 const FORMULA: &str = "=1+1";
@@ -41,9 +59,10 @@ const RECORDS: &str = "
         ('JB-000001','job','2026-01-01T00:00:00.000Z',1),
         ('IV-000001','invoice','2026-01-01T00:00:00.000Z',1),
         ('PM-000001','payment','2026-01-01T00:00:00.000Z',1);
-    INSERT INTO client VALUES ('11111111111111111111111111111111','CL-000001','=1+1','XXQ',
+    INSERT INTO client(id,code,display_name,default_currency,created_at,revision) VALUES ('11111111111111111111111111111111','CL-000001','=1+1','XXQ',
         '2026-01-01T00:00:00.000Z',0);
-    INSERT INTO job VALUES ('22222222222222222222222222222222','JB-000001',
+    INSERT INTO job(id,code,client_id,title,status,currency,quantity,unit_price_minor,
+            amount_minor,created_at,revision) VALUES ('22222222222222222222222222222222','JB-000001',
         '11111111111111111111111111111111','',' legacy-x','EUR','1.5',
         9223372036854775807,9223372036854775807,'2026-01-01T00:00:00.000Z',0);
     INSERT INTO invoice VALUES ('33333333333333333333333333333333','IV-000001',
@@ -310,11 +329,15 @@ fn schema_and_dictionary_describe_every_column_of_the_live_schema() {
             }
         }
     }
-    let job = &tables[10]["columns"];
+    let columns_of = |name: &str| {
+        let table = tables.iter().find(|table| table["name"] == name);
+        &table.unwrap()["columns"]
+    };
+    let job = columns_of("job");
     assert_eq!(job[0]["nullable"], false);
     assert_eq!(job[8]["type"], "INTEGER");
     assert_eq!(job[8]["unit"], "minor currency units");
-    assert_eq!(tables[11]["columns"][6]["nullable"], true);
+    assert_eq!(columns_of("payment")[6]["nullable"], true);
 }
 
 #[test]
@@ -377,7 +400,7 @@ fn each_alteration_of_a_staged_database_has_its_rejection() {
     };
     let cases = [
         ("PRAGMA application_id = 7", ForeignDataset),
-        ("PRAGMA user_version = 4", SchemaTooNew),
+        ("PRAGMA user_version = 5", SchemaTooNew),
         ("PRAGMA user_version = 2", UnsupportedFormatVersion),
         ("PRAGMA journal_mode = DELETE", IntegrityFailed),
         (

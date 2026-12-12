@@ -13,9 +13,12 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
-use wl_application::{BusinessStore, BusinessTx, DatasetFiles, DatasetLocation, InspectDepth};
+use wl_application::{
+    BusinessStore, BusinessTx, DatasetFiles, DatasetLocation, InspectDepth, ProfileCatalog,
+};
 use wl_backend_api::{
-    CancelToken, DatasetState, OperationStage, ProgressSink, RestoreAdmin, StageRestore,
+    AddDestination, BackendError, BackupAdmin, CancelToken, DatasetAdmin, DatasetState,
+    DestinationKind, OperationStage, PreOperationBackup, ProgressSink, RestoreAdmin, StageRestore,
     UserConfirmed,
 };
 use wl_backend_local::GuiBackend;
@@ -155,6 +158,19 @@ impl Profile {
         wl_platform::development_profile_dir(&self.0).unwrap()
     }
 
+    fn database(&self) -> PathBuf {
+        let active = SqliteProfileCatalog::new(self.root()).active();
+        active.unwrap().unwrap().location.database()
+    }
+
+    fn state(&self) -> DatasetState {
+        let database = self.database();
+        let location = DatasetLocation::new(database.parent().unwrap());
+        SqliteDatasetFiles
+            .inspect(&location, InspectDepth::Startup)
+            .unwrap()
+    }
+
     fn summary(&self) -> DatasetSummary {
         let store = SqliteBusinessStore::registered(SqliteProfileCatalog::new(self.root()));
         store.read(|tx| tx.summary()).unwrap()
@@ -194,6 +210,7 @@ fn archived_counts(audit_event: u64) -> RecordCounts {
         allocation: 2,
         file: 1,
         audit_event,
+        ..RecordCounts::default()
     }
 }
 
@@ -268,6 +285,153 @@ fn m2_archive_restores_on_the_m2_build() {
         assert_eq!(restored.totals, staged.summary.totals);
         assert_eq!(restored.files, staged.summary.files);
         assert_eq!(restored.unknown_values, staged.summary.unknown_values);
+        // REG-9: the staged copy was migrated and verified at 4.
+        assert_eq!(
+            profile.state(),
+            DatasetState::Ready { schema: 4 },
+            "the restored copy"
+        );
         assert_eq!(fs::read(&archive).unwrap(), original);
     });
+}
+
+/// Every schema-3 column of every table, quoted by SQLite, in a stable order.
+/// The audit trail only grows, so its archived rows are the first ones.
+fn old_rows(database: &Path) -> Vec<String> {
+    const COLUMNS: [(&str, &str); 13] = [
+        ("allocation", "*"),
+        ("audit_event", "*"),
+        (
+            "client",
+            "id,code,display_name,default_currency,created_at,revision",
+        ),
+        ("code_allocation", "*"),
+        ("code_series", "*"),
+        ("dataset_info", "*"),
+        ("demo", "*"),
+        ("file", "*"),
+        ("invoice", "*"),
+        ("invoice_line", "*"),
+        (
+            "job",
+            "id,code,client_id,title,status,currency,quantity,unit_price_minor,amount_minor,\
+             created_at,revision",
+        ),
+        ("payment", "*"),
+        ("schema_migration", "*"),
+    ];
+    let queries: String = COLUMNS
+        .iter()
+        .map(|(table, columns)| {
+            let filter = match *table {
+                "audit_event" => " WHERE seq <= 12",
+                "code_series" => " WHERE series NOT IN ('project','quote')",
+                "schema_migration" => " WHERE version <= 3",
+                _ => "",
+            };
+            format!("SELECT '{table}';\nSELECT {columns} FROM {table}{filter} ORDER BY 1;\n")
+        })
+        .collect();
+    sqlite3(database, &format!(".mode quote\n{queries}"))
+}
+
+/// Replaces the store of a new dataset with the schema-3 rows and their file.
+fn make_schema_3(profile: &Profile) {
+    let database = profile.database();
+    for suffix in ["", "-wal", "-shm"] {
+        let mut path = database.clone().into_os_string();
+        path.push(suffix);
+        let _ = fs::remove_file(path);
+    }
+    let mut build: String = CHAIN_V3
+        .iter()
+        .map(|name| script(&format!("crates/persistence/migrations/{name}")))
+        .collect();
+    build.push_str(&script("tests/fixtures/schema/v3-rows.sql"));
+    sqlite3(&database, &build);
+    let digest = sha256_hex(ATTACHMENT);
+    let folder = database.with_file_name("files").join(&digest[..2]);
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join(digest), ATTACHMENT).unwrap();
+}
+
+/// REG-8: with a destination, the upgrade runs only after a verified archive of
+/// the schema-3 store, and keeps every row.
+#[test]
+fn a_schema_3_store_is_archived_at_3_then_upgraded_keeping_every_row() {
+    isolated(
+        "a_schema_3_store_is_archived_at_3_then_upgraded_keeping_every_row",
+        || {
+            let profile = Profile(format!("v3-upgrade-{}", std::process::id()));
+            let gui = GuiBackend::open_profile(&profile.0).unwrap();
+            gui.create_dataset(UserConfirmed::by_owner()).unwrap();
+            make_schema_3(&profile);
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("backups");
+            fs::create_dir(&destination).unwrap();
+            gui.add_destination(AddDestination {
+                label: "synthetic".to_owned(),
+                path: destination.clone(),
+                kind: DestinationKind::External,
+                separate_storage: UserConfirmed::by_owner(),
+            })
+            .unwrap();
+            let revision = gui.backup_overview().unwrap().settings.revision;
+            gui.set_plaintext(UserConfirmed::by_owner(), revision)
+                .unwrap();
+            let before = old_rows(&profile.database());
+            let upgrade =
+                || gui.upgrade_dataset(UserConfirmed::by_owner(), &Quiet, &CancelToken::default());
+
+            // A destination that cannot be written leaves the store at 3.
+            fs::remove_dir_all(&destination).unwrap();
+            fs::write(&destination, b"not a folder").unwrap();
+            assert_eq!(upgrade(), Err(BackendError::PreOperationBackupFailed));
+            assert_eq!(
+                profile.state(),
+                DatasetState::UpgradeRequired {
+                    found: 3,
+                    legacy_layout: false
+                }
+            );
+            assert_eq!(old_rows(&profile.database()), before);
+            fs::remove_file(&destination).unwrap();
+            fs::create_dir(&destination).unwrap();
+
+            let report = upgrade().unwrap();
+
+            assert_eq!((report.from, report.to), (3, 4));
+            assert!(matches!(
+                report.pre_operation,
+                PreOperationBackup::Archive(_)
+            ));
+            assert_eq!(profile.state(), DatasetState::Ready { schema: 4 });
+            assert_eq!(old_rows(&profile.database()), before);
+            assert_eq!(
+                sqlite3(
+                    &profile.database(),
+                    "SELECT workflow_mode FROM business_setting;"
+                ),
+                ["mixed"]
+            );
+            let archive = fs::read_dir(&destination).unwrap().next().unwrap();
+            let staged = gui
+                .stage_restore(
+                    StageRestore {
+                        archive: archive.unwrap().path(),
+                        identity: None,
+                    },
+                    &Quiet,
+                    &CancelToken::default(),
+                )
+                .unwrap();
+            assert_eq!(staged.schema_version, 3, "a genuine schema-3 archive");
+            assert_eq!(
+                staged.summary.counts,
+                archived_counts(staged.summary.counts.audit_event)
+            );
+            assert_eq!(staged.summary.totals, archived_totals());
+            gui.discard_staged(staged.id).unwrap();
+        },
+    );
 }
