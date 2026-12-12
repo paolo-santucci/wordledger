@@ -3,6 +3,8 @@ mod backup;
 mod crm;
 mod error;
 mod fixtures;
+#[cfg(feature = "mock")]
+pub mod mock;
 mod plan;
 mod pricing;
 mod query;

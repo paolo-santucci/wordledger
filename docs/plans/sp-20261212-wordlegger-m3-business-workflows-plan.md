@@ -667,7 +667,7 @@ On a schema-4 temp store: party/contact_owner/project_owner return inserted refs
 ### TASK-13 — UseCase runner and keyset cursor
 
 **Wave**: 11
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-12
 **Spec refs**: FR-29, FR-33, FR-34, FR-35, FR-37
@@ -684,17 +684,17 @@ Denying gate -> no transaction; failing work or audit insert commits nothing; Un
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-application --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-application --locked` passes
 
 ---
 
 ### TASK-14 — MockBackend behind the `mock` feature
 
 **Wave**: 11
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-10
 **Spec refs**: FR-26, FR-33, FR-35, FR-36
@@ -711,11 +711,11 @@ Denying gate -> no transaction; failing work or audit insert commits nothing; Un
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-backend-api --features mock --locked` passes
-- [ ] Feature enabled only from dev-dependencies; `python3 tests/check_architecture.py` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-backend-api --features mock --locked` passes
+- [x] Feature enabled only from dev-dependencies; `python3 tests/check_architecture.py` passes
 
 ---
 
