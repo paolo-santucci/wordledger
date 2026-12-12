@@ -16,3 +16,195 @@ msgstr ""
 msgctxt "prices.title"
 msgid "Prices"
 msgstr "Tariffe"
+
+msgctxt "prices.new"
+msgid "New price"
+msgstr "Nuovo prezzo"
+
+msgctxt "prices.edit"
+msgid "Edit price"
+msgstr "Modifica prezzo"
+
+msgctxt "prices.archive"
+msgid "Archive price"
+msgstr "Archivia prezzo"
+
+msgctxt "prices.unarchive"
+msgid "Restore price"
+msgstr "Ripristina prezzo"
+
+msgctxt "prices.copy"
+msgid "Copy to a client"
+msgstr "Copia su un cliente"
+
+msgctxt "prices.copy_all"
+msgid "Copy listed general prices to a client"
+msgstr "Copia su un cliente i prezzi generali elencati"
+
+msgctxt "prices.lookup"
+msgid "Look up a rate"
+msgstr "Cerca una tariffa"
+
+msgctxt "prices.lookup_run"
+msgid "Search"
+msgstr "Cerca"
+
+msgctxt "prices.scope.all"
+msgid "All prices"
+msgstr "Tutti i prezzi"
+
+msgctxt "prices.scope.general"
+msgid "General price"
+msgstr "Prezzo generale"
+
+msgctxt "prices.scope.client"
+msgid "Prices of a client…"
+msgstr "Prezzi di un cliente…"
+
+msgctxt "prices.scope.of"
+msgid "Prices of {client}"
+msgstr "Prezzi di {client}"
+
+msgctxt "prices.choose_client"
+msgid "Choose a client"
+msgstr "Scegli un cliente"
+
+msgctxt "prices.clear_client"
+msgid "Use as general price"
+msgstr "Usa come prezzo generale"
+
+msgctxt "prices.column.source"
+msgid "Source"
+msgstr "Origine"
+
+msgctxt "prices.confirm.create_title"
+msgid "Create this price?"
+msgstr "Creare questo prezzo?"
+
+msgctxt "prices.confirm.create_body"
+msgid "New items with this service, unit and currency can use it."
+msgstr "Le nuove voci con questo servizio, unità e valuta potranno usarlo."
+
+msgctxt "prices.confirm.create_accept"
+msgid "Confirm new price"
+msgstr "Conferma il nuovo prezzo"
+
+msgctxt "prices.confirm.update_title"
+msgid "Change this rate?"
+msgstr "Cambiare questa tariffa?"
+
+msgctxt "prices.confirm.update_body"
+msgid "Saved items keep the rate they were priced with."
+msgstr "Le voci salvate mantengono la tariffa con cui sono state calcolate."
+
+msgctxt "prices.confirm.update_accept"
+msgid "Confirm new rate"
+msgstr "Conferma la nuova tariffa"
+
+msgctxt "prices.confirm.archive_title"
+msgid "Archive this price?"
+msgstr "Archiviare questo prezzo?"
+
+msgctxt "prices.confirm.archive_body"
+msgid "It no longer applies to new items. Saved items keep their values."
+msgstr "Non si applicherà più alle nuove voci. Le voci salvate mantengono i loro valori."
+
+msgctxt "prices.confirm.unarchive_title"
+msgid "Restore this price?"
+msgstr "Ripristinare questo prezzo?"
+
+msgctxt "prices.confirm.unarchive_body"
+msgid "It applies to new items again."
+msgstr "Tornerà ad applicarsi alle nuove voci."
+
+msgctxt "prices.confirm.copy_title"
+msgid "Copy general prices?"
+msgstr "Copiare i prezzi generali?"
+
+msgctxt "prices.confirm.copy_body"
+msgid "Prices to copy to {client}: {n}. The general prices do not change."
+msgstr "Prezzi da copiare su {client}: {n}. I prezzi generali non cambiano."
+
+msgctxt "prices.confirm.copy_accept"
+msgid "Confirm copy"
+msgstr "Conferma la copia"
+
+msgctxt "pricing.mode.per_unit"
+msgid "Per unit"
+msgstr "A unità"
+
+msgctxt "pricing.mode.flat"
+msgid "Flat amount"
+msgstr "A corpo"
+
+msgctxt "pricing.mode.free"
+msgid "Free"
+msgstr "Gratuito"
+
+msgctxt "pricing.rate.applicable"
+msgid "Applicable price (client, else general)"
+msgstr "Prezzo applicabile (del cliente, altrimenti generale)"
+
+msgctxt "pricing.rate.manual"
+msgid "Manual rate"
+msgstr "Tariffa manuale"
+
+msgctxt "pricing.rate"
+msgid "Rate"
+msgstr "Tariffa"
+
+msgctxt "pricing.flat_total"
+msgid "Flat total"
+msgstr "Importo a corpo"
+
+msgctxt "pricing.choose"
+msgid "Not set"
+msgstr "Non impostato"
+
+msgctxt "pricing.direct"
+msgid "Quantity in the priced unit"
+msgstr "Quantità nell’unità del prezzo"
+
+msgctxt "pricing.converted_from"
+msgid "Converted from {unit} (ratio {ratio})"
+msgstr "Convertita da {unit} (rapporto {ratio})"
+
+msgctxt "pricing.quantity"
+msgid "Quantity"
+msgstr "Quantità"
+
+msgctxt "pricing.source_quantity"
+msgid "Source quantity"
+msgstr "Quantità di origine"
+
+msgctxt "pricing.total"
+msgid "Total"
+msgstr "Totale"
+
+msgctxt "pricing.minimum_fee"
+msgid "Minimum fee applied"
+msgstr "Tariffa minima applicata"
+
+msgctxt "pricing.no_price"
+msgid "No price for this service, unit and currency"
+msgstr "Nessun prezzo per questo servizio, unità e valuta"
+
+msgctxt "pricing.source.client"
+msgid "Client price"
+msgstr "Prezzo del cliente"
+
+msgctxt "pricing.source.general"
+msgid "General price"
+msgstr "Prezzo generale"
+
+msgctxt "pricing.source.manual"
+msgid "Manual rate"
+msgstr "Tariffa manuale"
+
+msgctxt "pricing.source.none"
+msgid "Free of charge"
+msgstr "Senza addebito"
+
+msgctxt "pricing.source.legacy"
+msgid "Imported rate"
+msgstr "Tariffa importata"

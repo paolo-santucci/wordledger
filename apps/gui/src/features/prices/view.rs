@@ -1,14 +1,435 @@
-//! The prices views.
+//! The price views (V10 list, V11 and V59 editor, V41 rate lookup). They draw
+//! what the model holds and return what the owner asked for.
+// <!-- CANON GAP: V11 picks the service and unit with C19 and the currency as a
+// finite choice; no currency list exists, so the ISO code is typed. Effective
+// date and Notes have no stored field. -->
 
 use eframe::egui;
+use wl_backend_api::{
+    ArchivedFilter, FieldError, FieldId, PriceScope, ResolutionSource, ServiceId,
+};
 
 use super::Model;
+use super::model::{Intent, Lookup, Names, Pick, PriceForm, PriceRow, Write, can_copy};
+use crate::features::catalog::editing::{self, EditIntent};
 use crate::features::{Context, Feature};
+use crate::forms::pricing_editor::localized;
+use crate::i18n::Catalog;
+use crate::widgets::form::{self, Field};
+use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::state::{self, PanelAction};
+use crate::widgets::status::Tone;
+
+const FILTERS: [(ArchivedFilter, &str); 3] = [
+    (ArchivedFilter::Active, "catalog.filter.active"),
+    (ArchivedFilter::Archived, "catalog.filter.archived"),
+    (ArchivedFilter::All, "catalog.filter.all"),
+];
 
 impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
+        self.load(cx);
         ui.heading(cx.texts.tr("prices.title"));
+        let texts = cx.texts;
+        let mut intent = if self.edit.open.is_some() {
+            editor(ui, self, texts)
+        } else if self.lookup.is_some() {
+            lookup(ui, self, texts)
+        } else {
+            list(ui, self, texts)
+        };
+        let picked = self
+            .picker
+            .show(ui.ctx(), texts.tr("prices.choose_client"), None, texts);
+        intent = picked.map(Intent::Picker).or(intent);
+        let (count, client) = self.copying.clone();
+        let confirmed = self.edit.confirmation(
+            ui.ctx(),
+            |write| describe(write, count, &client, texts),
+            texts,
+        );
+        intent = confirmed.map(Intent::Editor).or(intent);
+        if let Some(intent) = intent {
+            self.act(intent, cx);
+            ui.ctx().request_repaint();
+        }
     }
 
-    fn invalidate(&mut self) {}
+    fn invalidate(&mut self) {
+        self.invalidate_all();
+    }
+
+    fn is_dirty(&self) -> bool {
+        self.edit.is_dirty()
+    }
+
+    fn is_saving(&self) -> bool {
+        self.edit.is_saving()
+    }
+
+    fn save(&mut self, cx: &mut Context) {
+        self.act(Intent::Editor(EditIntent::Save), cx);
+    }
+
+    fn discard(&mut self) {
+        self.edit.discard();
+    }
+
+    fn close_editor(&mut self) {
+        self.edit.close();
+    }
+}
+
+fn describe(
+    write: &Write,
+    count: usize,
+    client: &str,
+    texts: &'static Catalog,
+) -> (String, String, String) {
+    let (title, body, accept) = match write {
+        Write::Create(_) => (
+            "prices.confirm.create_title",
+            "prices.confirm.create_body",
+            "prices.confirm.create_accept",
+        ),
+        Write::Update(..) => (
+            "prices.confirm.update_title",
+            "prices.confirm.update_body",
+            "prices.confirm.update_accept",
+        ),
+        Write::Archive(_) => (
+            "prices.confirm.archive_title",
+            "prices.confirm.archive_body",
+            "prices.archive",
+        ),
+        Write::Unarchive(_) => (
+            "prices.confirm.unarchive_title",
+            "prices.confirm.unarchive_body",
+            "prices.unarchive",
+        ),
+        Write::Copy(_) => (
+            "prices.confirm.copy_title",
+            "prices.confirm.copy_body",
+            "prices.confirm.copy_accept",
+        ),
+    };
+    let count = count.to_string();
+    let body = texts.tr_args(body, &[("n", &count), ("client", client)]);
+    (
+        texts.tr(title).to_owned(),
+        body,
+        texts.tr(accept).to_owned(),
+    )
+}
+
+fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let mut intent = filters(ui, model, texts);
+    intent = actions(ui, model, texts).or(intent);
+    model.edit.show_failure(ui, texts);
+    if let Some(failure) = model.names.failure() {
+        state::error(ui, failure, texts);
+    }
+    if let Some(panel) = model.list.panel() {
+        let action = state::show(ui, panel, Some(texts.tr("prices.new")), texts);
+        return action
+            .map(|action| match action {
+                PanelAction::Create => Intent::New,
+                PanelAction::Retry => Intent::Retry,
+            })
+            .or(intent);
+    }
+    if let Some(failure) = model.list.failure() {
+        intent = state::error(ui, failure, texts)
+            .map(|_| Intent::More)
+            .or(intent);
+    }
+    table(ui, model, texts).or(intent)
+}
+
+fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let mut intent = None;
+    ui.horizontal_wrapped(|ui| {
+        let all = model.scope == PriceScope::All;
+        if ui.radio(all, texts.tr("prices.scope.all")).clicked() {
+            intent = Some(Intent::ShowAll);
+        }
+        let general = model.scope == PriceScope::General;
+        if ui
+            .radio(general, texts.tr("prices.scope.general"))
+            .clicked()
+        {
+            intent = Some(Intent::ShowGeneral);
+        }
+        let client = matches!(model.scope, PriceScope::Client(_));
+        let label = if client {
+            texts.tr_args("prices.scope.of", &[("client", &model.scope_name)])
+        } else {
+            texts.tr("prices.scope.client").to_owned()
+        };
+        if ui.radio(client, label).clicked() {
+            intent = Some(Intent::Choose(Pick::Scope));
+        }
+    });
+    ui.horizontal_wrapped(|ui| {
+        for (filter, name) in FILTERS {
+            if ui.radio(model.filter == filter, texts.tr(name)).clicked() {
+                intent = Some(Intent::Filter(filter));
+            }
+        }
+    });
+    intent
+}
+
+/// The actions of the list and of its selected row.
+fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let selected = model
+        .selected
+        .and_then(|index| Some((index, model.list.rows().get(index)?)));
+    let mut intent = None;
+    let mut button = |ui: &mut egui::Ui, name, chosen: Intent| {
+        if ui.button(texts.tr(name)).clicked() {
+            intent = Some(chosen);
+        }
+    };
+    ui.horizontal_wrapped(|ui| {
+        button(ui, "prices.new", Intent::New);
+        button(ui, "prices.lookup", Intent::OpenLookup);
+        if model.list.rows().iter().any(can_copy) {
+            button(ui, "prices.copy_all", Intent::Copy(None));
+        }
+        let Some((index, row)) = selected else {
+            return;
+        };
+        if row.price.archived_at.is_some() {
+            button(ui, "prices.unarchive", Intent::Unarchive(index));
+            return;
+        }
+        button(ui, "prices.edit", Intent::Edit(index));
+        button(ui, "prices.archive", Intent::Archive(index));
+        if can_copy(row) {
+            button(ui, "prices.copy", Intent::Copy(Some(index)));
+        }
+    });
+    intent
+}
+
+/// The name of a service, and of its group.
+fn service_names(names: &Names, id: ServiceId) -> (String, String) {
+    let Some(service) = names.services.iter().find(|service| service.id == id) else {
+        return Default::default();
+    };
+    let group = names.groups.iter().find(|group| group.id == service.group);
+    let group = group.map(|group| group.name.clone()).unwrap_or_default();
+    (group, service.name.clone())
+}
+
+fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let column = |title| Column::text(texts.tr(title), 130.0);
+    let columns = [
+        column("field.job.service_group"),
+        column("field.price.service"),
+        column("field.price.unit"),
+        Column::number(texts.tr("field.price.unit_price"), 120.0),
+        column("field.price.currency"),
+        column("prices.column.source"),
+        column("field.price.client"),
+        column("catalog.column.status"),
+    ];
+    let empty = Names::default();
+    let names = model.names.value().unwrap_or(&empty);
+    let rows = model.list.rows();
+    let row = |index: usize| row_of(&rows[index], names, model, texts);
+    let event = grid::show(
+        ui,
+        "prices",
+        &columns,
+        rows.len(),
+        model.selected,
+        model.list.has_more(),
+        row,
+        texts,
+    );
+    event.map(|event| match event {
+        GridEvent::Select(index) => Intent::Select(index),
+        GridEvent::Open(index) => Intent::Edit(index),
+        GridEvent::More => Intent::More,
+    })
+}
+
+fn row_of(row: &PriceRow, names: &Names, model: &Model, texts: &'static Catalog) -> Row {
+    let price = &row.price;
+    let (group, service) = service_names(names, price.service);
+    let unit = names.units.iter().find(|unit| unit.id == price.unit);
+    let source = if price.client.is_some() {
+        "pricing.source.client"
+    } else {
+        "pricing.source.general"
+    };
+    let (tone, status) = if price.archived_at.is_some() {
+        (Tone::Warning, "catalog.status.archived")
+    } else {
+        (Tone::Neutral, "catalog.status.active")
+    };
+    Row::new([
+        group,
+        service,
+        unit.map(|unit| unit.name.clone()).unwrap_or_default(),
+        localized(model.language(), &price.unit_price),
+        price.currency.clone(),
+        texts.tr(source).to_owned(),
+        row.client_name.clone().unwrap_or_default(),
+    ])
+    .status(tone, texts.tr(status))
+}
+
+/// The entry of a field, with its error and the focus it may take once.
+fn field<'a>(label: &'a str, id: FieldId, errors: &[FieldError], focus: &mut bool) -> Field<'a> {
+    let error = errors.iter().find(|error| error.field == id);
+    let first = errors.first().is_none_or(|error| error.field == id);
+    Field {
+        label,
+        required: true,
+        error: error.map(|error| error.reason),
+        focus: first && std::mem::take(focus),
+    }
+}
+
+/// Client, service, unit and currency: what a price is looked up by.
+fn key_fields(
+    ui: &mut egui::Ui,
+    form: &mut PriceForm,
+    names: &Names,
+    errors: &[FieldError],
+    focus: &mut bool,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let mut intent = None;
+    let general = texts.tr("prices.scope.general");
+    let client = form.client.as_ref().map_or(general, |(_, name)| name);
+    form::read_only(ui, texts.tr("field.price.client"), client);
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(texts.tr("prices.choose_client")).clicked() {
+            intent = Some(Intent::Choose(Pick::Form));
+        }
+        if form.client.is_some() && ui.button(texts.tr("prices.clear_client")).clicked() {
+            intent = Some(Intent::ClearClient);
+        }
+    });
+    let services: Vec<_> = names
+        .services
+        .iter()
+        .filter(|service| service.archived_at.is_none())
+        .map(|service| (service.id, service.name.as_str()))
+        .collect();
+    let units: Vec<_> = names
+        .units
+        .iter()
+        .filter(|unit| unit.archived_at.is_none())
+        .map(|unit| (unit.id, unit.name.as_str()))
+        .collect();
+    let label = texts.tr("field.price.service");
+    let entry = field(label, FieldId::PriceService, errors, focus);
+    editing::choice(ui, entry, &mut form.service, &services, texts);
+    let label = texts.tr("field.price.unit");
+    let entry = field(label, FieldId::PriceUnit, errors, focus);
+    editing::choice(ui, entry, &mut form.unit, &units, texts);
+    let label = texts.tr("field.price.currency");
+    let entry = field(label, FieldId::PriceCurrency, errors, focus);
+    form::text(ui, entry, &mut form.currency, texts);
+    intent
+}
+
+/// The key of a saved price, which cannot change.
+fn key_text(ui: &mut egui::Ui, form: &PriceForm, names: &Names, texts: &'static Catalog) {
+    let general = texts.tr("prices.scope.general");
+    let client = form.client.as_ref().map_or(general, |(_, name)| name);
+    let service = form.service.map(|id| service_names(names, id).1);
+    let unit = names.units.iter().find(|unit| Some(unit.id) == form.unit);
+    for (label, value) in [
+        ("field.price.client", client),
+        (
+            "field.price.service",
+            service.as_deref().unwrap_or_default(),
+        ),
+        ("field.price.unit", unit.map_or("", |unit| &unit.name)),
+        ("field.price.currency", &form.currency),
+    ] {
+        form::read_only(ui, texts.tr(label), value);
+    }
+}
+
+fn editor(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let mut focus = model.edit.take_focus();
+    let empty = Names::default();
+    let names = model.names.value().unwrap_or(&empty);
+    let open = model.edit.open.as_mut()?;
+    let errors = open.draft.errors().to_vec();
+    form::error_summary(ui, &errors, texts);
+    let mut intent = None;
+    let saved = open.target.is_some();
+    let value = open.draft.value_mut();
+    if saved {
+        key_text(ui, value, names, texts);
+    } else {
+        intent = key_fields(ui, value, names, &errors, &mut focus, texts);
+    }
+    let label = texts.tr("field.price.unit_price");
+    let entry = field(label, FieldId::PriceUnitPrice, &errors, &mut focus);
+    let currency = value.currency.clone();
+    form::number(ui, entry, &mut value.unit_price, &currency, texts);
+    let footer = model.edit.footer(ui, |_, value| value, texts);
+    footer.map(Intent::Editor).or(intent)
+}
+
+fn lookup(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let language = model.language();
+    let empty = Names::default();
+    let names = model.names.value().unwrap_or(&empty);
+    let lookup = model.lookup.as_mut()?;
+    ui.strong(texts.tr("prices.lookup"));
+    let errors = lookup.errors.clone();
+    let mut focus = false;
+    let mut intent = key_fields(ui, &mut lookup.form, names, &errors, &mut focus, texts);
+    lookup.follow_key();
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(texts.tr("prices.lookup_run")).clicked() {
+            intent = Some(Intent::RunLookup);
+        }
+        if ui.button(texts.tr("shell.commit.cancel")).clicked() {
+            intent = Some(Intent::CloseLookup);
+        }
+    });
+    rate(ui, lookup, language, texts);
+    intent
+}
+
+/// C22 and C32: the rate found and where it comes from, never a false zero.
+fn rate(
+    ui: &mut egui::Ui,
+    lookup: &Lookup,
+    language: wl_backend_api::Language,
+    texts: &'static Catalog,
+) {
+    if lookup.result.is_loading() {
+        ui.spinner();
+        ui.label(texts.tr("shell.state.loading"));
+    }
+    if let Some(failure) = lookup.result.failure() {
+        state::error(ui, failure, texts);
+    }
+    let Some(found) = lookup.result.value() else {
+        return;
+    };
+    let amount = found
+        .price
+        .as_ref()
+        .map(|price| localized(language, &price.unit_price));
+    let label = texts.tr("pricing.rate");
+    let currency = found.price.as_ref().map_or("", |price| &price.currency);
+    form::derived_amount(ui, label, amount.as_deref(), currency, texts);
+    ui.label(texts.tr(match found.source {
+        ResolutionSource::Client => "pricing.source.client",
+        ResolutionSource::General => "pricing.source.general",
+        ResolutionSource::None => "pricing.no_price",
+    }));
 }

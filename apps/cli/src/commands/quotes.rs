@@ -3,7 +3,6 @@ use wl_backend_api::{
     QuoteQuery, QuoteStatus, RecordId,
 };
 
-use super::unsupported;
 use crate::args::{Create, Key, Paging, Revised, Target, Update, record_id};
 use crate::exit::Failure;
 use crate::output::Reply;
@@ -50,46 +49,49 @@ pub struct Convert {
     key: Key,
 }
 
-fn decide(record: Revised, decision: QuoteDecision) -> Result<Reply, Failure> {
-    unsupported((
-        QuoteId(record.target.id),
-        record.expected_revision,
-        decision,
-    ))
+fn decide<B: BusinessBackend>(
+    backend: &B,
+    record: Revised,
+    decision: QuoteDecision,
+) -> Result<Reply, Failure> {
+    let id = QuoteId(record.target.id);
+    Reply::of(&backend.decide_quote(id, record.expected_revision, decision)?)
 }
 
-pub fn run<B: BusinessBackend>(_backend: &B, action: Quotes) -> Result<Reply, Failure> {
+pub fn run<B: BusinessBackend>(backend: &B, action: Quotes) -> Result<Reply, Failure> {
     match action {
         Quotes::List(list) => {
             let query = QuoteQuery {
                 client: list.client.map(ClientId),
                 status: list.status,
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_quotes(&query, &list.page.request())?)
         }
-        Quotes::Show(target) => unsupported(QuoteId(target.id)),
+        Quotes::Show(target) => Reply::of(&backend.quote(QuoteId(target.id))?),
         Quotes::Create(create) => {
             let request: NewQuote = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((request, create.key.key()))
+            let key = create.key.key();
+            Reply::of(&backend.create_quote(&request, key.as_ref())?)
         }
         Quotes::Update(update) => {
             let patch: QuotePatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((QuoteId(record.target.id), record.expected_revision, patch))
+            let id = QuoteId(record.target.id);
+            Reply::of(&backend.update_quote(id, record.expected_revision, &patch)?)
         }
-        Quotes::Accept(record) => decide(record, QuoteDecision::Accept),
-        Quotes::Reject(record) => decide(record, QuoteDecision::Reject),
-        Quotes::Clone(clone) => unsupported((QuoteId(clone.target.id), clone.key.key())),
+        Quotes::Accept(record) => decide(backend, record, QuoteDecision::Accept),
+        Quotes::Reject(record) => decide(backend, record, QuoteDecision::Reject),
+        Quotes::Clone(clone) => {
+            let key = clone.key.key();
+            Reply::of(&backend.clone_quote(QuoteId(clone.target.id), key.as_ref())?)
+        }
         Quotes::Convert(convert) => {
             let update = convert.update;
             let to: ConversionTarget = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((
-                QuoteId(record.target.id),
-                record.expected_revision,
-                to,
-                convert.key.key(),
-            ))
+            let id = QuoteId(record.target.id);
+            let key = convert.key.key();
+            Reply::of(&backend.convert_quote(id, record.expected_revision, to, key.as_ref())?)
         }
     }
 }

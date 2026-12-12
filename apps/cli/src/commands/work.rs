@@ -1,10 +1,9 @@
 use wl_backend_api::{
-    BusinessBackend, CivilDateTime, ClientId, JobId, JobPatch, JobQuery, Membership,
+    BusinessBackend, CatalogQuery, CivilDateTime, ClientId, JobId, JobPatch, JobQuery, Membership,
     MembershipFilter, NewJob, NewProject, ProjectId, ProjectPatch, ProjectQuery, RecordId,
     WorkStatus,
 };
 
-use super::unsupported;
 use crate::args::{
     ArchivableList, ConfirmedRevised, Create, Paging, Revised, Target, Update, record_id,
 };
@@ -94,60 +93,67 @@ pub struct Destination {
     independent: bool,
 }
 
-pub fn workflow<B: BusinessBackend>(_backend: &B, action: Workflow) -> Result<Reply, Failure> {
+pub fn workflow<B: BusinessBackend>(backend: &B, action: Workflow) -> Result<Reply, Failure> {
     match action {
-        Workflow::Show(Show {}) => unsupported(()),
+        Workflow::Show(Show {}) => Reply::of(&backend.workflow()?),
     }
 }
 
 pub fn special_statuses<B: BusinessBackend>(
-    _backend: &B,
+    backend: &B,
     action: SpecialStatuses,
 ) -> Result<Reply, Failure> {
     match action {
-        SpecialStatuses::List(list) => unsupported((list.archived.filter(), list.page.request())),
+        SpecialStatuses::List(list) => {
+            let query = CatalogQuery {
+                archived: list.archived.filter(),
+            };
+            Reply::of(&backend.list_special_statuses(&query, &list.page.request())?)
+        }
     }
 }
 
-pub fn projects<B: BusinessBackend>(_backend: &B, action: Projects) -> Result<Reply, Failure> {
+pub fn projects<B: BusinessBackend>(backend: &B, action: Projects) -> Result<Reply, Failure> {
     match action {
         Projects::List(list) => {
             let query = ProjectQuery {
                 client: list.client.map(ClientId),
                 status: list.status,
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_projects(&query, &list.page.request())?)
         }
-        Projects::Show(target) => unsupported(ProjectId(target.id)),
+        Projects::Show(target) => Reply::of(&backend.project(ProjectId(target.id))?),
         Projects::Create(create) => {
             let request: NewProject = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((request, create.key.key()))
+            let key = create.key.key();
+            Reply::of(&backend.create_project(&request, key.as_ref())?)
         }
         Projects::Update(update) => {
             let patch: ProjectPatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((ProjectId(record.target.id), record.expected_revision, patch))
+            let id = ProjectId(record.target.id);
+            Reply::of(&backend.update_project(id, record.expected_revision, &patch)?)
         }
         Projects::Complete(update) => {
             let at: CivilDateTime = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((ProjectId(record.target.id), record.expected_revision, at))
+            let id = ProjectId(record.target.id);
+            Reply::of(&backend.complete_project(id, record.expected_revision, at)?)
         }
         Projects::Reopen(record) => {
-            unsupported((ProjectId(record.target.id), record.expected_revision))
+            let id = ProjectId(record.target.id);
+            Reply::of(&backend.reopen_project(id, record.expected_revision)?)
         }
         Projects::Cancel(confirmed) => {
             let record = confirmed.record;
-            unsupported((
-                ProjectId(record.target.id),
-                record.expected_revision,
-                confirmed.confirmation.execution(),
-            ))
+            let id = ProjectId(record.target.id);
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.cancel_project(id, record.expected_revision, execution)?)
         }
     }
 }
 
-pub fn jobs<B: BusinessBackend>(_backend: &B, action: Jobs) -> Result<Reply, Failure> {
+pub fn jobs<B: BusinessBackend>(backend: &B, action: Jobs) -> Result<Reply, Failure> {
     match action {
         Jobs::List(list) => {
             let independent = list.independent.then_some(MembershipFilter::Independent);
@@ -160,24 +166,30 @@ pub fn jobs<B: BusinessBackend>(_backend: &B, action: Jobs) -> Result<Reply, Fai
                 membership,
                 status: list.status,
             };
-            unsupported((query, list.page.request()))
+            Reply::of(&backend.list_jobs(&query, &list.page.request())?)
         }
-        Jobs::Show(target) => unsupported(JobId(target.id)),
+        Jobs::Show(target) => Reply::of(&backend.job(JobId(target.id))?),
         Jobs::Create(create) => {
             let request: NewJob = create.input.load(|bytes| serde_json::from_slice(bytes))?;
-            unsupported((request, create.key.key()))
+            let key = create.key.key();
+            Reply::of(&backend.create_job(&request, key.as_ref())?)
         }
         Jobs::Update(update) => {
             let patch: JobPatch = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((JobId(record.target.id), record.expected_revision, patch))
+            let id = JobId(record.target.id);
+            Reply::of(&backend.update_job(id, record.expected_revision, &patch)?)
         }
         Jobs::Complete(update) => {
             let at: CivilDateTime = update.input.load(|bytes| serde_json::from_slice(bytes))?;
             let record = update.record;
-            unsupported((JobId(record.target.id), record.expected_revision, at))
+            let id = JobId(record.target.id);
+            Reply::of(&backend.complete_job(id, record.expected_revision, at)?)
         }
-        Jobs::Reopen(record) => unsupported((JobId(record.target.id), record.expected_revision)),
+        Jobs::Reopen(record) => {
+            let id = JobId(record.target.id);
+            Reply::of(&backend.reopen_job(id, record.expected_revision)?)
+        }
         Jobs::Reassign(reassign) => {
             // Without a project the group guarantees `--independent`.
             debug_assert!(reassign.to.project.is_some() || reassign.to.independent);
@@ -185,15 +197,14 @@ pub fn jobs<B: BusinessBackend>(_backend: &B, action: Jobs) -> Result<Reply, Fai
                 Membership::Project(ProjectId(id))
             });
             let record = reassign.record;
-            unsupported((JobId(record.target.id), record.expected_revision, to))
+            let id = JobId(record.target.id);
+            Reply::of(&backend.reassign_job(id, record.expected_revision, to)?)
         }
         Jobs::Cancel(confirmed) => {
             let record = confirmed.record;
-            unsupported((
-                JobId(record.target.id),
-                record.expected_revision,
-                confirmed.confirmation.execution(),
-            ))
+            let id = JobId(record.target.id);
+            let execution = confirmed.confirmation.execution();
+            Reply::of(&backend.cancel_job(id, record.expected_revision, execution)?)
         }
     }
 }

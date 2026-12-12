@@ -16,3 +16,195 @@ msgstr ""
 msgctxt "prices.title"
 msgid "Prices"
 msgstr "Prices"
+
+msgctxt "prices.new"
+msgid "New price"
+msgstr "New price"
+
+msgctxt "prices.edit"
+msgid "Edit price"
+msgstr "Edit price"
+
+msgctxt "prices.archive"
+msgid "Archive price"
+msgstr "Archive price"
+
+msgctxt "prices.unarchive"
+msgid "Restore price"
+msgstr "Restore price"
+
+msgctxt "prices.copy"
+msgid "Copy to a client"
+msgstr "Copy to a client"
+
+msgctxt "prices.copy_all"
+msgid "Copy listed general prices to a client"
+msgstr "Copy listed general prices to a client"
+
+msgctxt "prices.lookup"
+msgid "Look up a rate"
+msgstr "Look up a rate"
+
+msgctxt "prices.lookup_run"
+msgid "Search"
+msgstr "Search"
+
+msgctxt "prices.scope.all"
+msgid "All prices"
+msgstr "All prices"
+
+msgctxt "prices.scope.general"
+msgid "General price"
+msgstr "General price"
+
+msgctxt "prices.scope.client"
+msgid "Prices of a client…"
+msgstr "Prices of a client…"
+
+msgctxt "prices.scope.of"
+msgid "Prices of {client}"
+msgstr "Prices of {client}"
+
+msgctxt "prices.choose_client"
+msgid "Choose a client"
+msgstr "Choose a client"
+
+msgctxt "prices.clear_client"
+msgid "Use as general price"
+msgstr "Use as general price"
+
+msgctxt "prices.column.source"
+msgid "Source"
+msgstr "Source"
+
+msgctxt "prices.confirm.create_title"
+msgid "Create this price?"
+msgstr "Create this price?"
+
+msgctxt "prices.confirm.create_body"
+msgid "New items with this service, unit and currency can use it."
+msgstr "New items with this service, unit and currency can use it."
+
+msgctxt "prices.confirm.create_accept"
+msgid "Confirm new price"
+msgstr "Confirm new price"
+
+msgctxt "prices.confirm.update_title"
+msgid "Change this rate?"
+msgstr "Change this rate?"
+
+msgctxt "prices.confirm.update_body"
+msgid "Saved items keep the rate they were priced with."
+msgstr "Saved items keep the rate they were priced with."
+
+msgctxt "prices.confirm.update_accept"
+msgid "Confirm new rate"
+msgstr "Confirm new rate"
+
+msgctxt "prices.confirm.archive_title"
+msgid "Archive this price?"
+msgstr "Archive this price?"
+
+msgctxt "prices.confirm.archive_body"
+msgid "It no longer applies to new items. Saved items keep their values."
+msgstr "It no longer applies to new items. Saved items keep their values."
+
+msgctxt "prices.confirm.unarchive_title"
+msgid "Restore this price?"
+msgstr "Restore this price?"
+
+msgctxt "prices.confirm.unarchive_body"
+msgid "It applies to new items again."
+msgstr "It applies to new items again."
+
+msgctxt "prices.confirm.copy_title"
+msgid "Copy general prices?"
+msgstr "Copy general prices?"
+
+msgctxt "prices.confirm.copy_body"
+msgid "Prices to copy to {client}: {n}. The general prices do not change."
+msgstr "Prices to copy to {client}: {n}. The general prices do not change."
+
+msgctxt "prices.confirm.copy_accept"
+msgid "Confirm copy"
+msgstr "Confirm copy"
+
+msgctxt "pricing.mode.per_unit"
+msgid "Per unit"
+msgstr "Per unit"
+
+msgctxt "pricing.mode.flat"
+msgid "Flat amount"
+msgstr "Flat amount"
+
+msgctxt "pricing.mode.free"
+msgid "Free"
+msgstr "Free"
+
+msgctxt "pricing.rate.applicable"
+msgid "Applicable price (client, else general)"
+msgstr "Applicable price (client, else general)"
+
+msgctxt "pricing.rate.manual"
+msgid "Manual rate"
+msgstr "Manual rate"
+
+msgctxt "pricing.rate"
+msgid "Rate"
+msgstr "Rate"
+
+msgctxt "pricing.flat_total"
+msgid "Flat total"
+msgstr "Flat total"
+
+msgctxt "pricing.choose"
+msgid "Not set"
+msgstr "Not set"
+
+msgctxt "pricing.direct"
+msgid "Quantity in the priced unit"
+msgstr "Quantity in the priced unit"
+
+msgctxt "pricing.converted_from"
+msgid "Converted from {unit} (ratio {ratio})"
+msgstr "Converted from {unit} (ratio {ratio})"
+
+msgctxt "pricing.quantity"
+msgid "Quantity"
+msgstr "Quantity"
+
+msgctxt "pricing.source_quantity"
+msgid "Source quantity"
+msgstr "Source quantity"
+
+msgctxt "pricing.total"
+msgid "Total"
+msgstr "Total"
+
+msgctxt "pricing.minimum_fee"
+msgid "Minimum fee applied"
+msgstr "Minimum fee applied"
+
+msgctxt "pricing.no_price"
+msgid "No price for this service, unit and currency"
+msgstr "No price for this service, unit and currency"
+
+msgctxt "pricing.source.client"
+msgid "Client price"
+msgstr "Client price"
+
+msgctxt "pricing.source.general"
+msgid "General price"
+msgstr "General price"
+
+msgctxt "pricing.source.manual"
+msgid "Manual rate"
+msgstr "Manual rate"
+
+msgctxt "pricing.source.none"
+msgid "Free of charge"
+msgstr "Free of charge"
+
+msgctxt "pricing.source.legacy"
+msgid "Imported rate"
+msgstr "Imported rate"

@@ -16,3 +16,119 @@ msgstr ""
 msgctxt "catalog.title"
 msgid "Service catalog"
 msgstr "Catalogo servizi"
+
+msgctxt "catalog.tab.groups"
+msgid "Groups"
+msgstr "Gruppi"
+
+msgctxt "catalog.tab.services"
+msgid "Services"
+msgstr "Servizi"
+
+msgctxt "catalog.tab.units"
+msgid "Units"
+msgstr "Unità"
+
+msgctxt "catalog.tab.ratios"
+msgid "Unit ratios"
+msgstr "Rapporti tra unità"
+
+msgctxt "catalog.filter.active"
+msgid "Active only"
+msgstr "Solo attivi"
+
+msgctxt "catalog.filter.archived"
+msgid "Archived only"
+msgstr "Solo archiviati"
+
+msgctxt "catalog.filter.all"
+msgid "Active and archived"
+msgstr "Attivi e archiviati"
+
+msgctxt "catalog.new"
+msgid "New entry"
+msgstr "Nuova voce"
+
+msgctxt "catalog.edit"
+msgid "Edit entry"
+msgstr "Modifica voce"
+
+msgctxt "catalog.archive"
+msgid "Archive entry"
+msgstr "Archivia voce"
+
+msgctxt "catalog.unarchive"
+msgid "Restore entry"
+msgstr "Ripristina voce"
+
+msgctxt "catalog.column.languages"
+msgid "Language pair"
+msgstr "Combinazione linguistica"
+
+msgctxt "catalog.column.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "catalog.status.active"
+msgid "Active"
+msgstr "Attivo"
+
+msgctxt "catalog.status.archived"
+msgid "Archived"
+msgstr "Archiviato"
+
+msgctxt "catalog.status.review"
+msgid "Needs review"
+msgstr "Da controllare"
+
+msgctxt "catalog.choice.none"
+msgid "Not set"
+msgstr "Non impostato"
+
+msgctxt "catalog.kind.words"
+msgid "Words"
+msgstr "Parole"
+
+msgctxt "catalog.kind.hours"
+msgid "Hours"
+msgstr "Ore"
+
+msgctxt "catalog.kind.pages"
+msgid "Pages"
+msgstr "Pagine"
+
+msgctxt "catalog.kind.flat"
+msgid "Flat"
+msgstr "A corpo"
+
+msgctxt "catalog.kind.custom"
+msgid "Custom"
+msgstr "Personalizzata"
+
+msgctxt "catalog.confirm.save_title"
+msgid "Save this entry?"
+msgstr "Salvare questa voce?"
+
+msgctxt "catalog.confirm.save_body"
+msgid "New and edited prices use it. Saved items keep their values."
+msgstr "La usano i prezzi nuovi e modificati. Le voci salvate mantengono i loro valori."
+
+msgctxt "catalog.confirm.save_accept"
+msgid "Confirm and save"
+msgstr "Conferma e salva"
+
+msgctxt "catalog.confirm.archive_title"
+msgid "Archive this entry?"
+msgstr "Archiviare questa voce?"
+
+msgctxt "catalog.confirm.archive_body"
+msgid "It can no longer be chosen. Saved items keep their values."
+msgstr "Non potrà più essere scelta. Le voci salvate mantengono i loro valori."
+
+msgctxt "catalog.confirm.unarchive_title"
+msgid "Restore this entry?"
+msgstr "Ripristinare questa voce?"
+
+msgctxt "catalog.confirm.unarchive_body"
+msgid "It can be chosen again."
+msgstr "Potrà essere scelta di nuovo."

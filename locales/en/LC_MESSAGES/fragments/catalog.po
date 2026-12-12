@@ -16,3 +16,119 @@ msgstr ""
 msgctxt "catalog.title"
 msgid "Service catalog"
 msgstr "Service catalog"
+
+msgctxt "catalog.tab.groups"
+msgid "Groups"
+msgstr "Groups"
+
+msgctxt "catalog.tab.services"
+msgid "Services"
+msgstr "Services"
+
+msgctxt "catalog.tab.units"
+msgid "Units"
+msgstr "Units"
+
+msgctxt "catalog.tab.ratios"
+msgid "Unit ratios"
+msgstr "Unit ratios"
+
+msgctxt "catalog.filter.active"
+msgid "Active only"
+msgstr "Active only"
+
+msgctxt "catalog.filter.archived"
+msgid "Archived only"
+msgstr "Archived only"
+
+msgctxt "catalog.filter.all"
+msgid "Active and archived"
+msgstr "Active and archived"
+
+msgctxt "catalog.new"
+msgid "New entry"
+msgstr "New entry"
+
+msgctxt "catalog.edit"
+msgid "Edit entry"
+msgstr "Edit entry"
+
+msgctxt "catalog.archive"
+msgid "Archive entry"
+msgstr "Archive entry"
+
+msgctxt "catalog.unarchive"
+msgid "Restore entry"
+msgstr "Restore entry"
+
+msgctxt "catalog.column.languages"
+msgid "Language pair"
+msgstr "Language pair"
+
+msgctxt "catalog.column.status"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "catalog.status.active"
+msgid "Active"
+msgstr "Active"
+
+msgctxt "catalog.status.archived"
+msgid "Archived"
+msgstr "Archived"
+
+msgctxt "catalog.status.review"
+msgid "Needs review"
+msgstr "Needs review"
+
+msgctxt "catalog.choice.none"
+msgid "Not set"
+msgstr "Not set"
+
+msgctxt "catalog.kind.words"
+msgid "Words"
+msgstr "Words"
+
+msgctxt "catalog.kind.hours"
+msgid "Hours"
+msgstr "Hours"
+
+msgctxt "catalog.kind.pages"
+msgid "Pages"
+msgstr "Pages"
+
+msgctxt "catalog.kind.flat"
+msgid "Flat"
+msgstr "Flat"
+
+msgctxt "catalog.kind.custom"
+msgid "Custom"
+msgstr "Custom"
+
+msgctxt "catalog.confirm.save_title"
+msgid "Save this entry?"
+msgstr "Save this entry?"
+
+msgctxt "catalog.confirm.save_body"
+msgid "New and edited prices use it. Saved items keep their values."
+msgstr "New and edited prices use it. Saved items keep their values."
+
+msgctxt "catalog.confirm.save_accept"
+msgid "Confirm and save"
+msgstr "Confirm and save"
+
+msgctxt "catalog.confirm.archive_title"
+msgid "Archive this entry?"
+msgstr "Archive this entry?"
+
+msgctxt "catalog.confirm.archive_body"
+msgid "It can no longer be chosen. Saved items keep their values."
+msgstr "It can no longer be chosen. Saved items keep their values."
+
+msgctxt "catalog.confirm.unarchive_title"
+msgid "Restore this entry?"
+msgstr "Restore this entry?"
+
+msgctxt "catalog.confirm.unarchive_body"
+msgid "It can be chosen again."
+msgstr "It can be chosen again."

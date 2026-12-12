@@ -1196,7 +1196,7 @@ unit and price create via dry-run/confirm; wrong token exit 6; duplicate key exi
 ### TASK-32 — CLI commands: workflow, special statuses, projects, jobs
 
 **Wave**: 17
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-24, TASK-25
 **Spec refs**: FR-30, FR-32, FR-34, FR-36
@@ -1213,18 +1213,18 @@ jobs create/show/list with --client/--project/--independent/--status; reassign, 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
-- [ ] `cargo test -p wordlegger-cli --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
+- [x] `cargo test -p wordlegger-cli --locked` passes
 
 ---
 
 ### TASK-33 — CLI commands: quotes
 
 **Wave**: 17
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-26, TASK-28
 **Spec refs**: FR-30, FR-32, FR-35
@@ -1241,18 +1241,18 @@ create, accept, convert with --idempotency-key twice returns the same ids; conve
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
-- [ ] `cargo test -p wordlegger-cli --locked` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Each noun has one success and one failure on the real binary; empty stdout and one JSON stderr line on failure
+- [x] `cargo test -p wordlegger-cli --locked` passes
 
 ---
 
 ### TASK-34 — GUI: clients, contacts, marketing history
 
 **Wave**: 17
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-20
 **Spec refs**: FR-41, FR-42, FR-01, FR-02, FR-03, FR-04, FR-05
@@ -1269,19 +1269,19 @@ Save failure keeps draft; conflict -> V73/C53; second primary selection moves pr
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
 ### TASK-35 — GUI: catalogue, units, prices and the shared pricing editor
 
 **Wave**: 17
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-21, TASK-22
 **Spec refs**: FR-41, FR-42, FR-43, FR-06, FR-07, FR-08, FR-09, FR-10
@@ -1298,12 +1298,12 @@ Confirm ops go through C51 with Owner(UserConfirmed); no-price result shown per 
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
