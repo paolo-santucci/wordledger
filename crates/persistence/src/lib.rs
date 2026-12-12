@@ -14,6 +14,7 @@ mod migrations;
 mod profile;
 mod profile_backup;
 mod records;
+mod repo;
 mod snapshot;
 mod staged;
 mod store;

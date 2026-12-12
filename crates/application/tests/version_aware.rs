@@ -1,6 +1,10 @@
 //! The schema version a backup and a restore pass to the dataset port (FR-38,
 //! FR-39). Fake ports only: no build yet has a store older than it supports.
 
+#[macro_use]
+#[path = "support/unused_ports.rs"]
+mod unused_ports;
+
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -418,6 +422,8 @@ impl BusinessTx for NoTx {
         unreachable!("never opened")
     }
 }
+
+unused_ports!(NoTx);
 
 impl BusinessStore for Fake {
     type Tx<'a> = NoTx;

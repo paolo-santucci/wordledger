@@ -1,7 +1,10 @@
 use wl_backend_api::{BackendError, FieldId, OperationId, Result, Serialize, StagedRestoreId};
 use wl_domain::{DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp};
 
-use crate::{AuditActor, AuditEntry, AuditSeq};
+use crate::{
+    AuditActor, AuditEntry, AuditSeq, CrmTx, IdempotencyTx, PricingTx, QuoteTx, ReferenceTx,
+    SettingsTx, WorkTx,
+};
 
 /// The demo row as persisted: its revision carries no dataset epoch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +20,8 @@ pub enum CodeSeries {
     Job,
     Invoice,
     Payment,
+    Project,
+    Quote,
 }
 
 impl CodeSeries {
@@ -27,6 +32,8 @@ impl CodeSeries {
             Self::Job => "job",
             Self::Invoice => "invoice",
             Self::Payment => "payment",
+            Self::Project => "project",
+            Self::Quote => "quote",
         }
     }
 }
@@ -34,6 +41,13 @@ impl CodeSeries {
 /// The business repository. The closure scope is the transaction.
 pub trait BusinessStore: Send + Sync {
     type Tx<'a>: BusinessTx
+        + ReferenceTx
+        + CrmTx
+        + PricingTx
+        + WorkTx
+        + QuoteTx
+        + SettingsTx
+        + IdempotencyTx
     where
         Self: 'a;
 

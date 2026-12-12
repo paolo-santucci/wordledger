@@ -640,7 +640,7 @@ CallerGate denies: unexposed operation, insufficient mode, a field outside the i
 ### TASK-12 — Application store ports, shared repositories and stubbed modules
 
 **Wave**: 10
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: no
 **Depends on**: TASK-11
 **Spec refs**: FR-35, FR-36, FR-26, FR-22
@@ -657,10 +657,10 @@ On a schema-4 temp store: party/contact_owner/project_owner return inserted refs
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `cargo test -p wl-persistence -p wl-application --locked` and `cargo build --workspace --locked` pass
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `cargo test -p wl-persistence -p wl-application --locked` and `cargo build --workspace --locked` pass
 
 ---
 

@@ -186,9 +186,17 @@ impl BusinessTx for SqliteBusinessTx<'_> {
 }
 
 impl SqliteBusinessTx<'_> {
+    /// The connection of the open transaction, for the repositories.
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.transaction
+    }
+
     /// Keeps a failed multi-statement operation out of the transaction, even if
     /// the caller goes on to commit it.
-    fn atomically<T>(&mut self, work: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    pub(crate) fn atomically<T>(
+        &mut self,
+        work: impl FnOnce(&Connection) -> Result<T>,
+    ) -> Result<T> {
         let savepoint = self.transaction.savepoint().map_err(sql)?;
         // Dropping the savepoint without committing rolls it back.
         let output = work(&savepoint)?;

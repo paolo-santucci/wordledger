@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "support/unused_ports.rs"]
+mod unused_ports;
+
 use std::sync::{Arc, Mutex};
 use wl_application::{
     AccessGate, AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, DemoService, Grant,
@@ -79,6 +83,8 @@ impl BusinessTx for FakeTx {
         Ok(AuditSeq(1))
     }
 }
+
+unused_ports!(FakeTx);
 
 impl BusinessStore for Fake {
     type Tx<'a> = FakeTx;
