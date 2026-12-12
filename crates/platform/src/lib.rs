@@ -1,5 +1,17 @@
+mod layout;
+mod lock;
+mod owner_only;
+mod sources;
+
 use std::{env, path::PathBuf};
 use wl_backend_api::{BackendError, Result};
+
+pub use layout::ProfileLayout;
+pub use lock::FileProfileLock;
+pub use sources::{RandomIdSource, SystemClock};
+
+#[cfg(test)]
+mod profile_tests;
 
 pub const DEVELOPMENT_PROFILE_ENV: &str = "WORDLEGGER_DEV_PROFILE";
 

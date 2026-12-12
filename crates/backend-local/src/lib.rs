@@ -1,11 +1,29 @@
 use std::path::{Path, PathBuf};
-use wl_application::DemoService;
-use wl_backend_api::{
-    AccessMode, Backend, BackendError, DemoRecord, ExternalInterface, PolicyAdmin, PolicyRecord,
-    Result,
+use std::sync::Arc;
+use wl_application::{
+    AccessGate, AuditActor, DatasetEnvironment, DatasetService, DemoService, HeldLock, LockKind,
+    ProfileCatalog, ProfileLock,
 };
-use wl_domain::Capability;
+use wl_backend_api::{
+    AccessMode, Backend, BackendError, CancelToken, CopyAsideReport, DatasetAdmin, DatasetState,
+    DatasetStatus, DemoRecord, ExternalInterface, Language, PolicyAdmin, PolicyRecord,
+    PreferenceAdmin, ProgressSink, Result, UpgradeReport, UserConfirmed,
+};
+use wl_domain::{Capability, Clock, UtcTimestamp};
+use wl_persistence::{
+    SUPPORTED_SCHEMA, SqliteBusinessStore, SqliteDatasetFiles, SqliteProfileCatalog,
+};
+use wl_platform::{FileProfileLock, ProfileLayout, RandomIdSource, SystemClock};
 
+mod startup;
+
+/// A version-1 store (`tests/fixtures/schema/m1.sql` in WAL mode). No shipped code
+/// can create one any more.
+#[cfg(test)]
+const M1_STORE: &[u8] = include_bytes!("../tests/fixtures/m1-store.bin");
+
+#[cfg(test)]
+mod composition_tests;
 #[cfg(test)]
 mod process_tests;
 
@@ -14,10 +32,44 @@ enum Caller {
     Gui,
     External(ExternalInterface),
 }
+/// Authorization checkpoint chosen by the composed caller, never by a request.
+struct CallerGate {
+    caller: Caller,
+    policy: PathBuf,
+}
+impl AccessGate for CallerGate {
+    fn guarded<T>(&self, capability: Capability, action: impl FnOnce() -> Result<T>) -> Result<T> {
+        match self.caller {
+            Caller::Gui => action(),
+            Caller::External(interface) => {
+                wl_authorization::guarded(&self.policy, interface, capability, |_| action())
+            }
+        }
+    }
+}
+/// The clock the composition shares with every component that stamps time.
+struct SharedClock(Arc<dyn Clock>);
+impl Clock for SharedClock {
+    fn now(&self) -> UtcTimestamp {
+        self.0.now()
+    }
+}
+/// The profile locks. They are absent only for an external caller of a profile
+/// that was never opened: there is nothing to protect and nothing may be created.
+struct Locks(Option<FileProfileLock>);
+impl ProfileLock for Locks {
+    fn acquire(&self, kind: LockKind) -> Result<HeldLock> {
+        match &self.0 {
+            Some(locks) => locks.acquire(kind),
+            None => Ok(HeldLock::new(())),
+        }
+    }
+}
 #[derive(Clone)]
 pub struct LocalBackend {
     root: PathBuf,
     caller: Caller,
+    clock: Arc<dyn Clock>,
 }
 pub struct GuiBackend(LocalBackend);
 impl LocalBackend {
@@ -37,58 +89,151 @@ impl LocalBackend {
         Self {
             root,
             caller: Caller::External(interface),
+            clock: Arc::new(SystemClock),
         }
     }
-    fn invoke<T>(
-        &self,
-        capability: Capability,
-        action: impl FnOnce(DemoService) -> Result<T>,
-    ) -> Result<T> {
-        let service = DemoService::new(self.root.join("business.sqlite"));
+    fn gate(&self) -> CallerGate {
+        CallerGate {
+            caller: self.caller,
+            policy: self.policy_path(),
+        }
+    }
+    fn policy_path(&self) -> PathBuf {
+        self.root.join("access.sqlite")
+    }
+    fn catalog(&self) -> SqliteProfileCatalog {
+        SqliteProfileCatalog::new(&self.root)
+    }
+    fn store(&self) -> SqliteBusinessStore {
+        SqliteBusinessStore::registered(self.catalog())
+    }
+    fn layout(&self) -> Result<ProfileLayout> {
+        ProfileLayout::open(&self.root, Arc::clone(&self.clock))
+    }
+    fn locks(&self) -> Result<Locks> {
+        if !self.root.is_dir() {
+            return Ok(Locks(None));
+        }
+        Ok(Locks(Some(self.layout()?.locks())))
+    }
+    fn demo(&self) -> Result<DemoService<SqliteBusinessStore, Locks, CallerGate>> {
+        Ok(DemoService::new(
+            self.store(),
+            self.locks()?,
+            self.gate(),
+            Box::new(SharedClock(Arc::clone(&self.clock))),
+            self.actor(),
+        ))
+    }
+    fn actor(&self) -> AuditActor {
         match self.caller {
-            Caller::Gui => action(service),
-            Caller::External(interface) => wl_authorization::guarded(
-                &self.root.join("access.sqlite"),
-                interface,
-                capability,
-                |_| action(service),
-            ),
+            Caller::Gui => AuditActor::Gui,
+            Caller::External(ExternalInterface::Cli) => AuditActor::Cli,
+            Caller::External(ExternalInterface::Mcp) => AuditActor::Mcp,
         }
     }
     pub fn check_read_access(&self) -> Result<()> {
-        self.invoke(Capability::Read, |_| Ok(()))
+        self.gate().guarded(Capability::Read, || Ok(()))
     }
 }
 impl Backend for LocalBackend {
     fn read_demo(&self) -> Result<DemoRecord> {
-        self.invoke(Capability::Read, |service| service.read())
+        self.demo()?.read()
     }
     fn increment_demo(&self, expected: i64) -> Result<DemoRecord> {
-        self.invoke(Capability::Write, |service| service.increment(expected))
+        self.demo()?.increment(expected)
     }
 }
 impl GuiBackend {
+    /// Opens the profile whatever state its business data is in: only an
+    /// unusable profile directory or policy store fails. No dataset is created
+    /// or migrated here.
     pub fn open() -> Result<Self> {
-        Self::initialize(&wl_platform::development_data_dir()?)
+        Self::initialize(&wl_platform::development_data_dir()?, Arc::new(SystemClock))
     }
 
     /// Test-fixture composition constructor. Resolves the isolated development
-    /// profile selected by `profile` and initializes its policy and business
-    /// stores. This is a test-only composition root, not part of the production
-    /// external Backend contract; GUI binaries remain the only production policy
-    /// administrators.
+    /// profile selected by `profile` and initializes its policy store. This is
+    /// a test-only composition root, not part of the production external Backend
+    /// contract; GUI binaries remain the only production policy administrators.
     pub fn open_profile(profile: &str) -> Result<Self> {
-        Self::initialize(&wl_platform::development_profile_dir(profile)?)
+        Self::initialize(
+            &wl_platform::development_profile_dir(profile)?,
+            Arc::new(SystemClock),
+        )
     }
 
-    fn initialize(root: &Path) -> Result<Self> {
-        std::fs::create_dir_all(root).map_err(|_| BackendError::Storage)?;
-        wl_authorization::initialize(&root.join("access.sqlite"))?;
-        wl_persistence::initialize(&root.join("business.sqlite"))?;
-        Ok(Self(LocalBackend {
+    fn initialize(root: &Path, clock: Arc<dyn Clock>) -> Result<Self> {
+        let backend = LocalBackend {
             root: root.to_path_buf(),
             caller: Caller::Gui,
-        }))
+            clock,
+        };
+        let layout = backend.layout()?;
+        wl_authorization::initialize(&backend.policy_path())?;
+        startup::clean_up(&layout, &backend.catalog());
+        Ok(Self(backend))
+    }
+
+    fn datasets(
+        &self,
+    ) -> Result<DatasetService<SqliteDatasetFiles, SqliteProfileCatalog, FileProfileLock>> {
+        let layout = self.0.layout()?;
+        let locks = layout.locks();
+        Ok(DatasetService::new(
+            SqliteDatasetFiles,
+            self.0.catalog(),
+            locks,
+            DatasetEnvironment {
+                layout: Box::new(layout),
+                clock: Box::new(SharedClock(Arc::clone(&self.0.clock))),
+                ids: Box::new(RandomIdSource),
+                actor: self.0.actor(),
+                app_version: env!("CARGO_PKG_VERSION").to_owned(),
+                supported_schema: SUPPORTED_SCHEMA,
+            },
+        ))
+    }
+}
+impl DatasetAdmin for GuiBackend {
+    fn dataset_status(&self) -> Result<DatasetStatus> {
+        self.datasets()?.status()
+    }
+    fn create_dataset(&self, confirmed: UserConfirmed) -> Result<DatasetStatus> {
+        self.datasets()?.create(confirmed)
+    }
+    /// The choice between adoption and in-place upgrade is only a route: each
+    /// use case re-inspects inside its own locks and refuses the other case.
+    fn upgrade_dataset(
+        &self,
+        confirmed: UserConfirmed,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<UpgradeReport> {
+        let datasets = self.datasets()?;
+        match datasets.status()?.state {
+            DatasetState::UpgradeRequired {
+                legacy_layout: true,
+                ..
+            } => datasets.adopt_legacy(confirmed, progress, cancel),
+            _ => datasets.upgrade(confirmed, progress, cancel),
+        }
+    }
+    fn copy_aside_damaged(&self, progress: &dyn ProgressSink) -> Result<CopyAsideReport> {
+        self.datasets()?.copy_aside_damaged(progress)
+    }
+}
+impl PreferenceAdmin for GuiBackend {
+    /// A damaged registry cannot tell the choice: the default language is used.
+    fn language(&self) -> Result<Language> {
+        match self.0.catalog().language() {
+            Err(BackendError::DatasetDamaged) => Ok(Language::default()),
+            language => language,
+        }
+    }
+    fn set_language(&self, language: Language) -> Result<()> {
+        let _held = self.0.locks()?.acquire(LockKind::MaintenanceExclusive)?;
+        self.0.catalog().set_language(language)
     }
 }
 impl Backend for GuiBackend {
@@ -101,7 +246,7 @@ impl Backend for GuiBackend {
 }
 impl PolicyAdmin for GuiBackend {
     fn policy(&self, i: ExternalInterface) -> Result<PolicyRecord> {
-        wl_authorization::read_policy(&self.0.root.join("access.sqlite"), i)
+        wl_authorization::read_policy(&self.0.policy_path(), i)
     }
     fn set_policy(
         &self,
@@ -111,11 +256,12 @@ impl PolicyAdmin for GuiBackend {
         confirmed: bool,
     ) -> Result<PolicyRecord> {
         wl_authorization::set_policy(
-            &self.0.root.join("access.sqlite"),
+            &self.0.policy_path(),
             i,
             m,
             expected_revision,
             confirmed,
+            self.0.clock.now(),
         )
     }
 }
@@ -134,10 +280,15 @@ mod tests {
         gui.set_policy(i, m, revision, confirmed)
     }
 
+    fn gui(root: &Path) -> GuiBackend {
+        GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap()
+    }
+
     #[test]
     fn independent_policies_and_revocation() {
         let d = tempfile::tempdir().unwrap();
-        let gui = GuiBackend::initialize(d.path()).unwrap();
+        let gui = gui(d.path());
+        gui.create_dataset(UserConfirmed::by_owner()).unwrap();
         let cli = LocalBackend::external(d.path().into(), ExternalInterface::Cli);
         let mcp = LocalBackend::external(d.path().into(), ExternalInterface::Mcp);
         use AccessMode::*;
@@ -181,7 +332,7 @@ mod tests {
     #[test]
     fn revision_is_monotonic_and_noop_is_idempotent() {
         let d = tempfile::tempdir().unwrap();
-        let gui = GuiBackend::initialize(d.path()).unwrap();
+        let gui = gui(d.path());
         use AccessMode::*;
         use ExternalInterface::*;
         let created = gui.policy(Cli).unwrap();
@@ -203,7 +354,7 @@ mod tests {
     #[test]
     fn stale_revision_is_rejected_across_aba_change() {
         let d = tempfile::tempdir().unwrap();
-        let gui = GuiBackend::initialize(d.path()).unwrap();
+        let gui = gui(d.path());
         use AccessMode::*;
         use ExternalInterface::*;
         let first = set(&gui, Cli, ReadOnly, true).unwrap();
@@ -237,6 +388,7 @@ mod guard_tests {
             AccessMode::ReadWrite,
             revision,
             true,
+            SystemClock.now(),
         )
         .unwrap();
         path
@@ -275,6 +427,7 @@ mod guard_tests {
                 AccessMode::ReadOnly,
                 revision,
                 false,
+                SystemClock.now(),
             );
             done_tx.send(result).unwrap();
         });
@@ -308,6 +461,7 @@ mod guard_tests {
             AccessMode::ReadOnly,
             revision,
             false,
+            SystemClock.now(),
         )
         .unwrap();
     }
@@ -324,6 +478,7 @@ mod guard_tests {
             AccessMode::ReadOnly,
             revision,
             false,
+            SystemClock.now(),
         )
         .unwrap();
         assert!(matches!(
@@ -345,7 +500,7 @@ mod guard_tests {
         // A business store is WAL-mode and shares user_version=1; it must not be
         // accepted as an authorization store, and external access must be denied.
         let business = d.path().join("business.sqlite");
-        wl_persistence::initialize(&business).unwrap();
+        std::fs::write(&business, M1_STORE).unwrap();
         assert!(matches!(
             initialize(&business),
             Err(BackendError::AccessDenied)

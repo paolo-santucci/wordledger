@@ -1,14 +1,25 @@
 use super::*;
 use std::{
     fs,
+    io::{BufRead, BufReader, Write},
     process::{Child, Command, Stdio},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
+use wl_application::{
+    AuditAction, AuditEntry, BusinessStore, BusinessTx, DatasetFiles, DatasetLocation,
+    SnapshotInfo, StoredDemo,
+};
+use wl_backend_api::{DatasetState, OperationStage, UpgradeReport};
+use wl_persistence::SqliteDatasetFiles;
 
 const CHILD_ACTION: &str = "WL_AUTHORIZATION_TEST_ACTION";
 const CHILD_ROOT: &str = "WL_AUTHORIZATION_TEST_ROOT";
+const ACKNOWLEDGED: &str = "ACK ";
+const KILL_ITERATIONS: i64 = 100;
+/// Audit rows of a new dataset: its creation.
+const CREATION_AUDITS: i64 = 1;
 
 fn wait_for<T>(mut probe: impl FnMut() -> Option<T>) -> T {
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -25,16 +36,44 @@ struct TestChild(Child);
 
 impl TestChild {
     fn spawn(root: &Path, action: &str) -> Self {
+        Self::launch(root, action, Stdio::null())
+    }
+
+    fn launch(root: &Path, action: &str, stdout: Stdio) -> Self {
         Self(
             Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "process_tests::child_operation", "--nocapture"])
                 .env(CHILD_ACTION, action)
                 .env(CHILD_ROOT, root)
                 .stdin(Stdio::null())
-                .stdout(Stdio::null())
+                .stdout(stdout)
                 .spawn()
                 .unwrap(),
         )
+    }
+
+    /// Runs `action` until it acknowledges, returns what it printed and kills it.
+    fn kill_after_acknowledgement(root: &Path, action: &str) -> String {
+        let mut child = Self::launch(root, action, Stdio::piped());
+        let output = BufReader::new(child.0.stdout.take().unwrap());
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
+            let acknowledged = output
+                .lines()
+                .map_while(std::io::Result::ok)
+                .find_map(|line| line.strip_prefix(ACKNOWLEDGED).map(str::to_owned));
+            let _ = sender.send(acknowledged);
+        });
+        let acknowledged = receiver.recv_timeout(Duration::from_secs(10));
+        child.kill();
+        acknowledged
+            .expect("no acknowledgement in time")
+            .expect("child ended without acknowledging")
+    }
+
+    fn kill(&mut self) {
+        self.0.kill().unwrap();
+        assert!(!self.0.wait().unwrap().success());
     }
 
     fn finish(&mut self) {
@@ -52,6 +91,60 @@ impl Drop for TestChild {
     }
 }
 
+/// Holds the real authorization guard open until the parent releases it.
+struct HoldingGate {
+    inner: CallerGate,
+    root: PathBuf,
+}
+impl AccessGate for HoldingGate {
+    fn guarded<T>(&self, capability: Capability, action: impl FnOnce() -> Result<T>) -> Result<T> {
+        self.inner.guarded(capability, || {
+            fs::write(self.root.join("guard-held"), []).unwrap();
+            wait_for(|| self.root.join("commit-now").exists().then_some(()));
+            action()
+        })
+    }
+}
+
+fn gui_with_dataset(root: &Path) -> GuiBackend {
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    gui.create_dataset(UserConfirmed::by_owner()).unwrap();
+    gui
+}
+
+/// Confirms creation once the parent has started both contenders.
+fn create_when_released(root: &Path) {
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    wait_for(|| root.join("create-now").exists().then_some(()));
+    match gui.create_dataset(UserConfirmed::by_owner()) {
+        Ok(_) => fs::write(root.join(format!("created-{}", std::process::id())), []).unwrap(),
+        Err(BackendError::InvalidValue | BackendError::Busy) => {}
+        Err(error) => panic!("unexpected refusal: {error}"),
+    }
+}
+
+#[test]
+fn two_processes_confirming_creation_yield_one_dataset() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let mut first = TestChild::spawn(root, "create");
+    let mut second = TestChild::spawn(root, "create");
+    fs::write(root.join("create-now"), []).unwrap();
+    first.finish();
+    second.finish();
+
+    let winners = fs::read_dir(root)
+        .unwrap()
+        .filter(|entry| {
+            let name = entry.as_ref().unwrap().file_name();
+            name.to_string_lossy().starts_with("created-")
+        })
+        .count();
+    assert_eq!(winners, 1);
+    assert_eq!(fs::read_dir(root.join("datasets")).unwrap().count(), 1);
+}
+
 // The dispatcher and its synchronization hooks are compiled only into the Rust
 // test executable. No shipped adapter can run these fixture commands.
 #[test]
@@ -63,11 +156,18 @@ fn child_operation() {
     match action.as_str() {
         "hold-write" => {
             let cli = LocalBackend::external(root.clone(), ExternalInterface::Cli);
-            let result = cli.invoke(Capability::Write, |service| {
-                fs::write(root.join("guard-held"), []).unwrap();
-                wait_for(|| root.join("commit-now").exists().then_some(()));
-                service.increment(0)
-            });
+            let gate = HoldingGate {
+                inner: cli.gate(),
+                root: root.clone(),
+            };
+            let result = DemoService::new(
+                cli.store(),
+                cli.locks().unwrap(),
+                gate,
+                Box::new(SystemClock),
+                AuditActor::Cli,
+            )
+            .increment(0);
             assert_eq!(
                 result.unwrap(),
                 DemoRecord {
@@ -93,6 +193,13 @@ fn child_operation() {
                 Err(BackendError::AccessDenied)
             ));
         }
+        "create" => create_when_released(&root),
+        "commit-then-wait" => commit_then_wait(&root),
+        "write-then-wait" => write_without_committing(&root),
+        "hold-maintenance" => hold_maintenance(&root),
+        "loop-shared" => loop_shared_holders(&root),
+        "upgrade-pause-at-snapshotted" => upgrade_until(&root, OperationStage::Migrating),
+        "upgrade-pause-at-migrated" => upgrade_until(&root, OperationStage::Activating),
         _ => panic!("unknown test subprocess action"),
     }
 }
@@ -101,7 +208,7 @@ fn child_operation() {
 fn restrictive_acknowledgement_waits_for_an_external_mutation_in_another_process() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    let gui = GuiBackend::initialize(root).unwrap();
+    let gui = gui_with_dataset(root);
     let cli = ExternalInterface::Cli;
     let allowed = gui.set_policy(cli, AccessMode::ReadWrite, 0, true).unwrap();
     gui.set_policy(ExternalInterface::Mcp, AccessMode::ReadOnly, 0, true)
@@ -141,7 +248,7 @@ fn restrictive_acknowledgement_waits_for_an_external_mutation_in_another_process
 fn terminating_the_process_holding_authorization_releases_its_guard() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    let gui = GuiBackend::initialize(root).unwrap();
+    let gui = gui_with_dataset(root);
     let cli = ExternalInterface::Cli;
     let allowed = gui.set_policy(cli, AccessMode::ReadWrite, 0, true).unwrap();
     let mut writer = TestChild::spawn(root, "hold-write");
@@ -165,7 +272,7 @@ fn terminating_the_process_holding_authorization_releases_its_guard() {
 fn restrictive_update_times_out_without_acknowledging_a_change() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
-    let gui = GuiBackend::initialize(root).unwrap();
+    let gui = gui_with_dataset(root);
     let cli = ExternalInterface::Cli;
     let allowed = gui.set_policy(cli, AccessMode::ReadWrite, 0, true).unwrap();
     let writer = TestChild::spawn(root, "hold-write");
@@ -177,4 +284,318 @@ fn restrictive_update_times_out_without_acknowledging_a_change() {
     assert!(start.elapsed() < Duration::from_secs(8));
     assert_eq!(gui.policy(cli).unwrap(), allowed);
     drop(writer);
+}
+
+/// Tells the parent how far this child got, then waits to be killed.
+fn acknowledge_and_wait(text: &str) -> ! {
+    let mut stdout = std::io::stdout().lock();
+    // The test harness leaves its own line unterminated.
+    writeln!(stdout, "\n{ACKNOWLEDGED}{text}").unwrap();
+    stdout.flush().unwrap();
+    thread::sleep(Duration::from_secs(30));
+    std::process::exit(1);
+}
+
+fn commit_then_wait(root: &Path) {
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let current = gui.read_demo().unwrap();
+    let updated = gui.increment_demo(current.revision).unwrap();
+    acknowledge_and_wait(&updated.revision.to_string());
+}
+
+fn write_without_committing(root: &Path) {
+    let store = SqliteBusinessStore::registered(SqliteProfileCatalog::new(root));
+    let _ = store.write(|tx| -> Result<()> {
+        tx.store_demo(StoredDemo {
+            value: 999,
+            revision: 999,
+        })?;
+        tx.append_audit(AuditEntry::succeeded(
+            SystemClock.now(),
+            AuditActor::Gui,
+            AuditAction::DemoIncrement,
+        ))?;
+        acknowledge_and_wait("uncommitted");
+    });
+}
+
+fn hold_maintenance(root: &Path) {
+    let locks = ProfileLayout::open(root, Arc::new(SystemClock))
+        .unwrap()
+        .locks();
+    let _maintenance = locks.acquire(LockKind::MaintenanceExclusive).unwrap();
+    let _dataset = locks.acquire(LockKind::DatasetExclusive).unwrap();
+    acknowledge_and_wait("held");
+}
+
+/// Overlapping shared holders, as a script calling the CLI in a loop would be.
+fn loop_shared_holders(root: &Path) {
+    let locks = ProfileLayout::open(root, Arc::new(SystemClock))
+        .unwrap()
+        .locks();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut held = locks.try_acquire(LockKind::DatasetShared).unwrap();
+    fs::write(root.join("looping"), []).unwrap();
+    while Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+        if let Ok(Some(next)) = locks.try_acquire(LockKind::DatasetShared) {
+            held = Some(next);
+        }
+    }
+    drop(held);
+}
+
+/// A progress observer: the only place a running operation can be held still.
+struct OnStage<F>(F);
+impl<F: Fn(OperationStage) + Send + Sync> ProgressSink for OnStage<F> {
+    fn stage(&self, stage: OperationStage) {
+        (self.0)(stage)
+    }
+}
+
+fn upgrade(gui: &GuiBackend, progress: &dyn ProgressSink) -> Result<UpgradeReport> {
+    gui.upgrade_dataset(UserConfirmed::by_owner(), progress, &CancelToken::default())
+}
+
+fn upgrade_until(root: &Path, pause_at: OperationStage) {
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let pause = OnStage(move |stage| {
+        if stage == pause_at {
+            acknowledge_and_wait("paused");
+        }
+    });
+    let _ = upgrade(&gui, &pause);
+}
+
+fn active_dataset(root: &Path) -> DatasetLocation {
+    let active = SqliteProfileCatalog::new(root).active().unwrap();
+    active.expect("an active dataset").location
+}
+
+/// Full integrity check of a consistent copy of the active dataset.
+fn verified_snapshot(root: &Path) -> SnapshotInfo {
+    let scratch = tempfile::tempdir().unwrap();
+    let target = scratch.path().join("copy.sqlite");
+    SqliteDatasetFiles
+        .snapshot(&active_dataset(root), &target)
+        .unwrap();
+    SqliteDatasetFiles.verify_snapshot(&target).unwrap()
+}
+
+fn audit_rows(root: &Path) -> i64 {
+    verified_snapshot(root).audit_seq.expect("an audit cut").0
+}
+
+#[test]
+fn no_acknowledged_write_is_lost_when_the_writer_is_killed() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let gui = gui_with_dataset(root);
+    let mut iterations = 0;
+
+    for expected in 1..=KILL_ITERATIONS {
+        let acknowledged = TestChild::kill_after_acknowledgement(root, "commit-then-wait");
+
+        assert_eq!(acknowledged, expected.to_string());
+        let reopened = gui.read_demo().unwrap();
+        assert_eq!((reopened.value, reopened.revision), (expected, expected));
+        assert_eq!(audit_rows(root), CREATION_AUDITS + expected);
+        iterations += 1;
+    }
+
+    assert!(iterations >= 100, "only {iterations} iterations");
+}
+
+#[test]
+fn a_kill_inside_a_transaction_leaves_no_partial_row_or_audit() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let gui = gui_with_dataset(root);
+
+    TestChild::kill_after_acknowledgement(root, "write-then-wait");
+
+    let reopened = gui.read_demo().unwrap();
+    assert_eq!((reopened.value, reopened.revision), (0, 0));
+    assert_eq!(audit_rows(root), CREATION_AUDITS);
+    assert_eq!(gui.increment_demo(0).unwrap().value, 1);
+}
+
+#[test]
+fn a_maintenance_holder_in_another_process_is_busy_until_it_dies() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let gui = gui_with_dataset(root);
+    let revision = gui.policy(ExternalInterface::Cli).unwrap().revision;
+    gui.set_policy(
+        ExternalInterface::Cli,
+        AccessMode::ReadWrite,
+        revision,
+        true,
+    )
+    .unwrap();
+    let cli = LocalBackend::external(root.into(), ExternalInterface::Cli);
+    let mut holder = TestChild::launch(root, "hold-maintenance", Stdio::piped());
+    let mut output = BufReader::new(holder.0.stdout.take().unwrap()).lines();
+    assert!(output.any(|line| line.unwrap().starts_with(ACKNOWLEDGED)));
+
+    let start = Instant::now();
+    assert_eq!(cli.increment_demo(0), Err(BackendError::Busy));
+    assert!(start.elapsed() < Duration::from_secs(5));
+    assert_eq!(
+        gui.create_dataset(UserConfirmed::by_owner()),
+        Err(BackendError::Busy)
+    );
+
+    holder.kill();
+    assert_eq!(cli.increment_demo(0).unwrap().value, 1);
+}
+
+#[test]
+fn a_second_maintenance_call_is_busy_and_the_first_completes() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("business.sqlite"), M1_STORE).unwrap();
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let second_refusal = OnStage(|stage| {
+        if stage == OperationStage::Migrating {
+            assert_eq!(
+                gui.create_dataset(UserConfirmed::by_owner()),
+                Err(BackendError::Busy)
+            );
+        }
+    });
+
+    let report = upgrade(&gui, &second_refusal).unwrap();
+
+    assert_eq!((report.from, report.to), (1, SUPPORTED_SCHEMA));
+}
+
+#[test]
+fn a_loop_of_shared_holders_cannot_hang_maintenance() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("business.sqlite"), M1_STORE).unwrap();
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let _reader = TestChild::spawn(root, "loop-shared");
+    wait_for(|| root.join("looping").exists().then_some(()));
+
+    let start = Instant::now();
+    let outcome = upgrade(&gui, &OnStage(|_| {}));
+
+    assert!(start.elapsed() < Duration::from_secs(5));
+    assert_eq!(outcome.map(|report| report.to), Err(BackendError::Busy));
+}
+
+/// The dataset is as before the upgrade, and confirming again completes it.
+fn assert_upgrade_can_be_retried(root: &Path) {
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    assert_eq!(
+        gui.dataset_status().unwrap().state,
+        DatasetState::UpgradeRequired {
+            found: 1,
+            legacy_layout: true
+        }
+    );
+    assert_eq!(fs::read(root.join("business.sqlite")).unwrap(), M1_STORE);
+
+    upgrade(&gui, &OnStage(|_| {})).unwrap();
+
+    assert_eq!(
+        gui.dataset_status().unwrap().state,
+        DatasetState::Ready {
+            schema: SUPPORTED_SCHEMA
+        }
+    );
+    let adopted = gui.read_demo().unwrap();
+    assert_eq!((adopted.value, adopted.revision), (0, 0));
+}
+
+#[test]
+fn a_killed_upgrade_leaves_the_old_dataset_and_can_be_retried() {
+    for action in ["upgrade-pause-at-snapshotted", "upgrade-pause-at-migrated"] {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        fs::write(root.join("business.sqlite"), M1_STORE).unwrap();
+
+        TestChild::kill_after_acknowledgement(root, action);
+
+        assert_upgrade_can_be_retried(root);
+    }
+}
+
+#[cfg(unix)]
+fn set_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// Makes the legacy store unreadable once the upgrade reaches `stage`, after
+/// the profile layout has restored the owner's permissions.
+#[cfg(unix)]
+fn upgrade_denied_at(root: &Path, stage: OperationStage) -> Result<UpgradeReport> {
+    let legacy = root.join("business.sqlite");
+    fs::write(&legacy, M1_STORE).unwrap();
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let deny = OnStage(|reached| {
+        if reached == stage {
+            set_mode(&legacy, 0o000);
+        }
+    });
+    let outcome = upgrade(&gui, &deny);
+    set_mode(&legacy, 0o600);
+    outcome
+}
+
+#[cfg(unix)]
+#[test]
+fn a_denied_snapshot_stops_the_upgrade_before_any_migration() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+
+    let outcome = upgrade_denied_at(root, OperationStage::PreOperationBackup);
+
+    assert_eq!(outcome, Err(BackendError::PreOperationBackupFailed));
+    assert!(!root.join("datasets").exists());
+    assert_upgrade_can_be_retried(root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_denied_copy_after_the_snapshot_keeps_it_and_the_old_dataset() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+
+    let outcome = upgrade_denied_at(root, OperationStage::Migrating);
+
+    assert_eq!(outcome, Err(BackendError::PermissionDenied));
+    assert_eq!(fs::read_dir(root.join("protection")).unwrap().count(), 1);
+    assert_upgrade_can_be_retried(root);
+}
+
+#[test]
+fn a_restrictive_policy_change_commits_during_a_slow_migration() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("business.sqlite"), M1_STORE).unwrap();
+    let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
+    let interface = ExternalInterface::Cli;
+    let allowed = gui
+        .set_policy(interface, AccessMode::ReadWrite, 0, true)
+        .unwrap();
+    let cli = LocalBackend::external(root.into(), interface);
+    let slowed = OnStage(|stage| {
+        if stage != OperationStage::Migrating {
+            return;
+        }
+        let start = Instant::now();
+        gui.set_policy(interface, AccessMode::Disabled, allowed.revision, false)
+            .unwrap();
+        assert!(start.elapsed() < Duration::from_secs(3));
+        assert_eq!(cli.increment_demo(0), Err(BackendError::Busy));
+    });
+
+    upgrade(&gui, &slowed).unwrap();
+
+    assert_eq!(cli.read_demo(), Err(BackendError::AccessDenied));
+    assert_eq!(cli.increment_demo(0), Err(BackendError::AccessDenied));
 }

@@ -1,21 +1,25 @@
-use thiserror::Error;
+mod admin;
+mod error;
+
+pub use admin::{
+    AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
+    DatasetState, DatasetStatus, DestinationId, Language, OperationStage, PreOperationBackup,
+    PreferenceAdmin, ProgressSink, ProtectionInfo, UpgradeReport, UserConfirmed,
+};
+pub use error::{ArchiveRejection, BackendError, PathRejection};
 pub use wl_domain::{AccessMode, DemoRecord, ExternalInterface, PolicyRecord};
 
-#[derive(Debug, Error)]
-pub enum BackendError {
-    #[error("ACCESS_DENIED")]
-    AccessDenied,
-    #[error("REVISION_CONFLICT")]
-    Conflict,
-    #[error("INVALID_VALUE")]
-    InvalidValue,
-    #[error("STORAGE_UNAVAILABLE")]
-    Storage,
-}
 pub type Result<T> = std::result::Result<T, BackendError>;
 
 /// Client-visible contract, independent of SQLite and process location.
 /// Caller identity is never a request parameter.
+///
+/// A revision is opaque: clients echo back the value they last read and never
+/// derive one. It combines the dataset's activation epoch with the stored
+/// counter as `(epoch << 32) | stored`, with `stored < 2^32` and
+/// `epoch < 2^20`, so it stays below 2^53 for JSON clients. The epoch is 0 for
+/// created and adopted datasets and grows by one on every restore activation:
+/// a revision read before a restore is `REVISION_CONFLICT` afterwards.
 pub trait Backend: Send + Sync {
     fn read_demo(&self) -> Result<DemoRecord>;
     fn increment_demo(&self, expected_revision: i64) -> Result<DemoRecord>;
