@@ -1,37 +1,37 @@
 schema-version: 2
-last-updated: "2026-12-12T13:30:00+01:00"
-active-plan: docs/plans/sp-20261212-wordlegger-m2-foundation-safety-plan.md
-last-plan: docs/plans/archive/qp-20261212-m1-baseline-traceability.md
+last-updated: "2026-12-12T15:52:00Z"
+active-plan: null
+last-plan: docs/plans/archive/sp-20261212-wordlegger-m2-foundation-safety-plan.md
 
 short-plan:
-  feature: "M2 of lp-20261207-wordlegger-mvp-plan: persistence, exact money, fixtures, backup and migration safety (FR-DOM-01..04, FR-DATA-01..08, FR-SEC-01, FR-BAK-01..09, FR-TEST-01, FR-TEST-02, FR-ARCH-04; MC-01..03). Owner decisions 2026-12-12: one SP spec/plan in three tranches each ending green and committed ((a) money/FX, clock, migrations; (b) fixtures, diagnostics; (c) backup, restore). Minimal core tables (client, job, invoice, invoice line, payment, allocation, file) with only fields restore/fixture checks need, no workflow rules; later milestones extend by migration. Fixed-seed fixture sizes small (~200 jobs), medium (10k jobs), large (100k jobs, 2k clients, 20k invoices). Plain working egui backup screens (setup, manual backup, per-destination status, restore) in it/en with gettext scaffolding. age recipient keys only (app generates identity, owner saves private half elsewhere); no passphrase mode. Damaged database with no usable backup (OD-11): refuse writes, leave files untouched, copy aside, document manual sqlite3 .recover; new dataset only on explicit confirmation. Ratified: OQ-07 (money integer minor units, exact decimal rates/quantities), OQ-08 (lock file plus SQLite locking), OQ-10 (unknown legacy values raw, needs-review, read-only). M2 fixes EV-C1 (wl-application behind a repository port) and EV-C2 (CI checks third-party dependency direction). Demo counter operations stay until M3, table carried into the migration chain. Git/CI: commit pending M1 work and display-probe fix on current branch, build M2 on a new branch, push and open a draft PR (never merge), add age to container/Containerfile."
-  slug: "wordlegger-m2-foundation-safety"
-  auto: true
-  request-type: feature
-  workflow: canonical
-  parent:
-    spec: "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
-    plan: "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
-    milestone: 2
-    frs: "FR-DOM-01,FR-DOM-02,FR-DOM-03,FR-DOM-04,FR-DATA-01,FR-DATA-02,FR-DATA-03,FR-DATA-04,FR-DATA-05,FR-DATA-06,FR-DATA-07,FR-DATA-08,FR-SEC-01,FR-BAK-01,FR-BAK-02,FR-BAK-03,FR-BAK-04,FR-BAK-05,FR-BAK-06,FR-BAK-07,FR-BAK-08,FR-BAK-09,FR-TEST-01,FR-TEST-02,FR-ARCH-04"
+  feature: null
+  slug: null
+  auto: false
+  request-type: null      # bug-fix | feature
+  workflow: null          # quick | canonical
+  parent:                 # null fields when standalone
+    spec: null            # LP-spec path
+    plan: null            # LP-plan path
+    milestone: null       # milestone number
+    frs: null             # comma-separated FR IDs from LP milestone brief
   paths:
-    spec: "docs/specs/sp-20261212-wordlegger-m2-foundation-safety-spec.md"
-    plan: "docs/plans/sp-20261212-wordlegger-m2-foundation-safety-plan.md"
-    assess-dir: "docs/specs/sp-20261212-wordlegger-m2-foundation-safety-assessment"
+    spec: null
+    plan: null
+    assess-dir: null
   phases:
-    brainstorm: done
-    assess: done
-    triage: done
-    spec: done
-    plan: done
+    brainstorm: pending   # pending | done | skipped
+    assess: pending
+    triage: pending
+    spec: pending
+    plan: pending
     build: pending
   approvals:
-    spec: approved
-    plan: approved
+    spec: null            # null | approved | "<rejection note>"
+    plan: null
   rejection-note: null
   build-progress:
-    current-wave: 23
-    waves-completed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+    current-wave: null
+    waves-completed: []
 
 long-plan:
   feature: >-
@@ -64,38 +64,41 @@ long-plan:
 pending-consolidation: []
 
 recently-completed:
+  - date: 2026-12-12
+    summary: M2 backup, restore and recovery, CI green on Linux, Windows and container (draft PR 3, unmerged)
+  - date: 2026-12-12
+    summary: M2 deterministic fixtures and diagnostics CLI
+  - date: 2026-12-12
+    summary: M2 exact money, migrations, profile layout and locking
+  - date: 2026-12-12
+    summary: M1 traceability and MVP planning baseline committed; Lavapipe probe fixed
   - date: 2026-12-11
     summary: Build the development container on common-container (PR #2 merged)
-  - date: 2026-12-10
-    summary: Replace the VS Code dev container with a plain container image
-  - date: 2026-12-07
-    summary: Record native Windows 11 manual acceptance
-  - date: 2026-12-07
-    summary: Record hosted CI and installer artifact validation
-  - date: 2026-12-07
-    summary: Record screen-reader and installer validation
 
 in-progress:
   - title: MVP long-plan for spec v0.18
-    state: M1 done; matrices in docs/traceability/, uncommitted.
-    touched: [docs/traceability/, tests/check_traceability.py, tests/test_check_traceability.py, tests/traceability_contract.py]
-    next-step: Owner decisions in docs/traceability/README.md, then M2.
-    blocker: null
-  - title: Lavapipe probe without a display
-    state: Uncommitted changes unset DISPLAY and WAYLAND_DISPLAY for vulkaninfo.
-    touched: [container/smoke-test.sh, scripts/doctor.sh, scripts/setup-dev.sh]
-    next-step: Verify and commit.
+    state: M1 and M2 built; M2 is on draft PR 3 against bootstrap/walking-skeleton, awaiting owner review.
+    touched: [docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/traceability/]
+    next-step: Owner reviews PR 3 and the M2 open decisions, then M3.
     blocker: null
 
 next-steps:
-  - Set the recovery rule for a damaged database with no qualifying backup (canon v0.6 ratified, section 14.5, OD-11).
-  - Commit docs/ and the traceability checker; FR-TEST-03 stays FAIL until merged with a CI step.
+  - "Decide M2 open points: restore over a damaged database vs canon V139/OD-11; no passphrase mode; V126 relaxation without a destination; revision epoch reset after create-after-damage; path policy for --archive/--identity."
+  - Try the M2 backup and restore screens in a real window, including screen reader and 200% text scale.
+  - Re-run M2 traceability rows against the committed tree and promote those CI now proves.
   - Decide the source licence before M6 packaging.
   - Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7.
-  - Decide whether hosted cargo-xwin evidence is needed; ci.yml has no such job, contrary to the Phase 0 ledger.
   - Bundle the Visual C++ x64 runtime prerequisite before distribution.
 
 known-issues:
+  - severity: warning
+    description: Ubuntu 24.04 sqlite3 cannot run .recover; manual recovery of a damaged database needs the official sqlite.org tools.
+    impact: medium
+    workaround: The recovery guides point to the official tools; CI pins them.
+  - severity: warning
+    description: "M2 limits: no free-space check before restore extraction, unplugged destinations not cleaned, read-only quick_check misses CHECK violations in the live store."
+    impact: low
+    workaround: null
   - severity: warning
     description: Two quick-xml advisories remain through Typst citation parsing.
     impact: low

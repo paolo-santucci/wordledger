@@ -1,3 +1,5 @@
+> **⚠ ARCHIVED — NOT current truth.** This document captured state at planning time. Current behavior may have diverged. Consult the current codebase or active spec docs.
+
 # [SP-PLAN] WordLegger M2: persistence, exact money, fixtures, backup and migration safety
 
 ```yaml
@@ -11,7 +13,8 @@ parent_milestone: 2
 
 **Date**: 2026-12-12
 **Author**: sp-planner
-**Status**: draft
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Spec ref**: `docs/specs/sp-20261212-wordlegger-m2-foundation-safety-spec.md`
 
 ---
@@ -267,7 +270,8 @@ graph TD
 ### TASK-01 — EV-C1: application behind a repository port (debt first)
 
 **Wave**: 1
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: —
 **Spec refs**: FR-07, FR-08
@@ -295,7 +299,8 @@ DemoService over fake store/lock/gate: increment(3) on stored revision 3 records
 ### TASK-02 — Container, CI and repository hygiene for M2
 
 **Wave**: 1
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: —
 **Spec refs**: FR-36, FR-22
@@ -324,7 +329,8 @@ Smoke test with an age/age-keygen check: run against a PATH without age it exits
 ### TASK-03 — Exact money, decimals, rounding and FX in `wl-domain`
 
 **Wave**: 2
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-01
 **Spec refs**: FR-01, FR-02, FR-03, NFR-04
@@ -351,7 +357,8 @@ The §7.1 tranche-(a) money bullets, e.g. convert(USD 1000.00, 0.92)=EUR 920.00,
 ### TASK-04 — EV-C2: third-party dependency and source rules
 
 **Wave**: 2
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-01
 **Spec refs**: FR-08, FR-04, NFR-04, NFR-09
@@ -378,7 +385,8 @@ Synthetic metadata with wl-application → wl-persistence, egui direct in wl-dom
 ### TASK-05 — Domain time, identity, unknown values and summaries
 
 **Wave**: 3
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-03
 **Spec refs**: FR-04, FR-05, FR-06
@@ -404,7 +412,8 @@ Synthetic metadata with wl-application → wl-persistence, egui direct in wl-dom
 ### TASK-06 — Closed error set, admin contracts and adapter mapping
 
 **Wave**: 4
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-05
 **Spec refs**: FR-12, FR-14, FR-07, FR-37
@@ -431,7 +440,8 @@ Table test over every variant: Display == code(), codes unique, Copy; Busy → C
 ### TASK-07 — Application ports, DatasetService and revision encoding
 
 **Wave**: 5
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-06, TASK-04
 **Spec refs**: FR-07, FR-09, FR-10, FR-13, FR-14, FR-35
@@ -458,7 +468,8 @@ With fakes: create_dataset re-inspects inside the lock and creates only from Not
 ### TASK-08 — Migration chain, create/migrate, connections and audit table
 
 **Wave**: 6
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-07
 **Spec refs**: FR-11, FR-12, FR-16, FR-17
@@ -485,7 +496,8 @@ Build a v1 store from m1.sql (value 7, revision N), migrate → user_version 3, 
 ### TASK-09 — Profile layout, maintenance/dataset locks, clock and ids
 
 **Wave**: 6
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-07
 **Spec refs**: FR-14, FR-20, FR-04, NFR-07
@@ -511,7 +523,8 @@ shared+shared succeeds; shared+exclusive and exclusive+exclusive return Busy aft
 ### TASK-10 — Non-mutating inspection and Backup-API snapshot
 
 **Wave**: 7
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-08
 **Spec refs**: FR-09, FR-12, FR-15, FR-13, FR-19
@@ -538,7 +551,8 @@ One case per state (absent, legacy v1, missing, zero length with leftover -wal, 
 ### TASK-11 — `profile.sqlite` catalog and transactional demo/audit
 
 **Wave**: 8
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-10
 **Spec refs**: FR-07, FR-09, FR-17, FR-18, FR-35
@@ -565,7 +579,8 @@ set_language on a fresh profile creates profile.sqlite with no dataset row; regi
 ### TASK-12 — Composition: startup, create, upgrade, adoption, lock order
 
 **Wave**: 9
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-09, TASK-11
 **Spec refs**: FR-04, FR-07, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-19
@@ -593,7 +608,8 @@ GUI, CLI and MCP against absent and zero-length stores create and modify nothing
 ### TASK-13 — GUI: startup states, create and upgrade confirmation
 
 **Wave**: 10
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-12
 **Spec refs**: FR-10, FR-11, FR-19, FR-37, NFR-10
@@ -621,7 +637,8 @@ View model per DatasetState: correct V139 state, safe action first, no business 
 ### TASK-14 — Tranche (a) fault, lock and refusal suites
 
 **Wave**: 10
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-12
 **Spec refs**: FR-12, FR-14, FR-18, NFR-01, NFR-07
@@ -648,7 +665,8 @@ View model per DatasetState: correct V139 state, safe action first, no business 
 ### TASK-15 — Tranche (b) contracts and crate skeletons
 
 **Wave**: 11
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-13, TASK-14
 **Spec refs**: FR-21, FR-22, FR-23
@@ -674,7 +692,8 @@ Serde round trip: a FixtureBatch job row with quantity "1.5" and minor units ser
 ### TASK-16 — Deterministic fixture generator
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-21, NFR-03
@@ -700,7 +719,8 @@ SplitMix64(0) equals published vectors; counts equal the §5.5 table (large: 100
 ### TASK-17 — Core records: code allocation, summary, bulk load
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-15
 **Spec refs**: FR-05, FR-06, FR-16, FR-17, FR-23
@@ -727,7 +747,8 @@ Add `allocate_code`, `summary`, `known_value`, `bulk_load` to `BusinessTx` and i
 ### TASK-18 — Diagnostics backend: seed, check, info, benchmark
 
 **Wave**: 13
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-16, TASK-17
 **Spec refs**: FR-17, FR-21, FR-22, FR-23
@@ -754,7 +775,8 @@ Seed small then check passes; each single mutation (amount, deleted row, file by
 ### TASK-19 — `wordlegger-diagnostics` CLI: seed, check, info, benchmark
 
 **Wave**: 14
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-18
 **Spec refs**: FR-22, FR-23, NFR-06
@@ -781,7 +803,8 @@ Process tests: each command prints one JSON object plus newline with fixed key o
 ### TASK-20 — Tranche (c) contracts, ports, dependencies and settings catalog
 
 **Wave**: 15
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-19
 **Spec refs**: FR-24, FR-27, FR-30, FR-33, FR-34
@@ -808,7 +831,8 @@ Settings default 24 h and 14/8/12, encryption Unset; update_settings with stale 
 ### TASK-21 — Archive codec: deterministic ZIP, manifest, age
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-24, FR-25, FR-26, NFR-08
@@ -834,7 +858,8 @@ Two builds of the same staging tree are byte-identical; manifest key order and f
 ### TASK-22 — it/en gettext catalogs and recovery guides
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-13, TASK-20
 **Spec refs**: FR-36, FR-38, NFR-10
@@ -863,7 +888,8 @@ Parser handles msgctxt, plurals, multi-line and escapes; malformed input errors;
 ### TASK-23 — Export and staged-database verification
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-24, FR-05, FR-15, FR-34
@@ -889,7 +915,8 @@ Exports read the snapshot only; values are strings or null; CSV CRLF/RFC 4180 ke
 ### TASK-24 — Path policy and staging/partial cleanup
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-29, FR-26, FR-28
@@ -915,7 +942,8 @@ Accepts a normal folder; rejects relative, missing, file, unwritable, equal/insi
 ### TASK-25 — Retention, schedule and health rules
 
 **Wave**: 16
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-30, FR-31, FR-32, FR-33
@@ -941,7 +969,8 @@ Accepts a normal folder; rejects relative, missing, file, unwritable, equal/insi
 ### TASK-26 — Hostile-safe extraction and no-clobber publication
 
 **Wave**: 17
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-21
 **Spec refs**: FR-27, FR-28, FR-32, FR-34, NFR-08
@@ -967,7 +996,8 @@ Each §7.1 hostile entry returns its ArchiveRejection and writes nothing outside
 ### TASK-27 — Backup composition: identity, destinations, run, scheduler data
 
 **Wave**: 18
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-23, TASK-24, TASK-25, TASK-26
 **Spec refs**: FR-13, FR-17, FR-18, FR-24, FR-25, FR-26, FR-27, FR-29, FR-30, FR-31, FR-32, FR-33
@@ -994,7 +1024,8 @@ Two destinations receive identical verified bytes, staging empty; one failing �
 ### TASK-28 — Restore composition and damaged-database handling
 
 **Wave**: 19
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-27
 **Spec refs**: FR-13, FR-17, FR-18, FR-19, FR-34, FR-35
@@ -1021,7 +1052,8 @@ Activate → epoch+1, prior retained, access.sqlite and settings unchanged, one 
 ### TASK-29 — GUI: backup setup, manual backup and destination status
 
 **Wave**: 19
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-22, TASK-27
 **Spec refs**: FR-30, FR-31, FR-33, FR-37, FR-38, NFR-05, NFR-10
@@ -1049,7 +1081,8 @@ View models: each BackupHealth, CopyFailure and PathRejection has a distinct it/
 ### TASK-30 — GUI: restore review and damaged-database actions
 
 **Wave**: 20
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-28, TASK-29
 **Spec refs**: FR-19, FR-34, FR-35, FR-37, FR-38
@@ -1077,7 +1110,8 @@ Enter never activates, Cancel discards staging; every ArchiveRejection has a dis
 ### TASK-31 — Diagnostics backup/restore and MC-01 end to end
 
 **Wave**: 20
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: yes
 **Depends on**: TASK-28
 **Spec refs**: FR-22, FR-23, FR-34, FR-35, NFR-06
@@ -1104,7 +1138,8 @@ Seed medium, back up, restore into a second profile: summary and file digest equ
 ### TASK-32 — Independent recovery test and cross-OS restore job
 
 **Wave**: 21
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-22, TASK-31
 **Spec refs**: FR-36, FR-34, NFR-02, NFR-03, NFR-08
@@ -1132,7 +1167,8 @@ Publish an encrypted archive, then run the guide's commands (age -d -i, unzip, s
 ### TASK-33 — Documentation and traceability with actual evidence
 
 **Wave**: 22
-**Status**: [ ]
+**Status**: archived
+**Archived-date**: 2026-12-12
 **Parallel**: no
 **Depends on**: TASK-29, TASK-30, TASK-32
 **Spec refs**: FR-20, FR-36, FR-37
