@@ -1397,7 +1397,7 @@ Keyboard-only job creation in each of the three modes; mode error keeps draft; e
 ### TASK-39 — GUI: quotes, items and conversion
 
 **Wave**: 19
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-29, TASK-28, TASK-38
 **Spec refs**: FR-41, FR-42, FR-18, FR-19, FR-20, FR-21
@@ -1414,19 +1414,19 @@ Items read-only after accept; V74 preview commits nothing before confirm; double
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
-- [ ] `cargo test -p wordlegger --locked` passes
-- [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] Draft, stale-reply and keyboard tests for every action; it and en catalog entries complete
+- [x] `cargo test -p wordlegger --locked` passes
+- [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
 
 ### TASK-40 — Nine-mode matrix, operation samples and mock conformance (MC-02)
 
 **Wave**: 19
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-28, TASK-30, TASK-31, TASK-32, TASK-33
 **Spec refs**: FR-27, FR-28, FR-26, FR-32, FR-33
@@ -1443,10 +1443,10 @@ Outcome equals §5.1.1 exposure for the caller mode only; denials leave database
 ```
 
 **Acceptance criteria**:
-- [ ] Test written and failing before implementation starts
-- [ ] Implementation makes the test pass
-- [ ] No regressions in existing tests
-- [ ] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test mode_matrix --test conformance` passes
+- [x] Test written and failing before implementation starts
+- [x] Implementation makes the test pass
+- [x] No regressions in existing tests
+- [x] `WL_ALLOW_MISSING_AGE=1 cargo test -p wl-backend-local --locked --test mode_matrix --test conformance` passes
 
 ---
 

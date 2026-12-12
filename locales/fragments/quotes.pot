@@ -16,3 +16,235 @@ msgstr ""
 msgctxt "quotes.title"
 msgid "Quotes"
 msgstr ""
+
+msgctxt "quotes.new"
+msgid "New quote"
+msgstr ""
+
+msgctxt "quotes.open"
+msgid "Open quote"
+msgstr ""
+
+msgctxt "quotes.back"
+msgid "Back to quotes"
+msgstr ""
+
+msgctxt "quotes.edit"
+msgid "Edit quote"
+msgstr ""
+
+msgctxt "quotes.accept"
+msgid "Mark accepted"
+msgstr ""
+
+msgctxt "quotes.reject"
+msgid "Mark rejected"
+msgstr ""
+
+msgctxt "quotes.clone"
+msgid "Clone as new quote"
+msgstr ""
+
+msgctxt "quotes.convert"
+msgid "Review conversion…"
+msgstr ""
+
+msgctxt "quotes.converted"
+msgid "Converted to work"
+msgstr ""
+
+msgctxt "quotes.converted.jobs"
+msgid "Jobs created"
+msgstr ""
+
+msgctxt "quotes.go_to_jobs"
+msgid "Go to jobs"
+msgstr ""
+
+msgctxt "quotes.cloned_from"
+msgid "Cloned from"
+msgstr ""
+
+msgctxt "quotes.column.code"
+msgid "Code"
+msgstr ""
+
+msgctxt "quotes.total"
+msgid "Total"
+msgstr ""
+
+msgctxt "quotes.saved_total"
+msgid "Total as saved"
+msgstr ""
+
+msgctxt "quotes.value.none"
+msgid "None"
+msgstr ""
+
+msgctxt "quotes.status.any"
+msgid "Any status"
+msgstr ""
+
+msgctxt "quotes.status.unknown"
+msgid "Unknown"
+msgstr ""
+
+msgctxt "quotes.status.received"
+msgid "Received"
+msgstr ""
+
+msgctxt "quotes.status.corrected"
+msgid "Corrected"
+msgstr ""
+
+msgctxt "quotes.status.accepted"
+msgid "Accepted"
+msgstr ""
+
+msgctxt "quotes.status.rejected"
+msgid "Rejected"
+msgstr ""
+
+msgctxt "quotes.status.keep"
+msgid "Keep current status"
+msgstr ""
+
+msgctxt "quotes.status.needs_review"
+msgid "Needs review ({code})"
+msgstr ""
+
+msgctxt "quotes.filter.all_clients"
+msgid "All clients"
+msgstr ""
+
+msgctxt "quotes.filter.client"
+msgid "One client…"
+msgstr ""
+
+msgctxt "quotes.filter.of_client"
+msgid "Client: {client}"
+msgstr ""
+
+msgctxt "quotes.form.new"
+msgid "New quote draft"
+msgstr ""
+
+msgctxt "quotes.form.edit"
+msgid "Quote draft"
+msgstr ""
+
+msgctxt "quotes.choose_client"
+msgid "Choose client or prospect…"
+msgstr ""
+
+msgctxt "quotes.choose_contact"
+msgid "Choose contact…"
+msgstr ""
+
+msgctxt "quotes.clear_contact"
+msgid "Clear contact"
+msgstr ""
+
+msgctxt "quotes.choose_client_first"
+msgid "Choose a client first."
+msgstr ""
+
+msgctxt "quotes.currency_hint"
+msgid "Leave blank to use the currency of the client."
+msgstr ""
+
+msgctxt "quotes.items.locked"
+msgid "The items of this quote cannot be changed."
+msgstr ""
+
+msgctxt "quotes.item.add"
+msgid "Add item"
+msgstr ""
+
+msgctxt "quotes.item.edit"
+msgid "Edit item {name}"
+msgstr ""
+
+msgctxt "quotes.item.remove"
+msgid "Remove item {name}"
+msgstr ""
+
+msgctxt "quotes.item.title_new"
+msgid "New quote item"
+msgstr ""
+
+msgctxt "quotes.item.title_edit"
+msgid "Edit quote item"
+msgstr ""
+
+msgctxt "quotes.item.name"
+msgid "Item name"
+msgstr ""
+
+msgctxt "quotes.item.notes"
+msgid "Item notes"
+msgstr ""
+
+msgctxt "quotes.item.apply"
+msgid "Save item"
+msgstr ""
+
+msgctxt "quotes.item.cancel"
+msgid "Cancel item"
+msgstr ""
+
+msgctxt "quotes.item.reprice"
+msgid "Change price"
+msgstr ""
+
+msgctxt "quotes.item.priced_on_save"
+msgid "Price calculated when the quote is saved"
+msgstr ""
+
+msgctxt "quotes.pricing_needs_review"
+msgid "Stored price needs review"
+msgstr ""
+
+msgctxt "quotes.review.title"
+msgid "Convert accepted quote"
+msgstr ""
+
+msgctxt "quotes.review.effect"
+msgid "Nothing is created until you choose Create jobs. Each item becomes one job with its agreed price."
+msgstr ""
+
+msgctxt "quotes.review.quote"
+msgid "Quote"
+msgstr ""
+
+msgctxt "quotes.review.mode"
+msgid "Workflow mode"
+msgstr ""
+
+msgctxt "quotes.review.project_name"
+msgid "Project name"
+msgstr ""
+
+msgctxt "quotes.review.project_hint"
+msgid "Leave blank to use the quote title."
+msgstr ""
+
+msgctxt "quotes.review.existing"
+msgid "Existing conversion"
+msgstr ""
+
+msgctxt "quotes.review.cancel"
+msgid "Cancel review"
+msgstr ""
+
+msgctxt "quotes.review.apply"
+msgid "Create jobs"
+msgstr ""
+
+msgctxt "quotes.target.project"
+msgid "New project with jobs"
+msgstr ""
+
+msgctxt "quotes.target.independent"
+msgid "Independent jobs"
+msgstr ""
