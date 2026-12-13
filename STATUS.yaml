@@ -100,9 +100,9 @@ known-issues:
     impact: medium
     workaround: Restart the GUI.
   - severity: warning
-    description: "M3 is unverified on CI, Windows, Flatpak, a real GUI window and screen readers; encrypted recovery and sqlite3 .recover checks did not run locally."
+    description: "M3 passed Linux and Windows CI and cross-OS restore; Flatpak, a real GUI window and screen readers are unverified."
     impact: medium
-    workaround: Run CI after pushing the branch.
+    workaround: null
   - severity: warning
     description: Ubuntu 24.04 sqlite3 cannot run .recover; manual recovery of a damaged database needs the official sqlite.org tools.
     impact: medium
