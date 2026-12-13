@@ -4,7 +4,12 @@ Local-first translation business management application for Windows 11 and Linux
 
 ## Walking skeleton
 
-The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering worker. The desktop app starts in Italian and can switch to English. For development, use only the synthetic demonstration data. The source-code license has not been selected.
+The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering worker. The desktop app starts in Italian and can switch to English. For development, use only the synthetic demonstration data.
+## License
+
+WordLegger is free software, licensed under the GNU Affero General Public License, version 3 or (at your option) any later version ([AGPL-3.0-or-later](LICENSE)). It comes with no warranty. Third-party dependencies and bundled fonts keep their own licenses.
+
+Copyright (C) 2026 Paolo Santucci
 
 ## Development setup
 
