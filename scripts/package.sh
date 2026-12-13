@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Package the four WordLegger executables.
 #
-# Flatpak builds stage only the Rust sources, manifests, desktop entry and the
-# vendored crates, so private data and unrelated session artifacts never enter
-# the sandbox. The Windows installer is generated from the four MSVC binaries
+# Flatpak builds stage only git-tracked build inputs (the workspace members,
+# templates, locales and desktop entry) and the vendored crates, so private data
+# and unrelated session artifacts never enter the sandbox. The Windows installer is generated from the four MSVC binaries
 # with Inno Setup; it is normally produced by the native Windows CI job.
 set -Eeuo pipefail
 # shellcheck disable=SC1091
@@ -18,10 +18,12 @@ FLATPAK_REPO="$PWD/.flatpak-repo"
 
 usage() {
   cat <<'HELP'
-Usage: scripts/package.sh {flatpak|windows}
+Usage: scripts/package.sh {flatpak|sources|windows}
 
   flatpak  Build the Flatpak from a minimal staging directory and install the
            four executables and desktop entry.
+  sources  List the tracked files that the flatpak command stages (vendor/ is
+           staged in addition).
   windows  Build the Inno Setup installer from the four MSVC executables.
            Requires Inno Setup (native Windows).
 HELP
@@ -31,21 +33,25 @@ app_version() {
   sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1
 }
 
+# rust-toolchain.toml is deliberately not listed: the Flatpak SDK extension
+# supplies its own Rust, and rustup must not try to download the pinned
+# toolchain inside the offline sandbox.
+list_flatpak_sources() {
+  git ls-files -- Cargo.toml Cargo.lock 'apps/*' 'crates/*' 'locales/*.po' \
+    'templates/*' 'packaging/flatpak/*.desktop' \
+    'tests/fixtures/schema/v3-rows.sql'
+}
+
 stage_flatpak_sources() {
   local item
   [[ $FLATPAK_STAGE == "$PWD/dist/flatpak-source" ]] || die "Unexpected Flatpak staging path."
   [[ -d vendor ]] || die "vendor/ missing. Run: cargo vendor --locked vendor"
   rm -rf -- "$FLATPAK_STAGE"
   mkdir -p -- "$FLATPAK_STAGE"
-  # rust-toolchain.toml is deliberately not staged: the Flatpak SDK extension
-  # supplies its own Rust, and rustup must not try to download the pinned
-  # toolchain inside the offline sandbox.
   local -a sources
-  mapfile -d '' -t sources < <(git ls-files -z -- \
-    'apps/*/Cargo.toml' 'apps/*/src/*' 'crates/*/Cargo.toml' 'crates/*/src/*' \
-    'templates/smoke/main.typ' 'packaging/flatpak/*.desktop')
-  [[ ${#sources[@]} -gt 0 ]] || die "No tracked Rust or desktop sources to package."
-  for item in Cargo.toml Cargo.lock "${sources[@]}" vendor; do
+  mapfile -t sources < <(list_flatpak_sources)
+  [[ ${#sources[@]} -gt 0 ]] || die "No tracked build sources to package."
+  for item in "${sources[@]}" vendor; do
     [[ -e $item && ! -L $item ]] || die "Invalid Flatpak input: $item"
     cp -a --parents -- "$item" "$FLATPAK_STAGE/"
   done
@@ -107,6 +113,7 @@ package_windows() {
 
 case ${1:-} in
   flatpak) package_flatpak ;;
+  sources) list_flatpak_sources ;;
   windows) package_windows ;;
   -h | --help) usage ;;
   *) usage >&2; exit 2 ;;

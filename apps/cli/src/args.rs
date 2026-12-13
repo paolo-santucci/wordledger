@@ -1,0 +1,366 @@
+//! The command line: the entity nouns and the option groups they share. There is
+//! no profile or database-path option.
+
+use std::fs::File;
+use std::io::Read;
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+use wl_backend_api::{
+    ArchivedFilter, Cursor, Execution, IdempotencyKey, PageRequest, PlanToken, RecordId,
+};
+
+use crate::commands::{catalog, clients, contacts, demo, history, prices, quotes, work};
+use crate::exit::Failure;
+use crate::output::Format;
+
+/// Largest `--input` file accepted.
+const MAX_INPUT_BYTES: u64 = 1024 * 1024;
+
+#[derive(Debug, Parser)]
+#[command(name = "wordlegger-cli", version, about = "WordLegger command line")]
+pub struct Args {
+    /// Form of the answer on stdout.
+    #[arg(long, global = true, value_enum, default_value_t)]
+    pub format: Format,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Clients and prospects.
+    Clients {
+        #[command(subcommand)]
+        action: clients::Clients,
+    },
+    /// Contacts of a client.
+    Contacts {
+        #[command(subcommand)]
+        action: contacts::Contacts,
+    },
+    /// Marketing history of a client.
+    History {
+        #[command(subcommand)]
+        action: history::History,
+    },
+    /// Groups of services.
+    ServiceGroups {
+        #[command(subcommand)]
+        action: catalog::ServiceGroups,
+    },
+    /// Services offered.
+    Services {
+        #[command(subcommand)]
+        action: catalog::Services,
+    },
+    /// Units of measure.
+    Units {
+        #[command(subcommand)]
+        action: catalog::Units,
+    },
+    /// Conversion ratios between units.
+    Ratios {
+        #[command(subcommand)]
+        action: catalog::Ratios,
+    },
+    /// General and client prices.
+    Prices {
+        #[command(subcommand)]
+        action: prices::Prices,
+    },
+    /// The workflow mode.
+    Workflow {
+        #[command(subcommand)]
+        action: work::Workflow,
+    },
+    /// Special statuses of projects and jobs.
+    SpecialStatuses {
+        #[command(subcommand)]
+        action: work::SpecialStatuses,
+    },
+    /// Projects.
+    Projects {
+        #[command(subcommand)]
+        action: work::Projects,
+    },
+    /// Jobs.
+    Jobs {
+        #[command(subcommand)]
+        action: work::Jobs,
+    },
+    /// Quotations.
+    Quotes {
+        #[command(subcommand)]
+        action: quotes::Quotes,
+    },
+    /// The technical demonstration record.
+    Demo {
+        #[command(subcommand)]
+        action: demo::Demo,
+    },
+}
+
+/// Reads an identifier; clap reports a refusal as a usage error.
+pub fn record_id(text: &str) -> Result<RecordId, String> {
+    RecordId::parse(text).map_err(|_| "expected 32 lowercase hex digits".to_owned())
+}
+
+fn archived_filter(text: &str) -> Result<ArchivedFilter, serde_json::Error> {
+    serde_json::from_value(text.into())
+}
+
+/// The record a command is about.
+#[derive(Debug, clap::Args)]
+pub struct Target {
+    #[arg(value_parser = record_id)]
+    pub id: RecordId,
+}
+
+/// A change of an existing record states the revision last read.
+#[derive(Debug, clap::Args)]
+pub struct Revised {
+    #[command(flatten)]
+    pub target: Target,
+    #[arg(long)]
+    pub expected_revision: i64,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct InputFile {
+    /// Typed JSON request, at most 1 MiB.
+    #[arg(long, value_name = "FILE")]
+    pub input: PathBuf,
+}
+
+impl InputFile {
+    /// The request in the file. An unreadable, oversized or ill-typed file is a
+    /// usage error; its content is never echoed.
+    pub fn load<T>(
+        &self,
+        parse: impl FnOnce(&[u8]) -> serde_json::Result<T>,
+    ) -> Result<T, Failure> {
+        let mut bytes = Vec::new();
+        File::open(&self.input)
+            .and_then(|file| file.take(MAX_INPUT_BYTES + 1).read_to_end(&mut bytes))
+            .map_err(|_| Failure::Usage)?;
+        if bytes.len() as u64 > MAX_INPUT_BYTES {
+            return Err(Failure::Usage);
+        }
+        parse(&bytes).map_err(|_| Failure::Usage)
+    }
+}
+
+/// Makes a repeated create return the first result.
+#[derive(Debug, clap::Args)]
+pub struct Key {
+    #[arg(long, value_name = "KEY")]
+    idempotency_key: Option<String>,
+}
+
+impl Key {
+    pub fn key(self) -> Option<IdempotencyKey> {
+        self.idempotency_key.map(IdempotencyKey)
+    }
+}
+
+/// A sensitive change is shown first and then confirmed.
+#[derive(Debug, clap::Args)]
+pub struct Confirmation {
+    /// Show the plan and write nothing.
+    #[arg(long, conflicts_with = "confirm")]
+    dry_run: bool,
+    /// Apply the plan that has this token.
+    #[arg(long, value_name = "TOKEN")]
+    confirm: Option<String>,
+}
+
+impl Confirmation {
+    pub fn execution(self) -> Execution {
+        match self.confirm {
+            Some(token) => Execution::Confirm(PlanToken(token)),
+            None if self.dry_run => Execution::DryRun,
+            None => Execution::Unconfirmed,
+        }
+    }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Paging {
+    /// Rows per page; 100 when absent.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..=500))]
+    limit: Option<u16>,
+    /// The `next` value of the previous page.
+    #[arg(long)]
+    cursor: Option<String>,
+}
+
+impl Paging {
+    pub fn request(self) -> PageRequest {
+        PageRequest {
+            limit: self.limit,
+            cursor: self.cursor.map(Cursor),
+        }
+    }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Archived {
+    /// active, archived or all.
+    #[arg(long, value_parser = archived_filter)]
+    archived: Option<ArchivedFilter>,
+}
+
+impl Archived {
+    pub fn filter(&self) -> ArchivedFilter {
+        self.archived.unwrap_or_default()
+    }
+}
+
+/// A page of an archivable list with no other filter.
+#[derive(Debug, clap::Args)]
+pub struct ArchivableList {
+    #[command(flatten)]
+    pub archived: Archived,
+    #[command(flatten)]
+    pub page: Paging,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Create {
+    #[command(flatten)]
+    pub input: InputFile,
+    #[command(flatten)]
+    pub key: Key,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct Update {
+    #[command(flatten)]
+    pub record: Revised,
+    #[command(flatten)]
+    pub input: InputFile,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ConfirmedRevised {
+    #[command(flatten)]
+    pub record: Revised,
+    #[command(flatten)]
+    pub confirmation: Confirmation,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ConfirmedCreate {
+    #[command(flatten)]
+    pub create: Create,
+    #[command(flatten)]
+    pub confirmation: Confirmation,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ConfirmedUpdate {
+    #[command(flatten)]
+    pub update: Update,
+    #[command(flatten)]
+    pub confirmation: Confirmation,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+    use wl_backend_api::NewClient;
+
+    const ID: &str = "000000000000000000000000000000aa";
+
+    fn parses(arguments: &[&str]) -> bool {
+        Args::try_parse_from(["wordlegger-cli"].iter().chain(arguments)).is_ok()
+    }
+
+    fn load(text: &[u8]) -> Result<NewClient, Failure> {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), text).unwrap();
+        InputFile {
+            input: file.path().to_owned(),
+        }
+        .load(|bytes| serde_json::from_slice(bytes))
+    }
+
+    #[test]
+    fn the_command_tree_is_consistent() {
+        Args::command().debug_assert();
+    }
+
+    #[test]
+    fn dry_run_and_confirm_exclude_each_other() {
+        let archive = ["clients", "archive", ID, "--expected-revision", "1"];
+        let with = |extra: &[&str]| parses(&[&archive[..], extra].concat());
+        assert!(with(&["--dry-run"]));
+        assert!(with(&["--confirm", "token"]));
+        assert!(!with(&["--dry-run", "--confirm", "token"]));
+    }
+
+    #[test]
+    fn a_page_limit_is_from_1_to_500() {
+        for (limit, accepted) in [("0", false), ("1", true), ("500", true), ("501", false)] {
+            assert_eq!(parses(&["clients", "list", "--limit", limit]), accepted);
+        }
+    }
+
+    #[test]
+    fn a_change_needs_the_expected_revision() {
+        assert!(!parses(&["clients", "convert", ID]));
+        assert!(parses(&[
+            "clients",
+            "convert",
+            ID,
+            "--expected-revision",
+            "1"
+        ]));
+    }
+
+    #[test]
+    fn reassignment_names_exactly_one_destination() {
+        let reassign = ["jobs", "reassign", ID, "--expected-revision", "1"];
+        let with = |extra: &[&str]| parses(&[&reassign[..], extra].concat());
+        assert!(with(&["--independent"]));
+        assert!(with(&["--project", ID]));
+        assert!(!with(&[]));
+        assert!(!with(&["--independent", "--project", ID]));
+    }
+
+    #[test]
+    fn a_typed_input_file_is_read() {
+        let request = load(br#"{"kind":"client","name":"Synthetic"}"#).unwrap();
+        assert_eq!(request.name, "Synthetic");
+    }
+
+    #[test]
+    fn an_ill_typed_or_unknown_field_is_a_usage_error() {
+        for text in [
+            &br#"{"kind":"client","name":1}"#[..],
+            br#"{"kind":"client","name":"Synthetic","actor":"gui"}"#,
+        ] {
+            assert_eq!(load(text).unwrap_err(), Failure::Usage);
+        }
+    }
+
+    #[test]
+    fn an_input_over_one_mebibyte_is_a_usage_error() {
+        let mut text = br#"{"kind":"client","name":"Synthetic"}"#.to_vec();
+        text.resize(MAX_INPUT_BYTES as usize, b' ');
+        assert!(load(&text).is_ok());
+        text.push(b' ');
+        assert_eq!(load(&text).unwrap_err(), Failure::Usage);
+    }
+
+    #[test]
+    fn an_unreadable_input_is_a_usage_error() {
+        let directory = tempfile::tempdir().unwrap();
+        for input in [directory.path().to_owned(), directory.path().join("absent")] {
+            let read = InputFile { input }.load(|_| Ok(()));
+            assert_eq!(read, Err(Failure::Usage));
+        }
+    }
+}

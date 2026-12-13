@@ -1,0 +1,186 @@
+# Messages of the jobs fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "jobs.title"
+msgid "Jobs"
+msgstr "Commesse"
+
+msgctxt "jobs.new"
+msgid "New job"
+msgstr "Nuova commessa"
+
+msgctxt "jobs.open"
+msgid "Open job"
+msgstr "Apri commessa"
+
+msgctxt "jobs.back"
+msgid "Back to jobs"
+msgstr "Torna alle commesse"
+
+msgctxt "jobs.edit"
+msgid "Edit job"
+msgstr "Modifica commessa"
+
+msgctxt "jobs.complete"
+msgid "Mark completed…"
+msgstr "Segna completata…"
+
+msgctxt "jobs.complete_apply"
+msgid "Mark completed"
+msgstr "Segna completata"
+
+msgctxt "jobs.reopen"
+msgid "Reopen job"
+msgstr "Riapri commessa"
+
+msgctxt "jobs.reassign"
+msgid "Review reassignment"
+msgstr "Rivedi riassegnazione"
+
+msgctxt "jobs.reassign_apply"
+msgid "Apply reassignment"
+msgstr "Applica riassegnazione"
+
+msgctxt "jobs.reassign_independent"
+msgid "Independent job"
+msgstr "Commessa indipendente"
+
+msgctxt "jobs.reassign.title"
+msgid "Project membership review"
+msgstr "Revisione del collegamento al progetto"
+
+msgctxt "jobs.reassign.current"
+msgid "Current membership"
+msgstr "Collegamento attuale"
+
+msgctxt "jobs.reassign.proposed"
+msgid "Proposed membership"
+msgstr "Collegamento proposto"
+
+msgctxt "jobs.reassign.folder"
+msgid "Folder effect"
+msgstr "Effetto sulle cartelle"
+
+msgctxt "jobs.reassign.folder_none"
+msgid "No folder is moved"
+msgstr "Nessuna cartella viene spostata"
+
+msgctxt "jobs.cancel_job"
+msgid "Cancel job…"
+msgstr "Annulla commessa…"
+
+msgctxt "jobs.cancel_accept"
+msgid "Cancel job"
+msgstr "Annulla commessa"
+
+msgctxt "jobs.cancel.title"
+msgid "Cancel job {code}?"
+msgstr "Annullare la commessa {code}?"
+
+msgctxt "jobs.cancel.body"
+msgid "The record and its price are kept. A cancelled job cannot be reopened."
+msgstr "La scheda e il prezzo vengono conservati. Una commessa annullata non si può riaprire."
+
+msgctxt "jobs.filter.any"
+msgid "Any status"
+msgstr "Qualsiasi stato"
+
+msgctxt "jobs.filter.all_clients"
+msgid "All clients"
+msgstr "Tutti i clienti"
+
+msgctxt "jobs.filter.client"
+msgid "One client…"
+msgstr "Un cliente…"
+
+msgctxt "jobs.filter.of_client"
+msgid "Client: {client}"
+msgstr "Cliente: {client}"
+
+msgctxt "jobs.column.code"
+msgid "Code"
+msgstr "Codice"
+
+msgctxt "jobs.column.status"
+msgid "Work status"
+msgstr "Stato del lavoro"
+
+msgctxt "jobs.status.open"
+msgid "Open"
+msgstr "Aperta"
+
+msgctxt "jobs.status.completed"
+msgid "Completed"
+msgstr "Completata"
+
+msgctxt "jobs.status.cancelled"
+msgid "Cancelled"
+msgstr "Annullata"
+
+msgctxt "jobs.status.needs_review"
+msgid "Needs review ({code})"
+msgstr "Da verificare ({code})"
+
+msgctxt "jobs.form.new"
+msgid "New job"
+msgstr "Nuova commessa"
+
+msgctxt "jobs.form.edit"
+msgid "Edit job"
+msgstr "Modifica commessa"
+
+msgctxt "jobs.choose_client"
+msgid "Choose client"
+msgstr "Scegli cliente"
+
+msgctxt "jobs.choose_client_first"
+msgid "Choose the client to see its projects and contacts."
+msgstr "Scegli il cliente per vederne progetti e referenti."
+
+msgctxt "jobs.choose_project"
+msgid "Choose project"
+msgstr "Scegli progetto"
+
+msgctxt "jobs.clear_project"
+msgid "Remove project"
+msgstr "Rimuovi progetto"
+
+msgctxt "jobs.choose_contact"
+msgid "Choose contact"
+msgstr "Scegli referente"
+
+msgctxt "jobs.clear_contact"
+msgid "Remove contact"
+msgstr "Rimuovi referente"
+
+msgctxt "jobs.value.none"
+msgid "None"
+msgstr "Nessuno"
+
+msgctxt "jobs.change_pricing"
+msgid "Change pricing"
+msgstr "Modifica il prezzo"
+
+msgctxt "jobs.stored_total"
+msgid "Saved total"
+msgstr "Totale salvato"
+
+msgctxt "jobs.pricing_needs_review"
+msgid "Saved price needs review: it is read-only until you change it."
+msgstr "Il prezzo salvato è da verificare: è di sola lettura finché non lo modifichi."
+
+msgctxt "jobs.special.none"
+msgid "No special status is defined for jobs."
+msgstr "Nessuno stato speciale definito per le commesse."

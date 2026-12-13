@@ -1,13 +1,32 @@
-# Only dependency metadata and the image recipe may enter the build context.
+# Build context for container/Containerfile is the repository root, but the
+# image only needs the dependency manifests, the toolchain pin, the container
+# scripts and the common parts from the container/common submodule. The
+# private sources, .git and build output stay out.
 **
-!.devcontainer/
-!.devcontainer/Dockerfile
 !rust-toolchain.toml
 !Cargo.toml
 !Cargo.lock
 !apps/
+apps/**
 !apps/*/
+apps/*/**
 !apps/*/Cargo.toml
 !crates/
+crates/**
 !crates/*/
+crates/*/**
 !crates/*/Cargo.toml
+!container/
+container/**
+!container/Containerfile
+!container/profile.sh
+!container/bootstrap.sh
+!container/smoke-test.sh
+!container/common/
+container/common/**
+!container/common/install/
+!container/common/install/**
+!container/common/lib/
+!container/common/lib/**
+!container/common/stacks/
+!container/common/stacks/**

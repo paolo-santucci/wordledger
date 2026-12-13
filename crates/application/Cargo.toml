@@ -7,4 +7,4 @@ publish.workspace = true
 
 [dependencies]
 wl-backend-api = { path = "../backend-api" }
-wl-persistence = { path = "../persistence" }
+wl-domain = { path = "../domain" }

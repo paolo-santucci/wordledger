@@ -130,7 +130,7 @@ check_windows() {
   else
     fail "VK_DRIVER_FILES is unset or unreadable"
   fi
-  if vulkaninfo --summary 2>/dev/null | grep -q 'PHYSICAL_DEVICE_TYPE_CPU'; then
+  if env -u DISPLAY -u WAYLAND_DISPLAY vulkaninfo --summary 2>/dev/null | grep -q 'PHYSICAL_DEVICE_TYPE_CPU'; then
     pass "Lavapipe CPU Vulkan adapter enumerated"
   else
     fail "Lavapipe CPU Vulkan probe failed"

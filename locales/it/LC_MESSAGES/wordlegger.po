@@ -1,0 +1,1752 @@
+# Italian catalog of WordLegger, the default language.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "app.prototype_notice"
+msgid "Technical prototype: synthetic data only"
+msgstr "Prototipo tecnico: solo dati sintetici"
+
+msgctxt "app.language.italian"
+msgid "Italiano"
+msgstr "Italiano"
+
+msgctxt "app.language.english"
+msgid "English"
+msgstr "English"
+
+msgctxt "main.adapter"
+msgid "Graphics adapter: {name} ({backend})"
+msgstr "Adattatore grafico: {name} ({backend})"
+
+msgctxt "main.counter.loading"
+msgid "Loading counter…"
+msgstr "Caricamento del contatore…"
+
+msgctxt "main.counter.unavailable"
+msgid "Counter unavailable"
+msgstr "Contatore non disponibile"
+
+msgctxt "main.counter.retry"
+msgid "Retry counter"
+msgstr "Riprova contatore"
+
+msgctxt "main.counter.value"
+msgid "Test counter: {value}"
+msgstr "Contatore di prova: {value}"
+
+msgctxt "main.counter.revision"
+msgid "Revision: {revision}"
+msgstr "Revisione: {revision}"
+
+msgctxt "main.counter.updating"
+msgid "Updating…"
+msgstr "Aggiornamento in corso…"
+
+msgctxt "main.counter.increment"
+msgid "Increment"
+msgstr "Incrementa"
+
+msgctxt "policy.heading"
+msgid "External access"
+msgstr "Accesso esterno"
+
+msgctxt "policy.limitation"
+msgid "The GUI policy does not protect files from other programs running as the same user."
+msgstr "La policy della GUI non protegge i file da altri programmi con lo stesso utente."
+
+msgctxt "policy.retry"
+msgid "Retry configuration"
+msgstr "Riprova configurazione"
+
+msgctxt "policy.unavailable"
+msgid "Policy unavailable"
+msgstr "Configurazione non disponibile"
+
+msgctxt "policy.saving"
+msgid "Saving: {mode}"
+msgstr "Salvataggio in corso: {mode}"
+
+msgctxt "policy.mode.disabled"
+msgid "Disabled"
+msgstr "Disabilitato"
+
+msgctxt "policy.mode.read_only"
+msgid "Read-only"
+msgstr "Sola lettura"
+
+msgctxt "policy.mode.read_write"
+msgid "Read & write"
+msgstr "Lettura e scrittura"
+
+msgctxt "policy.consequence.disabled"
+msgid "No external access allowed."
+msgstr "Nessun accesso esterno consentito."
+
+msgctxt "policy.consequence.read_only"
+msgid "Read-only: no data changes."
+msgstr "Solo lettura: nessuna modifica ai dati."
+
+msgctxt "policy.consequence.read_write"
+msgid "Reading and writing allowed."
+msgstr "Lettura e scrittura consentite."
+
+msgctxt "policy.confirm.title"
+msgid "Confirm permission increase?"
+msgstr "Confermare l'aumento dei permessi?"
+
+msgctxt "policy.confirm.change"
+msgid "{interface}: from {from} to {to}"
+msgstr "{interface}: da {from} a {to}"
+
+msgctxt "policy.confirm.accept"
+msgid "Confirm"
+msgstr "Conferma"
+
+msgctxt "policy.confirm.cancel"
+msgid "Cancel"
+msgstr "Annulla"
+
+msgctxt "notice.saved"
+msgid "Preferences saved"
+msgstr "Preferenze salvate"
+
+msgctxt "notice.demo_conflict"
+msgid "Data changed in another session. Revision refreshed; try again."
+msgstr "I dati sono cambiati in un'altra sessione. Revisione aggiornata; riprova."
+
+msgctxt "notice.policy_conflict"
+msgid "Configuration changed in another session. Mode refreshed; try again."
+msgstr "La configurazione è cambiata in un'altra sessione. Modalità aggiornata; riprova."
+
+msgctxt "failure.access_denied"
+msgid "Operation not allowed by the current policy"
+msgstr "Operazione non consentita dalla policy corrente"
+
+msgctxt "failure.conflict"
+msgid "Revision conflict: data changed"
+msgstr "Conflitto di revisione: i dati sono cambiati"
+
+msgctxt "failure.invalid_value"
+msgid "Invalid value"
+msgstr "Valore non valido"
+
+msgctxt "failure.storage"
+msgid "Local storage unavailable"
+msgstr "Archivio locale non disponibile"
+
+msgctxt "failure.busy"
+msgid "The data is in use by another operation. Try again"
+msgstr "I dati sono in uso da un'altra operazione. Riprova"
+
+msgctxt "failure.dataset_not_initialized"
+msgid "The dataset has not been created yet"
+msgstr "L'archivio dati non è ancora stato creato"
+
+msgctxt "failure.schema_upgrade_required"
+msgid "The dataset must be upgraded"
+msgstr "L'archivio dati deve essere aggiornato"
+
+msgctxt "failure.schema_too_new"
+msgid "The dataset was created by a newer version of WordLegger"
+msgstr "L'archivio dati è stato creato da una versione più recente di WordLegger"
+
+msgctxt "failure.schema_checksum_mismatch"
+msgid "The dataset structure does not match the expected one"
+msgstr "La struttura dell'archivio dati non corrisponde a quella prevista"
+
+msgctxt "failure.dataset_foreign"
+msgid "The file is not a WordLegger dataset"
+msgstr "Il file non è un archivio dati di WordLegger"
+
+msgctxt "failure.dataset_damaged"
+msgid "The dataset is damaged or incomplete"
+msgstr "L'archivio dati è danneggiato o incompleto"
+
+msgctxt "failure.permission_denied"
+msgid "Insufficient permissions to access the files"
+msgstr "Permessi insufficienti per accedere ai file"
+
+msgctxt "failure.disk_full"
+msgid "The disk is full"
+msgstr "Spazio su disco esaurito"
+
+msgctxt "failure.needs_review"
+msgid "This value needs review and is read-only"
+msgstr "Valore da verificare: è disponibile in sola lettura"
+
+msgctxt "failure.arithmetic_overflow"
+msgid "The calculation exceeds the supported range"
+msgstr "Il calcolo supera i limiti consentiti"
+
+msgctxt "failure.unknown_currency"
+msgid "Unknown currency"
+msgstr "Valuta sconosciuta"
+
+msgctxt "failure.currency_mismatch"
+msgid "The currencies do not match"
+msgstr "Le valute non coincidono"
+
+msgctxt "failure.confirmation_required"
+msgid "Explicit confirmation is required"
+msgstr "È necessaria una conferma esplicita"
+
+msgctxt "failure.pre_operation_backup_failed"
+msgid "The safety backup failed: the operation was not performed"
+msgstr "Copia di sicurezza preliminare non riuscita: operazione annullata"
+
+msgctxt "failure.synthetic_required"
+msgid "This operation is allowed only on synthetic data"
+msgstr "Operazione consentita solo su dati sintetici"
+
+msgctxt "failure.dataset_not_empty"
+msgid "The dataset already contains records"
+msgstr "L'archivio dati contiene già dei record"
+
+msgctxt "failure.archive_rejected"
+msgid "The backup archive failed verification"
+msgstr "L'archivio di backup non ha superato la verifica"
+
+msgctxt "failure.destination_rejected"
+msgid "This backup destination cannot be used"
+msgstr "Destinazione di backup non utilizzabile"
+
+msgctxt "failure.identity_location_rejected"
+msgid "This location cannot be used for the identity file"
+msgstr "Posizione non utilizzabile per il file di identità"
+
+msgctxt "failure.recipient_invalid"
+msgid "The encryption recipient is missing or invalid"
+msgstr "Destinatario di cifratura mancante o non valido"
+
+msgctxt "failure.cancelled"
+msgid "Operation cancelled"
+msgstr "Operazione annullata"
+
+msgctxt "failure.backend_unavailable"
+msgid "Local service unavailable"
+msgstr "Servizio locale non disponibile"
+
+msgctxt "startup.checking.heading"
+msgid "Starting…"
+msgstr "Avvio in corso…"
+
+msgctxt "startup.create.heading"
+msgid "Create a new dataset"
+msgstr "Crea un nuovo archivio dati"
+
+msgctxt "startup.create.note"
+msgid "This profile has no dataset yet. Nothing is created until you confirm."
+msgstr "In questo profilo non esiste ancora un archivio dati. Nulla viene creato finché non confermi."
+
+msgctxt "startup.create.row.dataset"
+msgid "Dataset"
+msgstr "Archivio dati"
+
+msgctxt "startup.create.not_created"
+msgid "Not created yet"
+msgstr "Non ancora creato"
+
+msgctxt "startup.creating.heading"
+msgid "Creating the dataset…"
+msgstr "Creazione dell'archivio dati…"
+
+msgctxt "startup.creating.wait"
+msgid "The dataset is being created. Wait for it to finish before closing WordLegger."
+msgstr "La creazione è in corso. Attendi il completamento prima di chiudere WordLegger."
+
+msgctxt "startup.upgrade_required.heading"
+msgid "Database upgrade required"
+msgstr "È necessario aggiornare il database"
+
+msgctxt "startup.upgrade_required.note"
+msgid "WordLegger will first create and verify a backup. After the upgrade, earlier versions cannot use this database."
+msgstr "WordLegger creerà e verificherà prima un backup. Dopo l'aggiornamento, le versioni precedenti non potranno usare questo database."
+
+msgctxt "startup.backing_up.heading"
+msgid "Creating and verifying the backup…"
+msgstr "Creazione e verifica del backup in corso…"
+
+msgctxt "startup.upgrading.heading"
+msgid "Upgrading the database…"
+msgstr "Aggiornamento del database in corso…"
+
+msgctxt "startup.upgrading.wait"
+msgid "The upgrade is being applied. Wait for it to finish before closing WordLegger."
+msgstr "L'aggiornamento è in corso. Attendi il completamento prima di chiudere WordLegger."
+
+msgctxt "startup.upgrade_failed.heading"
+msgid "Upgrade failed"
+msgstr "Aggiornamento non riuscito"
+
+msgctxt "startup.upgrade_failed.confirmed"
+msgid "The upgrade failed. Your data has not been changed."
+msgstr "Aggiornamento non riuscito. I tuoi dati non sono stati modificati."
+
+msgctxt "startup.upgrade_failed.unconfirmed"
+msgid "The upgrade failed and the database state could not be confirmed. Restore the verified backup."
+msgstr "Aggiornamento non riuscito e non è stato possibile verificare lo stato del database. Ripristina il backup verificato."
+
+msgctxt "startup.blocked_backup.heading"
+msgid "Pre-operation backup blocked"
+msgstr "Backup preliminare non riuscito"
+
+msgctxt "startup.blocked_backup.operation"
+msgid "Requested operation"
+msgstr "Operazione richiesta"
+
+msgctxt "startup.blocked_backup.schema_upgrade"
+msgid "Schema upgrade"
+msgstr "Aggiornamento dello schema"
+
+msgctxt "startup.blocked_backup.dataset"
+msgid "Active dataset"
+msgstr "Archivio dati attivo"
+
+msgctxt "startup.blocked_backup.present"
+msgid "Present"
+msgstr "Presente"
+
+msgctxt "startup.blocked_backup.backup"
+msgid "Pre-operation backup"
+msgstr "Backup preliminare"
+
+msgctxt "startup.blocked_backup.failed"
+msgid "Failed: {reason}"
+msgstr "Non riuscito: {reason}"
+
+msgctxt "startup.blocked_backup.activation"
+msgid "Activation"
+msgstr "Attivazione"
+
+msgctxt "startup.blocked_backup.blocked"
+msgid "Blocked"
+msgstr "Bloccata"
+
+msgctxt "startup.blocked_backup.source"
+msgid "Existing dataset and source"
+msgstr "Archivio esistente e origine"
+
+msgctxt "startup.blocked_backup.unchanged"
+msgid "Unchanged"
+msgstr "Invariati"
+
+msgctxt "startup.blocked_backup.not_confirmed"
+msgid "Not confirmed"
+msgstr "Non confermato"
+
+msgctxt "startup.newer.heading"
+msgid "This database needs a newer WordLegger"
+msgstr "Questo database richiede una versione più recente di WordLegger"
+
+msgctxt "startup.newer.note"
+msgid "A newer version of WordLegger saved this data. This version will not change it. Install a newer version to open it."
+msgstr "Questi dati sono stati salvati da una versione più recente di WordLegger. Questa versione non li modificherà. Installa una versione più recente per aprirli."
+
+msgctxt "startup.unopenable.heading"
+msgid "Database cannot be opened"
+msgstr "Impossibile aprire il database"
+
+msgctxt "startup.damaged.note"
+msgid "The database failed its integrity checks. WordLegger will not write to it. Restore a verified backup."
+msgstr "Il database non ha superato i controlli di integrità. WordLegger non vi scriverà. Ripristina un backup verificato."
+
+msgctxt "startup.inaccessible.note"
+msgid "WordLegger cannot access the database. Check permissions, free disk space and other programs using it, then retry."
+msgstr "WordLegger non riesce ad accedere al database. Controlla i permessi, lo spazio su disco e gli altri programmi che lo usano, poi riprova."
+
+msgctxt "startup.row.schema"
+msgid "Database schema version"
+msgstr "Versione dello schema del database"
+
+msgctxt "startup.row.supported_schema"
+msgid "Highest supported schema version"
+msgstr "Versione massima dello schema supportata"
+
+msgctxt "startup.row.app_version"
+msgid "App version"
+msgstr "Versione dell'applicazione"
+
+msgctxt "startup.row.failed_stage"
+msgid "Failed stage"
+msgstr "Fase non riuscita"
+
+msgctxt "startup.row.reason"
+msgid "Reason"
+msgstr "Motivo"
+
+msgctxt "startup.row.last_verified_backup"
+msgid "Last verified backup"
+msgstr "Ultimo backup verificato"
+
+msgctxt "startup.row.pre_upgrade_backup"
+msgid "Pre-upgrade backup"
+msgstr "Backup preliminare all'aggiornamento"
+
+msgctxt "startup.not_available"
+msgid "Not available"
+msgstr "Non disponibile"
+
+msgctxt "damage.missing"
+msgid "The database file is missing"
+msgstr "Il file del database manca"
+
+msgctxt "damage.truncated"
+msgid "The database file is empty or truncated"
+msgstr "Il file del database è vuoto o troncato"
+
+msgctxt "damage.not_sqlite"
+msgid "The file is not an SQLite database"
+msgstr "Il file non è un database SQLite"
+
+msgctxt "damage.not_wal"
+msgid "The database does not use the expected journal mode"
+msgstr "Il database non usa la modalità di scrittura prevista"
+
+msgctxt "damage.integrity_failed"
+msgid "The integrity check failed"
+msgstr "Controllo di integrità non superato"
+
+msgctxt "damage.registry_damaged"
+msgid "The profile registry is damaged"
+msgstr "Il registro del profilo è danneggiato"
+
+msgctxt "damage.foreign"
+msgid "Not a WordLegger database"
+msgstr "Non è un database di WordLegger"
+
+msgctxt "stage.waiting_for_lock"
+msgid "Waiting for other operations"
+msgstr "In attesa di altre operazioni"
+
+msgctxt "stage.pre_operation_backup"
+msgid "Preparing the backup"
+msgstr "Preparazione del backup"
+
+msgctxt "stage.snapshotting"
+msgid "Copying the database"
+msgstr "Copia del database"
+
+msgctxt "stage.checking_integrity"
+msgid "Checking the copy"
+msgstr "Verifica della copia"
+
+msgctxt "stage.migrating"
+msgid "Applying the upgrade"
+msgstr "Applicazione dell'aggiornamento"
+
+msgctxt "stage.activating"
+msgid "Activating the upgraded database"
+msgstr "Attivazione del database aggiornato"
+
+msgctxt "action.close"
+msgid "Close WordLegger"
+msgstr "Chiudi WordLegger"
+
+msgctxt "action.create_dataset"
+msgid "Create dataset"
+msgstr "Crea archivio dati"
+
+msgctxt "action.upgrade"
+msgid "Back up and upgrade"
+msgstr "Esegui il backup e aggiorna"
+
+msgctxt "action.cancel_and_close"
+msgid "Cancel and close"
+msgstr "Annulla e chiudi"
+
+msgctxt "action.retry_upgrade"
+msgid "Retry upgrade"
+msgstr "Riprova l'aggiornamento"
+
+msgctxt "action.retry_backup"
+msgid "Retry backup"
+msgstr "Riprova il backup"
+
+msgctxt "action.retry"
+msgid "Retry"
+msgstr "Riprova"
+
+msgctxt "action.copy_diagnostics"
+msgid "Copy diagnostics"
+msgstr "Copia la diagnostica"
+
+msgctxt "app.page.home"
+msgid "Overview"
+msgstr "Panoramica"
+
+msgctxt "app.page.protection"
+msgid "Data protection"
+msgstr "Protezione dei dati"
+
+msgctxt "backup.heading"
+msgid "Data protection"
+msgstr "Protezione dei dati"
+
+msgctxt "backup.setup.heading"
+msgid "Set up backups"
+msgstr "Configura i backup"
+
+msgctxt "backup.loading"
+msgid "Reading the backup status…"
+msgstr "Lettura dello stato dei backup…"
+
+msgctxt "backup.banner.open"
+msgid "Open data protection"
+msgstr "Apri protezione dei dati"
+
+msgctxt "backup.banner.unavailable"
+msgid "The backup status cannot be read"
+msgstr "Impossibile leggere lo stato dei backup"
+
+msgctxt "backup.health.not_configured"
+msgid "Backups are not set up. No verified backup"
+msgstr "I backup non sono configurati. Nessun backup verificato"
+
+msgctxt "backup.health.deferred"
+msgid "Backup setup was postponed. No verified backup"
+msgstr "Configurazione dei backup rinviata. Nessun backup verificato"
+
+msgctxt "backup.health.failing"
+msgid "The latest backup failed, wholly or in part"
+msgstr "L'ultimo backup è fallito, del tutto o in parte"
+
+msgctxt "backup.health.never_verified"
+msgid "A destination has no verified backup"
+msgstr "Una destinazione non ha alcun backup verificato"
+
+msgctxt "backup.health.stale"
+msgid "No verified backup for 48 hours or more"
+msgstr "Nessun backup verificato da almeno 48 ore"
+
+msgctxt "backup.health.healthy"
+msgid "Backups are up to date"
+msgstr "I backup sono aggiornati"
+
+msgctxt "backup.copy_failure.destination_missing"
+msgid "the destination folder is not available"
+msgstr "la cartella di destinazione non è disponibile"
+
+msgctxt "backup.copy_failure.permission_denied"
+msgid "permission was denied"
+msgstr "permesso negato"
+
+msgctxt "backup.copy_failure.disk_full"
+msgid "the disk is full"
+msgstr "il disco è pieno"
+
+msgctxt "backup.copy_failure.verification_mismatch"
+msgid "the copy read back differs"
+msgstr "la copia riletta non coincide"
+
+msgctxt "backup.copy_failure.name_collision"
+msgid "a file with the same name already exists"
+msgstr "esiste già un file con lo stesso nome"
+
+msgctxt "backup.copy_failure.interrupted"
+msgid "the backup was interrupted"
+msgstr "il backup è stato interrotto"
+
+msgctxt "backup.copy_failure.io"
+msgid "the folder could not be read or written"
+msgstr "impossibile leggere o scrivere la cartella"
+
+msgctxt "backup.copy.pending"
+msgid "Local verification: pending"
+msgstr "Verifica locale: in attesa"
+
+msgctxt "backup.copy.verified"
+msgid "Locally verified"
+msgstr "Verificato in locale"
+
+msgctxt "backup.copy.failed"
+msgid "Failed: {reason}"
+msgstr "Fallito: {reason}"
+
+msgctxt "backup.remote.not_applicable"
+msgid "Remote copy: not applicable"
+msgstr "Copia remota: non applicabile"
+
+msgctxt "backup.remote.unknown"
+msgid "Remote copy: unknown"
+msgstr "Copia remota: sconosciuta"
+
+msgctxt "backup.destination.last_verified"
+msgid "Last verified here: {time}"
+msgstr "Ultima verifica qui: {time}"
+
+msgctxt "backup.not_encrypted"
+msgid "Not encrypted"
+msgstr "Non cifrato"
+
+msgctxt "backup.never"
+msgid "Never"
+msgstr "Mai"
+
+msgctxt "backup.not_scheduled"
+msgid "Not scheduled"
+msgstr "Non pianificato"
+
+msgctxt "backup.kind.local"
+msgid "Local folder"
+msgstr "Cartella locale"
+
+msgctxt "backup.kind.external"
+msgid "External drive"
+msgstr "Unità esterna"
+
+msgctxt "backup.kind.synced"
+msgid "Synced folder"
+msgstr "Cartella sincronizzata"
+
+msgctxt "backup.row.database"
+msgid "Database format"
+msgstr "Formato del database"
+
+msgctxt "backup.database.plain"
+msgid "SQLite, not encrypted"
+msgstr "SQLite, non cifrato"
+
+msgctxt "backup.row.encryption"
+msgid "Archive encryption"
+msgstr "Cifratura degli archivi"
+
+msgctxt "backup.encryption.unset"
+msgid "Not chosen yet"
+msgstr "Non ancora scelta"
+
+msgctxt "backup.encryption.on"
+msgid "Enabled"
+msgstr "Attiva"
+
+msgctxt "backup.encryption.off"
+msgid "Off: archives are not encrypted"
+msgstr "Disattivata: gli archivi non sono cifrati"
+
+msgctxt "backup.row.identity"
+msgid "Recovery identity"
+msgstr "Identità di recupero"
+
+msgctxt "backup.identity.not_configured"
+msgid "Not configured"
+msgstr "Non configurata"
+
+msgctxt "backup.identity.created"
+msgid "Created"
+msgstr "Creata"
+
+msgctxt "backup.identity.configured"
+msgid "Configured"
+msgstr "Configurata"
+
+msgctxt "backup.row.last_verified"
+msgid "Last verified backup"
+msgstr "Ultimo backup verificato"
+
+msgctxt "backup.row.next_due"
+msgid "Next backup"
+msgstr "Prossimo backup"
+
+msgctxt "backup.row.schedule"
+msgid "Schedule"
+msgstr "Pianificazione"
+
+msgctxt "backup.row.retention"
+msgid "Retention"
+msgstr "Conservazione"
+
+msgctxt "backup.retention"
+msgid "{daily} daily · {weekly} weekly · {monthly} monthly"
+msgstr "{daily} giornalieri · {weekly} settimanali · {monthly} mensili"
+
+msgctxt "backup.row.stale"
+msgid "Stale warning"
+msgstr "Avviso di backup datato"
+
+msgctxt "backup.stale_after"
+msgid "After 48 hours"
+msgstr "Dopo 48 ore"
+
+msgctxt "backup.row.missed"
+msgid "Missed backups"
+msgstr "Backup mancati"
+
+msgctxt "backup.schedule.every"
+msgid "Every {n} hour"
+msgid_plural "Every {n} hours"
+msgstr[0] "Ogni {n} ora"
+msgstr[1] "Ogni {n} ore"
+
+msgctxt "backup.missed"
+msgid "{n} run missed"
+msgid_plural "{n} runs missed"
+msgstr[0] "{n} esecuzione mancata"
+msgstr[1] "{n} esecuzioni mancate"
+
+msgctxt "backup.blocked.encryption"
+msgid "To back up, first choose an encryption option"
+msgstr "Per eseguire un backup, scegli prima un'opzione di cifratura"
+
+msgctxt "backup.blocked.destination"
+msgid "To back up, first configure a destination"
+msgstr "Per eseguire un backup, configura prima una destinazione"
+
+msgctxt "backup.stage.destination"
+msgid "{stage}: {name}"
+msgstr "{stage}: {name}"
+
+msgctxt "backup.outcome.succeeded"
+msgid "Backup written and verified locally"
+msgstr "Backup scritto e verificato in locale"
+
+msgctxt "backup.outcome.partial"
+msgid "Backup verified in some destinations only"
+msgstr "Backup verificato solo in alcune destinazioni"
+
+msgctxt "backup.outcome.failed"
+msgid "The backup failed in every destination"
+msgstr "Il backup è fallito in tutte le destinazioni"
+
+msgctxt "backup.run.identity_missing"
+msgid "No backup was written because the recovery identity is missing."
+msgstr "Nessun backup è stato scritto perché manca l'identità di recupero."
+
+msgctxt "backup.destinations.heading"
+msgid "Destinations"
+msgstr "Destinazioni"
+
+msgctxt "backup.destinations.none"
+msgid "No destination configured"
+msgstr "Nessuna destinazione configurata"
+
+msgctxt "backup.destination.heading"
+msgid "Add a destination"
+msgstr "Aggiungi una destinazione"
+
+msgctxt "backup.destination.name"
+msgid "Destination name"
+msgstr "Nome della destinazione"
+
+msgctxt "backup.destination.folder"
+msgid "Folder (full path)"
+msgstr "Cartella (percorso completo)"
+
+msgctxt "backup.destination.separate"
+msgid "This folder is not on the storage that holds my data."
+msgstr "Questa cartella non si trova sul supporto che contiene i miei dati."
+
+msgctxt "backup.encryption.heading"
+msgid "Archive encryption and recovery identity"
+msgstr "Cifratura degli archivi e identità di recupero"
+
+msgctxt "backup.encryption.custody"
+msgid "Keep the identity file away from your backups. Without it, encrypted backups cannot be recovered."
+msgstr "Conserva il file di identità separato dai backup. Senza di esso, i backup cifrati non sono recuperabili."
+
+msgctxt "backup.method.new_identity"
+msgid "Create a new identity file"
+msgstr "Crea un nuovo file di identità"
+
+msgctxt "backup.method.public_key"
+msgid "Use an existing public key"
+msgstr "Usa una chiave pubblica esistente"
+
+msgctxt "backup.identity.location"
+msgid "New identity file (full path)"
+msgstr "Nuovo file di identità (percorso completo)"
+
+msgctxt "backup.identity.stored"
+msgid "I have stored the identity file separately."
+msgstr "Ho conservato il file di identità in un luogo separato."
+
+msgctxt "backup.public_key.label"
+msgid "Public key"
+msgstr "Chiave pubblica"
+
+msgctxt "backup.public_key.invalid"
+msgid "This is not a valid public key."
+msgstr "Questa non è una chiave pubblica valida."
+
+msgctxt "backup.action.later"
+msgid "Set up later"
+msgstr "Configura più tardi"
+
+msgctxt "backup.action.configure"
+msgid "Configure destination"
+msgstr "Configura destinazione"
+
+msgctxt "backup.action.create_identity"
+msgid "Create identity file"
+msgstr "Crea file di identità"
+
+msgctxt "backup.action.use_public_key"
+msgid "Use this public key"
+msgstr "Usa questa chiave pubblica"
+
+msgctxt "backup.action.encryption_off"
+msgid "Turn encryption off…"
+msgstr "Disattiva la cifratura…"
+
+msgctxt "backup.action.run"
+msgid "Back up now"
+msgstr "Esegui il backup ora"
+
+msgctxt "backup.action.cancel"
+msgid "Cancel backup"
+msgstr "Annulla il backup"
+
+msgctxt "backup.action.remove"
+msgid "Remove destination"
+msgstr "Rimuovi la destinazione"
+
+msgctxt "backup.plaintext.title"
+msgid "Turn encryption off?"
+msgstr "Disattivare la cifratura?"
+
+msgctxt "backup.plaintext.warning"
+msgid "Backup archives will be readable by anyone who can open the destination folders."
+msgstr "Gli archivi di backup saranno leggibili da chiunque possa aprire le cartelle di destinazione."
+
+msgctxt "backup.plaintext.keep"
+msgid "Keep encryption"
+msgstr "Mantieni la cifratura"
+
+msgctxt "backup.plaintext.accept"
+msgid "Write unencrypted backups"
+msgstr "Scrivi backup non cifrati"
+
+msgctxt "path.not_absolute"
+msgid "Enter a full path"
+msgstr "Inserisci un percorso completo"
+
+msgctxt "path.not_a_directory"
+msgid "This is not a folder"
+msgstr "Non è una cartella"
+
+msgctxt "path.missing"
+msgid "The folder does not exist"
+msgstr "La cartella non esiste"
+
+msgctxt "path.not_writable"
+msgid "The folder cannot be written to"
+msgstr "La cartella non è scrivibile"
+
+msgctxt "path.inside_profile"
+msgid "It is inside the data folder"
+msgstr "Si trova nella cartella dei dati"
+
+msgctxt "path.contains_profile"
+msgid "It contains the data folder"
+msgstr "Contiene la cartella dei dati"
+
+msgctxt "path.inside_destination"
+msgid "Choose a location outside backup destinations and the Business folder."
+msgstr "Scegli una posizione esterna alle destinazioni di backup e alla cartella aziendale."
+
+msgctxt "path.already_exists"
+msgid "A file already exists there; it is never overwritten"
+msgstr "Lì esiste già un file, che non viene mai sovrascritto"
+
+msgctxt "path.duplicate"
+msgid "This destination is already configured"
+msgstr "Questa destinazione è già configurata"
+
+msgctxt "stage.exporting"
+msgid "Exporting the records"
+msgstr "Esportazione dei record"
+
+msgctxt "stage.packaging"
+msgid "Building the archive"
+msgstr "Creazione dell'archivio"
+
+msgctxt "stage.verifying_archive"
+msgid "Verifying the archive"
+msgstr "Verifica dell'archivio"
+
+msgctxt "stage.encrypting"
+msgid "Encrypting the archive"
+msgstr "Cifratura dell'archivio"
+
+msgctxt "stage.publishing"
+msgid "Writing to the destination"
+msgstr "Scrittura nella destinazione"
+
+msgctxt "stage.verifying_copy"
+msgid "Verifying the local copy"
+msgstr "Verifica della copia locale"
+
+msgctxt "stage.pruning"
+msgid "Removing old copies"
+msgstr "Rimozione delle copie vecchie"
+
+msgctxt "action.restore_backup"
+msgid "Restore a backup"
+msgstr "Ripristina un backup"
+
+msgctxt "action.copy_aside"
+msgid "Copy aside"
+msgstr "Copia da parte"
+
+msgctxt "action.show_recovery"
+msgid "Show manual recovery"
+msgstr "Mostra il recupero manuale"
+
+msgctxt "action.choose_destination"
+msgid "Choose backup destination"
+msgstr "Scegli la destinazione del backup"
+
+msgctxt "action.back"
+msgid "Back"
+msgstr "Indietro"
+
+msgctxt "startup.copying_aside.heading"
+msgid "Copying the damaged database aside"
+msgstr "Copia da parte del database danneggiato"
+
+msgctxt "startup.copying_aside.wait"
+msgid "The copy is being made. Wait for it to finish before closing WordLegger."
+msgstr "La copia è in corso. Attendi il completamento prima di chiudere WordLegger."
+
+msgctxt "startup.registry.note"
+msgid "The profile registry is damaged, so nothing can be restored or created in this profile. Copy the files aside and follow the manual recovery."
+msgstr "Il registro del profilo è danneggiato, quindi in questo profilo non si può ripristinare né creare nulla. Copia i file da parte e segui il recupero manuale."
+
+msgctxt "startup.damaged.create_needs_copy"
+msgid "A new dataset can be created only after Copy aside has succeeded."
+msgstr "Un nuovo archivio dati può essere creato solo dopo che la copia da parte è riuscita."
+
+msgctxt "startup.create.confirm_damaged"
+msgid "The damaged database is kept and a new, empty dataset becomes the active one. Records in the damaged database will not be in it."
+msgstr "Il database danneggiato viene conservato e un nuovo archivio dati vuoto diventa quello attivo. I record del database danneggiato non vi saranno."
+
+msgctxt "startup.row.recovery_failed"
+msgid "Last operation"
+msgstr "Ultima operazione"
+
+msgctxt "startup.row.copy_location"
+msgid "Copy of the damaged files"
+msgstr "Copia dei file danneggiati"
+
+msgctxt "startup.row.copy"
+msgid "Copied"
+msgstr "Copiati"
+
+msgctxt "startup.copy.size"
+msgid "Files: {files}; bytes: {bytes}"
+msgstr "File: {files}; byte: {bytes}"
+
+msgctxt "stage.decrypting"
+msgid "Decrypting the archive"
+msgstr "Decifratura dell'archivio"
+
+msgctxt "stage.extracting"
+msgid "Extracting the archive"
+msgstr "Estrazione dell'archivio"
+
+msgctxt "stage.verifying_staged"
+msgid "Verifying the restored data"
+msgstr "Verifica dei dati ripristinati"
+
+msgctxt "stage.copying_aside"
+msgid "Copying the damaged files"
+msgstr "Copia dei file danneggiati"
+
+msgctxt "restore.stage.activating"
+msgid "Activating the restored data"
+msgstr "Attivazione dei dati ripristinati"
+
+msgctxt "restore.heading"
+msgid "Restore backup"
+msgstr "Ripristina backup"
+
+msgctxt "restore.step.choose"
+msgid "Choose archive"
+msgstr "Scegli l'archivio"
+
+msgctxt "restore.step.secret"
+msgid "Recovery secret"
+msgstr "Segreto di recupero"
+
+msgctxt "restore.step.verify"
+msgid "Verify"
+msgstr "Verifica"
+
+msgctxt "restore.step.review"
+msgid "Review"
+msgstr "Controllo"
+
+msgctxt "restore.step.activate"
+msgid "Activate"
+msgstr "Attivazione"
+
+msgctxt "restore.action.verify"
+msgid "Verify archive"
+msgstr "Verifica archivio"
+
+msgctxt "restore.action.activate"
+msgid "Activate replacement"
+msgstr "Attiva la sostituzione"
+
+msgctxt "restore.action.continue"
+msgid "Continue"
+msgstr "Continua"
+
+msgctxt "restore.archive"
+msgid "Backup archive (full path)"
+msgstr "Archivio di backup (percorso completo)"
+
+msgctxt "restore.identity"
+msgid "Identity file (full path)"
+msgstr "File di identità (percorso completo)"
+
+msgctxt "restore.identity.hint"
+msgid "Needed only for an encrypted backup. The file is read once and its contents are never shown."
+msgstr "Serve solo per un backup cifrato. Il file viene letto una volta e il contenuto non viene mai mostrato."
+
+msgctxt "restore.row.verification"
+msgid "Verification"
+msgstr "Esito della verifica"
+
+msgctxt "restore.row.archive"
+msgid "Archive"
+msgstr "Archivio"
+
+msgctxt "restore.row.protection"
+msgid "Protection"
+msgstr "Protezione"
+
+msgctxt "restore.row.target"
+msgid "Restore target"
+msgstr "Destinazione del ripristino"
+
+msgctxt "restore.target"
+msgid "Current business, staged first"
+msgstr "Attività corrente, prima in area temporanea"
+
+msgctxt "restore.row.manifest"
+msgid "Manifest"
+msgstr "Manifesto"
+
+msgctxt "restore.row.integrity"
+msgid "Integrity"
+msgstr "Integrità"
+
+msgctxt "restore.row.decryption"
+msgid "Decryption"
+msgstr "Decifratura"
+
+msgctxt "restore.row.schema"
+msgid "Schema compatibility"
+msgstr "Compatibilità dello schema"
+
+msgctxt "restore.schema.passed"
+msgid "Passed · version {version}"
+msgstr "Superata · versione {version}"
+
+msgctxt "restore.row.reconciliation"
+msgid "Data reconciliation"
+msgstr "Riconciliazione dei dati"
+
+msgctxt "restore.row.records"
+msgid "Records in the backup"
+msgstr "Record nel backup"
+
+msgctxt "restore.counts"
+msgid "Clients: {client}; jobs: {job}; invoices: {invoice}; invoice lines: {line}; payments: {payment}; allocations: {allocation}; documents: {file}; audit entries: {audit}"
+msgstr "Clienti: {client}; incarichi: {job}; fatture: {invoice}; righe di fattura: {line}; pagamenti: {payment}; allocazioni: {allocation}; documenti: {file}; voci di audit: {audit}"
+
+msgctxt "restore.row.unknown"
+msgid "Unrecognised values"
+msgstr "Valori non riconosciuti"
+
+msgctxt "restore.row.previous"
+msgid "Retained previous copy"
+msgstr "Copia precedente conservata"
+
+msgctxt "restore.previous.kept"
+msgid "The current dataset is kept"
+msgstr "L'archivio dati corrente viene conservato"
+
+msgctxt "restore.previous.none"
+msgid "None: there is no current dataset"
+msgstr "Nessuna: non c'è un archivio dati corrente"
+
+msgctxt "restore.row.activation"
+msgid "Activation status"
+msgstr "Stato dell'attivazione"
+
+msgctxt "restore.row.backup"
+msgid "Backup made before the restore"
+msgstr "Backup eseguito prima del ripristino"
+
+msgctxt "restore.backup.archive"
+msgid "A verified backup archive"
+msgstr "Un archivio di backup verificato"
+
+msgctxt "restore.backup.snapshot"
+msgid "A verified copy in the profile"
+msgstr "Una copia verificata nel profilo"
+
+msgctxt "restore.backup.none"
+msgid "None"
+msgstr "Nessuno"
+
+msgctxt "restore.status.passed"
+msgid "Passed"
+msgstr "Superata"
+
+msgctxt "restore.status.failed"
+msgid "Failed"
+msgstr "Non superata"
+
+msgctxt "restore.status.not_run"
+msgid "Not run"
+msgstr "Non eseguita"
+
+msgctxt "restore.status.not_required"
+msgid "Not required"
+msgstr "Non necessaria"
+
+msgctxt "restore.status.activated"
+msgid "Activated"
+msgstr "Attivata"
+
+msgctxt "restore.protection.recipient"
+msgid "Encrypted to an age public key"
+msgstr "Cifrato con una chiave pubblica age"
+
+msgctxt "restore.protection.none"
+msgid "None: the archive is not encrypted"
+msgstr "Nessuna: l'archivio non è cifrato"
+
+msgctxt "restore.operation"
+msgid "Restore existing business"
+msgstr "Ripristino dell'attività esistente"
+
+msgctxt "restore.warning.writes_lost"
+msgid "Changes saved after this backup was made will be lost."
+msgstr "Le modifiche salvate dopo la creazione di questo backup andranno perse."
+
+msgctxt "archive.not_an_archive"
+msgid "This file is not a WordLegger backup."
+msgstr "Questo file non è un backup di WordLegger."
+
+msgctxt "archive.decryption_failed"
+msgid "The identity file does not open this backup."
+msgstr "Il file di identità non apre questo backup."
+
+msgctxt "archive.identity_unreadable"
+msgid "The identity file is missing or cannot be read."
+msgstr "Il file di identità manca o non è leggibile."
+
+msgctxt "archive.truncated"
+msgid "The backup is incomplete or damaged."
+msgstr "Il backup è incompleto o danneggiato."
+
+msgctxt "archive.manifest_missing"
+msgid "The backup has no manifest."
+msgstr "Il backup non ha il manifesto."
+
+msgctxt "archive.manifest_invalid"
+msgid "The manifest of the backup is not valid."
+msgstr "Il manifesto del backup non è valido."
+
+msgctxt "archive.unsupported_format_version"
+msgid "The format of this backup is not supported by this version."
+msgstr "Il formato di questo backup non è supportato da questa versione."
+
+msgctxt "archive.hash_mismatch"
+msgid "A file does not match its recorded hash."
+msgstr "Un file non corrisponde all'hash registrato."
+
+msgctxt "archive.unsafe_path"
+msgid "The backup contains a file path that is not allowed."
+msgstr "Il backup contiene un percorso di file non consentito."
+
+msgctxt "archive.duplicate_entry"
+msgid "The backup contains the same entry twice."
+msgstr "Il backup contiene due volte la stessa voce."
+
+msgctxt "archive.link_entry"
+msgid "The backup contains a link or a special file."
+msgstr "Il backup contiene un collegamento o un file speciale."
+
+msgctxt "archive.oversize"
+msgid "The backup is larger than allowed or than it declares."
+msgstr "Il backup è più grande del consentito o di quanto dichiara."
+
+msgctxt "archive.unlisted_entry"
+msgid "The backup contains a file that its manifest does not list."
+msgstr "Il backup contiene un file che il manifesto non elenca."
+
+msgctxt "archive.missing_entry"
+msgid "A file listed in the manifest is missing."
+msgstr "Manca un file elencato nel manifesto."
+
+msgctxt "archive.schema_too_new"
+msgid "This backup was saved by a newer version of WordLegger and cannot be restored by this version."
+msgstr "Questo backup è stato salvato da una versione più recente di WordLegger e non può essere ripristinato con questa versione."
+
+msgctxt "archive.integrity_failed"
+msgid "The database in the backup failed its integrity checks."
+msgstr "Il database nel backup non ha superato i controlli di integrità."
+
+msgctxt "archive.reconciliation_mismatch"
+msgid "The data does not match the counts and totals of the manifest."
+msgstr "I dati non corrispondono ai conteggi e ai totali del manifesto."
+
+msgctxt "archive.foreign_dataset"
+msgid "The database in the backup does not belong to WordLegger."
+msgstr "Il database nel backup non appartiene a WordLegger."
+
+msgctxt "archive.forbidden_content"
+msgid "The backup contains settings or keys that a backup must not hold."
+msgstr "Il backup contiene impostazioni o chiavi che un backup non deve avere."
+
+msgctxt "restore.unknown_values"
+msgid "{n} value is kept as it is"
+msgid_plural "{n} values are kept as they are"
+msgstr[0] "{n} valore resta invariato"
+msgstr[1] "{n} valori restano invariati"
+
+msgctxt "failure.not_found"
+msgid "The record was not found"
+msgstr "Il record non è stato trovato"
+
+msgctxt "failure.invalid_request"
+msgid "The request is not valid"
+msgstr "La richiesta non è valida"
+
+msgctxt "failure.validation_failed"
+msgid "A field is not valid"
+msgstr "Un campo non è valido"
+
+msgctxt "failure.rule_violation"
+msgid "A business rule does not allow this"
+msgstr "Una regola di gestione non lo consente"
+
+msgctxt "failure.plan_stale"
+msgid "The data changed after the preview. Review it again."
+msgstr "I dati sono cambiati dopo l'anteprima. Controllala di nuovo."
+
+msgctxt "failure.idempotency_key_reused"
+msgid "This request key was already used for different data"
+msgstr "Questa chiave di richiesta è già stata usata per dati diversi"
+
+msgctxt "failure.unsupported"
+msgid "This feature is not supported"
+msgstr "Questa funzione non è supportata"
+
+msgctxt "request.page_size"
+msgid "The page size must be between 1 and 500."
+msgstr "La dimensione della pagina deve essere compresa tra 1 e 500."
+
+msgctxt "request.cursor"
+msgid "The page position is not valid."
+msgstr "La posizione della pagina non è valida."
+
+msgctxt "request.idempotency_key"
+msgid "The request key is not valid."
+msgstr "La chiave di richiesta non è valida."
+
+msgctxt "request.plan_token"
+msgid "The confirmation code is not valid."
+msgstr "Il codice di conferma non è valido."
+
+msgctxt "request.confirmation"
+msgid "The confirmation options are not valid."
+msgstr "Le opzioni di conferma non sono valide."
+
+msgctxt "field_reason.required"
+msgid "A value is required."
+msgstr "È necessario inserire un valore."
+
+msgctxt "field_reason.too_long"
+msgid "The text is too long."
+msgstr "Il testo è troppo lungo."
+
+msgctxt "field_reason.malformed"
+msgid "The value is not written in the expected form."
+msgstr "Il valore non è scritto nella forma prevista."
+
+msgctxt "field_reason.out_of_range"
+msgid "The value is outside the allowed range."
+msgstr "Il valore è fuori dall'intervallo consentito."
+
+msgctxt "field_reason.excess_scale"
+msgid "The value has too many decimal places."
+msgstr "Il valore ha troppe cifre decimali."
+
+msgctxt "field_reason.date_order"
+msgid "The date is earlier than the one it must follow."
+msgstr "La data è precedente a quella che deve seguire."
+
+msgctxt "field_reason.duplicate"
+msgid "The same value is present more than once."
+msgstr "Lo stesso valore è presente più di una volta."
+
+msgctxt "field_reason.unknown_code"
+msgid "The value is not one of the known choices."
+msgstr "Il valore non è tra le scelte conosciute."
+
+msgctxt "rule.archived_reference"
+msgid "An archived record cannot be used in new work."
+msgstr "Un record archiviato non può essere usato in un nuovo lavoro."
+
+msgctxt "rule.prospect_not_allowed"
+msgid "Convert the prospect into a client first."
+msgstr "Prima trasforma il potenziale cliente in cliente."
+
+msgctxt "rule.not_a_prospect"
+msgid "This record is already a client."
+msgstr "Questo record è già un cliente."
+
+msgctxt "rule.client_mismatch"
+msgid "The linked record belongs to another client."
+msgstr "Il record collegato appartiene a un altro cliente."
+
+msgctxt "rule.mode_forbids_project"
+msgid "The operating mode does not allow projects."
+msgstr "La modalità di lavoro non consente i progetti."
+
+msgctxt "rule.mode_forbids_project_job"
+msgid "The operating mode does not allow jobs within a project."
+msgstr "La modalità di lavoro non consente incarichi all'interno di un progetto."
+
+msgctxt "rule.mode_requires_project"
+msgid "The operating mode requires every job to belong to a project."
+msgstr "La modalità di lavoro richiede che ogni incarico appartenga a un progetto."
+
+msgctxt "rule.mode_forbids_detach"
+msgid "The operating mode does not allow removing a job from its project."
+msgstr "La modalità di lavoro non consente di togliere un incarico dal suo progetto."
+
+msgctxt "rule.quote_not_editable"
+msgid "The quote can no longer be edited."
+msgstr "Il preventivo non può più essere modificato."
+
+msgctxt "rule.quote_not_accepted"
+msgid "Only an accepted quote can be converted."
+msgstr "Solo un preventivo accettato può essere convertito."
+
+msgctxt "rule.quote_already_converted"
+msgid "The quote has already been converted."
+msgstr "Il preventivo è già stato convertito."
+
+msgctxt "rule.quote_empty"
+msgid "The quote has no items."
+msgstr "Il preventivo non ha voci."
+
+msgctxt "rule.no_price"
+msgid "No price applies to this service, unit and currency."
+msgstr "Nessun prezzo vale per questo servizio, unità e valuta."
+
+msgctxt "rule.unit_mismatch"
+msgid "The conversion ratio does not lead to the chosen unit."
+msgstr "Il rapporto di conversione non porta all'unità scelta."
+
+msgctxt "rule.duplicate_active_price"
+msgid "An active price already exists for this combination."
+msgstr "Esiste già un prezzo attivo per questa combinazione."
+
+msgctxt "rule.duplicate_active_ratio"
+msgid "An active conversion ratio already exists for these units."
+msgstr "Esiste già un rapporto di conversione attivo per queste unità."
+
+msgctxt "rule.duplicate_name"
+msgid "This name is already in use."
+msgstr "Questo nome è già in uso."
+
+msgctxt "rule.primary_channel_required"
+msgid "Choose exactly one primary contact detail."
+msgstr "Scegli un solo recapito principale."
+
+msgctxt "rule.hierarchy_cycle"
+msgid "A group cannot be placed inside itself."
+msgstr "Un gruppo non può essere inserito dentro sé stesso."
+
+msgctxt "rule.invalid_transition"
+msgid "This status change is not allowed."
+msgstr "Questo cambio di stato non è consentito."
+
+msgctxt "rule.record_cancelled"
+msgid "The record is cancelled and cannot be changed."
+msgstr "Il record è annullato e non può essere modificato."
+
+msgctxt "rule.financial_restatement_required"
+msgid "When the currency changes, enter the minimum fee and the invoicing threshold again or clear them."
+msgstr "Quando cambia la valuta, inserisci di nuovo il compenso minimo e la soglia di fatturazione oppure cancellali."
+
+msgctxt "field.client.kind"
+msgid "Type"
+msgstr "Tipo"
+
+msgctxt "field.client.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.client.company"
+msgid "Company"
+msgstr "Azienda"
+
+msgctxt "field.client.salutation"
+msgid "Salutation"
+msgstr "Appellativo"
+
+msgctxt "field.client.address"
+msgid "Address"
+msgstr "Indirizzo"
+
+msgctxt "field.client.country"
+msgid "Country"
+msgstr "Paese"
+
+msgctxt "field.client.website"
+msgid "Website"
+msgstr "Sito web"
+
+msgctxt "field.client.application_info"
+msgid "Application details"
+msgstr "Dati della candidatura"
+
+msgctxt "field.client.vat_id"
+msgid "VAT number"
+msgstr "Partita IVA"
+
+msgctxt "field.client.tax_code"
+msgid "Tax code"
+msgstr "Codice fiscale"
+
+msgctxt "field.client.categories"
+msgid "Categories"
+msgstr "Categorie"
+
+msgctxt "field.client.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "field.client.locale"
+msgid "Client language"
+msgstr "Lingua del cliente"
+
+msgctxt "field.client.emails"
+msgid "Email addresses"
+msgstr "Indirizzi email"
+
+msgctxt "field.client.phones"
+msgid "Telephone numbers"
+msgstr "Numeri di telefono"
+
+msgctxt "field.client.pm_contact"
+msgid "Project manager contact"
+msgstr "Referente project manager"
+
+msgctxt "field.client.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.client.minimum_fee"
+msgid "Minimum fee"
+msgstr "Compenso minimo"
+
+msgctxt "field.client.invoice_threshold"
+msgid "Invoicing threshold"
+msgstr "Soglia di fatturazione"
+
+msgctxt "field.client.invoice_period"
+msgid "Invoicing period"
+msgstr "Periodicità di fatturazione"
+
+msgctxt "field.client.payment_terms"
+msgid "Payment terms"
+msgstr "Termini di pagamento"
+
+msgctxt "field.contact.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.contact.salutation"
+msgid "Salutation"
+msgstr "Appellativo"
+
+msgctxt "field.contact.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.contact.role"
+msgid "Role"
+msgstr "Ruolo"
+
+msgctxt "field.contact.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "field.contact.emails"
+msgid "Email addresses"
+msgstr "Indirizzi email"
+
+msgctxt "field.contact.phones"
+msgid "Telephone numbers"
+msgstr "Numeri di telefono"
+
+msgctxt "field.history.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.history.kind"
+msgid "Type"
+msgstr "Tipo"
+
+msgctxt "field.history.occurred_on"
+msgid "Date"
+msgstr "Data"
+
+msgctxt "field.history.text"
+msgid "Text"
+msgstr "Testo"
+
+msgctxt "field.history.due_on"
+msgid "Due date"
+msgstr "Scadenza"
+
+msgctxt "field.history.done"
+msgid "Done"
+msgstr "Completato"
+
+msgctxt "field.service_group.parent"
+msgid "Parent group"
+msgstr "Gruppo superiore"
+
+msgctxt "field.service_group.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.service.group"
+msgid "Group"
+msgstr "Gruppo"
+
+msgctxt "field.service.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.service.service_type"
+msgid "Service type"
+msgstr "Tipo di servizio"
+
+msgctxt "field.service.source_language"
+msgid "Source language"
+msgstr "Lingua di partenza"
+
+msgctxt "field.service.target_language"
+msgid "Target language"
+msgstr "Lingua di arrivo"
+
+msgctxt "field.unit.kind"
+msgid "Type"
+msgstr "Tipo"
+
+msgctxt "field.unit.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.ratio.from"
+msgid "Source unit"
+msgstr "Unità di origine"
+
+msgctxt "field.ratio.to"
+msgid "Target unit"
+msgstr "Unità di destinazione"
+
+msgctxt "field.ratio.ratio"
+msgid "Ratio"
+msgstr "Rapporto"
+
+msgctxt "field.price.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.price.service"
+msgid "Service"
+msgstr "Servizio"
+
+msgctxt "field.price.unit"
+msgid "Unit"
+msgstr "Unità"
+
+msgctxt "field.price.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.price.unit_price"
+msgid "Unit price"
+msgstr "Prezzo unitario"
+
+msgctxt "field.price.sources"
+msgid "Prices to copy"
+msgstr "Prezzi da copiare"
+
+msgctxt "field.project.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.project.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.project.description"
+msgid "Description"
+msgstr "Descrizione"
+
+msgctxt "field.project.start_at"
+msgid "Start"
+msgstr "Inizio"
+
+msgctxt "field.project.deadline_at"
+msgid "Deadline"
+msgstr "Scadenza"
+
+msgctxt "field.project.completed_at"
+msgid "Completion"
+msgstr "Completamento"
+
+msgctxt "field.project.special_statuses"
+msgid "Special statuses"
+msgstr "Stati speciali"
+
+msgctxt "field.job.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.job.project"
+msgid "Project"
+msgstr "Progetto"
+
+msgctxt "field.job.contact"
+msgid "Contact"
+msgstr "Referente"
+
+msgctxt "field.job.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.job.client_reference"
+msgid "Client reference"
+msgstr "Riferimento del cliente"
+
+msgctxt "field.job.po_number"
+msgid "Purchase order number"
+msgstr "Numero d'ordine"
+
+msgctxt "field.job.service_group"
+msgid "Service group"
+msgstr "Gruppo di servizi"
+
+msgctxt "field.job.service"
+msgid "Service"
+msgstr "Servizio"
+
+msgctxt "field.job.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.job.pricing"
+msgid "Pricing"
+msgstr "Tariffazione"
+
+msgctxt "field.job.assigned_at"
+msgid "Assigned"
+msgstr "Assegnazione"
+
+msgctxt "field.job.deadline_at"
+msgid "Deadline"
+msgstr "Scadenza"
+
+msgctxt "field.job.completed_at"
+msgid "Completion"
+msgstr "Completamento"
+
+msgctxt "field.job.work_notes"
+msgid "Work notes"
+msgstr "Note di lavoro"
+
+msgctxt "field.job.instructions"
+msgid "Instructions"
+msgstr "Istruzioni"
+
+msgctxt "field.job.special_statuses"
+msgid "Special statuses"
+msgstr "Stati speciali"
+
+msgctxt "field.job.membership"
+msgid "Project membership"
+msgstr "Appartenenza a un progetto"
+
+msgctxt "field.quote.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.quote.contact"
+msgid "Contact"
+msgstr "Referente"
+
+msgctxt "field.quote.title"
+msgid "Title"
+msgstr "Titolo"
+
+msgctxt "field.quote.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.quote.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "field.quote.requested_on"
+msgid "Requested on"
+msgstr "Richiesto il"
+
+msgctxt "field.quote.answered_on"
+msgid "Answered on"
+msgstr "Risposto il"
+
+msgctxt "field.quote.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "field.quote.items"
+msgid "Items"
+msgstr "Voci"
+
+msgctxt "field.quote.decision"
+msgid "Decision"
+msgstr "Esito"
+
+msgctxt "field.quote.target"
+msgid "Conversion target"
+msgstr "Destinazione della conversione"
+
+msgctxt "field.special_status.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "field.special_status.colour"
+msgid "Colour"
+msgstr "Colore"
+
+msgctxt "field.special_status.applies_to"
+msgid "Applies to"
+msgstr "Si applica a"
+
+msgctxt "field.workflow.mode"
+msgid "Operating mode"
+msgstr "Modalità di lavoro"

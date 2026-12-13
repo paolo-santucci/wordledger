@@ -92,7 +92,7 @@ sudo_apt() {
 
 install_base_packages() {
   sudo_apt \
-    ca-certificates curl git build-essential pkg-config file \
+    ca-certificates curl git build-essential pkg-config file age sqlite3 unzip \
     clang lld llvm cmake ninja-build python3 \
     libssl-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
     libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \
@@ -220,7 +220,7 @@ setup_wine_prefix() {
     [[ -f $PREFIX/system.reg ]] || die "Wine prefix initialization failed: $PREFIX"
   fi
   require_cmd vulkaninfo
-  if ! VK_DRIVER_FILES="$manifest" VK_ICD_FILENAMES="$manifest" vulkaninfo --summary >"$DEV_DIR/vulkaninfo.txt" 2>&1 ||
+  if ! VK_DRIVER_FILES="$manifest" VK_ICD_FILENAMES="$manifest" env -u DISPLAY -u WAYLAND_DISPLAY vulkaninfo --summary >"$DEV_DIR/vulkaninfo.txt" 2>&1 ||
     ! grep -q 'PHYSICAL_DEVICE_TYPE_CPU' "$DEV_DIR/vulkaninfo.txt"; then
     die "Lavapipe CPU Vulkan probe failed. See $DEV_DIR/vulkaninfo.txt"
   fi

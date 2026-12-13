@@ -9,9 +9,12 @@ publish.workspace = true
 wl-application = { path = "../application" }
 wl-authorization = { path = "../authorization" }
 wl-backend-api = { path = "../backend-api" }
+wl-backup = { path = "../backup" }
 wl-domain = { path = "../domain" }
+wl-fixtures = { path = "../fixtures" }
 wl-persistence = { path = "../persistence" }
 wl-platform = { path = "../platform" }
 
 [dev-dependencies]
+wl-backend-api = { path = "../backend-api", features = ["mock"] }
 tempfile.workspace = true

@@ -7,4 +7,10 @@ publish.workspace = true
 
 [dependencies]
 directories.workspace = true
+getrandom.workspace = true
+wl-application = { path = "../application" }
 wl-backend-api = { path = "../backend-api" }
+wl-domain = { path = "../domain" }
+
+[dev-dependencies]
+tempfile.workspace = true

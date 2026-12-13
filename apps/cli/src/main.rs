@@ -1,53 +1,47 @@
-use clap::{Parser, Subcommand};
+//! The command-line adapter: arguments become typed backend requests, and the
+//! answers become text. It holds no business rule.
+
+mod args;
+mod commands;
+mod exit;
+mod output;
+
 use std::io::{self, Write};
-use wl_backend_api::{Backend, BackendError};
+use std::process::ExitCode;
+
+use clap::Parser;
 use wl_backend_local::LocalBackend;
 
-#[derive(Parser)]
-#[command(version, about = "WordLegger technical bootstrap CLI")]
-struct Args {
-    #[command(subcommand)]
-    command: Command,
-}
-#[derive(Subcommand)]
-enum Command {
-    Demo {
-        #[command(subcommand)]
-        action: Demo,
-    },
-}
-#[derive(Subcommand)]
-enum Demo {
-    Show,
-    Increment {
-        #[arg(long)]
-        expected_revision: i64,
-    },
+use args::Args;
+use exit::Failure;
+
+fn main() -> ExitCode {
+    let args = match Args::try_parse() {
+        Ok(args) => args,
+        // Help and version go to stdout and succeed.
+        Err(error) if !error.use_stderr() => error.exit(),
+        Err(_) => return report(Failure::Usage),
+    };
+    match execute(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(failure) => report(failure),
+    }
 }
 
-fn run(args: Args) -> anyhow::Result<()> {
+fn execute(args: Args) -> Result<(), Failure> {
     let backend = LocalBackend::cli()?;
-    let result = match args.command {
-        Command::Demo { action: Demo::Show } => backend.read_demo()?,
-        Command::Demo {
-            action: Demo::Increment { expected_revision },
-        } => backend.increment_demo(expected_revision)?,
-    };
-    let mut stdout = io::stdout().lock();
-    serde_json::to_writer(&mut stdout, &result)?;
-    writeln!(stdout)?;
-    Ok(())
+    // The session pre-flight: a disabled interface is refused before any input
+    // is read.
+    backend.check_read_access()?;
+    let text = commands::run(&backend, args.command)?.render(args.format)?;
+    io::stdout()
+        .lock()
+        .write_all(text.as_bytes())
+        .map_err(|_| Failure::Output)
 }
-fn main() {
-    if let Err(e) = run(Args::parse()) {
-        eprintln!("{e}");
-        let code = match e.downcast_ref::<BackendError>() {
-            Some(BackendError::AccessDenied) => 3,
-            Some(BackendError::Conflict) => 6,
-            Some(BackendError::InvalidValue) => 5,
-            Some(BackendError::Storage) => 8,
-            None => 1,
-        };
-        std::process::exit(code);
-    }
+
+/// One line on stderr; if stderr is gone, the exit status still tells.
+fn report(failure: Failure) -> ExitCode {
+    let _ = writeln!(io::stderr().lock(), "{}", failure.line());
+    ExitCode::from(failure.status())
 }

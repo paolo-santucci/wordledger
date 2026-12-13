@@ -1,0 +1,174 @@
+# Messages of the projects fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "projects.title"
+msgid "Projects"
+msgstr "Projects"
+
+msgctxt "projects.status.open"
+msgid "Open"
+msgstr "Open"
+
+msgctxt "projects.status.completed"
+msgid "Completed"
+msgstr "Completed"
+
+msgctxt "projects.status.cancelled"
+msgid "Cancelled"
+msgstr "Cancelled"
+
+msgctxt "projects.status.needs_review"
+msgid "Needs review"
+msgstr "Needs review"
+
+msgctxt "projects.filter.all"
+msgid "All statuses"
+msgstr "All statuses"
+
+msgctxt "projects.column.code"
+msgid "Code"
+msgstr "Code"
+
+msgctxt "projects.column.status"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "projects.action.new"
+msgid "New project"
+msgstr "New project"
+
+msgctxt "projects.action.back"
+msgid "Back to the list"
+msgstr "Back to the list"
+
+msgctxt "projects.action.edit"
+msgid "Edit project"
+msgstr "Edit project"
+
+msgctxt "projects.action.complete"
+msgid "Complete project"
+msgstr "Complete project"
+
+msgctxt "projects.action.reopen"
+msgid "Reopen project"
+msgstr "Reopen project"
+
+msgctxt "projects.action.cancel"
+msgid "Cancel project"
+msgstr "Cancel project"
+
+msgctxt "projects.action.confirm_completion"
+msgid "Confirm completion"
+msgstr "Confirm completion"
+
+msgctxt "projects.action.close_completion"
+msgid "Close without completing"
+msgstr "Close without completing"
+
+msgctxt "projects.action.choose_client"
+msgid "Choose client"
+msgstr "Choose client"
+
+msgctxt "projects.client.choose_title"
+msgid "Choose the client"
+msgstr "Choose the client"
+
+msgctxt "projects.client.none"
+msgid "No client chosen"
+msgstr "No client chosen"
+
+msgctxt "projects.form.new"
+msgid "New project"
+msgstr "New project"
+
+msgctxt "projects.form.edit"
+msgid "Edit project"
+msgstr "Edit project"
+
+msgctxt "projects.completion.title"
+msgid "Complete project {code}"
+msgstr "Complete project {code}"
+
+msgctxt "projects.value.none"
+msgid "Not set"
+msgstr "Not set"
+
+msgctxt "projects.locked.cancelled"
+msgid "This project is cancelled and can no longer be changed."
+msgstr "This project is cancelled and can no longer be changed."
+
+msgctxt "projects.locked.completed"
+msgid "Reopen the project before cancelling it."
+msgstr "Reopen the project before cancelling it."
+
+msgctxt "projects.locked.unknown"
+msgid "This project has a status this version does not know; it is read-only."
+msgstr "This project has a status this version does not know; it is read-only."
+
+msgctxt "projects.cancel.title"
+msgid "Cancel {name} ({code})?"
+msgstr "Cancel {name} ({code})?"
+
+msgctxt "projects.cancel.kept"
+msgid "The project stays on record and can still be read."
+msgstr "The project stays on record and can still be read."
+
+msgctxt "projects.cancel.final"
+msgid "A cancelled project cannot be changed or reopened."
+msgstr "A cancelled project cannot be changed or reopened."
+
+msgctxt "projects.cancel.accept"
+msgid "Cancel project"
+msgstr "Cancel project"
+
+msgctxt "projects.jobs.title"
+msgid "Jobs"
+msgstr "Jobs"
+
+msgctxt "projects.special.named"
+msgid "{name} ({colour})"
+msgstr "{name} ({colour})"
+
+msgctxt "projects.special.archived"
+msgid "{name} ({colour}, archived)"
+msgstr "{name} ({colour}, archived)"
+
+msgctxt "projects.special.none"
+msgid "No special status is defined."
+msgstr "No special status is defined."
+
+msgctxt "projects.colour.amber"
+msgid "Amber"
+msgstr "Amber"
+
+msgctxt "projects.colour.blue"
+msgid "Blue"
+msgstr "Blue"
+
+msgctxt "projects.colour.green"
+msgid "Green"
+msgstr "Green"
+
+msgctxt "projects.colour.red"
+msgid "Red"
+msgstr "Red"
+
+msgctxt "projects.colour.violet"
+msgid "Violet"
+msgstr "Violet"
+
+msgctxt "projects.colour.grey"
+msgid "Grey"
+msgstr "Grey"

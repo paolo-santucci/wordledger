@@ -1,0 +1,182 @@
+# Messages of the settings fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "settings.title"
+msgid "Settings"
+msgstr ""
+
+msgctxt "settings.mode.change"
+msgid "Change mode"
+msgstr ""
+
+msgctxt "settings.mode.change_title"
+msgid "Change workflow mode"
+msgstr ""
+
+msgctxt "settings.mode.current"
+msgid "Current mode"
+msgstr ""
+
+msgctxt "settings.mode.new"
+msgid "New mode"
+msgstr ""
+
+msgctxt "settings.mode.jobs"
+msgid "New jobs"
+msgstr ""
+
+msgctxt "settings.mode.projects"
+msgid "New projects"
+msgstr ""
+
+msgctxt "settings.mode.jobs_project"
+msgid "New jobs must belong to a client project."
+msgstr ""
+
+msgctxt "settings.mode.jobs_independent"
+msgid "New jobs go directly under a client."
+msgstr ""
+
+msgctxt "settings.mode.jobs_mixed"
+msgid "New jobs can belong to a project or go directly under a client."
+msgstr ""
+
+msgctxt "settings.mode.projects_allowed"
+msgid "You can create new projects."
+msgstr ""
+
+msgctxt "settings.mode.projects_forbidden"
+msgid "New projects and project jobs cannot be created."
+msgstr ""
+
+msgctxt "settings.mode.existing"
+msgid "Existing projects and jobs"
+msgstr ""
+
+msgctxt "settings.mode.counts"
+msgid "Projects: {projects}. Jobs: {jobs}. All remain visible; eligible jobs remain billable."
+msgstr ""
+
+msgctxt "settings.mode.changed"
+msgid "Records and folders changed"
+msgstr ""
+
+msgctxt "settings.mode.changed_none"
+msgid "None"
+msgstr ""
+
+msgctxt "settings.mode.changed_detail"
+msgid "No existing record or folder will be created, moved, reassigned or deleted."
+msgstr ""
+
+msgctxt "settings.mode.counts_unavailable"
+msgid "Record counts are not available. The mode cannot be applied."
+msgstr ""
+
+msgctxt "settings.mode.unchanged"
+msgid "The mode was not changed."
+msgstr ""
+
+msgctxt "settings.mode.changed_elsewhere"
+msgid "The mode was changed elsewhere. Review the current mode."
+msgstr ""
+
+msgctxt "settings.mode.apply"
+msgid "Apply mode"
+msgstr ""
+
+msgctxt "settings.status.title"
+msgid "Special statuses"
+msgstr ""
+
+msgctxt "settings.status.new"
+msgid "New status"
+msgstr ""
+
+msgctxt "settings.status.edit"
+msgid "Edit status"
+msgstr ""
+
+msgctxt "settings.status.archive"
+msgid "Archive status"
+msgstr ""
+
+msgctxt "settings.status.archive_title"
+msgid "Archive this status?"
+msgstr ""
+
+msgctxt "settings.status.archive_body"
+msgid "Records that have it keep showing it. It cannot be assigned to other records."
+msgstr ""
+
+msgctxt "settings.status.archive_accept"
+msgid "Archive the status"
+msgstr ""
+
+msgctxt "settings.status.structural"
+msgid "Structural status"
+msgstr ""
+
+msgctxt "settings.status.unchanged"
+msgid "Unchanged"
+msgstr ""
+
+msgctxt "settings.status.references"
+msgid "Existing references"
+msgstr ""
+
+msgctxt "settings.status.retained"
+msgid "Retained"
+msgstr ""
+
+msgctxt "settings.colour.amber"
+msgid "Amber"
+msgstr ""
+
+msgctxt "settings.colour.blue"
+msgid "Blue"
+msgstr ""
+
+msgctxt "settings.colour.green"
+msgid "Green"
+msgstr ""
+
+msgctxt "settings.colour.red"
+msgid "Red"
+msgstr ""
+
+msgctxt "settings.colour.violet"
+msgid "Violet"
+msgstr ""
+
+msgctxt "settings.colour.grey"
+msgid "Grey"
+msgstr ""
+
+msgctxt "settings.applies.jobs"
+msgid "Jobs"
+msgstr ""
+
+msgctxt "settings.applies.projects"
+msgid "Projects"
+msgstr ""
+
+msgctxt "settings.applies.both"
+msgid "Jobs and projects"
+msgstr ""
+
+msgctxt "settings.value.unrecognised"
+msgid "Unrecognised value"
+msgstr ""
