@@ -1,10 +1,16 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[cfg(test)]
+mod acceptance_tests;
 mod app;
 mod backup;
 mod backup_model;
 mod backup_view;
 mod backup_worker;
+#[allow(dead_code, unused_imports, reason = "the feature views use these")]
+mod features;
+#[allow(dead_code, reason = "the feature views use these")]
+mod forms;
 mod i18n;
 mod main_view;
 mod manual;
@@ -13,9 +19,13 @@ mod messages;
 mod recovery_guide_tests;
 mod restore;
 mod restore_view;
+#[allow(dead_code, reason = "the feature views use these")]
+mod shell;
 mod startup;
 mod startup_view;
 mod view_model;
+#[allow(dead_code, unused_imports, reason = "the feature views use these")]
+mod widgets;
 mod worker;
 
 use eframe::egui;
@@ -41,8 +51,8 @@ fn native_options() -> eframe::NativeOptions {
         wgpu_options,
         viewport: egui::ViewportBuilder::default()
             .with_title("WordLegger")
-            .with_inner_size(egui::vec2(560.0, 520.0))
-            .with_min_inner_size(egui::vec2(360.0, 320.0)),
+            .with_inner_size(egui::vec2(1440.0, 900.0))
+            .with_min_inner_size(egui::vec2(900.0, 640.0)),
         ..Default::default()
     }
 }

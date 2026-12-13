@@ -110,6 +110,41 @@ pub struct RecordCounts {
     pub file: u64,
     #[serde(with = "decimal_string")]
     pub audit_event: u64,
+    /// Absent from a manifest written before schema 4, which had none of these.
+    #[serde(default, with = "decimal_string")]
+    pub contact: u64,
+    #[serde(default, with = "decimal_string")]
+    pub party_channel: u64,
+    #[serde(default, with = "decimal_string")]
+    pub client_category: u64,
+    #[serde(default, with = "decimal_string")]
+    pub client_history: u64,
+    #[serde(default, with = "decimal_string")]
+    pub service_group: u64,
+    #[serde(default, with = "decimal_string")]
+    pub service: u64,
+    #[serde(default, with = "decimal_string")]
+    pub unit: u64,
+    #[serde(default, with = "decimal_string")]
+    pub unit_ratio: u64,
+    #[serde(default, with = "decimal_string")]
+    pub price: u64,
+    #[serde(default, with = "decimal_string")]
+    pub special_status: u64,
+    #[serde(default, with = "decimal_string")]
+    pub project: u64,
+    #[serde(default, with = "decimal_string")]
+    pub quote: u64,
+    #[serde(default, with = "decimal_string")]
+    pub quote_item: u64,
+    #[serde(default, with = "decimal_string")]
+    pub job_special_status: u64,
+    #[serde(default, with = "decimal_string")]
+    pub project_special_status: u64,
+    #[serde(default, with = "decimal_string")]
+    pub job_membership_change: u64,
+    #[serde(default, with = "decimal_string")]
+    pub idempotency_record: u64,
 }
 
 /// Managed files: how many, their total size and a digest of their contents.

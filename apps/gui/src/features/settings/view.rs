@@ -1,0 +1,394 @@
+//! The settings views (V35 mode and statuses, V75 mode review, V137 status
+//! editor). They draw what the model holds and return what the owner asked for.
+// <!-- CANON GAP: V137 names a colour but the canon has no custom-status
+// palette or swatch (OQ-27); the six colours are shown as words only. -->
+// <!-- CANON GAP: V75 and C81 ask for consequence rows to be announced once;
+// egui has no live region, and arrows move focus without selecting. -->
+
+use eframe::egui;
+use wl_backend_api::{ArchivedFilter, FieldError, FieldId, WorkflowMode, WorkflowView};
+
+use super::Model;
+use super::model::{APPLIES_TO, COLOURS, Intent, ModeReview, StatusForm, context_of};
+use super::worker::Write;
+use crate::features::catalog::editing::{self, EditIntent};
+use crate::features::{Context, Feature};
+use crate::i18n::Catalog;
+use crate::messages::Failure;
+use crate::widgets::form::{self, Field};
+use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::metrics::SECTION_GAP;
+use crate::widgets::mode;
+use crate::widgets::scroll;
+use crate::widgets::state::{self, PanelAction};
+use crate::widgets::status::Tone;
+
+const FILTERS: [(ArchivedFilter, &str); 3] = [
+    (ArchivedFilter::Active, "catalog.filter.active"),
+    (ArchivedFilter::Archived, "catalog.filter.archived"),
+    (ArchivedFilter::All, "catalog.filter.all"),
+];
+
+impl Feature for Model {
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
+        self.load(cx);
+        let texts = cx.texts;
+        ui.heading(texts.tr("settings.title"));
+        let mut intent = if self.edit.open.is_some() {
+            scrolled(ui, "status-editor", |ui| editor(ui, self, texts))
+        } else if self.review.is_some() {
+            scrolled(ui, "mode-review", |ui| review(ui, self, texts))
+        } else {
+            overview(ui, self, texts)
+        };
+        let confirmed = self
+            .edit
+            .confirmation(ui.ctx(), |write| describe(write, texts), texts);
+        intent = confirmed.map(Intent::Editor).or(intent);
+        if let Some(intent) = intent {
+            self.act(intent, cx);
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn invalidate(&mut self) {
+        self.invalidate_all();
+    }
+
+    fn is_dirty(&self) -> bool {
+        self.edit.is_dirty() || self.review.as_ref().is_some_and(ModeReview::is_dirty)
+    }
+
+    fn is_saving(&self) -> bool {
+        self.edit.is_saving() || self.review.as_ref().is_some_and(ModeReview::is_saving)
+    }
+
+    fn save(&mut self, cx: &mut Context) {
+        let intent = if self.review.is_some() {
+            Intent::ApplyMode
+        } else {
+            Intent::Editor(EditIntent::Save)
+        };
+        self.act(intent, cx);
+    }
+
+    fn discard(&mut self) {
+        self.edit.discard();
+        self.review = None;
+    }
+
+    fn close_editor(&mut self) {
+        self.edit.close();
+        self.review = None;
+    }
+}
+
+fn scrolled(
+    ui: &mut egui::Ui,
+    id: &str,
+    add: impl FnOnce(&mut egui::Ui) -> Option<Intent>,
+) -> Option<Intent> {
+    scroll::show(ui, egui::ScrollArea::vertical().id_salt(id), add)
+}
+
+/// Only archiving is confirmed.
+fn describe(_: &Write, texts: &'static Catalog) -> (String, String, String) {
+    let [title, body, accept] = [
+        "settings.status.archive_title",
+        "settings.status.archive_body",
+        "settings.status.archive_accept",
+    ]
+    .map(|context| texts.tr(context).to_owned());
+    (title, body, accept)
+}
+
+fn mode_name(mode: WorkflowMode) -> &'static str {
+    match mode {
+        WorkflowMode::Mixed => "shell.mode.mixed",
+        WorkflowMode::Project => "shell.mode.project",
+        WorkflowMode::Independent => "shell.mode.independent",
+    }
+}
+
+/// V35: the committed mode, read only, and the statuses.
+fn overview(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let mut intent = committed_mode(ui, model, texts);
+    ui.add_space(SECTION_GAP);
+    ui.strong(texts.tr("settings.status.title"));
+    intent = filters(ui, model, texts).or(intent);
+    intent = actions(ui, model, texts).or(intent);
+    model.edit.show_failure(ui, texts);
+    if let Some(panel) = model.list.panel() {
+        let action = state::show(ui, panel, Some(texts.tr("settings.status.new")), texts);
+        return action
+            .map(|action| match action {
+                PanelAction::Create => Intent::New,
+                PanelAction::Retry => Intent::Retry,
+            })
+            .or(intent);
+    }
+    table(ui, model, texts).or(intent)
+}
+
+fn committed_mode(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    if let Some(failure) = model.workflow.failure() {
+        return state::error(ui, failure, texts).map(|_| Intent::Retry);
+    }
+    let Some(view) = model.workflow.value() else {
+        loading(ui, texts);
+        return None;
+    };
+    let label = texts.tr("field.workflow.mode");
+    let name = view.mode.value.map(mode_name);
+    let shown = name.map_or(view.mode.code.as_str(), |context| texts.tr(context));
+    form::read_only(ui, label, shown);
+    if name.is_none() {
+        let color = ui.visuals().warn_fg_color;
+        ui.colored_label(color, format!("⚠ {}", texts.tr("failure.needs_review")));
+    }
+    let change = egui::Button::new(texts.tr("settings.mode.change"));
+    let clicked = ui.add_enabled(name.is_some(), change).clicked();
+    clicked.then_some(Intent::ChangeMode)
+}
+
+fn loading(ui: &mut egui::Ui, texts: &'static Catalog) {
+    ui.spinner();
+    ui.label(texts.tr("shell.state.loading"));
+}
+
+/// V75: the only place the mode changes.
+fn review(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let can_apply = model.can_apply();
+    let review = model.review.as_mut()?;
+    ui.strong(texts.tr("settings.mode.change_title"));
+    let current = texts.tr(mode_name(review.current()));
+    form::read_only(ui, texts.tr("settings.mode.current"), current);
+    ui.label(texts.tr("settings.mode.new"));
+    mode::show(ui, &mut review.selected, texts);
+    ui.add_space(SECTION_GAP);
+    consequences(ui, review.selected, texts);
+    let intent = counts(ui, model.workflow.value(), model.workflow.failure(), texts);
+    let changed = texts.tr("settings.mode.changed_none");
+    form::read_only(ui, texts.tr("settings.mode.changed"), changed);
+    ui.label(texts.tr("settings.mode.changed_detail"));
+    let review = model.review.as_mut()?;
+    mode_failure(ui, review.failure, texts);
+    mode_bar(ui, review, can_apply, texts).or(intent)
+}
+
+fn consequences(ui: &mut egui::Ui, selected: WorkflowMode, texts: &'static Catalog) {
+    let (jobs, projects) = match selected {
+        WorkflowMode::Mixed => ("settings.mode.jobs_mixed", "settings.mode.projects_allowed"),
+        WorkflowMode::Project => (
+            "settings.mode.jobs_project",
+            "settings.mode.projects_allowed",
+        ),
+        WorkflowMode::Independent => (
+            "settings.mode.jobs_independent",
+            "settings.mode.projects_forbidden",
+        ),
+    };
+    form::read_only(ui, texts.tr("settings.mode.jobs"), texts.tr(jobs));
+    form::read_only(ui, texts.tr("settings.mode.projects"), texts.tr(projects));
+}
+
+/// The counts of the backend; without them there is nothing to apply.
+fn counts(
+    ui: &mut egui::Ui,
+    view: Option<&WorkflowView>,
+    failure: Option<Failure>,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    if let Some(view) = view {
+        let (projects, jobs) = (view.projects.to_string(), view.jobs.to_string());
+        let args = [("projects", projects.as_str()), ("jobs", jobs.as_str())];
+        let text = texts.tr_args("settings.mode.counts", &args);
+        form::read_only(ui, texts.tr("settings.mode.existing"), &text);
+        return None;
+    }
+    let Some(failure) = failure else {
+        loading(ui, texts);
+        return None;
+    };
+    ui.label(texts.tr("settings.mode.counts_unavailable"));
+    state::error(ui, failure, texts).map(|_| Intent::Retry)
+}
+
+fn mode_failure(ui: &mut egui::Ui, failure: Option<Failure>, texts: &'static Catalog) {
+    let Some(failure) = failure else {
+        return;
+    };
+    let color = ui.visuals().error_fg_color;
+    if failure == Failure::from(wl_backend_api::BackendError::Conflict) {
+        let text = texts.tr("settings.mode.changed_elsewhere");
+        ui.colored_label(color, format!("⚠ {text}"));
+        return;
+    }
+    let text = texts.tr("settings.mode.unchanged");
+    ui.colored_label(color, format!("⚠ {text} {}", failure.message(texts)));
+    if let Some(detail) = failure.detail(texts) {
+        ui.label(detail);
+    }
+}
+
+/// C31 with Cancel first, which is safe and takes the focus.
+fn mode_bar(
+    ui: &mut egui::Ui,
+    review: &mut ModeReview,
+    can_apply: bool,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    ui.separator();
+    let chosen = ui.horizontal(|ui| {
+        let cancel = ui.button(texts.tr("shell.commit.cancel"));
+        if std::mem::take(&mut review.focus_cancel) {
+            cancel.request_focus();
+        }
+        let apply = egui::Button::new(texts.tr("settings.mode.apply"));
+        let apply = ui.add_enabled(can_apply, apply).clicked();
+        if review.is_saving() {
+            ui.spinner();
+            ui.label(texts.tr("shell.commit.saving"));
+        }
+        let cancel = cancel.clicked().then_some(Intent::CancelMode);
+        apply.then_some(Intent::ApplyMode).or(cancel)
+    });
+    chosen.inner.or(shortcut.then_some(Intent::ApplyMode))
+}
+
+fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let mut intent = None;
+    ui.horizontal_wrapped(|ui| {
+        for (filter, name) in FILTERS {
+            if ui.radio(model.filter == filter, texts.tr(name)).clicked() {
+                intent = Some(Intent::Filter(filter));
+            }
+        }
+    });
+    intent
+}
+
+/// The actions of the list and of its selected row.
+fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let selected = model
+        .selected
+        .and_then(|index| Some((index, model.list.rows().get(index)?)));
+    let active = selected.filter(|(_, status)| status.archived_at.is_none());
+    let mut intent = None;
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(texts.tr("settings.status.new")).clicked() {
+            intent = Some(Intent::New);
+        }
+        let Some((index, _)) = active else {
+            return;
+        };
+        if ui.button(texts.tr("settings.status.edit")).clicked() {
+            intent = Some(Intent::Edit(index));
+        }
+        if ui.button(texts.tr("settings.status.archive")).clicked() {
+            intent = Some(Intent::Archive(index));
+        }
+    });
+    intent
+}
+
+fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let columns = [
+        Column::text(texts.tr("field.special_status.name"), 220.0),
+        Column::text(texts.tr("field.special_status.colour"), 120.0),
+        Column::text(texts.tr("field.special_status.applies_to"), 180.0),
+        Column::text(texts.tr("catalog.column.status"), 120.0),
+    ];
+    let rows = model.list.rows();
+    let row = |index: usize| {
+        let status = &rows[index];
+        let (tone, state) = if status.archived_at.is_some() {
+            (Tone::Warning, "catalog.status.archived")
+        } else {
+            (Tone::Neutral, "catalog.status.active")
+        };
+        Row::new([
+            status.name.as_str(),
+            texts.tr(context_of(&COLOURS, status.colour.value)),
+            texts.tr(context_of(&APPLIES_TO, status.applies_to.value)),
+        ])
+        .status(tone, texts.tr(state))
+    };
+    let event = grid::show(
+        ui,
+        "special-statuses",
+        &columns,
+        rows.len(),
+        model.selected,
+        model.list.has_more(),
+        row,
+        texts,
+    );
+    event.and_then(|event| match event {
+        GridEvent::Select(index) => Some(Intent::Select(index)),
+        GridEvent::Open(index) => Some(Intent::Edit(index)),
+        // Every status is read at once.
+        GridEvent::More => None,
+    })
+}
+
+/// The entry of a field, with its error and the focus it may take once.
+fn field<'a>(label: &'a str, id: FieldId, errors: &[FieldError], focus: &mut bool) -> Field<'a> {
+    let error = errors.iter().find(|error| error.field == id);
+    let first = errors.first().is_none_or(|error| error.field == id);
+    Field {
+        label,
+        required: true,
+        error: error.map(|error| error.reason),
+        focus: first && std::mem::take(focus),
+    }
+}
+
+/// A choice among the values of one closed set.
+fn choice<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    entry: Field,
+    chosen: &mut Option<T>,
+    table: &[(T, &'static str)],
+    texts: &'static Catalog,
+) {
+    let options: Vec<_> = table
+        .iter()
+        .map(|&(value, context)| (value, texts.tr(context)))
+        .collect();
+    editing::choice(ui, entry, chosen, &options, texts);
+}
+
+/// V137. A status never changes the structural status of a record.
+fn editor(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let mut focus = model.edit.take_focus();
+    let open = model.edit.open.as_mut()?;
+    let errors = open.draft.errors().to_vec();
+    form::error_summary(ui, &errors, texts);
+    let value: &mut StatusForm = open.draft.value_mut();
+    let label = texts.tr("field.special_status.name");
+    let entry = field(label, FieldId::SpecialStatusName, &errors, &mut focus);
+    form::text(ui, entry, &mut value.name, texts);
+    let label = texts.tr("field.special_status.colour");
+    let entry = field(label, FieldId::SpecialStatusColour, &errors, &mut focus);
+    choice(ui, entry, &mut value.colour, &COLOURS, texts);
+    let label = texts.tr("field.special_status.applies_to");
+    let entry = field(label, FieldId::SpecialStatusAppliesTo, &errors, &mut focus);
+    choice(ui, entry, &mut value.applies_to, &APPLIES_TO, texts);
+    for (label, value) in [
+        ("settings.status.structural", "settings.status.unchanged"),
+        ("settings.status.references", "settings.status.retained"),
+    ] {
+        form::read_only(ui, texts.tr(label), texts.tr(value));
+    }
+    let shown = |id: FieldId, entry: String| {
+        if id == FieldId::SpecialStatusName {
+            entry
+        } else {
+            texts.tr(&entry).to_owned()
+        }
+    };
+    let footer = model.edit.footer(ui, shown, texts);
+    footer.map(Intent::Editor)
+}

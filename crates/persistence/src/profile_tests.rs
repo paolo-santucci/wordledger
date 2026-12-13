@@ -3,11 +3,12 @@ use rusqlite::Connection;
 use std::{fs, path::Path};
 use wl_application::{
     AccessGate, Activation, ActiveDataset, AuditAction, AuditActor, BusinessStore, BusinessTx,
-    DatasetFiles, DatasetLocation, DatasetOrigin, DemoService, HeldLock, LockKind, NewDatasetInfo,
-    ProfileCatalog, ProfileLock, ProtectionRecord, ReplacedDataset, ReplacedState, SnapshotInfo,
+    DatasetFiles, DatasetLocation, DatasetOrigin, DemoService, Grant, HeldLock, LockKind,
+    NewDatasetInfo, ProfileCatalog, ProfileLock, ProtectionRecord, ReplacedDataset, ReplacedState,
+    SnapshotInfo,
 };
-use wl_backend_api::{BackendError, DemoRecord, Language, Result};
-use wl_domain::{Capability, FixedClock, RecordId, UtcTimestamp};
+use wl_backend_api::{BackendError, DemoRecord, FieldId, Language, OperationId, Result};
+use wl_domain::{FixedClock, RecordId, UtcTimestamp};
 
 const NOW: &str = "2026-12-12T10:00:00.000Z";
 
@@ -18,8 +19,15 @@ impl ProfileLock for Open {
     }
 }
 impl AccessGate for Open {
-    fn guarded<T>(&self, _: Capability, action: impl FnOnce() -> Result<T>) -> Result<T> {
-        action()
+    fn guarded<T>(
+        &self,
+        _: OperationId,
+        _: &[FieldId],
+        action: impl FnOnce(Grant) -> Result<T>,
+    ) -> Result<T> {
+        action(Grant {
+            policy_revision: None,
+        })
     }
 }
 

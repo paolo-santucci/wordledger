@@ -28,8 +28,9 @@ pub struct DatasetEnvironment {
 /// The maintenance log's name for snapshots taken as backups.
 const BACKUP: &str = "backup";
 
-/// Archives start at this schema: an older store gets a protection snapshot.
-const FIRST_ARCHIVE_SCHEMA: u32 = 3;
+/// Archives start at this schema: an older store gets a protection snapshot,
+/// and an older archive is refused.
+pub const OLDEST_ARCHIVE_SCHEMA: u32 = 3;
 
 pub struct DatasetService<F, C, L> {
     files: F,
@@ -201,7 +202,7 @@ impl<F: DatasetFiles, C: ProfileCatalog, L: ProfileLock> DatasetService<F, C, L>
         progress: &dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Result<(PreOperationBackup, Option<AuditEntry>)> {
-        if found >= FIRST_ARCHIVE_SCHEMA
+        if found >= OLDEST_ARCHIVE_SCHEMA
             && let Some(archive) = &self.archive
             && let Some(run) = archive.archive(progress, cancel)?
         {

@@ -72,7 +72,20 @@ fn identity(c: &Connection) -> (i64, i64, Vec<String>) {
     )
 }
 
-fn chain_with(step: usize, sql: String) -> [Migration; 3] {
+const V3_ROWS: &str = include_str!("../../../tests/fixtures/schema/v3-rows.sql");
+
+fn v3_store() -> (tempfile::TempDir, DatasetLocation) {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    let c = raw(&location);
+    for step in &CHAIN[..3] {
+        c.execute_batch(step.sql).unwrap();
+    }
+    c.execute_batch(V3_ROWS).unwrap();
+    (directory, location)
+}
+
+fn chain_with(step: usize, sql: String) -> [Migration; SUPPORTED_SCHEMA as usize] {
     let mut chain = CHAIN;
     chain[step - 1].sql = sql.leak();
     chain
@@ -81,8 +94,8 @@ fn chain_with(step: usize, sql: String) -> [Migration; 3] {
 #[test]
 fn chain_is_contiguous_and_starts_with_the_m1_schema() {
     let versions: Vec<u32> = CHAIN.iter().map(|step| step.version).collect();
-    assert_eq!(versions, [1, 2, 3]);
-    assert_eq!(SUPPORTED_SCHEMA, 3);
+    assert_eq!(versions, [1, 2, 3, 4]);
+    assert_eq!(SUPPORTED_SCHEMA, 4);
     assert!(M1.starts_with(CHAIN[0].sql));
 }
 
@@ -101,17 +114,22 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
     let outcome = SqliteDatasetFiles
         .migrate(&location, upgrade_audit())
         .unwrap();
-    assert_eq!(outcome, MigrationOutcome { from: 1, to: 3 });
+    assert_eq!(outcome, MigrationOutcome { from: 1, to: 4 });
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 3);
+    assert_eq!(number(&c, "PRAGMA user_version"), 4);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(
         rows(
             &c,
             "SELECT version || ' ' || coalesce(applied_at,'NULL') FROM schema_migration ORDER BY version"
         ),
-        ["1 NULL".to_string(), format!("2 {NOW}"), format!("3 {NOW}")]
+        [
+            "1 NULL".to_string(),
+            format!("2 {NOW}"),
+            format!("3 {NOW}"),
+            format!("4 {NOW}")
+        ]
     );
     assert_eq!(
         rows(&c, "SELECT sha256 FROM schema_migration ORDER BY version"),
@@ -145,7 +163,7 @@ fn create_builds_a_fresh_current_schema() {
     SqliteDatasetFiles.create(&location, new_info()).unwrap();
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 3);
+    assert_eq!(number(&c, "PRAGMA user_version"), 4);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(rows(&c, "PRAGMA journal_mode"), ["wal"]);
     assert_eq!(
@@ -153,7 +171,7 @@ fn create_builds_a_fresh_current_schema() {
             &c,
             "SELECT count(*) FROM schema_migration WHERE applied_at IS NOT NULL"
         ),
-        3
+        4
     );
     assert_eq!(
         rows(
@@ -239,6 +257,20 @@ fn a_kill_during_migration_leaves_the_old_schema_and_a_retry_succeeds() {
 }
 
 #[test]
+fn a_kill_before_commit_leaves_a_schema_3_store_that_can_be_upgraded() {
+    for point in ["after-step-4", "before-commit"] {
+        let (directory, location) = v3_store();
+        let before = identity(&raw(&location));
+
+        kill_migration_at(point, directory.path());
+
+        assert_eq!(identity(&raw(&location)), before, "{point}");
+        let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 4 }), "{point}");
+    }
+}
+
+#[test]
 fn a_failed_step_leaves_the_store_unchanged() {
     let (_directory, location) = v1_store();
     let before = identity(&raw(&location));
@@ -290,7 +322,7 @@ fn a_failed_creation_leaves_no_file() {
 #[test]
 fn migrate_refuses_stores_it_must_not_touch() {
     let cases = [
-        ("PRAGMA user_version=4", BackendError::SchemaTooNew),
+        ("PRAGMA user_version=5", BackendError::SchemaTooNew),
         ("PRAGMA user_version=0", BackendError::DatasetForeign),
         ("PRAGMA application_id=99", BackendError::DatasetForeign),
     ];

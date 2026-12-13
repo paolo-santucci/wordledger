@@ -68,13 +68,27 @@ No output means that every file matches.
 
 ### 4. Check the database
 
-Stay in the `restored` folder. The first command must print `ok` and nothing else. The counts must equal `summary.counts` in `manifest.json`. The sums in the last output (column, currency, sum) must equal `summary.totals`. Amounts are stored as integers in the smallest unit of their currency (cents for EUR).
+Stay in the `restored` folder. Open `manifest.json` and read `schema_version`: it says which commands fit this archive.
+
+- `3`: run the first set of commands only. The tables and columns of the second set do not exist in such an archive.
+- `4`: run the first set and then the second set.
+
+First set, for schema 3 and schema 4. The first command must print `ok` and nothing else. The second prints the rows of each table (table, rows), the third the sums of the money columns (column, currency, sum).
 
 ```powershell
 sqlite3 -readonly database/business.sqlite "PRAGMA integrity_check;" "PRAGMA foreign_key_check;"
 sqlite3 -readonly database/business.sqlite "SELECT 'client', count(*) FROM client UNION ALL SELECT 'job', count(*) FROM job UNION ALL SELECT 'invoice', count(*) FROM invoice UNION ALL SELECT 'invoice_line', count(*) FROM invoice_line UNION ALL SELECT 'payment', count(*) FROM payment UNION ALL SELECT 'allocation', count(*) FROM allocation UNION ALL SELECT 'file', count(*) FROM file UNION ALL SELECT 'audit_event', count(*) FROM audit_event;"
 sqlite3 -readonly database/business.sqlite "SELECT 'job.amount_minor', currency, sum(amount_minor) FROM job GROUP BY currency UNION ALL SELECT 'invoice.total_minor', currency, sum(total_minor) FROM invoice GROUP BY currency UNION ALL SELECT 'invoice.base_total_minor', base_currency, sum(base_total_minor) FROM invoice GROUP BY base_currency UNION ALL SELECT 'invoice_line.amount_minor', i.currency, sum(l.amount_minor) FROM invoice_line l JOIN invoice i ON i.id=l.invoice_id GROUP BY i.currency UNION ALL SELECT 'payment.amount_minor', currency, sum(amount_minor) FROM payment GROUP BY currency UNION ALL SELECT 'payment.fee_minor', currency, sum(fee_minor) FROM payment WHERE fee_minor IS NOT NULL GROUP BY currency UNION ALL SELECT 'allocation.amount_minor', currency, sum(amount_minor) FROM allocation GROUP BY currency UNION ALL SELECT 'allocation.base_amount_minor', i.base_currency, sum(a.base_amount_minor) FROM allocation a JOIN invoice i ON i.id=a.invoice_id GROUP BY i.base_currency;"
 ```
+
+Second set, only for schema 4. It counts the other tables and sums the other money columns.
+
+```powershell
+sqlite3 -readonly database/business.sqlite "SELECT 'contact', count(*) FROM contact UNION ALL SELECT 'party_channel', count(*) FROM party_channel UNION ALL SELECT 'client_category', count(*) FROM client_category UNION ALL SELECT 'client_history', count(*) FROM client_history UNION ALL SELECT 'service_group', count(*) FROM service_group UNION ALL SELECT 'service', count(*) FROM service UNION ALL SELECT 'unit', count(*) FROM unit UNION ALL SELECT 'unit_ratio', count(*) FROM unit_ratio UNION ALL SELECT 'price', count(*) FROM price UNION ALL SELECT 'special_status', count(*) FROM special_status UNION ALL SELECT 'project', count(*) FROM project UNION ALL SELECT 'quote', count(*) FROM quote UNION ALL SELECT 'quote_item', count(*) FROM quote_item UNION ALL SELECT 'job_special_status', count(*) FROM job_special_status UNION ALL SELECT 'project_special_status', count(*) FROM project_special_status UNION ALL SELECT 'job_membership_change', count(*) FROM job_membership_change UNION ALL SELECT 'idempotency_record', count(*) FROM idempotency_record;"
+sqlite3 -readonly database/business.sqlite "SELECT 'client.minimum_fee_minor', default_currency, sum(minimum_fee_minor) FROM client WHERE minimum_fee_minor IS NOT NULL GROUP BY default_currency UNION ALL SELECT 'client.invoice_threshold_minor', default_currency, sum(invoice_threshold_minor) FROM client WHERE invoice_threshold_minor IS NOT NULL GROUP BY default_currency UNION ALL SELECT 'job.minimum_fee_minor', currency, sum(minimum_fee_minor) FROM job WHERE minimum_fee_minor IS NOT NULL GROUP BY currency UNION ALL SELECT 'quote.total_minor', currency, sum(total_minor) FROM quote GROUP BY currency UNION ALL SELECT 'quote_item.amount_minor', q.currency, sum(i.amount_minor) FROM quote_item i JOIN quote q ON q.id=i.quote_id GROUP BY q.currency UNION ALL SELECT 'quote_item.minimum_fee_minor', q.currency, sum(i.minimum_fee_minor) FROM quote_item i JOIN quote q ON q.id=i.quote_id WHERE i.minimum_fee_minor IS NOT NULL GROUP BY q.currency;"
+```
+
+The counts must equal `summary.counts` in `manifest.json` and the sums must equal `summary.totals`; for schema 4, take the lines of both sets together. A currency with nothing to sum gives no line. Amounts are stored as integers in the smallest unit of their currency (cents for EUR).
 
 ### 5. Recover a damaged database
 
@@ -163,13 +177,27 @@ Every line must end in `OK`.
 
 ### 4. Check the database
 
-Stay in the `restored` folder. The first command must print `ok` and nothing else. The counts must equal `summary.counts` in `manifest.json`. The sums in the last output (column, currency, sum) must equal `summary.totals`. Amounts are stored as integers in the smallest unit of their currency (cents for EUR).
+Stay in the `restored` folder. Open `manifest.json` and read `schema_version`: it says which commands fit this archive.
+
+- `3`: run the first set of commands only. The tables and columns of the second set do not exist in such an archive.
+- `4`: run the first set and then the second set.
+
+First set, for schema 3 and schema 4. The first command must print `ok` and nothing else. The second prints the rows of each table (table, rows), the third the sums of the money columns (column, currency, sum).
 
 ```sh
 sqlite3 -readonly database/business.sqlite "PRAGMA integrity_check;" "PRAGMA foreign_key_check;"
 sqlite3 -readonly database/business.sqlite "SELECT 'client', count(*) FROM client UNION ALL SELECT 'job', count(*) FROM job UNION ALL SELECT 'invoice', count(*) FROM invoice UNION ALL SELECT 'invoice_line', count(*) FROM invoice_line UNION ALL SELECT 'payment', count(*) FROM payment UNION ALL SELECT 'allocation', count(*) FROM allocation UNION ALL SELECT 'file', count(*) FROM file UNION ALL SELECT 'audit_event', count(*) FROM audit_event;"
 sqlite3 -readonly database/business.sqlite "SELECT 'job.amount_minor', currency, sum(amount_minor) FROM job GROUP BY currency UNION ALL SELECT 'invoice.total_minor', currency, sum(total_minor) FROM invoice GROUP BY currency UNION ALL SELECT 'invoice.base_total_minor', base_currency, sum(base_total_minor) FROM invoice GROUP BY base_currency UNION ALL SELECT 'invoice_line.amount_minor', i.currency, sum(l.amount_minor) FROM invoice_line l JOIN invoice i ON i.id=l.invoice_id GROUP BY i.currency UNION ALL SELECT 'payment.amount_minor', currency, sum(amount_minor) FROM payment GROUP BY currency UNION ALL SELECT 'payment.fee_minor', currency, sum(fee_minor) FROM payment WHERE fee_minor IS NOT NULL GROUP BY currency UNION ALL SELECT 'allocation.amount_minor', currency, sum(amount_minor) FROM allocation GROUP BY currency UNION ALL SELECT 'allocation.base_amount_minor', i.base_currency, sum(a.base_amount_minor) FROM allocation a JOIN invoice i ON i.id=a.invoice_id GROUP BY i.base_currency;"
 ```
+
+Second set, only for schema 4. It counts the other tables and sums the other money columns.
+
+```sh
+sqlite3 -readonly database/business.sqlite "SELECT 'contact', count(*) FROM contact UNION ALL SELECT 'party_channel', count(*) FROM party_channel UNION ALL SELECT 'client_category', count(*) FROM client_category UNION ALL SELECT 'client_history', count(*) FROM client_history UNION ALL SELECT 'service_group', count(*) FROM service_group UNION ALL SELECT 'service', count(*) FROM service UNION ALL SELECT 'unit', count(*) FROM unit UNION ALL SELECT 'unit_ratio', count(*) FROM unit_ratio UNION ALL SELECT 'price', count(*) FROM price UNION ALL SELECT 'special_status', count(*) FROM special_status UNION ALL SELECT 'project', count(*) FROM project UNION ALL SELECT 'quote', count(*) FROM quote UNION ALL SELECT 'quote_item', count(*) FROM quote_item UNION ALL SELECT 'job_special_status', count(*) FROM job_special_status UNION ALL SELECT 'project_special_status', count(*) FROM project_special_status UNION ALL SELECT 'job_membership_change', count(*) FROM job_membership_change UNION ALL SELECT 'idempotency_record', count(*) FROM idempotency_record;"
+sqlite3 -readonly database/business.sqlite "SELECT 'client.minimum_fee_minor', default_currency, sum(minimum_fee_minor) FROM client WHERE minimum_fee_minor IS NOT NULL GROUP BY default_currency UNION ALL SELECT 'client.invoice_threshold_minor', default_currency, sum(invoice_threshold_minor) FROM client WHERE invoice_threshold_minor IS NOT NULL GROUP BY default_currency UNION ALL SELECT 'job.minimum_fee_minor', currency, sum(minimum_fee_minor) FROM job WHERE minimum_fee_minor IS NOT NULL GROUP BY currency UNION ALL SELECT 'quote.total_minor', currency, sum(total_minor) FROM quote GROUP BY currency UNION ALL SELECT 'quote_item.amount_minor', q.currency, sum(i.amount_minor) FROM quote_item i JOIN quote q ON q.id=i.quote_id GROUP BY q.currency UNION ALL SELECT 'quote_item.minimum_fee_minor', q.currency, sum(i.minimum_fee_minor) FROM quote_item i JOIN quote q ON q.id=i.quote_id WHERE i.minimum_fee_minor IS NOT NULL GROUP BY q.currency;"
+```
+
+The counts must equal `summary.counts` in `manifest.json` and the sums must equal `summary.totals`; for schema 4, take the lines of both sets together. A currency with nothing to sum gives no line. Amounts are stored as integers in the smallest unit of their currency (cents for EUR).
 
 ### 5. Recover a damaged database
 

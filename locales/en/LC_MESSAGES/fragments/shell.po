@@ -1,0 +1,152 @@
+# Messages of the shell fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "shell.navigation.menu"
+msgid "Modules"
+msgstr "Modules"
+
+msgctxt "shell.unsaved.title"
+msgid "Save changes before leaving?"
+msgstr "Save changes before leaving?"
+
+msgctxt "shell.unsaved.body"
+msgid "Your edits have not been saved."
+msgstr "Your edits have not been saved."
+
+msgctxt "shell.unsaved.keep"
+msgid "Keep editing"
+msgstr "Keep editing"
+
+msgctxt "shell.unsaved.discard"
+msgid "Discard changes"
+msgstr "Discard changes"
+
+msgctxt "shell.unsaved.save"
+msgid "Save changes"
+msgstr "Save changes"
+
+msgctxt "shell.state.loading"
+msgid "Loading…"
+msgstr "Loading…"
+
+msgctxt "shell.state.no_data"
+msgid "Nothing here yet"
+msgstr "Nothing here yet"
+
+msgctxt "shell.state.no_matches"
+msgid "No matches for this search or filter"
+msgstr "No matches for this search or filter"
+
+msgctxt "shell.state.retry"
+msgid "Try again"
+msgstr "Try again"
+
+msgctxt "shell.grid.loaded"
+msgid "{n} row loaded"
+msgid_plural "{n} rows loaded"
+msgstr[0] "{n} row loaded"
+msgstr[1] "{n} rows loaded"
+
+msgctxt "shell.grid.more"
+msgid "Load more"
+msgstr "Load more"
+
+msgctxt "shell.field.required"
+msgid "{label} (required)"
+msgstr "{label} (required)"
+
+msgctxt "shell.date.hint"
+msgid "DD/MM/YYYY"
+msgstr "DD/MM/YYYY"
+
+msgctxt "shell.date_time.hint"
+msgid "DD/MM/YYYY HH:MM"
+msgstr "DD/MM/YYYY HH:MM"
+
+msgctxt "shell.value.unavailable"
+msgid "Not available"
+msgstr "Not available"
+
+msgctxt "shell.commit.save"
+msgid "Save"
+msgstr "Save"
+
+msgctxt "shell.commit.cancel"
+msgid "Cancel"
+msgstr "Cancel"
+
+msgctxt "shell.commit.dirty"
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
+msgctxt "shell.commit.saving"
+msgid "Saving…"
+msgstr "Saving…"
+
+msgctxt "shell.picker.search"
+msgid "Search"
+msgstr "Search"
+
+msgctxt "shell.conflict.title"
+msgid "This record was changed elsewhere"
+msgstr "This record was changed elsewhere"
+
+msgctxt "shell.conflict.field"
+msgid "Field"
+msgstr "Field"
+
+msgctxt "shell.conflict.draft"
+msgid "Your draft"
+msgstr "Your draft"
+
+msgctxt "shell.conflict.current"
+msgid "Current value"
+msgstr "Current value"
+
+msgctxt "shell.conflict.take"
+msgid "Use current value: {field}"
+msgstr "Use current value: {field}"
+
+msgctxt "shell.conflict.keep"
+msgid "Keep my draft"
+msgstr "Keep my draft"
+
+msgctxt "shell.conflict.reload"
+msgid "Reload"
+msgstr "Reload"
+
+msgctxt "shell.mode.mixed"
+msgid "Mixed (default)"
+msgstr "Mixed (default)"
+
+msgctxt "shell.mode.mixed_effect"
+msgid "New jobs may belong to a project or be independent."
+msgstr "New jobs may belong to a project or be independent."
+
+msgctxt "shell.mode.project"
+msgid "Project"
+msgstr "Project"
+
+msgctxt "shell.mode.project_effect"
+msgid "New jobs must belong to a project."
+msgstr "New jobs must belong to a project."
+
+msgctxt "shell.mode.independent"
+msgid "Independent"
+msgstr "Independent"
+
+msgctxt "shell.mode.independent_effect"
+msgid "New projects are not created and new jobs are independent."
+msgstr "New projects are not created and new jobs are independent."

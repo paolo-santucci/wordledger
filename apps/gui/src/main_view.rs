@@ -5,6 +5,7 @@ use wl_backend_api::{AccessMode, DemoRecord, ExternalInterface, PolicyRecord};
 
 use crate::app::App;
 use crate::messages::Failure;
+use crate::shell::Leave;
 use crate::worker::{Command, Notice, Snapshot};
 
 /// One command at a time. Commands are serialized by the worker; the UI only
@@ -141,7 +142,7 @@ impl App {
                     )
                     .clicked()
                 {
-                    self.retry();
+                    self.leave(Leave::Retry);
                 }
             }
             DemoState::Loaded(record) => {
@@ -187,7 +188,7 @@ impl App {
                 )
                 .clicked()
         {
-            self.retry();
+            self.leave(Leave::Retry);
         }
     }
 

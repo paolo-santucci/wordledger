@@ -1,0 +1,210 @@
+# Messages of the prices fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "prices.title"
+msgid "Prices"
+msgstr ""
+
+msgctxt "prices.new"
+msgid "New price"
+msgstr ""
+
+msgctxt "prices.edit"
+msgid "Edit price"
+msgstr ""
+
+msgctxt "prices.archive"
+msgid "Archive price"
+msgstr ""
+
+msgctxt "prices.unarchive"
+msgid "Restore price"
+msgstr ""
+
+msgctxt "prices.copy"
+msgid "Copy to a client"
+msgstr ""
+
+msgctxt "prices.copy_all"
+msgid "Copy listed general prices to a client"
+msgstr ""
+
+msgctxt "prices.lookup"
+msgid "Look up a rate"
+msgstr ""
+
+msgctxt "prices.lookup_run"
+msgid "Search"
+msgstr ""
+
+msgctxt "prices.scope.all"
+msgid "All prices"
+msgstr ""
+
+msgctxt "prices.scope.general"
+msgid "General price"
+msgstr ""
+
+msgctxt "prices.scope.client"
+msgid "Prices of a client…"
+msgstr ""
+
+msgctxt "prices.scope.of"
+msgid "Prices of {client}"
+msgstr ""
+
+msgctxt "prices.choose_client"
+msgid "Choose a client"
+msgstr ""
+
+msgctxt "prices.clear_client"
+msgid "Use as general price"
+msgstr ""
+
+msgctxt "prices.column.source"
+msgid "Source"
+msgstr ""
+
+msgctxt "prices.confirm.create_title"
+msgid "Create this price?"
+msgstr ""
+
+msgctxt "prices.confirm.create_body"
+msgid "New items with this service, unit and currency can use it."
+msgstr ""
+
+msgctxt "prices.confirm.create_accept"
+msgid "Confirm new price"
+msgstr ""
+
+msgctxt "prices.confirm.update_title"
+msgid "Change this rate?"
+msgstr ""
+
+msgctxt "prices.confirm.update_body"
+msgid "Saved items keep the rate they were priced with."
+msgstr ""
+
+msgctxt "prices.confirm.update_accept"
+msgid "Confirm new rate"
+msgstr ""
+
+msgctxt "prices.confirm.archive_title"
+msgid "Archive this price?"
+msgstr ""
+
+msgctxt "prices.confirm.archive_body"
+msgid "It no longer applies to new items. Saved items keep their values."
+msgstr ""
+
+msgctxt "prices.confirm.unarchive_title"
+msgid "Restore this price?"
+msgstr ""
+
+msgctxt "prices.confirm.unarchive_body"
+msgid "It applies to new items again."
+msgstr ""
+
+msgctxt "prices.confirm.copy_title"
+msgid "Copy general prices?"
+msgstr ""
+
+msgctxt "prices.confirm.copy_body"
+msgid "Prices to copy to {client}: {n}. The general prices do not change."
+msgstr ""
+
+msgctxt "prices.confirm.copy_accept"
+msgid "Confirm copy"
+msgstr ""
+
+msgctxt "pricing.mode.per_unit"
+msgid "Per unit"
+msgstr ""
+
+msgctxt "pricing.mode.flat"
+msgid "Flat amount"
+msgstr ""
+
+msgctxt "pricing.mode.free"
+msgid "Free"
+msgstr ""
+
+msgctxt "pricing.rate.applicable"
+msgid "Applicable price (client, else general)"
+msgstr ""
+
+msgctxt "pricing.rate.manual"
+msgid "Manual rate"
+msgstr ""
+
+msgctxt "pricing.rate"
+msgid "Rate"
+msgstr ""
+
+msgctxt "pricing.flat_total"
+msgid "Flat total"
+msgstr ""
+
+msgctxt "pricing.choose"
+msgid "Not set"
+msgstr ""
+
+msgctxt "pricing.direct"
+msgid "Quantity in the priced unit"
+msgstr ""
+
+msgctxt "pricing.converted_from"
+msgid "Converted from {unit} (ratio {ratio})"
+msgstr ""
+
+msgctxt "pricing.quantity"
+msgid "Quantity"
+msgstr ""
+
+msgctxt "pricing.source_quantity"
+msgid "Source quantity"
+msgstr ""
+
+msgctxt "pricing.total"
+msgid "Total"
+msgstr ""
+
+msgctxt "pricing.minimum_fee"
+msgid "Minimum fee applied"
+msgstr ""
+
+msgctxt "pricing.no_price"
+msgid "No price for this service, unit and currency"
+msgstr ""
+
+msgctxt "pricing.source.client"
+msgid "Client price"
+msgstr ""
+
+msgctxt "pricing.source.general"
+msgid "General price"
+msgstr ""
+
+msgctxt "pricing.source.manual"
+msgid "Manual rate"
+msgstr ""
+
+msgctxt "pricing.source.none"
+msgid "Free of charge"
+msgstr ""
+
+msgctxt "pricing.source.legacy"
+msgid "Imported rate"
+msgstr ""

@@ -93,16 +93,18 @@ pub trait DatasetFiles: Send + Sync {
     /// Reopens a snapshot read-only and checks its integrity.
     fn verify_snapshot(&self, snapshot: &Path) -> Result<SnapshotInfo>;
     /// Writes the JSON and CSV exports, the schema and the data dictionary of a
-    /// snapshot under `out_dir`, overwriting nothing.
-    fn export(&self, _snapshot: &Path, _out_dir: &Path) -> Result<ExportReport> {
+    /// snapshot of `schema` under `out_dir`, overwriting nothing. A snapshot that
+    /// is not exactly that version is refused.
+    fn export(&self, _snapshot: &Path, _out_dir: &Path, _schema: u32) -> Result<ExportReport> {
         Err(BackendError::Storage)
     }
-    /// Checks a restored store before activation and leaves it in one file,
-    /// whose digest is returned. A store that fails is `ARCHIVE_REJECTED`.
+    /// Checks a restored store of `schema` before activation and leaves it in one
+    /// file, whose digest is returned. A store that fails is `ARCHIVE_REJECTED`.
     fn verify_staged(
         &self,
         _staged: &DatasetLocation,
         _expected: &DatasetSummary,
+        _schema: u32,
     ) -> Result<SnapshotInfo> {
         Err(BackendError::Storage)
     }

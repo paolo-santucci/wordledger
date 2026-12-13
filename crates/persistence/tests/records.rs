@@ -192,6 +192,7 @@ fn batch() -> FixtureBatch {
             created_at: now(),
         }],
         files: vec![file(70, 'b', 9), file(71, 'a', 10)],
+        business: Default::default(),
     }
 }
 
@@ -388,7 +389,12 @@ fn summary_is_exact_over_unknown_currencies_and_huge_values() {
 
     let counts = serde_json::json!({
         "client": "1", "job": "3", "invoice": "1", "invoice_line": "1",
-        "payment": "1", "allocation": "1", "file": "2", "audit_event": "2"
+        "payment": "1", "allocation": "1", "file": "2", "audit_event": "2",
+        "contact": "0", "party_channel": "0", "client_category": "0", "client_history": "0",
+        "service_group": "0", "service": "0", "unit": "0", "unit_ratio": "0", "price": "0",
+        "special_status": "0", "project": "0", "quote": "0", "quote_item": "0",
+        "job_special_status": "0", "project_special_status": "0", "job_membership_change": "0",
+        "idempotency_record": "0"
     });
     assert_eq!(json["counts"], counts);
 
@@ -542,8 +548,13 @@ fn core_tables_are_strict_and_reject_broken_references_only() {
 #[test]
 fn no_source_file_sums_in_sql() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for entry in fs::read_dir(source).unwrap() {
-        let path = entry.unwrap().path();
+    let mut pending = vec![source];
+    while let Some(path) = pending.pop() {
+        if path.is_dir() {
+            let entries = fs::read_dir(path).unwrap();
+            pending.extend(entries.map(|entry| entry.unwrap().path()));
+            continue;
+        }
         let text = fs::read_to_string(&path).unwrap().to_ascii_uppercase();
         for call in ["SUM(", "TOTAL("] {
             let used = text.match_indices(call).any(|(at, _)| {

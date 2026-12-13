@@ -107,7 +107,7 @@ fn seed_then_check(size: FixtureSize) {
     let report = backend.seed(size, SEED).unwrap();
 
     assert_matches_fixture(&report, &fixture);
-    assert_eq!(report.schema_version, 3);
+    assert_eq!(report.schema_version, 4);
     let manifest = fs::read(dataset(root.path()).join("fixture-manifest.json")).unwrap();
     assert_eq!(manifest, fixture.manifest.to_bytes().unwrap());
     assert_eq!(

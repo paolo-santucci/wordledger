@@ -1,7 +1,7 @@
 //! What an audit row records. Its category follows from the action, so no
 //! caller can choose it.
 
-use wl_backend_api::BackendError;
+use wl_backend_api::{BackendError, OperationId};
 use wl_domain::{RecordId, UtcTimestamp};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +50,8 @@ pub enum AuditAction {
     BackupPublish,
     RestoreActivate,
     FixtureSeed,
+    /// A business operation, recorded under its registry code.
+    Business(OperationId),
 }
 
 impl AuditAction {
@@ -63,6 +65,7 @@ impl AuditAction {
             Self::BackupPublish => "backup.publish",
             Self::RestoreActivate => "restore.activate",
             Self::FixtureSeed => "fixture.seed",
+            Self::Business(operation) => operation.code(),
         }
     }
 
@@ -75,7 +78,9 @@ impl AuditAction {
             | Self::BackupSnapshot
             | Self::BackupPublish
             | Self::RestoreActivate => AuditCategory::Maintenance,
-            Self::DemoIncrement | Self::CodeAllocate | Self::FixtureSeed => AuditCategory::Business,
+            Self::DemoIncrement | Self::CodeAllocate | Self::FixtureSeed | Self::Business(_) => {
+                AuditCategory::Business
+            }
         }
     }
 }

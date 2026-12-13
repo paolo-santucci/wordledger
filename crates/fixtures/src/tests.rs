@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
 use wl_domain::{
-    CurrencyTable, FixtureSize, Money, ProbeField, Rate, convert, cumulative_share, extend,
+    CurrencyTable, FixtureSize, Money, ProbeField, Rate, UnitPrice, convert, cumulative_share,
+    extend, price_item,
 };
 
 use crate::rng::{SplitMix64, fnv1a64};
@@ -154,9 +155,24 @@ fn line_sums_and_amounts_are_exact() {
         let currency = CurrencyTable::builtin().get(code).expect("currency");
         Money::from_minor(currency, minor)
     };
+    let priced: BTreeMap<_, _> = (batch.business.job_details.iter())
+        .map(|detail| (detail.job_id, &detail.pricing))
+        .collect();
     for job in batch.jobs.iter().filter(|job| job.currency != "ZZQ") {
-        let price = money(&job.currency, job.unit_price_minor);
-        let amount = extend(price, job.quantity).expect("amount");
+        // A priced job keeps its rate as text, an older one in minor units.
+        let amount = match priced.get(&job.id) {
+            Some(pricing) => {
+                assert_eq!(job.unit_price_minor, 0);
+                let currency = money(&job.currency, 0).currency();
+                let rate = pricing.rate.as_deref().expect("rate");
+                let price = UnitPrice::parse(currency, rate).expect("price");
+                price_item(price, job.quantity).expect("amount")
+            }
+            None => {
+                let price = money(&job.currency, job.unit_price_minor);
+                extend(price, job.quantity).expect("amount")
+            }
+        };
         assert_eq!(job.amount_minor, amount.minor());
     }
     let mut sums = BTreeMap::new();
@@ -393,4 +409,48 @@ fn a_second_run_is_identical_and_another_seed_differs() {
         other.manifest.to_bytes().expect("bytes"),
         first.manifest.to_bytes().expect("bytes")
     );
+}
+
+#[test]
+fn every_table_of_the_manifest_has_rows() {
+    for size in SIZES {
+        let counts = serde_json::to_value(fixture(size).manifest.counts).expect("counts");
+        let empty: Vec<&String> = (counts.as_object().expect("object").iter())
+            .filter(|(_, rows)| rows.as_str() == Some("0"))
+            .map(|(table, _)| table)
+            .collect();
+        assert!(empty.is_empty(), "{size:?}: {empty:?}");
+    }
+}
+
+#[test]
+fn jobs_are_both_priced_and_of_the_older_shape_and_references_agree() {
+    let batch = &fixture(FixtureSize::Small).batch;
+    let business = &batch.business;
+    assert!(!business.job_details.is_empty());
+    assert!(business.job_details.len() < batch.jobs.len());
+    let jobs: BTreeMap<_, _> = batch.jobs.iter().map(|job| (job.id, job)).collect();
+    for detail in &business.job_details {
+        let job = jobs[&detail.job_id];
+        if let Some(project_id) = detail.project_id {
+            let project = business.projects.iter().find(|row| row.id == project_id);
+            assert_eq!(project.expect("project").client_id, job.client_id);
+        }
+        if let Some(item_id) = detail.origin_quote_item_id {
+            let item = business.quote_items.iter().find(|row| row.id == item_id);
+            let item = item.expect("item");
+            assert_eq!(
+                (&item.pricing, item.amount_minor),
+                (&detail.pricing, job.amount_minor)
+            );
+        }
+    }
+    for quote in &business.quotes {
+        let items = business.quote_items.iter();
+        let total: i64 = items
+            .filter(|item| item.quote_id == quote.id)
+            .map(|item| item.amount_minor)
+            .sum();
+        assert_eq!(quote.total_minor, total);
+    }
 }

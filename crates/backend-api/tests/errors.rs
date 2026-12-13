@@ -2,7 +2,10 @@
 
 use std::collections::HashSet;
 
-use wl_backend_api::{ArchiveRejection, BackendError, CancelToken, Language, PathRejection};
+use wl_backend_api::{
+    ArchiveRejection, BackendError, CancelToken, FieldError, FieldId, FieldReason, Language,
+    PathRejection, RequestProblem, RuleViolation,
+};
 use wl_domain::DomainError;
 
 /// Every payload-free variant plus one instance of each variant with a reason.
@@ -34,6 +37,18 @@ const EVERY_VARIANT: [BackendError; 25] = [
     BackendError::RecipientInvalid,
 ];
 const CANCELLED: BackendError = BackendError::Cancelled;
+const BUSINESS: [BackendError; 7] = [
+    BackendError::NotFound,
+    BackendError::InvalidRequest(RequestProblem::PageSize),
+    BackendError::Validation(FieldError {
+        field: FieldId::ClientName,
+        reason: FieldReason::Required,
+    }),
+    BackendError::Rule(RuleViolation::ClientMismatch),
+    BackendError::PlanStale,
+    BackendError::IdempotencyMismatch,
+    BackendError::Unsupported,
+];
 
 const EVERY_ARCHIVE_REASON: [ArchiveRejection; 19] = [
     ArchiveRejection::NotAnArchive,
@@ -68,7 +83,7 @@ const EVERY_PATH_REASON: [PathRejection; 9] = [
     PathRejection::Duplicate,
 ];
 
-const EXPECTED_CODES: [&str; 26] = [
+const EXPECTED_CODES: [&str; 33] = [
     "ACCESS_DENIED",
     "REVISION_CONFLICT",
     "INVALID_VALUE",
@@ -95,10 +110,17 @@ const EXPECTED_CODES: [&str; 26] = [
     "IDENTITY_LOCATION_REJECTED",
     "RECIPIENT_INVALID",
     "OPERATION_CANCELLED",
+    "NOT_FOUND",
+    "INVALID_REQUEST",
+    "VALIDATION_FAILED",
+    "RULE_VIOLATION",
+    "PLAN_STALE",
+    "IDEMPOTENCY_KEY_REUSED",
+    "UNSUPPORTED_FEATURE",
 ];
 
 fn every_variant() -> impl Iterator<Item = BackendError> {
-    EVERY_VARIANT.into_iter().chain([CANCELLED])
+    EVERY_VARIANT.into_iter().chain([CANCELLED]).chain(BUSINESS)
 }
 
 fn assert_copy<T: Copy + Send + Sync + 'static>() {}
@@ -130,7 +152,10 @@ fn only_variants_with_a_nested_reason_report_one() {
         [
             "ARCHIVE_REJECTED",
             "DESTINATION_REJECTED",
-            "IDENTITY_LOCATION_REJECTED"
+            "IDENTITY_LOCATION_REJECTED",
+            "INVALID_REQUEST",
+            "VALIDATION_FAILED",
+            "RULE_VIOLATION"
         ]
     );
 }
@@ -152,6 +177,90 @@ fn reason_codes_are_distinct_stable_identifiers() {
         BackendError::IdentityLocationRejected(PathRejection::InsideDestination).reason_code(),
         Some("INSIDE_DESTINATION")
     );
+}
+
+#[test]
+fn business_reasons_and_fields_are_exact_codes() {
+    use BackendError as E;
+    use FieldReason as F;
+    use RequestProblem as P;
+    use RuleViolation as R;
+    let validation = |reason| {
+        E::Validation(FieldError {
+            field: FieldId::JobDeadlineAt,
+            reason,
+        })
+    };
+    let fields = [
+        (F::Required, "REQUIRED"),
+        (F::TooLong, "TOO_LONG"),
+        (F::Malformed, "MALFORMED"),
+        (F::OutOfRange, "OUT_OF_RANGE"),
+        (F::ExcessScale, "EXCESS_SCALE"),
+        (F::DateOrder, "DATE_ORDER"),
+        (F::Duplicate, "DUPLICATE"),
+        (F::UnknownCode, "UNKNOWN_CODE"),
+    ];
+    for (reason, code) in fields {
+        let error = validation(reason);
+        assert_eq!(error.reason_code(), Some(code));
+        assert_eq!(error.field_code(), Some("job.deadline_at"));
+        assert_eq!(error.to_string(), "VALIDATION_FAILED");
+    }
+    for (problem, code) in [
+        (P::PageSize, "PAGE_SIZE"),
+        (P::Cursor, "CURSOR"),
+        (P::IdempotencyKey, "IDEMPOTENCY_KEY"),
+        (P::PlanToken, "PLAN_TOKEN"),
+        (P::Confirmation, "CONFIRMATION"),
+    ] {
+        let error = E::InvalidRequest(problem);
+        assert_eq!(
+            (error.reason_code(), error.field_code()),
+            (Some(code), None)
+        );
+    }
+    for (violation, code) in [
+        (R::ArchivedReference, "ARCHIVED_REFERENCE"),
+        (R::ProspectNotAllowed, "PROSPECT_NOT_ALLOWED"),
+        (R::NotAProspect, "NOT_A_PROSPECT"),
+        (R::ClientMismatch, "CLIENT_MISMATCH"),
+        (R::ModeForbidsProject, "MODE_FORBIDS_PROJECT"),
+        (R::ModeForbidsProjectJob, "MODE_FORBIDS_PROJECT_JOB"),
+        (R::ModeRequiresProject, "MODE_REQUIRES_PROJECT"),
+        (R::ModeForbidsDetach, "MODE_FORBIDS_DETACH"),
+        (R::QuoteNotEditable, "QUOTE_NOT_EDITABLE"),
+        (R::QuoteNotAccepted, "QUOTE_NOT_ACCEPTED"),
+        (R::QuoteAlreadyConverted, "QUOTE_ALREADY_CONVERTED"),
+        (R::QuoteEmpty, "QUOTE_EMPTY"),
+        (R::NoPrice, "NO_PRICE"),
+        (R::UnitMismatch, "UNIT_MISMATCH"),
+        (R::DuplicateActivePrice, "DUPLICATE_ACTIVE_PRICE"),
+        (R::DuplicateActiveRatio, "DUPLICATE_ACTIVE_RATIO"),
+        (R::DuplicateName, "DUPLICATE_NAME"),
+        (R::PrimaryChannelRequired, "PRIMARY_CHANNEL_REQUIRED"),
+        (R::HierarchyCycle, "HIERARCHY_CYCLE"),
+        (R::InvalidTransition, "INVALID_TRANSITION"),
+        (R::RecordCancelled, "RECORD_CANCELLED"),
+        (
+            R::FinancialRestatementRequired,
+            "FINANCIAL_RESTATEMENT_REQUIRED",
+        ),
+    ] {
+        let error = E::Rule(violation);
+        assert_eq!(
+            (error.reason_code(), error.field_code()),
+            (Some(code), None)
+        );
+    }
+    for error in [
+        E::NotFound,
+        E::PlanStale,
+        E::IdempotencyMismatch,
+        E::Unsupported,
+    ] {
+        assert_eq!((error.reason_code(), error.field_code()), (None, None));
+    }
 }
 
 #[test]

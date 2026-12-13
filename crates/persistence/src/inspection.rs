@@ -6,7 +6,7 @@ use std::{
     io,
     path::{Path, PathBuf},
 };
-use wl_application::{DatasetLocation, InspectDepth};
+use wl_application::{DatasetLocation, InspectDepth, OLDEST_ARCHIVE_SCHEMA};
 use wl_backend_api::{AccessProblem, BackendError, DamageReason, DatasetState, Result};
 use wl_domain::RecordId;
 
@@ -14,8 +14,8 @@ use crate::{
     connection::{self, Access},
     error::{self, sql},
     migrations::{
-        APPLICATION_ID, CHAIN, REGISTRY_APPLICATION_ID, REGISTRY_VERSION, SCHEMA_FINGERPRINT,
-        SUPPORTED_SCHEMA, expected_ledger, ledger, schema_fingerprint,
+        APPLICATION_ID, ArchiveSchema, CHAIN, REGISTRY_APPLICATION_ID, REGISTRY_VERSION,
+        SUPPORTED_SCHEMA, archive_schema, expected_ledger, ledger, schema_fingerprint,
     },
 };
 
@@ -117,19 +117,36 @@ fn classify_store(location: &DatasetLocation, depth: InspectDepth) -> Result<Dat
     if found > SUPPORTED_SCHEMA {
         return Ok(DatasetState::TooNew { found });
     }
+    // An older store that can be archived is judged by its own version first.
+    if found >= OLDEST_ARCHIVE_SCHEMA
+        && let Some(reason) = schema_damage(&store, found, depth)?
+    {
+        return damaged(reason);
+    }
     if found < SUPPORTED_SCHEMA {
         return Ok(DatasetState::UpgradeRequired {
             found,
             legacy_layout: !is_instance(location),
         });
     }
-    if !ledger_matches(&store)? {
-        return damaged(DamageReason::ChecksumMismatch);
-    }
-    if depth == InspectDepth::Startup && !intact(&store)? {
-        return damaged(DamageReason::IntegrityFailed);
-    }
     Ok(DatasetState::Ready { schema: found })
+}
+
+fn schema_damage(
+    store: &Connection,
+    found: u32,
+    depth: InspectDepth,
+) -> Result<Option<DamageReason>> {
+    let Some(pinned) = archive_schema(found) else {
+        return Ok(Some(DamageReason::ChecksumMismatch));
+    };
+    if !ledger_matches(store, &pinned)? {
+        return Ok(Some(DamageReason::ChecksumMismatch));
+    }
+    if depth == InspectDepth::Startup && !intact(store, &pinned)? {
+        return Ok(Some(DamageReason::IntegrityFailed));
+    }
+    Ok(None)
 }
 
 /// Either marked as ours, or exactly the unmarked version-1 store.
@@ -145,12 +162,12 @@ fn is_ours(store: &Connection, application_id: i64, version: i64) -> Result<bool
     Ok(schema_fingerprint(store)? == schema_fingerprint(&reference)?)
 }
 
-fn ledger_matches(store: &Connection) -> Result<bool> {
-    Ok(has_table(store, "schema_migration")? && ledger(store)? == expected_ledger(&CHAIN))
+fn ledger_matches(store: &Connection, pinned: &ArchiveSchema) -> Result<bool> {
+    Ok(has_table(store, "schema_migration")? && ledger(store)? == expected_ledger(pinned.chain))
 }
 
-fn intact(store: &Connection) -> Result<bool> {
-    Ok(quick_check_passes(store)? && schema_fingerprint(store)? == SCHEMA_FINGERPRINT)
+fn intact(store: &Connection, pinned: &ArchiveSchema) -> Result<bool> {
+    Ok(quick_check_passes(store)? && schema_fingerprint(store)? == pinned.fingerprint)
 }
 
 fn quick_check_passes(database: &Connection) -> Result<bool> {

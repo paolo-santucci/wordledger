@@ -1,0 +1,302 @@
+# Messages of the clients fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "clients.title"
+msgid "Clients"
+msgstr ""
+
+msgctxt "clients.status.needs_review"
+msgid "Needs review"
+msgstr ""
+
+msgctxt "clients.status.archived"
+msgid "Archived"
+msgstr ""
+
+msgctxt "clients.status.active"
+msgid "Active"
+msgstr ""
+
+msgctxt "clients.status.done"
+msgid "Done"
+msgstr ""
+
+msgctxt "clients.status.open"
+msgid "To do"
+msgstr ""
+
+msgctxt "clients.kind.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "clients.kind.prospect"
+msgid "Prospect"
+msgstr ""
+
+msgctxt "clients.locale.it"
+msgid "Italian"
+msgstr ""
+
+msgctxt "clients.locale.en"
+msgid "English"
+msgstr ""
+
+msgctxt "clients.fee_scope"
+msgid "Minimum fee applies to"
+msgstr ""
+
+msgctxt "clients.fee_scope.job"
+msgid "Each job"
+msgstr ""
+
+msgctxt "clients.fee_scope.invoice"
+msgid "Each invoice"
+msgstr ""
+
+msgctxt "clients.period.monthly"
+msgid "Monthly"
+msgstr ""
+
+msgctxt "clients.period.quarterly"
+msgid "Quarterly"
+msgstr ""
+
+msgctxt "clients.period.yearly"
+msgid "Yearly"
+msgstr ""
+
+msgctxt "clients.history_kind.note"
+msgid "Note"
+msgstr ""
+
+msgctxt "clients.history_kind.follow_up"
+msgid "Follow-up"
+msgstr ""
+
+msgctxt "clients.value.none"
+msgid "Not set"
+msgstr ""
+
+msgctxt "clients.unit.days"
+msgid "days"
+msgstr ""
+
+msgctxt "clients.categories.hint"
+msgid "One category per line"
+msgstr ""
+
+msgctxt "clients.search"
+msgid "Search code, name or company"
+msgstr ""
+
+msgctxt "clients.filter.all"
+msgid "All"
+msgstr ""
+
+msgctxt "clients.filter.clients"
+msgid "Clients only"
+msgstr ""
+
+msgctxt "clients.filter.prospects"
+msgid "Prospects"
+msgstr ""
+
+msgctxt "clients.filter.active"
+msgid "Active"
+msgstr ""
+
+msgctxt "clients.filter.archived"
+msgid "Archived"
+msgstr ""
+
+msgctxt "clients.filter.any"
+msgid "Active and archived"
+msgstr ""
+
+msgctxt "clients.column.code"
+msgid "Code"
+msgstr ""
+
+msgctxt "clients.column.status"
+msgid "Status"
+msgstr ""
+
+msgctxt "clients.contacts.title"
+msgid "Contacts"
+msgstr ""
+
+msgctxt "clients.history.title"
+msgid "Marketing and follow-ups"
+msgstr ""
+
+msgctxt "clients.pm.title"
+msgid "Choose the project manager contact"
+msgstr ""
+
+msgctxt "clients.channel.value"
+msgid "{field} {n}"
+msgstr ""
+
+msgctxt "clients.channel.label"
+msgid "Label of {field} {n}"
+msgstr ""
+
+msgctxt "clients.channel.primary"
+msgid "Primary: {field} {n}"
+msgstr ""
+
+msgctxt "clients.channel.remove"
+msgid "Remove {field} {n}"
+msgstr ""
+
+msgctxt "clients.action.new_client"
+msgid "New client"
+msgstr ""
+
+msgctxt "clients.action.new_prospect"
+msgid "New prospect"
+msgstr ""
+
+msgctxt "clients.action.back"
+msgid "Back to the list"
+msgstr ""
+
+msgctxt "clients.action.edit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "clients.action.review_conversion"
+msgid "Review conversion"
+msgstr ""
+
+msgctxt "clients.action.convert"
+msgid "Convert to client"
+msgstr ""
+
+msgctxt "clients.action.archive"
+msgid "Archive"
+msgstr ""
+
+msgctxt "clients.action.archive_client"
+msgid "Archive client"
+msgstr ""
+
+msgctxt "clients.action.unarchive_client"
+msgid "Unarchive"
+msgstr ""
+
+msgctxt "clients.action.new_contact"
+msgid "New contact"
+msgstr ""
+
+msgctxt "clients.action.edit_contact"
+msgid "Edit contact"
+msgstr ""
+
+msgctxt "clients.action.archive_contact"
+msgid "Archive contact"
+msgstr ""
+
+msgctxt "clients.action.unarchive_contact"
+msgid "Unarchive contact"
+msgstr ""
+
+msgctxt "clients.action.new_follow_up"
+msgid "New follow-up"
+msgstr ""
+
+msgctxt "clients.action.new_note"
+msgid "New note"
+msgstr ""
+
+msgctxt "clients.action.edit_entry"
+msgid "Edit entry"
+msgstr ""
+
+msgctxt "clients.action.done"
+msgid "Mark done"
+msgstr ""
+
+msgctxt "clients.action.reopen"
+msgid "Mark to do"
+msgstr ""
+
+msgctxt "clients.action.add_email"
+msgid "Add email address"
+msgstr ""
+
+msgctxt "clients.action.add_phone"
+msgid "Add telephone number"
+msgstr ""
+
+msgctxt "clients.action.choose_pm"
+msgid "Choose contact"
+msgstr ""
+
+msgctxt "clients.action.clear_pm"
+msgid "Remove project manager contact"
+msgstr ""
+
+msgctxt "clients.form.new_client"
+msgid "New client or prospect"
+msgstr ""
+
+msgctxt "clients.form.edit_client"
+msgid "Edit client"
+msgstr ""
+
+msgctxt "clients.form.new_contact"
+msgid "New contact"
+msgstr ""
+
+msgctxt "clients.form.edit_contact"
+msgid "Edit contact"
+msgstr ""
+
+msgctxt "clients.form.new_entry"
+msgid "New history entry"
+msgstr ""
+
+msgctxt "clients.form.edit_entry"
+msgid "Edit history entry"
+msgstr ""
+
+msgctxt "clients.convert.title"
+msgid "Convert {name} ({code}) to a client?"
+msgstr ""
+
+msgctxt "clients.convert.identity"
+msgid "The record keeps its code. No second record is created."
+msgstr ""
+
+msgctxt "clients.convert.history"
+msgid "Contacts, quotes and history stay with it."
+msgstr ""
+
+msgctxt "clients.archive.title"
+msgid "Archive {name} ({code})?"
+msgstr ""
+
+msgctxt "clients.archive.client"
+msgid "It stays readable where it is used, is refused for new work and can be unarchived."
+msgstr ""
+
+msgctxt "clients.archive.contact_title"
+msgid "Archive the contact {name}?"
+msgstr ""
+
+msgctxt "clients.archive.contact"
+msgid "It stays in the history and can be unarchived."
+msgstr ""

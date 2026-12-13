@@ -115,6 +115,7 @@ fn summary() -> DatasetSummary {
             allocation: 36,
             file: 60,
             audit_event: 512,
+            ..RecordCounts::default()
         },
         files: FileSummary {
             count: 60,
@@ -134,6 +135,15 @@ fn summary() -> DatasetSummary {
     summary
 }
 
+/// The counters schema 4 adds, as a dataset without any of those rows writes them.
+const NEW_COUNTS_JSON: &str = concat!(
+    r#","contact":"0","party_channel":"0","client_category":"0","client_history":"0","#,
+    r#""service_group":"0","service":"0","unit":"0","unit_ratio":"0","price":"0","#,
+    r#""special_status":"0","project":"0","quote":"0","quote_item":"0","#,
+    r#""job_special_status":"0","project_special_status":"0","job_membership_change":"0","#,
+    r#""idempotency_record":"0""#,
+);
+
 const SUMMARY_JSON: &str = concat!(
     r#"{"counts":{"client":"20","job":"200","invoice":"40","invoice_line":"160","#,
     r#""payment":"30","allocation":"36","file":"60","audit_event":"512"},"#,
@@ -148,11 +158,25 @@ const SUMMARY_JSON: &str = concat!(
 #[test]
 fn dataset_summary_serializes_integers_as_strings_in_manifest_order() {
     let json = serde_json::to_string(&summary()).expect("serializes");
-    assert_eq!(json, SUMMARY_JSON);
+    let written = SUMMARY_JSON.replacen(
+        r#""audit_event":"512""#,
+        &format!(r#""audit_event":"512"{NEW_COUNTS_JSON}"#),
+        1,
+    );
+    assert_eq!(json, written);
     assert_eq!(
         serde_json::from_str::<DatasetSummary>(&json).ok(),
         Some(summary())
     );
+}
+
+/// REG-2: `SUMMARY_JSON` is what a schema-3 manifest holds.
+#[test]
+fn a_schema_3_summary_decodes_its_missing_counters_to_zero() {
+    let decoded: DatasetSummary = serde_json::from_str(SUMMARY_JSON).expect("decodes");
+    assert_eq!(decoded, summary());
+    assert_eq!(decoded.counts.contact, 0);
+    assert_eq!(decoded.counts.idempotency_record, 0);
 }
 
 #[test]

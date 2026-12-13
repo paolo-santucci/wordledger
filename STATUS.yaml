@@ -1,7 +1,7 @@
 schema-version: 2
-last-updated: "2026-12-12T15:52:00Z"
+last-updated: "2026-12-12T21:11:00Z"
 active-plan: null
-last-plan: docs/plans/archive/sp-20261212-wordlegger-m2-foundation-safety-plan.md
+last-plan: docs/plans/archive/sp-20261212-wordlegger-m3-business-workflows-plan.md
 
 short-plan:
   feature: null
@@ -65,6 +65,8 @@ pending-consolidation: []
 
 recently-completed:
   - date: 2026-12-12
+    summary: "M3 CRM, pricing, workflow modes, projects, quotes and jobs across backend, CLI and GUI; final local gate passed, not pushed"
+  - date: 2026-12-12
     summary: M2 backup, restore and recovery, CI green on Linux, Windows and container (draft PR 3, unmerged)
   - date: 2026-12-12
     summary: M2 deterministic fixtures and diagnostics CLI
@@ -72,25 +74,35 @@ recently-completed:
     summary: M2 exact money, migrations, profile layout and locking
   - date: 2026-12-12
     summary: M1 traceability and MVP planning baseline committed; Lavapipe probe fixed
-  - date: 2026-12-11
-    summary: Build the development container on common-container (PR #2 merged)
 
 in-progress:
   - title: MVP long-plan for spec v0.18
-    state: M1 and M2 built; M2 is on draft PR 3 against bootstrap/walking-skeleton, awaiting owner review.
+    state: M3 is committed locally on claude/m3-business-workflows, stacked on unmerged M2 (draft PR 3).
     touched: [docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/traceability/]
-    next-step: Owner reviews PR 3 and the M2 open decisions, then M3.
+    next-step: Owner reviews PR 3, then pushes and reviews M3.
     blocker: null
 
 next-steps:
-  - "Decide M2 open points: restore over a damaged database vs canon V139/OD-11; no passphrase mode; V126 relaxation without a destination; revision epoch reset after create-after-damage; path policy for --archive/--identity."
-  - Try the M2 backup and restore screens in a real window, including screen reader and 200% text scale.
+  - "Confirm the M3 assumed decisions (spec section 8, OQ-22 to OQ-40), including the CLI exit code change for DATASET_NOT_INITIALIZED (4 to 1)."
+  - "Decide whether the GUI may depend on wl-design-system; until then it repeats dimensions and uses egui default colours."
+  - Try the M3 views in a real window, including screen reader, 200% text scale and keyboard scrolling.
+  - "Decide M2 open points: restore over a damaged database vs canon V139/OD-11; no passphrase mode; V126 relaxation without a destination; revision epoch reset; path policy for --archive/--identity."
+  - "Add MCP business tools; the MCP server still offers only the demo operations."
+  - "Decide canon V12 (disable New project in Independent mode) and price.resolve on an unknown service (currently no error)."
   - Re-run M2 traceability rows against the committed tree and promote those CI now proves.
   - Decide the source licence before M6 packaging.
   - Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7.
   - Bundle the Visual C++ x64 runtime prerequisite before distribution.
 
 known-issues:
+  - severity: warning
+    description: A policy writer killed mid-write can leave a hot journal; the running GUI then gets AccessDenied for the policy until it restarts or reopens the profile.
+    impact: medium
+    workaround: Restart the GUI.
+  - severity: warning
+    description: "M3 is unverified on CI, Windows, Flatpak, a real GUI window and screen readers; encrypted recovery and sqlite3 .recover checks did not run locally."
+    impact: medium
+    workaround: Run CI after pushing the branch.
   - severity: warning
     description: Ubuntu 24.04 sqlite3 cannot run .recover; manual recovery of a damaged database needs the official sqlite.org tools.
     impact: medium
@@ -103,10 +115,6 @@ known-issues:
     description: Two quick-xml advisories remain through Typst citation parsing.
     impact: low
     workaround: Keep the worker template fixed and do not accept XML or bibliography inputs.
-  - severity: warning
-    description: Wine 9.0 with winit 0.30.13 uses about 55% of one core while the WordLegger GUI is idle.
-    impact: low
-    workaround: Native Linux and Windows 11 idle behavior is normal; this affects only Wine-hosted runs.
 
 phase-0-validation:
   readiness: go

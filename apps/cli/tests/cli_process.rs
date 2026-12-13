@@ -65,10 +65,11 @@ impl Drop for Profile {
 fn assert_error(output: Output, exit: i32, identifier: &str) {
     assert_eq!(output.status.code(), Some(exit), "{output:?}");
     assert!(output.stdout.is_empty(), "{output:?}");
-    assert_eq!(
-        String::from_utf8_lossy(&output.stderr).trim_end(),
-        identifier
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    let line = format!(
+        "{{\"error\":{{\"code\":\"{identifier}\",\"reason\":null,\"field\":null}},\"exit\":{exit}}}\n"
     );
+    assert_eq!(stderr, line);
 }
 
 fn assert_record(output: Output, value: i64, revision: i64) {
@@ -127,7 +128,7 @@ fn actual_cli_never_creates_or_changes_an_absent_or_empty_store() {
     let increment = ["demo", "increment", "--expected-revision", "0"];
 
     for arguments in [&show[..], &increment[..]] {
-        assert_error(profile.run(arguments), 4, "DATASET_NOT_INITIALIZED");
+        assert_error(profile.run(arguments), 1, "DATASET_NOT_INITIALIZED");
     }
     for name in ["business.sqlite", "profile.sqlite", "datasets"] {
         assert!(!profile.path.join(name).exists(), "{name}");
@@ -244,7 +245,7 @@ const INCREMENT: [&str; 4] = ["demo", "increment", "--expected-revision", "0"];
 
 fn exit_code(case: BadDataset) -> i32 {
     match case {
-        BadDataset::Absent => 4,
+        BadDataset::Absent => 1,
         _ => 8,
     }
 }
@@ -279,7 +280,15 @@ fn hold(profile: &Profile, lock: &str) -> std::fs::File {
         .write(true)
         .open(profile.path.join(lock))
         .unwrap();
-    file.try_lock().unwrap();
+    // Another process can still hold the lock for a moment as it exits.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while let Err(refused) = file.try_lock() {
+        assert!(
+            matches!(refused, std::fs::TryLockError::WouldBlock) && Instant::now() < deadline,
+            "cannot lock {lock}: {refused}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
     file
 }
 
@@ -302,4 +311,63 @@ fn actual_cli_is_busy_within_five_seconds_while_maintenance_holds_the_locks() {
 
     drop(held);
     assert_record(profile.run(&INCREMENT), 1, 1);
+}
+
+#[test]
+fn actual_cli_has_no_profile_or_database_path_option() {
+    let profile = Profile::new();
+    let store = profile.path.join("business.sqlite");
+    let store = store.to_str().unwrap();
+    for arguments in [
+        &["--profile", "other", "demo", "show"][..],
+        &["demo", "show", "--profile", "other"],
+        &["demo", "show", "--database", store],
+        &["demo", "show", store],
+    ] {
+        assert_error(profile.run(arguments), 2, "INVALID_REQUEST");
+    }
+}
+
+#[test]
+fn actual_cli_refuses_an_unusable_input_file_before_the_operation() {
+    let profile = Profile::new();
+    open_for_writing(&profile);
+    let input = profile.path.join("request.json");
+    let path = input.to_str().unwrap();
+    let arguments = ["clients", "create", "--input", path];
+
+    assert_error(profile.run(&arguments), 2, "INVALID_REQUEST");
+    for text in [
+        "{",
+        r#"{"kind":"client","name":1}"#,
+        r#"{"kind":"client","name":"Synthetic","actor":"gui"}"#,
+    ] {
+        std::fs::write(&input, text).unwrap();
+        assert_error(profile.run(&arguments), 2, "INVALID_REQUEST");
+    }
+}
+
+#[test]
+fn actual_cli_reports_access_before_it_reads_the_input() {
+    let profile = Profile::new();
+    let arguments = ["clients", "create", "--input", "absent.json"];
+    assert_error(profile.run(&arguments), 3, "ACCESS_DENIED");
+}
+
+#[test]
+fn actual_cli_prints_the_same_keys_as_json_csv_and_table() {
+    let profile = Profile::new();
+    open_for_writing(&profile)
+        .create_dataset(UserConfirmed::by_owner())
+        .unwrap();
+    for (format, expected) in [
+        ("json", "{\"value\":0,\"revision\":0}\n"),
+        ("csv", "revision,value\n0,0\n"),
+        ("table", "revision  value\n0         0\n"),
+    ] {
+        let output = profile.run(&["demo", "show", "--format", format]);
+        assert!(output.status.success(), "{output:?}");
+        assert!(output.stderr.is_empty(), "{output:?}");
+        assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+    }
 }

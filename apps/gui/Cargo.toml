@@ -12,6 +12,10 @@ eframe.workspace = true
 # workspace-pinned wgpu directly so the Vulkan backend is compiled in.
 wgpu.workspace = true
 
+[dev-dependencies]
+# The in-memory business backend of the worker tests.
+wl-backend-api = { path = "../../crates/backend-api", features = ["mock"] }
+
 [target.'cfg(windows)'.dependencies]
 # Native Windows desktop prefers DX12; Vulkan remains available for Wine.
 wgpu = { workspace = true, features = ["dx12"] }

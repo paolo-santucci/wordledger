@@ -139,7 +139,8 @@ jobs:
       - name: Translation catalogs
         if: runner.os == 'Linux'
         run: |
-          for catalog in locales/*/LC_MESSAGES/*.po locales/*.pot; do
+          for catalog in locales/*/LC_MESSAGES/*.po locales/*/LC_MESSAGES/fragments/*.po \
+              locales/*.pot locales/fragments/*.pot; do
             msgfmt --check -o /dev/null "$catalog"
           done
 

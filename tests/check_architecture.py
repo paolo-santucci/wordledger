@@ -38,7 +38,7 @@ SQLITE_DEPENDENCIES = {"rusqlite", "libsqlite3-sys", "sqlx", "sqlite"}
 
 ALLOWED_EXTERNAL = {
     "wordlegger": {"eframe", "wgpu"},
-    "wordlegger-cli": {"anyhow", "clap", "serde_json"},
+    "wordlegger-cli": {"clap", "serde_json"},
     "wordlegger-diagnostics": {"clap", "serde_json"},
     "wordlegger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
     "wordlegger-render-worker": {"serde_json", "typst", "typst-assets", "typst-pdf"},
@@ -57,7 +57,10 @@ BANNED_IN_PURE_CLOSURES = {
     "rusqlite", "tokio", "typst", "wgpu", "winit", "zip",
 }
 TEST_DIRECTORIES = {"tests", "benches", "examples", "target"}
-FLOAT_FREE_CRATES = ("domain", "application", "fixtures", "persistence", "backup")
+FLOAT_FREE_CRATES = (
+    "domain", "application", "backend-api", "fixtures", "persistence", "backup",
+)
+EXTERNAL_ADAPTERS = ("apps/cli/", "apps/mcp/")
 CLOCK_OWNER = "crates/platform/"
 DATABASE_CLOCK_DDL_OWNER = "crates/authorization/"
 PACKAGE_LISTS = (
@@ -70,6 +73,9 @@ UNPACKAGED = "wordlegger-diagnostics"
 SYSTEM_CLOCK = re.compile(r"\bSystemTime\s*::\s*now\b")
 DATABASE_CLOCK = re.compile(r"\bCURRENT_TIMESTAMP\b", re.IGNORECASE)
 FLOAT_TOKEN = re.compile(r"(?<![A-Za-z])f(?:32|64)(?![A-Za-z0-9_])")
+OWNER_ONLY_NAME = re.compile(
+    r"\b(?:GuiBackend|PolicyAdmin|BusinessSettingsAdmin|set_policy|UserConfirmed)\b"
+)
 RUST_LEXEME = re.compile(
     r"""(?P<comment>//[^\n]*)
     |(?P<block>/\*)
@@ -202,6 +208,8 @@ def check_file(relative, code, readable):
         errors += report(relative, code, SYSTEM_CLOCK.finditer(code), "outside crates/platform")
     if relative.startswith(tuple(f"crates/{name}/" for name in FLOAT_FREE_CRATES)):
         errors += report(relative, code, FLOAT_TOKEN.finditer(code), "in an exact-arithmetic crate")
+    if relative.startswith(EXTERNAL_ADAPTERS):
+        errors += report(relative, code, OWNER_ONLY_NAME.finditer(code), "in an external adapter")
     database_clock = DATABASE_CLOCK.finditer(readable)
     if relative.startswith(DATABASE_CLOCK_DDL_OWNER):
         database_clock = (

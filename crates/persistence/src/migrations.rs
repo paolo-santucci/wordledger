@@ -9,7 +9,7 @@ use crate::{
 };
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
-use wl_application::{AuditEntry, DatasetLocation, MigrationOutcome};
+use wl_application::{AuditEntry, DatasetLocation, MigrationOutcome, OLDEST_ARCHIVE_SCHEMA};
 use wl_backend_api::{BackendError, Result};
 use wl_domain::{RecordId, UtcTimestamp};
 
@@ -20,11 +20,17 @@ const LEDGER_VERSION: u32 = 2;
 /// "WLPR", the registry's own application id.
 pub(crate) const REGISTRY_APPLICATION_ID: i64 = 0x574C_5052;
 pub(crate) const REGISTRY_VERSION: i64 = 1;
-pub const SUPPORTED_SCHEMA: u32 = 3;
+pub const SUPPORTED_SCHEMA: u32 = 4;
+const SCHEMA_3_FINGERPRINT: &str =
+    "faa1d9881ca5ceb3c589f81f98f37a9faefd883be802d33e62c537ba376bb3ae";
+const SCHEMA_4_FINGERPRINT: &str =
+    "1171e7249c805005282bbd4ce10ccd37431fce0db95738eb8756ca6ba0e5a80e";
 /// [`schema_fingerprint`] of a store at [`SUPPORTED_SCHEMA`]. A changed
 /// migration changes both in the same commit.
-pub const SCHEMA_FINGERPRINT: &str =
-    "faa1d9881ca5ceb3c589f81f98f37a9faefd883be802d33e62c537ba376bb3ae";
+pub const SCHEMA_FINGERPRINT: &str = SCHEMA_4_FINGERPRINT;
+/// One per schema from [`OLDEST_ARCHIVE_SCHEMA`] to [`SUPPORTED_SCHEMA`].
+const ARCHIVE_FINGERPRINTS: [&str; (SUPPORTED_SCHEMA - OLDEST_ARCHIVE_SCHEMA + 1) as usize] =
+    [SCHEMA_3_FINGERPRINT, SCHEMA_4_FINGERPRINT];
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Migration {
@@ -49,7 +55,29 @@ pub(crate) const CHAIN: [Migration; SUPPORTED_SCHEMA as usize] = [
         name: "core_audit",
         sql: include_str!("../migrations/0003_core_audit.sql"),
     },
+    Migration {
+        version: 4,
+        name: "business_core",
+        sql: include_str!("../migrations/0004_business_core.sql"),
+    },
 ];
+
+/// What a store of one archivable schema must match.
+pub(crate) struct ArchiveSchema {
+    /// The migrations that build it, which are also its ledger.
+    pub(crate) chain: &'static [Migration],
+    pub(crate) fingerprint: &'static str,
+}
+
+/// `None` for a schema no archive can have.
+pub(crate) fn archive_schema(schema: u32) -> Option<ArchiveSchema> {
+    let pinned = schema.checked_sub(OLDEST_ARCHIVE_SCHEMA)?;
+    let chain: &'static [Migration] = &CHAIN;
+    Some(ArchiveSchema {
+        chain: chain.get(..schema as usize)?,
+        fingerprint: ARCHIVE_FINGERPRINTS.get(pinned as usize)?,
+    })
+}
 
 /// The chain of `profile.sqlite`, which has no ledger or audit trail of its own.
 const PROFILE_CHAIN: [Migration; 1] = [Migration {

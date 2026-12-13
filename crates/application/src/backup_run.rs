@@ -12,8 +12,8 @@ use wl_domain::{RecordId, UtcTimestamp};
 use crate::{
     ActiveDataset, ArchiveManifest, AuditAction, AuditEntry, AuditOutcome, AuditSeq, AuditSubject,
     BackupService, BusinessStore, BusinessTx, CopyRecord, CopyState, DestinationRecord, HeldLock,
-    InspectDepth, LockKind, MaintenanceEntry, PlainArchive, PreOperationArchive, RunRecord,
-    RunState, SealedArchive,
+    InspectDepth, LockKind, MaintenanceEntry, OLDEST_ARCHIVE_SCHEMA, PlainArchive,
+    PreOperationArchive, RunRecord, RunState, SealedArchive,
     dataset::{ensure_not_cancelled, refusal},
     retention::keep_set,
 };
@@ -172,11 +172,11 @@ impl<S: BusinessStore> BackupService<S> {
         job: Job<'_>,
     ) -> Result<SealedArchive> {
         job.enter(OperationStage::Snapshotting)?;
-        let database = self.snapshot(plan, staging, job.access)?;
+        let (database, schema) = self.snapshot(plan, staging, job.access)?;
         job.enter(OperationStage::CheckingIntegrity)?;
         let snapshot = self.ports.files.verify_snapshot(&database)?;
         job.enter(OperationStage::Exporting)?;
-        let exported = self.ports.files.export(&database, staging)?;
+        let exported = self.ports.files.export(&database, staging, schema)?;
         let language = self.ports.catalog.language()?;
         self.ports
             .workspace
@@ -188,7 +188,7 @@ impl<S: BusinessStore> BackupService<S> {
             &ArchiveManifest {
                 created_at: run.started_at,
                 app_version: self.environment.app_version.clone(),
-                schema_version: snapshot.schema_version,
+                schema_version: schema,
                 lineage_id: exported.lineage_id,
                 synthetic: exported.synthetic,
                 audit_seq: snapshot.audit_seq.unwrap_or(AuditSeq(0)),
@@ -202,25 +202,24 @@ impl<S: BusinessStore> BackupService<S> {
         self.seal(plan, run, plain, job)
     }
 
-    /// The only stretch of a run that keeps the dataset from changing.
+    /// The only stretch of a run that keeps the dataset from changing. Returns
+    /// the database copy and its schema.
     fn snapshot(
         &self,
         plan: &Plan,
         staging: &Path,
         access: DatasetAccess,
-    ) -> Result<std::path::PathBuf> {
+    ) -> Result<(std::path::PathBuf, u32)> {
         let _held = self.share_dataset(access)?;
         let location = &plan.active.location;
         let state = self.ports.files.inspect(location, InspectDepth::Ordinary)?;
-        if !matches!(state, DatasetState::Ready { .. }) {
-            return Err(refusal(state));
-        }
+        let schema = archivable_schema(state, access)?;
         let database = self.ports.workspace.database_target(staging)?;
         self.ports.files.snapshot(location, &database)?;
         self.ports
             .workspace
             .stage_files(location, staging, plan.active.synthetic)?;
-        Ok(database)
+        Ok((database, schema))
     }
 
     /// An encryption failure ends the run: the plain archive is never a
@@ -462,6 +461,20 @@ impl<S: BusinessStore> PreOperationArchive for BackupService<S> {
             return Err(BackendError::PreOperationBackupFailed);
         }
         Ok(Some(report.id))
+    }
+}
+
+/// The schema a run archives. Only the backup before an operation, whose caller
+/// holds the dataset, reads a store that still needs an upgrade.
+fn archivable_schema(state: DatasetState, access: DatasetAccess) -> Result<u32> {
+    match (state, access) {
+        (DatasetState::Ready { schema }, _) => Ok(schema),
+        (DatasetState::UpgradeRequired { found, .. }, DatasetAccess::HeldByCaller)
+            if found >= OLDEST_ARCHIVE_SCHEMA =>
+        {
+            Ok(found)
+        }
+        _ => Err(refusal(state)),
     }
 }
 

@@ -1,0 +1,679 @@
+//! What the jobs module has loaded and is editing. Views return intents; the
+//! model turns them into tagged requests and applies only the latest replies.
+
+use wl_backend_api::{
+    BackendError, ClientId, ContactId, Cursor, FieldId, FieldReason, ItemPreview, JobId, JobQuery,
+    Language, Membership, ProjectId, RecordId, SpecialStatusId, WorkStatus,
+};
+
+use super::form::JobForm;
+use super::worker::{Listed, Record, Refs, Reply, Request, Write};
+use crate::features::Context;
+use crate::features::catalog::editing::{EditIntent, Editing, Finished, Target};
+use crate::forms::input::Input;
+use crate::forms::pricing_editor::{Item, PricingEditor};
+use crate::messages::Failure;
+use crate::widgets::paged::{PagedList, Remote};
+use crate::widgets::picker::{Choice, Picker, PickerEvent};
+use crate::worker::{Command, RequestTag};
+
+const LIST: &str = "jobs_list";
+const RECORD: &str = "jobs_record";
+const REFS: &str = "jobs_refs";
+const UNITS: &str = "jobs_units";
+const CURRENCY: &str = "jobs_currency";
+const PICKER: &str = "jobs_picker";
+const PREVIEW: &str = "jobs_preview";
+const WRITE: &str = "jobs_write";
+const ACTION: &str = "jobs_action";
+const CURRENT: &str = "jobs_current";
+
+/// What narrows the list.
+#[derive(Default)]
+pub struct Filter {
+    pub status: Option<WorkStatus>,
+    pub client: Option<(ClientId, String)>,
+}
+
+/// The review open over a record.
+pub enum Panel {
+    Complete {
+        at: String,
+        error: Option<FieldReason>,
+        focus: bool,
+    },
+    /// V109: the proposed membership, with the name of its project.
+    Reassign {
+        to: Membership,
+        project: String,
+        focus: bool,
+    },
+    /// C51.
+    Cancel { focus: bool },
+}
+
+/// Why the picker is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    Filter,
+    Client,
+    Project,
+    Contact,
+    /// The project a job is moved to.
+    Move,
+}
+
+#[derive(Debug, Clone)]
+pub enum Intent {
+    Select(usize),
+    Open(JobId),
+    More,
+    Retry,
+    Status(Option<WorkStatus>),
+    AllClients,
+    New,
+    Back,
+    Edit,
+    Choose(Pick),
+    Picker(PickerEvent<RecordId>),
+    ClearProject,
+    ClearContact,
+    ChangePricing,
+    ToggleStatus(SpecialStatusId),
+    Editor(EditIntent),
+    AskComplete,
+    AskReassign,
+    AskCancel,
+    ProposeIndependent,
+    ApplyComplete,
+    ApplyReassign,
+    ConfirmCancel(bool),
+    ClosePanel,
+    Reopen,
+}
+
+#[derive(Default)]
+pub struct Model {
+    pub filter: Filter,
+    pub list: PagedList<Listed>,
+    pub selected: Option<usize>,
+    /// The job whose record is shown.
+    pub shown: Option<JobId>,
+    pub record: Remote<Box<Record>>,
+    pub refs: Remote<Box<Refs>>,
+    pub edit: Editing<JobForm>,
+    pub pricing: PricingEditor,
+    pub panel: Option<Panel>,
+    pub picker: Picker<RecordId>,
+    pub pick: Option<Pick>,
+    /// Why the last lifecycle action failed.
+    pub failure: Option<Failure>,
+    /// The currency of the client of a new job.
+    currency: Remote<String>,
+    action: Option<RequestTag>,
+    current: Remote<Box<Record>>,
+    wanted: Option<JobId>,
+    language: Option<Language>,
+}
+
+/// A reply of the wrong kind is a failure of the worker, never data.
+fn expect<T>(
+    result: Result<Reply, Failure>,
+    pick: impl FnOnce(Reply) -> Option<T>,
+) -> Result<T, Failure> {
+    pick(result?).ok_or(Failure::BackendUnavailable)
+}
+
+fn record_of(result: Result<Reply, Failure>) -> Result<Box<Record>, Failure> {
+    expect(result, |reply| match reply {
+        Reply::Record(record) => Some(record),
+        _ => None,
+    })
+}
+
+impl Model {
+    pub fn language(&self) -> Language {
+        self.language.unwrap_or(Language::It)
+    }
+
+    pub fn is_acting(&self) -> bool {
+        self.action.is_some()
+    }
+
+    /// The currency the open form is priced in.
+    pub fn currency(&self) -> Option<&str> {
+        let open = self.edit.open.as_ref()?;
+        match &open.draft.value().saved {
+            Some(saved) => Some(&saved.pricing.currency),
+            None => self.currency.value().map(String::as_str),
+        }
+    }
+
+    /// A stale tag must change nothing.
+    pub fn apply(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
+        match tag.view {
+            LIST => {
+                let page = expect(result, |reply| match reply {
+                    Reply::Page(page) => Some(page),
+                    _ => None,
+                });
+                self.list.accept(tag, page);
+            }
+            RECORD => {
+                self.record.accept(tag, record_of(result));
+            }
+            REFS => {
+                let refs = expect(result, |reply| match reply {
+                    Reply::Refs(refs) => Some(refs),
+                    _ => None,
+                });
+                self.refs.accept(tag, refs);
+            }
+            UNITS => {
+                let units = expect(result, |reply| match reply {
+                    Reply::Units(units) => Some(*units),
+                    _ => None,
+                });
+                self.pricing.choices.accept(tag, units);
+            }
+            CURRENCY => {
+                let currency = expect(result, |reply| match reply {
+                    Reply::Currency(currency) => Some(currency),
+                    _ => None,
+                });
+                self.currency.accept(tag, currency);
+            }
+            PICKER => self.apply_choices(tag, result),
+            PREVIEW => {
+                let preview = expect(result, |reply| match reply {
+                    Reply::Preview(view) => Some(*view),
+                    _ => None,
+                });
+                self.pricing.accept_preview(tag, preview);
+            }
+            WRITE => self.apply_write(tag, result),
+            ACTION => self.apply_action(tag, result),
+            CURRENT => self.apply_current(tag, result),
+            _ => {}
+        }
+    }
+
+    /// Only the client search is the backend's; projects and contacts are
+    /// narrowed by name here.
+    fn apply_choices(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
+        let search = match self.pick {
+            Some(Pick::Project | Pick::Move | Pick::Contact) => self.picker.search.to_lowercase(),
+            _ => String::new(),
+        };
+        let page = expect(result, |reply| match reply {
+            Reply::Choices(mut page) => {
+                page.rows
+                    .retain(|(_, name, _)| name.to_lowercase().contains(&search));
+                Some(wl_backend_api::Page {
+                    rows: page
+                        .rows
+                        .into_iter()
+                        .map(|(id, name, detail)| Choice { id, name, detail })
+                        .collect(),
+                    next: page.next,
+                })
+            }
+            _ => None,
+        });
+        self.picker.choices.accept(tag, page);
+    }
+
+    fn apply_write(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
+        let saved = expect(result, |reply| match reply {
+            Reply::Saved(id) => Some(id),
+            _ => None,
+        });
+        let finished = self.edit.finished(tag, saved.map(drop));
+        match finished {
+            Finished::Stale => {}
+            Finished::Done => {
+                if let Ok(id) = saved {
+                    self.show_record(id);
+                }
+                self.list.invalidate();
+            }
+            Finished::Conflict(target) => {
+                self.wanted = Some(JobId(target.id));
+                self.current.invalidate();
+            }
+            Finished::Failed => {}
+        }
+    }
+
+    fn apply_action(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
+        if self.action != Some(tag) {
+            return;
+        }
+        self.action = None;
+        self.failure = result.err();
+        match self.failure {
+            None => self.panel = None,
+            Some(Failure::Backend(BackendError::Validation(refused))) => {
+                if let Some(Panel::Complete { error, .. }) = &mut self.panel {
+                    *error = Some(refused.reason);
+                }
+                return;
+            }
+            // The review stays open over the record read again.
+            Some(Failure::Backend(BackendError::Conflict)) => {}
+            Some(_) => return,
+        }
+        self.record.invalidate();
+        self.list.invalidate();
+    }
+
+    fn apply_current(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
+        if !self.current.accept(tag, record_of(result)) {
+            return;
+        }
+        self.wanted = None;
+        // Saving again meets the conflict again, which reads the record again.
+        self.edit.failure = self.current.failure().or(self.edit.failure);
+        if let Some(record) = self.current.value() {
+            let target = target_of(record);
+            let form = self.form_of(record);
+            self.edit.compare(target, form);
+        }
+    }
+
+    fn form_of(&self, record: &Record) -> JobForm {
+        let choices = self.pricing.choices.value();
+        let ratios = choices.map_or(&[][..], |choices| &choices.ratios);
+        JobForm::of(record, ratios, self.language())
+    }
+
+    fn show_record(&mut self, id: JobId) {
+        self.shown = Some(id);
+        self.record.invalidate();
+        self.panel = None;
+        self.failure = None;
+        self.action = None;
+    }
+
+    /// A new epoch: what was read is dropped, what was typed stays.
+    pub fn invalidate_reads(&mut self) {
+        self.list.invalidate();
+        self.selected = None;
+        self.record.invalidate();
+        self.refs.invalidate();
+        self.pricing.invalidate();
+        self.currency.invalidate();
+        self.current.invalidate();
+        self.picker = Picker::default();
+        self.panel = None;
+        self.action = None;
+        self.failure = None;
+        self.edit.invalidate();
+    }
+
+    /// Sends what the view is missing.
+    pub fn load(&mut self, cx: &mut Context) {
+        self.language = Some(cx.language);
+        if self.edit.open.is_some() || self.shown.is_some() {
+            self.load_references(cx);
+        } else if self.list.needs_load() {
+            let filtered = self.filter.status.is_some() || self.filter.client.is_some();
+            self.selected = None;
+            let tag = self.list.refresh(cx.tags, LIST, filtered);
+            self.send_list(tag, None, cx);
+        }
+        if let Some(id) = self.shown
+            && self.record.needs_load()
+        {
+            let tag = self.record.begin(cx.tags, RECORD);
+            cx.send(Command::Jobs(tag, Request::Record(id)));
+        }
+        if let Some(id) = self.wanted
+            && self.current.needs_load()
+        {
+            let tag = self.current.begin(cx.tags, CURRENT);
+            cx.send(Command::Jobs(tag, Request::Record(id)));
+        }
+        self.load_price(cx);
+    }
+
+    fn load_references(&mut self, cx: &mut Context) {
+        if self.refs.needs_load() {
+            let tag = self.refs.begin(cx.tags, REFS);
+            cx.send(Command::Jobs(tag, Request::Refs));
+        }
+        if self.pricing.choices.needs_load() {
+            let tag = self.pricing.choices.begin(cx.tags, UNITS);
+            cx.send(Command::Jobs(tag, Request::Units));
+        }
+    }
+
+    /// The client currency of a new job and the preview of its price.
+    fn load_price(&mut self, cx: &mut Context) {
+        let Some(open) = &self.edit.open else {
+            return;
+        };
+        let form = open.draft.value();
+        let Some((client, _)) = form.client else {
+            return;
+        };
+        if form.saved.is_none() && self.currency.needs_load() {
+            let tag = self.currency.begin(cx.tags, CURRENCY);
+            cx.send(Command::Jobs(tag, Request::Currency(client)));
+        }
+        let currency = match &form.saved {
+            Some(saved) => Some(&saved.pricing.currency),
+            None => self.currency.value(),
+        };
+        let Some(currency) = currency.filter(|_| form.prices()) else {
+            return;
+        };
+        let item = Item {
+            client,
+            currency,
+            service: form.service,
+        };
+        let request =
+            self.pricing
+                .preview_request(cx.tags, PREVIEW, item, &form.pricing, cx.language);
+        if let Some((tag, request)) = request {
+            let request: ItemPreview = request;
+            cx.send(Command::Jobs(tag, Request::Preview(Box::new(request))));
+        }
+    }
+
+    fn send_list(&self, tag: RequestTag, cursor: Option<Cursor>, cx: &mut Context) {
+        let query = JobQuery {
+            client: self.filter.client.as_ref().map(|(id, _)| *id),
+            membership: None,
+            status: self.filter.status,
+        };
+        cx.send(Command::Jobs(tag, Request::List { query, cursor }));
+    }
+
+    pub fn act(&mut self, intent: Intent, cx: &mut Context) {
+        match intent {
+            Intent::Select(index) => self.selected = Some(index),
+            Intent::Open(id) => self.show_record(id),
+            Intent::More => {
+                if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.send_list(tag, Some(cursor), cx);
+                }
+            }
+            Intent::Retry => self.retry(),
+            Intent::Status(status) => {
+                self.filter.status = status;
+                self.list.invalidate();
+            }
+            Intent::AllClients => {
+                self.filter.client = None;
+                self.list.invalidate();
+            }
+            Intent::New => self.start(None, JobForm::default()),
+            Intent::Back => {
+                self.shown = None;
+                self.panel = None;
+                self.failure = None;
+                self.action = None;
+            }
+            Intent::Edit => self.edit_shown(),
+            Intent::Choose(pick) => self.choose(pick, cx),
+            Intent::Picker(event) => self.picked(event, cx),
+            Intent::ClearProject => {
+                if let Some(form) = self.form_mut() {
+                    form.project = None;
+                }
+            }
+            Intent::ClearContact => {
+                if let Some(form) = self.form_mut() {
+                    form.contact = None;
+                }
+            }
+            Intent::ChangePricing => {
+                if let Some(form) = self.form_mut() {
+                    form.reprice = true;
+                }
+            }
+            Intent::ToggleStatus(status) => {
+                if let Some(form) = self.form_mut() {
+                    form.toggle(status);
+                }
+            }
+            Intent::Editor(intent) => {
+                if let Some((tag, write)) = self.edit.act(intent, cx, WRITE) {
+                    cx.send(Command::Jobs(tag, Request::Write(write)));
+                }
+            }
+            Intent::AskComplete => self.ask(Panel::Complete {
+                at: String::new(),
+                error: None,
+                focus: true,
+            }),
+            Intent::AskReassign => self.ask_reassign(),
+            Intent::AskCancel => self.ask(Panel::Cancel { focus: true }),
+            Intent::ProposeIndependent => {
+                if let Some(Panel::Reassign { to, .. }) = &mut self.panel {
+                    *to = Membership::Independent;
+                }
+            }
+            Intent::ApplyComplete => self.complete(cx),
+            Intent::ApplyReassign => {
+                if let Some(Panel::Reassign { to, .. }) = &self.panel {
+                    let to = *to;
+                    self.run(cx, |id, revision| Write::Reassign(id, revision, to));
+                }
+            }
+            Intent::ConfirmCancel(accepted) => {
+                self.panel = None;
+                if accepted {
+                    self.run(cx, Write::Cancel);
+                }
+            }
+            Intent::ClosePanel => {
+                self.panel = None;
+                self.failure = None;
+            }
+            Intent::Reopen => self.run(cx, Write::Reopen),
+        }
+    }
+
+    fn retry(&mut self) {
+        self.failure = None;
+        self.refs.invalidate();
+        if self.shown.is_some() {
+            self.record.invalidate();
+        } else {
+            self.list.invalidate();
+        }
+    }
+
+    fn start(&mut self, target: Option<Target>, form: JobForm) {
+        self.currency.invalidate();
+        self.pricing = PricingEditor::default();
+        self.panel = None;
+        self.failure = None;
+        // Status definitions may have changed since they were read.
+        self.refs.invalidate();
+        self.edit.start(target, form);
+    }
+
+    fn edit_shown(&mut self) {
+        let Some(record) = self.record.value() else {
+            return;
+        };
+        let (target, form) = (target_of(record), self.form_of(record));
+        self.start(Some(target), form);
+    }
+
+    fn form_mut(&mut self) -> Option<&mut JobForm> {
+        let open = self.edit.open.as_mut()?;
+        Some(open.draft.value_mut())
+    }
+
+    fn ask(&mut self, panel: Panel) {
+        if !self.is_acting() {
+            self.panel = Some(panel);
+            self.failure = None;
+        }
+    }
+
+    /// The review starts at the current membership.
+    fn ask_reassign(&mut self) {
+        let Some(record) = self.record.value() else {
+            return;
+        };
+        let to = membership_of(record);
+        let project = record.project.clone().unwrap_or_default();
+        self.ask(Panel::Reassign {
+            to,
+            project,
+            focus: true,
+        });
+    }
+
+    fn complete(&mut self, cx: &mut Context) {
+        let Some(Panel::Complete { at, error, .. }) = &mut self.panel else {
+            return;
+        };
+        let mut input = Input::new(cx.language);
+        let read = input.date_time(FieldId::JobCompletedAt, at);
+        *error = match (input.finish(read), at.trim().is_empty()) {
+            (_, true) => Some(FieldReason::Required),
+            (Err(_), _) => Some(FieldReason::Malformed),
+            (Ok(Some(at)), _) => {
+                self.run(cx, |id, revision| Write::Complete(id, revision, at));
+                return;
+            }
+            (Ok(None), _) => Some(FieldReason::Required),
+        };
+    }
+
+    /// Sends one lifecycle write about the shown record.
+    fn run(&mut self, cx: &mut Context, write: impl FnOnce(JobId, i64) -> Write) {
+        if self.is_acting() {
+            return;
+        }
+        let Some(record) = self.record.value() else {
+            return;
+        };
+        let write = write(record.job.id, record.job.revision);
+        let tag = cx.tags.next(ACTION);
+        self.action = Some(tag);
+        self.failure = None;
+        cx.send(Command::Jobs(tag, Request::Write(write)));
+    }
+
+    /// The client of the records the picker lists.
+    fn client(&self) -> Option<ClientId> {
+        match self.pick {
+            Some(Pick::Move) => self.record.value().map(|record| record.job.client),
+            _ => {
+                let form = self.edit.open.as_ref()?.draft.value();
+                form.client.as_ref().map(|(id, _)| *id)
+            }
+        }
+    }
+
+    fn choose(&mut self, pick: Pick, cx: &mut Context) {
+        self.pick = Some(pick);
+        if matches!(pick, Pick::Project | Pick::Contact) && self.client().is_none() {
+            return;
+        }
+        self.picker.open();
+        self.search(cx);
+    }
+
+    fn picker_request(&self, cursor: Option<Cursor>) -> Option<Request> {
+        let search = self.picker.search.clone();
+        Some(match self.pick? {
+            Pick::Filter | Pick::Client => Request::Clients { search, cursor },
+            Pick::Project | Pick::Move => Request::Projects {
+                client: self.client()?,
+                cursor,
+            },
+            Pick::Contact => Request::Contacts {
+                client: self.client()?,
+                cursor,
+            },
+        })
+    }
+
+    fn search(&mut self, cx: &mut Context) {
+        if let Some(request) = self.picker_request(None) {
+            let filtered = !self.picker.search.is_empty();
+            let tag = self.picker.choices.refresh(cx.tags, PICKER, filtered);
+            cx.send(Command::Jobs(tag, request));
+        }
+    }
+
+    fn picked(&mut self, event: PickerEvent<RecordId>, cx: &mut Context) {
+        match event {
+            PickerEvent::Search => self.search(cx),
+            PickerEvent::More => {
+                if let Some((tag, cursor)) = self.picker.choices.more(cx.tags, PICKER)
+                    && let Some(request) = self.picker_request(Some(cursor))
+                {
+                    cx.send(Command::Jobs(tag, request));
+                }
+            }
+            // Each record is created in its own module.
+            PickerEvent::Create => {}
+            PickerEvent::Chosen(id) => self.chosen(id),
+        }
+    }
+
+    fn chosen(&mut self, id: RecordId) {
+        let found = self.picker.choices.rows().iter().find(|row| row.id == id);
+        let name = found.map(|row| row.name.clone()).unwrap_or_default();
+        match self.pick {
+            Some(Pick::Filter) => {
+                self.filter.client = Some((ClientId(id), name));
+                self.list.invalidate();
+            }
+            Some(Pick::Client) => self.choose_client(ClientId(id), name),
+            Some(Pick::Project) => {
+                if let Some(form) = self.form_mut() {
+                    form.project = Some((ProjectId(id), name));
+                }
+            }
+            Some(Pick::Contact) => {
+                if let Some(form) = self.form_mut() {
+                    form.contact = Some((ContactId(id), name));
+                }
+            }
+            Some(Pick::Move) => {
+                if let Some(Panel::Reassign { to, project, .. }) = &mut self.panel {
+                    *to = Membership::Project(ProjectId(id));
+                    *project = name;
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// Another client drops the project and contact of the previous one.
+    fn choose_client(&mut self, id: ClientId, name: String) {
+        let Some(form) = self.form_mut() else {
+            return;
+        };
+        if form.client.as_ref().is_some_and(|(old, _)| *old == id) {
+            return;
+        }
+        form.client = Some((id, name));
+        form.project = None;
+        form.contact = None;
+        self.currency.invalidate();
+    }
+}
+
+fn target_of(record: &Record) -> Target {
+    Target {
+        id: record.job.id.0,
+        revision: record.job.revision,
+    }
+}
+
+pub fn membership_of(record: &Record) -> Membership {
+    let project = record.job.project;
+    project.map_or(Membership::Independent, Membership::Project)
+}

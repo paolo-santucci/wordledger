@@ -2,8 +2,8 @@ use crate::{
     AccessGate, AuditAction, AuditActor, AuditEntry, BusinessStore, BusinessTx, LockKind,
     ProfileLock, StoredDemo, revision,
 };
-use wl_backend_api::{BackendError, DemoRecord, Result};
-use wl_domain::{Capability, Clock, checked_increment};
+use wl_backend_api::{BackendError, DemoRecord, OperationId, Result};
+use wl_domain::{Clock, checked_increment};
 
 /// Demonstration use cases. Future financial rules belong in the domain, not adapters.
 ///
@@ -31,14 +31,14 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate> DemoService<S, L, G> {
 
     pub fn read(&self) -> Result<DemoRecord> {
         let _held = self.lock.acquire(LockKind::DatasetShared)?;
-        self.gate.guarded(Capability::Read, || {
+        self.gate.guarded(OperationId::DemoRead, &[], |_| {
             self.store.read(|tx| record(tx.epoch()?, tx.demo()?))
         })
     }
 
     pub fn increment(&self, expected_revision: i64) -> Result<DemoRecord> {
         let _held = self.lock.acquire(LockKind::DatasetShared)?;
-        self.gate.guarded(Capability::Write, || {
+        self.gate.guarded(OperationId::DemoIncrement, &[], |_| {
             self.store.write(|tx| {
                 let epoch = tx.epoch()?;
                 let next = next_demo(epoch, tx.demo()?, expected_revision)?;

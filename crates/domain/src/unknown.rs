@@ -1,6 +1,8 @@
 //! Stored values this version may not recognise. They are kept byte for byte,
 //! flagged for review and never written over.
 
+use serde::{Deserialize, Serialize};
+
 use crate::{CurrencyTable, DomainError, Money};
 
 /// Stored text exactly as read, with no length bound and no normalization.
@@ -97,9 +99,9 @@ impl StoredMoney {
 macro_rules! code_set {
     ($(#[$doc:meta])* $name:ident { $($variant:ident => $code:literal),+ }) => {
         $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
         pub enum $name {
-            $($variant),+
+            $(#[serde(rename = $code)] $variant),+
         }
 
         impl CodeSet for $name {
@@ -122,3 +124,48 @@ macro_rules! code_set {
 code_set!(JobStatus { Open => "open", Delivered => "delivered", Cancelled => "cancelled" });
 code_set!(InvoiceStatus { Draft => "draft", Issued => "issued", Paid => "paid", Void => "void" });
 code_set!(FeeKind { Bank => "bank", Card => "card", Other => "other" });
+code_set!(PartyKind { Client => "client", Prospect => "prospect" });
+code_set!(QuoteStatus {
+    Unknown => "unknown",
+    Received => "received",
+    Corrected => "corrected",
+    Accepted => "accepted",
+    Rejected => "rejected"
+});
+code_set!(PricingMode { PerUnit => "per_unit", Flat => "flat", Free => "free" });
+code_set!(
+    /// Where a rate came from. `Legacy` marks a rate derived from a schema-3 job.
+    PriceSource {
+        Client => "client",
+        General => "general",
+        Manual => "manual",
+        None => "none",
+        Legacy => "legacy"
+    }
+);
+code_set!(UnitKind {
+    Words => "words",
+    Hours => "hours",
+    Pages => "pages",
+    Flat => "flat",
+    Custom => "custom"
+});
+code_set!(WorkflowMode { Project => "project", Independent => "independent", Mixed => "mixed" });
+code_set!(MinimumFeeScope { Job => "job", Invoice => "invoice" });
+code_set!(InvoicePeriod { Monthly => "monthly", Quarterly => "quarterly", Yearly => "yearly" });
+code_set!(HistoryKind { Note => "note", FollowUp => "follow_up" });
+code_set!(ChannelKind { Email => "email", Phone => "phone" });
+code_set!(
+    /// The stored status of a project, and the status shown for any work.
+    WorkStatus { Open => "open", Completed => "completed", Cancelled => "cancelled" }
+);
+
+impl From<JobStatus> for WorkStatus {
+    fn from(status: JobStatus) -> Self {
+        match status {
+            JobStatus::Open => Self::Open,
+            JobStatus::Delivered => Self::Completed,
+            JobStatus::Cancelled => Self::Cancelled,
+        }
+    }
+}

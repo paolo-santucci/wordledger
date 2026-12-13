@@ -16,6 +16,10 @@ EXTERNAL = {
     "wl-persistence": ["rusqlite"],
     "wl-authorization": ["rusqlite"],
 }
+# A literal copy of the spec list, so that dropping a ban from the check fails here.
+OWNER_ONLY_NAMES = (
+    "GuiBackend", "PolicyAdmin", "BusinessSettingsAdmin", "set_policy", "UserConfirmed",
+)
 INLINE_TEST_MODULE = """
 pub const TEXT: &str = "}";
 
@@ -231,6 +235,40 @@ class SourceRules(unittest.TestCase):
     def test_float_literal_suffix_fails(self):
         self.write("crates/domain/src/lib.rs", "pub const RATE: Rate = 1.5f32;\n")
         self.assert_single_error("f32")
+
+    def test_float_in_backend_api_fails(self):
+        path = "crates/backend-api/src/values.rs"
+        self.write(path, "pub fn rate() -> f64 { 0.0 }\n")
+        self.assert_single_error(path, "f64")
+
+    def test_owner_only_name_in_an_external_adapter_fails(self):
+        for adapter in ("cli", "mcp"):
+            for name in OWNER_ONLY_NAMES:
+                with self.subTest(adapter=adapter, name=name):
+                    path = f"apps/{adapter}/src/main.rs"
+                    self.write(path, f"use wl_backend_api::{name};\n")
+                    self.assert_single_error(f"{path}:1", name)
+                    self.write(path, "")
+
+    def test_owner_only_name_in_adapter_test_code_passes(self):
+        for adapter in ("cli", "mcp"):
+            for name in OWNER_ONLY_NAMES:
+                with self.subTest(adapter=adapter, name=name):
+                    inline = f"#[cfg(test)]\nmod tests {{\n    use wl_backend_api::{name};\n}}\n"
+                    self.write(f"apps/{adapter}/src/main.rs", inline)
+                    self.write(f"apps/{adapter}/tests/process.rs", f"use wl_backend_api::{name};\n")
+                    self.assert_clean()
+
+    def test_owner_only_name_outside_external_adapters_passes(self):
+        self.write("apps/gui/src/main.rs", "use wl_backend_local::GuiBackend;\n")
+        self.assert_clean()
+
+    def test_owner_only_name_in_comments_literals_or_longer_names_passes(self):
+        self.write(
+            "apps/cli/src/main.rs",
+            '// GuiBackend\nconst HELP: &str = "set_policy";\nfn reset_policy_view() {}\n',
+        )
+        self.assert_clean()
 
     def test_float_outside_money_crates_passes(self):
         self.write("apps/gui/src/main.rs", "const WIDTH: f32 = 320.0;\n")

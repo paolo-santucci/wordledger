@@ -7214,6 +7214,7 @@ name = "wl-backend-api"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "wl-domain",
 ]
@@ -7338,7 +7339,6 @@ dependencies = [
 name = "wordlegger-cli"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "clap",
  "serde_json",
  "tempfile",

@@ -264,6 +264,7 @@ fn assert_hashes(restored: &Path, manifest: &ArchiveManifest) {
 fn assert_records(restored: &Path, manifest: &ArchiveManifest) {
     let report: String = commands("en", SYSTEM, 4)
         .iter()
+        .map(String::as_str)
         .map(|line| succeeds(restored, line))
         .collect();
     let mut checks = Vec::new();
@@ -291,6 +292,23 @@ fn assert_records(restored: &Path, manifest: &ArchiveManifest) {
         allocation: counts["allocation"],
         file: counts["file"],
         audit_event: counts["audit_event"],
+        contact: counts["contact"],
+        party_channel: counts["party_channel"],
+        client_category: counts["client_category"],
+        client_history: counts["client_history"],
+        service_group: counts["service_group"],
+        service: counts["service"],
+        unit: counts["unit"],
+        unit_ratio: counts["unit_ratio"],
+        price: counts["price"],
+        special_status: counts["special_status"],
+        project: counts["project"],
+        quote: counts["quote"],
+        quote_item: counts["quote_item"],
+        job_special_status: counts["job_special_status"],
+        project_special_status: counts["project_special_status"],
+        job_membership_change: counts["job_membership_change"],
+        idempotency_record: counts["idempotency_record"],
     };
     assert_eq!(counted, manifest.summary.counts);
     assert_eq!(totals, manifest.summary.totals);

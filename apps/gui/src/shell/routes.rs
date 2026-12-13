@@ -1,0 +1,75 @@
+//! The modules and the way back through the ones visited.
+
+/// A module; its records and editors are the feature's own.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Route {
+    #[default]
+    Home,
+    Clients,
+    Catalog,
+    Prices,
+    Projects,
+    Jobs,
+    Quotes,
+    Settings,
+    Protection,
+}
+
+impl Route {
+    /// In the order of the module navigation.
+    pub const ALL: [Self; 9] = [
+        Self::Home,
+        Self::Clients,
+        Self::Catalog,
+        Self::Prices,
+        Self::Projects,
+        Self::Jobs,
+        Self::Quotes,
+        Self::Settings,
+        Self::Protection,
+    ];
+
+    /// The catalog context of the module name.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Home => "app.page.home",
+            Self::Clients => "clients.title",
+            Self::Catalog => "catalog.title",
+            Self::Prices => "prices.title",
+            Self::Projects => "projects.title",
+            Self::Jobs => "jobs.title",
+            Self::Quotes => "quotes.title",
+            Self::Settings => "settings.title",
+            Self::Protection => "app.page.protection",
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Routes {
+    current: Route,
+    visited: Vec<Route>,
+}
+
+impl Routes {
+    pub fn current(&self) -> Route {
+        self.current
+    }
+
+    pub fn can_go_back(&self) -> bool {
+        !self.visited.is_empty()
+    }
+
+    pub fn go(&mut self, route: Route) {
+        if route != self.current {
+            self.visited.push(self.current);
+            self.current = route;
+        }
+    }
+
+    pub fn back(&mut self) {
+        if let Some(route) = self.visited.pop() {
+            self.current = route;
+        }
+    }
+}

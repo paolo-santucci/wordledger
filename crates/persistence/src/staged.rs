@@ -3,7 +3,7 @@
 
 use rusqlite::{Connection, TransactionBehavior};
 use std::{fs, io, path::Path};
-use wl_application::{AuditEntry, AuditSeq, DatasetLocation, SnapshotInfo};
+use wl_application::{AuditEntry, AuditSeq, DatasetLocation, OLDEST_ARCHIVE_SCHEMA, SnapshotInfo};
 use wl_backend_api::{ArchiveRejection, BackendError, Result};
 use wl_domain::{DatasetSummary, RecordId};
 
@@ -14,7 +14,7 @@ use crate::{
     files,
     inspection::number,
     migrations::{
-        APPLICATION_ID, CHAIN, SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, expected_ledger, ledger,
+        APPLICATION_ID, ArchiveSchema, SUPPORTED_SCHEMA, archive_schema, expected_ledger, ledger,
         schema_fingerprint,
     },
     records,
@@ -97,24 +97,28 @@ pub(crate) fn append_audit(staged: &DatasetLocation, entry: &AuditEntry) -> Resu
     close(database)
 }
 
-pub(crate) fn verify(staged: &DatasetLocation, expected: &DatasetSummary) -> Result<SnapshotInfo> {
+pub(crate) fn verify(
+    staged: &DatasetLocation,
+    expected: &DatasetSummary,
+    schema: u32,
+) -> Result<SnapshotInfo> {
     let path = staged.database();
-    let audit_seq = check(&path, expected).map_err(rejection)?;
+    let audit_seq = check(&path, expected, schema).map_err(rejection)?;
     let (_, sha256) = files::transfer(&path, &mut io::sink()).map_err(error::io)?;
     Ok(SnapshotInfo {
-        schema_version: SUPPORTED_SCHEMA,
+        schema_version: schema,
         sha256,
         audit_seq,
     })
 }
 
 /// The schema is compared before anything evaluates its expressions.
-fn check(path: &Path, expected: &DatasetSummary) -> Result<Option<AuditSeq>> {
+fn check(path: &Path, expected: &DatasetSummary, schema: u32) -> Result<Option<AuditSeq>> {
     let database = open(path)?;
-    require_supported(&database)?;
-    require_embedded_schema(&database)?;
+    let pinned = require_supported(&database, schema)?;
+    require_embedded_schema(&database, &pinned)?;
     require_sound(&database)?;
-    if records::summary(&database)? != *expected {
+    if records::summary_at(&database, schema)? != *expected {
         return Err(rejected(ArchiveRejection::ReconciliationMismatch));
     }
     let audit_seq = latest_audit_seq(&database)?;
@@ -122,24 +126,29 @@ fn check(path: &Path, expected: &DatasetSummary) -> Result<Option<AuditSeq>> {
     Ok(audit_seq)
 }
 
-fn require_supported(database: &Connection) -> Result<()> {
+/// The database is of a supported version, and of the one asked for.
+fn require_supported(database: &Connection, schema: u32) -> Result<ArchiveSchema> {
     if number(database, "PRAGMA application_id")? != APPLICATION_ID {
         return Err(rejected(ArchiveRejection::ForeignDataset));
     }
     let version = number(database, "PRAGMA user_version")?;
-    match version.cmp(&i64::from(SUPPORTED_SCHEMA)) {
-        std::cmp::Ordering::Greater => Err(rejected(ArchiveRejection::SchemaTooNew)),
-        std::cmp::Ordering::Less => Err(rejected(ArchiveRejection::UnsupportedFormatVersion)),
-        std::cmp::Ordering::Equal => Ok(()),
+    if version > i64::from(SUPPORTED_SCHEMA) {
+        return Err(rejected(ArchiveRejection::SchemaTooNew));
     }
+    if version < i64::from(OLDEST_ARCHIVE_SCHEMA) {
+        return Err(rejected(ArchiveRejection::UnsupportedFormatVersion));
+    }
+    archive_schema(schema)
+        .filter(|_| version == i64::from(schema))
+        .ok_or_else(|| rejected(ArchiveRejection::IntegrityFailed))
 }
 
-fn require_embedded_schema(database: &Connection) -> Result<()> {
+fn require_embedded_schema(database: &Connection, pinned: &ArchiveSchema) -> Result<()> {
     let embedded = connection::journal_mode(database)
         .map_err(sql)?
         .eq_ignore_ascii_case("wal")
-        && schema_fingerprint(database)? == SCHEMA_FINGERPRINT
-        && ledger(database)? == expected_ledger(&CHAIN);
+        && schema_fingerprint(database)? == pinned.fingerprint
+        && ledger(database)? == expected_ledger(pinned.chain);
     if !embedded {
         return Err(rejected(ArchiveRejection::IntegrityFailed));
     }

@@ -4,15 +4,15 @@ The programs in `apps/` share one Rust workspace and one lockfile. The GUI, CLI,
 
 | Executable | Responsibility |
 |---|---|
-| `wordlegger` | egui desktop UI: dataset creation and upgrade confirmation, damaged-dataset states, backup setup and status, restore review, external access preferences. |
-| `wordlegger-cli` | clap command parsing, JSON result on stdout, stable error code on stderr and nonzero exit on failure. |
-| `wordlegger-mcp` | stdio MCP server for `read_demo` and `increment_demo`. The policy is checked again on every invocation. |
+| `wordlegger` | egui desktop UI: clients and prospects, service catalogue and prices, projects, quotes, jobs, workflow mode and special statuses; dataset creation and upgrade confirmation, damaged-dataset states, backup setup and status, restore review, external access preferences. |
+| `wordlegger-cli` | clap `entity action` commands, JSON, CSV or table result on stdout, structured error line on stderr and nonzero exit on failure. |
+| `wordlegger-mcp` | stdio MCP server for `read_demo` and `increment_demo` only; it offers no business tool yet. The policy is checked again on every invocation. |
 | `wordlegger-render-worker` | Compiles a fixed Typst smoke template and writes PDF bytes on stdout. Errors go to stderr. |
 | `wordlegger-diagnostics` | Development only, never packaged: `seed`, `check`, `info`, `benchmark`, `backup` and `restore` over synthetic datasets in development profiles. |
 
 ## Crate boundaries
 
-- `wl-domain`: exact money, decimals, rounding and FX, time, identifiers, unknown stored values, capabilities and access modes.
+- `wl-domain`: item pricing, exact money, decimals, rounding and FX, time, identifiers, unknown stored values, capabilities and access modes.
 - `wl-backend-api`: the adapter-facing traits, data types and the closed error set. No transport or database dependency.
 - `wl-application`: use cases and the ports they need. No database or connection type crosses a port.
 - `wl-persistence`: business and profile-registry SQL, migrations, inspection, snapshots, export, staged verification and copy-aside. `wl-authorization` owns policy SQL and the external operation guard. No other crate may depend on SQLite.
@@ -37,6 +37,37 @@ Defined in `wl-application`, implemented outside it, wired in `wl-backend-local`
 | `ArchiveCodec`, `Publisher` | `wl-backup` | build, verify, encrypt, extract, publish, prune |
 | `ProfileLock`, `DatasetLayout`, `PathPolicy` | `wl-platform` | locks, directories, user-chosen paths |
 | `AccessGate`, `FixtureArtifacts`, `BackupWorkspace`, `RestoreWorkspace` | `wl-backend-local` | external policy, fixture files, staging |
+
+## Contract
+
+`wl-backend-api` is the only surface the adapters use. Its version is `CONTRACT_VERSION` (1).
+
+- `BusinessBackend` is `Backend` (demo), `CrmBackend`, `PricingBackend`, `WorkBackend` and `QuoteBackend`. Administration traits (`PolicyAdmin`, `BusinessSettingsAdmin`, dataset, backup, restore, preference and fixture administration) are outside it.
+- Lists are keyset pages: 100 rows by default, 500 at most, with an opaque cursor of at most 512 bytes.
+- A revision is opaque to clients: the dataset activation epoch above the stored record counter, below 2^53.
+- Creates and quote conversion can take an idempotency key. A repeated key returns the first result without a second write or audit row; the same key with another payload is refused.
+- A confirmed operation runs as dry run (returns a plan, writes nothing) then confirm (the plan token binds it to the records and revisions shown). The owner confirms in the GUI instead.
+- `wl_backend_api::mock` implements the demo, clients and jobs and answers `Unsupported` for the rest. The conformance suite compares it with the local backend.
+
+## Operation registry
+
+`crates/backend-api/src/registry.rs` is the closed list of operations (`OperationId`). Each entry has one capability class (read, export, write, draft, financial, destructive, maintenance, admin), an exposure for CLI and for MCP (hidden, read, write, confirm), the writable fields of each, a revision rule, whether it takes an idempotency key and whether it is audited (every non-read). Call sites name an operation and never choose a capability. MCP gets narrower client field lists without the financial fields. Workflow mode and special status changes are hidden from both external interfaces. The registry states what an external caller may do; which tools a server publishes is separate.
+
+The use-case runner in `wl-application` applies it: lock, access gate, transaction and audit around one operation. A write and its audit row, which holds identifiers only, commit together or not at all. A disabled external caller is refused before the profile is touched.
+
+## Data schema
+
+Schema 4 (`0004_business_core.sql`) is the current schema. It is additive over schema 3: no table is rebuilt and no existing value changes.
+
+| Area | Tables |
+|---|---|
+| Parties | `client` (extended, clients and prospects), `contact`, `party_channel`, `client_category`, `client_history` |
+| Catalogue and prices | `service_group`, `service`, `unit`, `unit_ratio`, `price` |
+| Work | `project`, `job` (extended), `job_membership_change`, `special_status`, `job_special_status`, `project_special_status` |
+| Quotes | `quote`, `quote_item` |
+| Settings and replay | `business_setting`, `idempotency_record` |
+
+Money is stored as minor units (`*_minor`), rates and quantities as canonical decimal text. Job and quote item rows copy the agreed rate, unit, conversion and price source, so later catalogue changes do not alter them. A job without `pricing_mode` is a schema-3 row and keeps its legacy price. Unknown stored codes are kept and shown as needing review. An archive made at schema 3 is verified as schema 3 and its staged copy is upgraded before activation.
 
 ## Profile layout
 
@@ -83,7 +114,7 @@ The policy store uses rollback journaling in DELETE mode, so a restrictive updat
 
 MCP rejects startup on disabled or unreadable policy and closes a session after it observes disablement. A downgrade to read-only denies writes at once.
 
-CLI exit codes: 0 success, 2 usage, 1 permission, disk full or cancelled, 3 access denied, 4 dataset not initialized, 5 invalid input or value, 6 revision conflict, 7 busy, 8 storage, schema, dataset, backup or archive failure, 9 confirmation required.
+CLI exit codes: 0 success, 1 permission, disk full, cancelled, dataset not initialized or output failure, 2 usage or invalid request, 3 access denied, 4 record not found, 5 invalid value, validation or business rule, 6 revision conflict or stale plan, 7 busy, 8 storage, schema, dataset, backup or archive failure, 9 confirmation required, 10 unsupported.
 
 ## Same-user limitation
 

@@ -1,0 +1,182 @@
+# Messages of the settings fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "settings.title"
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgctxt "settings.mode.change"
+msgid "Change mode"
+msgstr "Cambia modalità"
+
+msgctxt "settings.mode.change_title"
+msgid "Change workflow mode"
+msgstr "Cambia modalità di lavoro"
+
+msgctxt "settings.mode.current"
+msgid "Current mode"
+msgstr "Modalità attuale"
+
+msgctxt "settings.mode.new"
+msgid "New mode"
+msgstr "Nuova modalità"
+
+msgctxt "settings.mode.jobs"
+msgid "New jobs"
+msgstr "Nuovi incarichi"
+
+msgctxt "settings.mode.projects"
+msgid "New projects"
+msgstr "Nuovi progetti"
+
+msgctxt "settings.mode.jobs_project"
+msgid "New jobs must belong to a client project."
+msgstr "I nuovi incarichi devono appartenere a un progetto del cliente."
+
+msgctxt "settings.mode.jobs_independent"
+msgid "New jobs go directly under a client."
+msgstr "I nuovi incarichi sono associati direttamente al cliente."
+
+msgctxt "settings.mode.jobs_mixed"
+msgid "New jobs can belong to a project or go directly under a client."
+msgstr "I nuovi incarichi possono appartenere a un progetto o essere associati direttamente al cliente."
+
+msgctxt "settings.mode.projects_allowed"
+msgid "You can create new projects."
+msgstr "Puoi creare nuovi progetti."
+
+msgctxt "settings.mode.projects_forbidden"
+msgid "New projects and project jobs cannot be created."
+msgstr "Non si possono creare nuovi progetti né incarichi di progetto."
+
+msgctxt "settings.mode.existing"
+msgid "Existing projects and jobs"
+msgstr "Progetti e incarichi esistenti"
+
+msgctxt "settings.mode.counts"
+msgid "Projects: {projects}. Jobs: {jobs}. All remain visible; eligible jobs remain billable."
+msgstr "Progetti: {projects}. Incarichi: {jobs}. Restano tutti visibili; gli incarichi idonei restano fatturabili."
+
+msgctxt "settings.mode.changed"
+msgid "Records and folders changed"
+msgstr "Record e cartelle modificati"
+
+msgctxt "settings.mode.changed_none"
+msgid "None"
+msgstr "Nessuno"
+
+msgctxt "settings.mode.changed_detail"
+msgid "No existing record or folder will be created, moved, reassigned or deleted."
+msgstr "Nessun record o cartella esistente sarà creato, spostato, riassegnato o eliminato."
+
+msgctxt "settings.mode.counts_unavailable"
+msgid "Record counts are not available. The mode cannot be applied."
+msgstr "Il conteggio dei record non è disponibile. Non è possibile applicare la modalità."
+
+msgctxt "settings.mode.unchanged"
+msgid "The mode was not changed."
+msgstr "La modalità non è stata modificata."
+
+msgctxt "settings.mode.changed_elsewhere"
+msgid "The mode was changed elsewhere. Review the current mode."
+msgstr "La modalità è stata modificata altrove. Controlla la modalità attuale."
+
+msgctxt "settings.mode.apply"
+msgid "Apply mode"
+msgstr "Applica modalità"
+
+msgctxt "settings.status.title"
+msgid "Special statuses"
+msgstr "Stati speciali"
+
+msgctxt "settings.status.new"
+msgid "New status"
+msgstr "Nuovo stato"
+
+msgctxt "settings.status.edit"
+msgid "Edit status"
+msgstr "Modifica stato"
+
+msgctxt "settings.status.archive"
+msgid "Archive status"
+msgstr "Archivia stato"
+
+msgctxt "settings.status.archive_title"
+msgid "Archive this status?"
+msgstr "Archiviare questo stato?"
+
+msgctxt "settings.status.archive_body"
+msgid "Records that have it keep showing it. It cannot be assigned to other records."
+msgstr "I record che lo hanno continuano a mostrarlo. Non potrà essere assegnato ad altri record."
+
+msgctxt "settings.status.archive_accept"
+msgid "Archive the status"
+msgstr "Archivia lo stato"
+
+msgctxt "settings.status.structural"
+msgid "Structural status"
+msgstr "Stato strutturale"
+
+msgctxt "settings.status.unchanged"
+msgid "Unchanged"
+msgstr "Invariato"
+
+msgctxt "settings.status.references"
+msgid "Existing references"
+msgstr "Riferimenti esistenti"
+
+msgctxt "settings.status.retained"
+msgid "Retained"
+msgstr "Conservati"
+
+msgctxt "settings.colour.amber"
+msgid "Amber"
+msgstr "Ambra"
+
+msgctxt "settings.colour.blue"
+msgid "Blue"
+msgstr "Blu"
+
+msgctxt "settings.colour.green"
+msgid "Green"
+msgstr "Verde"
+
+msgctxt "settings.colour.red"
+msgid "Red"
+msgstr "Rosso"
+
+msgctxt "settings.colour.violet"
+msgid "Violet"
+msgstr "Viola"
+
+msgctxt "settings.colour.grey"
+msgid "Grey"
+msgstr "Grigio"
+
+msgctxt "settings.applies.jobs"
+msgid "Jobs"
+msgstr "Incarichi"
+
+msgctxt "settings.applies.projects"
+msgid "Projects"
+msgstr "Progetti"
+
+msgctxt "settings.applies.both"
+msgid "Jobs and projects"
+msgstr "Incarichi e progetti"
+
+msgctxt "settings.value.unrecognised"
+msgid "Unrecognised value"
+msgstr "Valore non riconosciuto"

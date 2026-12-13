@@ -12,10 +12,10 @@ use wl_domain::{
 
 use crate::attachments::sha256_hex;
 
-pub const GENERATOR_VERSION: u32 = 1;
+pub const GENERATOR_VERSION: u32 = 2;
 const FORMAT: &str = "wordlegger-fixture-manifest";
 const FORMAT_VERSION: u32 = 1;
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
 
 /// Field order is the key order of the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +56,40 @@ pub struct ManifestCounts {
     pub allocation: u64,
     #[serde(with = "text")]
     pub file: u64,
+    #[serde(default, with = "text")]
+    pub contact: u64,
+    #[serde(default, with = "text")]
+    pub party_channel: u64,
+    #[serde(default, with = "text")]
+    pub client_category: u64,
+    #[serde(default, with = "text")]
+    pub client_history: u64,
+    #[serde(default, with = "text")]
+    pub service_group: u64,
+    #[serde(default, with = "text")]
+    pub service: u64,
+    #[serde(default, with = "text")]
+    pub unit: u64,
+    #[serde(default, with = "text")]
+    pub unit_ratio: u64,
+    #[serde(default, with = "text")]
+    pub price: u64,
+    #[serde(default, with = "text")]
+    pub special_status: u64,
+    #[serde(default, with = "text")]
+    pub project: u64,
+    #[serde(default, with = "text")]
+    pub quote: u64,
+    #[serde(default, with = "text")]
+    pub quote_item: u64,
+    #[serde(default, with = "text")]
+    pub job_special_status: u64,
+    #[serde(default, with = "text")]
+    pub project_special_status: u64,
+    #[serde(default, with = "text")]
+    pub job_membership_change: u64,
+    #[serde(default, with = "text")]
+    pub idempotency_record: u64,
 }
 
 impl From<RecordCounts> for ManifestCounts {
@@ -68,6 +102,23 @@ impl From<RecordCounts> for ManifestCounts {
             payment: counts.payment,
             allocation: counts.allocation,
             file: counts.file,
+            contact: counts.contact,
+            party_channel: counts.party_channel,
+            client_category: counts.client_category,
+            client_history: counts.client_history,
+            service_group: counts.service_group,
+            service: counts.service,
+            unit: counts.unit,
+            unit_ratio: counts.unit_ratio,
+            price: counts.price,
+            special_status: counts.special_status,
+            project: counts.project,
+            quote: counts.quote,
+            quote_item: counts.quote_item,
+            job_special_status: counts.job_special_status,
+            project_special_status: counts.project_special_status,
+            job_membership_change: counts.job_membership_change,
+            idempotency_record: counts.idempotency_record,
         }
     }
 }
@@ -150,6 +201,7 @@ impl FixtureManifest {
 }
 
 fn counts(batch: &FixtureBatch) -> ManifestCounts {
+    let business = &batch.business;
     ManifestCounts {
         client: batch.clients.len() as u64,
         job: batch.jobs.len() as u64,
@@ -158,6 +210,23 @@ fn counts(batch: &FixtureBatch) -> ManifestCounts {
         payment: batch.payments.len() as u64,
         allocation: batch.allocations.len() as u64,
         file: batch.files.len() as u64,
+        contact: business.contacts.len() as u64,
+        party_channel: business.party_channels.len() as u64,
+        client_category: business.client_categories.len() as u64,
+        client_history: business.client_history.len() as u64,
+        service_group: business.service_groups.len() as u64,
+        service: business.services.len() as u64,
+        unit: business.units.len() as u64,
+        unit_ratio: business.unit_ratios.len() as u64,
+        price: business.prices.len() as u64,
+        special_status: business.special_statuses.len() as u64,
+        project: business.projects.len() as u64,
+        quote: business.quotes.len() as u64,
+        quote_item: business.quote_items.len() as u64,
+        job_special_status: business.job_special_statuses.len() as u64,
+        project_special_status: business.project_special_statuses.len() as u64,
+        job_membership_change: business.membership_changes.len() as u64,
+        idempotency_record: business.idempotency_records.len() as u64,
     }
 }
 
@@ -166,9 +235,7 @@ fn totals(batch: &FixtureBatch) -> Result<ColumnTotals, DomainError> {
     let mut totals = ColumnTotals::default();
     let mut add =
         |column: &str, currency: &str, minor: i64| totals.add(column, currency, i128::from(minor));
-    for job in &batch.jobs {
-        add("job.amount_minor", &job.currency, job.amount_minor)?;
-    }
+    business_totals(batch, &mut add)?;
     let mut invoices = BTreeMap::new();
     for row in &batch.invoices {
         add("invoice.total_minor", &row.currency, row.total_minor)?;
@@ -204,6 +271,55 @@ fn totals(batch: &FixtureBatch) -> Result<ColumnTotals, DomainError> {
         )?;
     }
     Ok(totals)
+}
+
+/// The money of jobs and of the business rows, under the currency of the job,
+/// client or quote that holds it.
+fn business_totals(
+    batch: &FixtureBatch,
+    add: &mut impl FnMut(&str, &str, i64) -> Result<(), DomainError>,
+) -> Result<(), DomainError> {
+    let business = &batch.business;
+    let mut jobs = BTreeMap::new();
+    for job in &batch.jobs {
+        add("job.amount_minor", &job.currency, job.amount_minor)?;
+        jobs.insert(job.id, job.currency.as_str());
+    }
+    for detail in &business.job_details {
+        if let Some(fee) = detail.pricing.minimum_fee_minor {
+            let currency = jobs.get(&detail.job_id).ok_or(DomainError::InvalidValue)?;
+            add("job.minimum_fee_minor", currency, fee)?;
+        }
+    }
+    let clients: BTreeMap<_, _> = (batch.clients.iter())
+        .map(|client| (client.id, client.default_currency.as_str()))
+        .collect();
+    for detail in &business.client_details {
+        let currency = clients
+            .get(&detail.client_id)
+            .ok_or(DomainError::InvalidValue)?;
+        if let Some(fee) = detail.minimum_fee_minor {
+            add("client.minimum_fee_minor", currency, fee)?;
+        }
+        if let Some(threshold) = detail.invoice_threshold_minor {
+            add("client.invoice_threshold_minor", currency, threshold)?;
+        }
+    }
+    let mut quotes = BTreeMap::new();
+    for quote in &business.quotes {
+        add("quote.total_minor", &quote.currency, quote.total_minor)?;
+        quotes.insert(quote.id, quote.currency.as_str());
+    }
+    for item in &business.quote_items {
+        let currency = quotes
+            .get(&item.quote_id)
+            .ok_or(DomainError::InvalidValue)?;
+        add("quote_item.amount_minor", currency, item.amount_minor)?;
+        if let Some(fee) = item.pricing.minimum_fee_minor {
+            add("quote_item.minimum_fee_minor", currency, fee)?;
+        }
+    }
+    Ok(())
 }
 
 /// The digest covers one sorted `<sha256> <byte_len>` line per file.

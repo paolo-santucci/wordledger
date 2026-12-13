@@ -8,11 +8,13 @@ mod error;
 mod export;
 mod fault;
 mod files;
+mod fingerprint;
 mod inspection;
 mod migrations;
 mod profile;
 mod profile_backup;
 mod records;
+mod repo;
 mod snapshot;
 mod staged;
 mod store;
@@ -23,8 +25,11 @@ mod backup_catalog_tests;
 mod migration_tests;
 #[cfg(test)]
 mod profile_tests;
+#[cfg(test)]
+mod schema4_tests;
 
 pub use dataset_files::SqliteDatasetFiles;
+pub use fingerprint::Sha256Fingerprinter;
 pub use migrations::{SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, schema_fingerprint};
 
 pub use profile::SqliteProfileCatalog;

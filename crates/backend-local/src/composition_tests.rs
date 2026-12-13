@@ -165,7 +165,7 @@ fn creation_is_explicit_and_happens_once() {
 
     let status = gui.create_dataset(UserConfirmed::by_owner()).unwrap();
 
-    assert_eq!(status.state, DatasetState::Ready { schema: 3 });
+    assert_eq!(status.state, DatasetState::Ready { schema: 4 });
     assert_eq!(
         cli.increment_demo(0),
         Ok(DemoRecord {
@@ -230,7 +230,7 @@ fn a_damaged_dataset_is_replaced_only_after_it_is_copied_aside() {
         fs::read(quarantined.join("business.sqlite")).unwrap(),
         b"not a database"
     );
-    assert_eq!(state(&gui), DatasetState::Ready { schema: 3 });
+    assert_eq!(state(&gui), DatasetState::Ready { schema: 4 });
     assert_eq!(fs::read(database).unwrap(), b"not a database");
     assert_eq!(datasets(directory.path()).len(), 2);
 }
@@ -395,12 +395,12 @@ fn adoption_snapshots_first_and_preserves_the_legacy_store() {
         .upgrade_dataset(UserConfirmed::by_owner(), &Quiet, &CancelToken::default())
         .unwrap();
 
-    assert_eq!((report.from, report.to), (1, 3));
+    assert_eq!((report.from, report.to), (1, 4));
     let PreOperationBackup::ProtectionSnapshot(snapshot) = report.pre_operation else {
         panic!("expected a protection snapshot");
     };
     assert!(Path::new(&snapshot.location_display).starts_with(root.join("protection")));
-    assert_eq!(state(&gui), DatasetState::Ready { schema: 3 });
+    assert_eq!(state(&gui), DatasetState::Ready { schema: 4 });
     assert_eq!(
         cli.read_demo(),
         Ok(DemoRecord {

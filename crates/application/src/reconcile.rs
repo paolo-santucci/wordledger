@@ -208,6 +208,23 @@ fn tables(counts: &RecordCounts) -> impl Iterator<Item = (&'static str, u64)> {
         ("payment", counts.payment),
         ("allocation", counts.allocation),
         ("file", counts.file),
+        ("contact", counts.contact),
+        ("party_channel", counts.party_channel),
+        ("client_category", counts.client_category),
+        ("client_history", counts.client_history),
+        ("service_group", counts.service_group),
+        ("service", counts.service),
+        ("unit", counts.unit),
+        ("unit_ratio", counts.unit_ratio),
+        ("price", counts.price),
+        ("special_status", counts.special_status),
+        ("project", counts.project),
+        ("quote", counts.quote),
+        ("quote_item", counts.quote_item),
+        ("job_special_status", counts.job_special_status),
+        ("project_special_status", counts.project_special_status),
+        ("job_membership_change", counts.job_membership_change),
+        ("idempotency_record", counts.idempotency_record),
     ]
     .into_iter()
 }

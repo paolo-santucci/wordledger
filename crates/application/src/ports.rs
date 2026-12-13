@@ -1,9 +1,10 @@
-use wl_backend_api::{BackendError, Result, StagedRestoreId};
-use wl_domain::{
-    Capability, DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp,
-};
+use wl_backend_api::{BackendError, FieldId, OperationId, Result, Serialize, StagedRestoreId};
+use wl_domain::{DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp};
 
-use crate::{AuditActor, AuditEntry, AuditSeq};
+use crate::{
+    AuditActor, AuditEntry, AuditSeq, CrmTx, IdempotencyTx, PricingTx, QuoteTx, ReferenceTx,
+    SettingsTx, WorkTx,
+};
 
 /// The demo row as persisted: its revision carries no dataset epoch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub enum CodeSeries {
     Job,
     Invoice,
     Payment,
+    Project,
+    Quote,
 }
 
 impl CodeSeries {
@@ -29,6 +32,8 @@ impl CodeSeries {
             Self::Job => "job",
             Self::Invoice => "invoice",
             Self::Payment => "payment",
+            Self::Project => "project",
+            Self::Quote => "quote",
         }
     }
 }
@@ -36,6 +41,13 @@ impl CodeSeries {
 /// The business repository. The closure scope is the transaction.
 pub trait BusinessStore: Send + Sync {
     type Tx<'a>: BusinessTx
+        + ReferenceTx
+        + CrmTx
+        + PricingTx
+        + WorkTx
+        + QuoteTx
+        + SettingsTx
+        + IdempotencyTx
     where
         Self: 'a;
 
@@ -89,11 +101,31 @@ pub trait BusinessTx {
     }
 }
 
+/// What the gate established about the caller it admitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Grant {
+    /// Revision of the policy the decision rests on; `None` for the owner and
+    /// diagnostics, whom no policy restricts.
+    pub policy_revision: Option<i64>,
+}
+
 /// Authorization checkpoint around one use case.
 pub trait AccessGate: Send + Sync {
-    /// Runs `action` only if the caller holds `capability`, and keeps that
-    /// decision in force until `action` returns.
-    fn guarded<T>(&self, capability: Capability, action: impl FnOnce() -> Result<T>) -> Result<T>;
+    /// Runs `action` only if the caller may run `op` and write every one of
+    /// `fields`, and keeps that decision in force until `action` returns.
+    fn guarded<T>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        action: impl FnOnce(Grant) -> Result<T>,
+    ) -> Result<T>;
+}
+
+/// Identifies a payload by its content, so that a confirmation or a repeated
+/// request can be matched to what was first seen.
+pub trait Fingerprinter: Send + Sync {
+    /// 64 lowercase hex digits, equal for equal content in any key order.
+    fn of<T: Serialize + ?Sized>(&self, value: &T) -> Result<String>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
