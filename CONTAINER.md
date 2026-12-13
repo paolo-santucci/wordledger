@@ -75,7 +75,7 @@ podman pull ghcr.io/paolo-santucci/wordlegger:latest
 ```
 
 Tags: `latest` (the last build of `main` or `bootstrap/walking-skeleton`),
-`sha-<commit>` (every published build) and `YYYYMMDD` (weekly rebuild).
+`sha-<commit>` (every published build).
 Ubuntu and Flatpak packages are resolved at build time, not digest-pinned:
 for an exact image use the digest. To build the image yourself, see
 [Build the image locally](#build-the-image-locally).
@@ -342,10 +342,14 @@ or the toolchain change, rebuild the image.
 
 | Trigger | Builds and tests | Publishes |
 | --- | --- | --- |
-| Push to `main` or `bootstrap/walking-skeleton` touching `container/**`, `.dockerignore`, `.gitmodules`, a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `scripts/**` or the workflow | yes | `latest`, `sha-<commit>` |
+| Push to `main` or `bootstrap/walking-skeleton` touching `container/**`, `.dockerignore`, `.gitmodules`, `rust-toolchain.toml` or the workflow | yes | `latest`, `sha-<commit>` |
 | Pull request touching the same paths | yes | no |
-| Weekly schedule (Monday 06:17 UTC, from `main`) | yes | `latest`, `sha-<commit>`, `YYYYMMDD` |
 | Manual run on `main` or `bootstrap/walking-skeleton` | yes | yes |
+
+There is no scheduled rebuild, and a change to `Cargo.toml`, `Cargo.lock` or
+`scripts/` alone does not start the workflow. The published image therefore
+keeps its old crate seed and system packages until the container changes or
+the workflow is run by hand.
 
 Every run lints the container scripts (following the common frameworks),
 `scripts/setup-dev.sh` and

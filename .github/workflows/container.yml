@@ -7,7 +7,10 @@ name: Container image
 #
 #   ghcr.io/<owner>/wordlegger:latest        main or bootstrap/walking-skeleton
 #   ghcr.io/<owner>/wordlegger:sha-<short>   every published build
-#   ghcr.io/<owner>/wordlegger:YYYYMMDD      weekly scheduled rebuild (main)
+#
+# Automatic runs happen only when the container changes: container/ (with the
+# common submodule), .dockerignore, .gitmodules, rust-toolchain.toml or this
+# file. To refresh the crate seed or pick up Ubuntu fixes, run it by hand.
 #
 # Nothing is pushed unless every smoke test passes. Pull requests build and
 # test the image but never push it. The package stays private, like the
@@ -36,24 +39,15 @@ on:
       - 'container/**'
       - '.dockerignore'
       - '.gitmodules'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
       - 'rust-toolchain.toml'
-      - 'scripts/**'
       - '.github/workflows/container.yml'
   pull_request:
     paths:
       - 'container/**'
       - '.dockerignore'
       - '.gitmodules'
-      - '**/Cargo.toml'
-      - 'Cargo.lock'
       - 'rust-toolchain.toml'
-      - 'scripts/**'
       - '.github/workflows/container.yml'
-  schedule:
-    # Weekly rebuild: Ubuntu security fixes, new gh releases, Flatpak updates.
-    - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -72,9 +66,7 @@ jobs:
       packages: write
 
     env:
-      # main and bootstrap/walking-skeleton publish (push, schedule, dispatch).
-      # Scheduled events carry no repository payload, so the branch is
-      # compared directly.
+      # main and bootstrap/walking-skeleton publish (push, dispatch).
       PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/bootstrap/walking-skeleton') }}
       TEST_TAG: wordlegger:test
 
@@ -120,7 +112,6 @@ jobs:
           tags: |
             type=raw,value=latest,enable=${{ env.PUBLISH == 'true' }}
             type=sha,prefix=sha-
-            type=schedule,pattern={{date 'YYYYMMDD'}}
           labels: |
             org.opencontainers.image.title=wordlegger
             org.opencontainers.image.description=WordLegger x86-64 development environment (no application sources or Microsoft SDK)
