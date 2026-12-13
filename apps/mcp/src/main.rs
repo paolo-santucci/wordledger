@@ -8,8 +8,9 @@
 //!
 //! * Startup fails closed. A disabled or unreadable policy rejects the launch
 //!   before any protocol request is served.
-//! * A runtime disable or unreadable policy terminates the session, while
-//!   every individual call still re-evaluates authorization. The advertised
+//! * A runtime disable or unreadable policy terminates the session (only
+//!   `ACCESS_DENIED` does), while every individual call still re-evaluates
+//!   authorization. The advertised
 //!   catalogue is the implemented operation registry, not a grant: a tool
 //!   discovered while a mode was enabled cannot be used after that mode is
 //!   revoked.
@@ -112,13 +113,20 @@ fn implemented_tools() -> Vec<Tool> {
 /// Turn a backend failure into a caller-visible, code-only tool error. No
 /// policy state, paths or business content are disclosed (MCP-04).
 fn backend_failure(error: BackendError) -> CallToolResult {
-    let code = match error {
-        BackendError::AccessDenied => "ACCESS_DENIED",
-        BackendError::Conflict => "REVISION_CONFLICT",
-        BackendError::InvalidValue => "INVALID_VALUE",
-        BackendError::Storage => "STORAGE_UNAVAILABLE",
-    };
-    CallToolResult::structured_error(serde_json::json!({ "error": code }))
+    CallToolResult::structured_error(failure_payload(error))
+}
+
+fn failure_payload(error: BackendError) -> serde_json::Value {
+    match error.reason_code() {
+        Some(reason) => serde_json::json!({ "error": error.code(), "reason": reason }),
+        None => serde_json::json!({ "error": error.code() }),
+    }
+}
+
+/// Only a revocation closes the session. A busy or unusable dataset is reported
+/// per call and may recover while the client stays connected.
+fn ends_session(error: BackendError) -> bool {
+    error == BackendError::AccessDenied
 }
 
 fn revision_argument(arguments: Option<JsonObject>) -> Result<i64, ErrorData> {
@@ -178,11 +186,12 @@ impl ServerHandler for Server {
     }
 }
 
-/// Run the blocking policy probe off the async executor.
+/// Run the blocking policy probe off the async executor. A probe that does not
+/// complete cannot vouch for the grant, so it counts as a denial.
 async fn check_access(backend: LocalBackend) -> Result<(), BackendError> {
     match tokio::task::spawn_blocking(move || backend.check_read_access()).await {
         Ok(result) => result,
-        Err(_) => Err(BackendError::Storage),
+        Err(_) => Err(BackendError::AccessDenied),
     }
 }
 
@@ -194,8 +203,8 @@ async fn main() -> anyhow::Result<()> {
 
     let mut service = Server::new(backend).serve(stdio()).await?;
 
-    // Bounded supervisor: a runtime disable or an unreadable policy closes the
-    // session. Read-only/Read & write transitions keep the session open; the
+    // Bounded supervisor: a runtime disable or an unreadable policy, both
+    // reported as `ACCESS_DENIED`, closes the session. Read-only/Read & write transitions keep the session open; the
     // per-call backend guard enforces the current mode on every tool call.
     //
     // `stdio()` reads from Tokio's blocking stdin, which cancellation cannot
@@ -208,11 +217,44 @@ async fn main() -> anyhow::Result<()> {
             return Ok(());
         }
 
-        if check_access(monitor.clone()).await.is_err() {
+        if check_access(monitor.clone()).await.is_err_and(ends_session) {
             let _ = service.close_with_timeout(SHUTDOWN_GRACE).await;
             std::process::exit(0);
         }
 
         tokio::time::sleep(POLICY_POLL).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wl_backend_api::PathRejection;
+
+    #[test]
+    fn only_revocation_ends_the_session() {
+        assert!(ends_session(BackendError::AccessDenied));
+        for error in [
+            BackendError::Busy,
+            BackendError::DatasetDamaged,
+            BackendError::Storage,
+            BackendError::PermissionDenied,
+        ] {
+            assert!(!ends_session(error), "{error}");
+        }
+    }
+
+    #[test]
+    fn tool_errors_carry_the_code_and_the_reason_when_present() {
+        assert_eq!(
+            failure_payload(BackendError::Busy),
+            serde_json::json!({ "error": "MAINTENANCE_BUSY" })
+        );
+        assert_eq!(
+            failure_payload(BackendError::DestinationRejected(
+                PathRejection::NotWritable
+            )),
+            serde_json::json!({ "error": "DESTINATION_REJECTED", "reason": "NOT_WRITABLE" })
+        );
     }
 }

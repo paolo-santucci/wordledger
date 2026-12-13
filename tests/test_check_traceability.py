@@ -1,0 +1,398 @@
+"""Unit tests for tests/check_traceability.py (synthetic data only)."""
+
+import contextlib
+import io
+from pathlib import Path
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import check_traceability as checker
+import traceability_contract as contract
+
+
+EXPECTED = {
+    "FR": frozenset({"FR-ARCH-03", "FR-DEMO-01"}),
+    "NFR": frozenset({"NFR-04", "NFR-07"}),
+    "ACCEPTANCE_T": frozenset({"SVC-T01", "FIN-T09B"}),
+    "EXTRA_ACCEPTANCE": frozenset({"I18N-05"}),
+}
+BRIEFS = {
+    "FR-ARCH-03": frozenset({"M1"}),
+    "FR-DEMO-01": frozenset({"M2"}),
+    "NFR-07": frozenset({"M1", "M3", "M4"}),
+}
+VIEWS = frozenset({"V01", "V02"})
+CARGO_TESTS = frozenset({"a::b", "harness::child_operation"})
+NONE = contract.EMPTY_CELL
+
+
+def requirement(source, scope, milestone, **overrides):
+    """A valid PLANNED row as a column -> cell mapping."""
+    cells = dict.fromkeys(contract.REQUIREMENT_COLUMNS, NONE)
+    cells.update({
+        "Source": source, "Scope": scope, "Milestone": milestone,
+        "Test type": "automated", "Test reference": "planned:prove it",
+        "Status": "PLANNED",
+    })
+    cells.update(overrides)
+    return cells
+
+
+def requirement_rows():
+    observed = {"Command": "cargo test", "Result": "1 passed", "Commit": "abcdef1"}
+    return {
+        "FR-ARCH-03": requirement(
+            "LP", "MVP", "M1", Status="FAIL", Environment="linux", **observed),
+        "FR-DEMO-01": requirement(
+            "LP", "MVP", "M2", Status="PASS", Environment="linux",
+            **{"Test reference": "rust:a::b"}, **observed),
+        "NFR-04": requirement("LP", "MVP", "M3", Result="not in any LP brief"),
+        "NFR-07": requirement("LP", "MVP", "M1; M3; M4"),
+        "SVC-T01": requirement("v0.18", "post-MVP", "post-MVP"),
+        "FIN-T09B": requirement("v0.18", "legacy-evidence", "n/a"),
+        "I18N-05": requirement("v0.18", "MVP", "M7"),
+    }
+
+
+def table(heading, columns, rows):
+    lines = [heading, "", _line(columns), _line(["---"] * len(columns))]
+    lines += [_line(row) for row in rows]
+    return "\n".join(lines) + "\n\n"
+
+
+def _line(cells):
+    return "| " + " | ".join(cells) + " |"
+
+
+def requirement_matrix(rows, extra=(), columns=contract.REQUIREMENT_COLUMNS):
+    listed = [(ident, cells) for ident, cells in rows.items()] + list(extra)
+    body = [
+        [{**cells, "ID": ident}[name] for name in contract.REQUIREMENT_COLUMNS]
+        for ident, cells in listed
+    ]
+    return table(contract.REQUIREMENT_TABLE_HEADING, columns, body)
+
+
+def coverage(**overrides):
+    cells = {
+        "Req (v0.18)": "1.1", "LP FR": "FR-ARCH-03; FR-DEMO-01",
+        "Surface needed": "Job list", "Canon view / component": "V01; C01",
+        "Status": "MISSING", "Canon evidence": NONE, "Mockup": "absent",
+        "Gap / action": "; ".join(contract.CANON_FINDING_IDS),
+        "Close in": "M3", "Owner decision": "no",
+    }
+    cells.update(overrides)
+    return [cells[name] for name in contract.COVERAGE_COLUMNS]
+
+
+def canon_matrix(rows=None, unmapped=(("V02", "Clients", "not needed"),)):
+    return table(
+        contract.COVERAGE_TABLE_HEADING, contract.COVERAGE_COLUMNS,
+        [coverage()] if rows is None else rows,
+    ) + table(
+        contract.UNMAPPED_VIEWS_HEADING, contract.UNMAPPED_VIEW_COLUMNS, unmapped,
+    )
+
+
+class SyntheticSources(unittest.TestCase):
+    def setUp(self):
+        for name, value in (
+            ("expected_requirement_ids", EXPECTED),
+            ("lp_brief_milestones", BRIEFS),
+            ("canon_view_ids", VIEWS),
+        ):
+            patcher = mock.patch.object(checker, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def requirement_errors(self, ident, **overrides):
+        rows = requirement_rows()
+        rows[ident].update(overrides)
+        return checker.check_requirement_matrix(requirement_matrix(rows), CARGO_TESTS)
+
+    def assert_reported(self, errors, *fragments):
+        self.assertTrue(
+            any(all(part in error for part in fragments) for error in errors),
+            f"no error containing {fragments} in {errors}",
+        )
+
+
+class SourceLoaderTests(unittest.TestCase):
+    def test_real_sources_yield_contract_counts(self):
+        sizes = {key: len(ids) for key, ids in checker.expected_requirement_ids().items()}
+        self.assertEqual(sizes, contract.EXPECTED_COUNTS)
+
+    def test_count_mismatch_raises(self):
+        read = checker.read_source
+        first_fr = contract.LP_REQUIREMENT_ROW.search(read(contract.LP_SPEC)).group(0)
+
+        def one_fr_fewer(path):
+            return read(path).replace(first_fr, "|", 1)
+
+        with mock.patch.object(checker, "read_source", one_fr_fewer):
+            with self.assertRaises(ValueError):
+                checker.expected_requirement_ids()
+
+
+class ParseTableTests(unittest.TestCase):
+    def test_parse_table_returns_line_numbers_and_cells(self):
+        text = "intro\n## T\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n| stray |\n"
+        self.assertEqual(
+            checker.parse_table(text, "## T", ("A", "B")), [(6, ("1", "2"))])
+
+    def test_table_under_a_later_section_is_not_borrowed(self):
+        text = "## T\n\n## Other\n| A |\n|---|\n| 1 |\n"
+        with self.assertRaises(ValueError):
+            checker.parse_table(text, "## T", ("A",))
+
+
+class RequirementIdTests(SyntheticSources):
+    def test_missing_id_reported(self):
+        rows = requirement_rows()
+        del rows["I18N-05"]
+        errors = checker.check_requirement_matrix(requirement_matrix(rows), CARGO_TESTS)
+        self.assert_reported(errors, "missing", "I18N-05")
+
+    def test_extra_id_reported(self):
+        extra = [("FR-EXTRA-09", requirement("LP", "MVP", "M1"))]
+        text = requirement_matrix(requirement_rows(), extra)
+        errors = checker.check_requirement_matrix(text, CARGO_TESTS)
+        self.assert_reported(errors, "unexpected", "FR-EXTRA-09")
+
+    def test_duplicate_id_reported(self):
+        extra = [("NFR-07", requirement_rows()["NFR-07"])]
+        text = requirement_matrix(requirement_rows(), extra)
+        errors = checker.check_requirement_matrix(text, CARGO_TESTS)
+        self.assert_reported(errors, "duplicate", "NFR-07")
+
+    def test_range_id_rejected(self):
+        extra = [("FIN-FX-T01-20", requirement("v0.18", "MVP", "M4"))]
+        text = requirement_matrix(requirement_rows(), extra)
+        errors = checker.check_requirement_matrix(text, CARGO_TESTS)
+        self.assert_reported(errors, "unexpected", "FIN-FX-T01-20")
+
+
+class RequirementRuleTests(SyntheticSources):
+    def test_header_mismatch_reported(self):
+        columns = ("Identifier",) + contract.REQUIREMENT_COLUMNS[1:]
+        text = requirement_matrix(requirement_rows(), columns=columns)
+        errors = checker.check_requirement_matrix(text, CARGO_TESTS)
+        self.assert_reported(errors, "requirement-test-matrix.md:3: ", "header")
+
+    def test_short_row_rejected(self):
+        text = requirement_matrix(requirement_rows()).rstrip() + "\n| NFR-07 | LP |\n"
+        errors = checker.check_requirement_matrix(text, CARGO_TESTS)
+        self.assert_reported(errors, "cells")
+
+    def test_blank_cell_rejected(self):
+        self.assert_reported(self.requirement_errors("NFR-07", Command=""), "blank", "Command")
+
+    def test_wrong_source_rejected(self):
+        self.assert_reported(self.requirement_errors("I18N-05", Source="LP"), "Source")
+
+    def test_unknown_status_rejected(self):
+        self.assert_reported(self.requirement_errors("NFR-07", Status="DONE"), "Status")
+
+    def test_pass_without_hex_commit_rejected(self):
+        for commit in ("unrecorded", NONE):
+            with self.subTest(commit=commit):
+                errors = self.requirement_errors("FR-DEMO-01", Commit=commit)
+                self.assert_reported(errors, "PASS", "Commit")
+
+    def test_pass_with_only_planned_ref_rejected(self):
+        errors = self.requirement_errors("FR-DEMO-01", **{"Test reference": "planned:x"})
+        self.assert_reported(errors, "PASS", "planned:")
+
+    def test_partial_without_result_rejected(self):
+        errors = self.requirement_errors("NFR-07", Status="PARTIAL")
+        self.assert_reported(errors, "PARTIAL", "Result")
+
+    def test_planned_with_command_rejected(self):
+        errors = self.requirement_errors("NFR-07", Command="cargo test", Commit="unrecorded")
+        self.assert_reported(errors, "PLANNED", "Command")
+
+    def test_command_without_commit_rejected(self):
+        errors = self.requirement_errors(
+            "NFR-07", Status="PARTIAL", Command="cargo test", Result="some")
+        self.assert_reported(errors, "Command needs a Commit")
+
+    def test_malformed_commit_rejected(self):
+        errors = self.requirement_errors("FR-ARCH-03", Commit="HEAD")
+        self.assert_reported(errors, "Commit", "HEAD")
+
+    def test_static_verification_cited_rejected(self):
+        errors = self.requirement_errors("FR-ARCH-03", Result="see static-verification.md")
+        self.assert_reported(errors, "static-verification.md")
+
+
+class TestReferenceTests(SyntheticSources):
+    def reference_errors(self, reference):
+        return self.requirement_errors("NFR-07", **{"Test reference": reference})
+
+    def test_unknown_rust_ref_rejected(self):
+        self.assert_reported(self.reference_errors("rust:no_such_test"), "rust:no_such_test")
+
+    def test_platform_gated_ref_is_accepted_only_where_it_is_not_built(self):
+        unix_only = f"rust:{sorted(contract.UNIX_ONLY_RUST_REFS)[0]}"
+        linux_only = f"rust:{sorted(contract.LINUX_ONLY_RUST_REFS)[0]}"
+        for platform, unix_accepted, linux_accepted in (
+            ("linux", False, False), ("darwin", False, True), ("win32", True, True),
+        ):
+            for reference, accepted in ((unix_only, unix_accepted), (linux_only, linux_accepted)):
+                with self.subTest(platform=platform, reference=reference), \
+                        mock.patch.object(sys, "platform", platform):
+                    self.assertEqual(self.reference_errors(reference) == [], accepted)
+
+    def test_forbidden_harness_ref_rejected(self):
+        errors = self.reference_errors("rust:harness::child_operation")
+        self.assert_reported(errors, "forbidden", "child_operation")
+
+    def test_unprefixed_ref_rejected(self):
+        self.assert_reported(self.reference_errors("a::b"), "prefix")
+
+    def test_missing_script_rejected(self):
+        self.assert_reported(self.reference_errors("script:tests/nope.py"), "tests/nope.py")
+
+    def test_script_outside_repository_rejected(self):
+        self.assert_reported(self.reference_errors("script:../x.py"), "../x.py")
+
+    def test_existing_script_and_ci_job_accepted(self):
+        errors = self.reference_errors(
+            "script:tests/check_architecture.py; ci:.github/workflows/ci.yml#native")
+        self.assertEqual(errors, [])
+
+    def test_unknown_ci_job_rejected(self):
+        errors = self.reference_errors("ci:.github/workflows/ci.yml#no-such-job")
+        self.assert_reported(errors, "no-such-job")
+
+
+class ScopeAndMilestoneTests(SyntheticSources):
+    def test_brief_milestone_mismatch_rejected(self):
+        errors = self.requirement_errors("NFR-07", Milestone="M1")
+        self.assert_reported(errors, "NFR-07", "M1; M3; M4")
+
+    def test_unlisted_id_without_note_rejected(self):
+        errors = self.requirement_errors("NFR-04", Result=NONE)
+        self.assert_reported(errors, "not in any LP brief")
+
+    def test_post_mvp_scope_enforced(self):
+        errors = self.requirement_errors("SVC-T01", Scope="MVP", Milestone="M4")
+        self.assert_reported(errors, "SVC-T01", "Scope")
+
+    def test_legacy_milestone_enforced(self):
+        errors = self.requirement_errors("FIN-T09B", Milestone="M4")
+        self.assert_reported(errors, "FIN-T09B", "Milestone")
+
+    def test_phase0_row_planned_rejected(self):
+        errors = self.requirement_errors(
+            "FR-ARCH-03", Status="PLANNED", Command=NONE, Result=NONE,
+            Commit=NONE, Environment=NONE)
+        self.assert_reported(errors, "FR-ARCH-03", "Phase 0")
+
+
+class CanonTests(SyntheticSources):
+    def test_canon_missing_fr_reported(self):
+        text = canon_matrix([coverage(**{"LP FR": "FR-ARCH-03"})])
+        self.assert_reported(checker.check_canon_matrix(text), "FR-DEMO-01")
+
+    def test_canon_gap_without_close_in_rejected(self):
+        text = canon_matrix([coverage(**{"Close in": NONE})])
+        self.assert_reported(checker.check_canon_matrix(text), "Close in")
+
+    def test_canon_proposed_is_an_open_gap(self):
+        text = canon_matrix([coverage(Status="PROPOSED", **{"Close in": NONE})])
+        self.assert_reported(checker.check_canon_matrix(text), "PROPOSED", "Close in")
+
+    def test_canon_no_ui_with_milestone_rejected(self):
+        text = canon_matrix([coverage(Status="NO-UI")])
+        self.assert_reported(checker.check_canon_matrix(text), "NO-UI", "Close in")
+
+    def test_canon_covered_without_evidence_rejected(self):
+        text = canon_matrix([coverage(Status="COVERED")])
+        self.assert_reported(checker.check_canon_matrix(text), "Canon evidence")
+
+    def test_canon_static_verification_as_evidence_rejected(self):
+        text = canon_matrix([coverage(**{"Canon evidence": "static-verification.md"})])
+        self.assert_reported(checker.check_canon_matrix(text), "static-verification.md")
+
+    def test_canon_finding_not_cited_reported(self):
+        cited = [ident for ident in contract.CANON_FINDING_IDS if ident != "CR-I1"]
+        text = canon_matrix([coverage(**{"Gap / action": "; ".join(cited)})])
+        errors = checker.check_canon_matrix(text)
+        self.assertEqual(
+            errors, ["docs/traceability/canon-coverage-matrix.md: finding CR-I1 not cited"])
+
+    def test_view_both_cited_and_unmapped_rejected(self):
+        unmapped = [("V01", "Jobs", "x"), ("V02", "Clients", "x")]
+        errors = checker.check_canon_matrix(canon_matrix(unmapped=unmapped))
+        self.assert_reported(errors, "V01", "both")
+
+    def test_view_neither_cited_nor_unmapped_rejected(self):
+        errors = checker.check_canon_matrix(canon_matrix(unmapped=[]))
+        self.assert_reported(errors, "V02", "neither")
+
+    def test_unknown_view_rejected(self):
+        text = canon_matrix([coverage(**{"Canon view / component": "V01; V77"})])
+        self.assert_reported(checker.check_canon_matrix(text), "V77")
+
+
+class ValidMatrixTests(SyntheticSources):
+    def test_valid_minimal_requirement_matrix_passes(self):
+        text = requirement_matrix(requirement_rows())
+        self.assertEqual(checker.check_requirement_matrix(text, CARGO_TESTS), [])
+
+    def test_valid_minimal_canon_matrix_passes(self):
+        self.assertEqual(checker.check_canon_matrix(canon_matrix()), [])
+
+
+class MainTests(unittest.TestCase):
+    def run_main(self, argv, attribute, path):
+        stderr = io.StringIO()
+        with mock.patch.object(contract, attribute, contract.ROOT / path):
+            with contextlib.redirect_stderr(stderr):
+                code = checker.main(argv)
+        return code, stderr.getvalue()
+
+    def test_main_missing_matrix_file_exits_1(self):
+        code, _ = self.run_main(
+            ["--only", "requirements"], "REQUIREMENT_MATRIX", "docs/absent.md")
+        self.assertEqual(code, 1)
+
+    def test_main_missing_matrix_file_is_named(self):
+        _, output = self.run_main(["--only", "canon"], "CANON_MATRIX", "docs/absent.md")
+        self.assertEqual(output, "docs/absent.md: missing\n")
+
+    def test_main_unreadable_test_list_is_reported(self):
+        argv = ["--only", "requirements", "--test-list", str(contract.ROOT / "docs/no-list")]
+        _, output = self.run_main(argv, "REQUIREMENT_MATRIX", "tests/check_architecture.py")
+        self.assertIn("cargo test list", output)
+
+    def test_listing_keeps_only_test_lines(self):
+        output = "a::b: test\nc: benchmark\n\n1 test, 0 benchmarks\n"
+        self.assertEqual(checker.parse_test_list(output), frozenset({"a::b"}))
+
+
+class CanonViewInventoryTest(unittest.TestCase):
+    def read_views(self, bible):
+        with mock.patch.object(checker, "read_source", return_value=bible), \
+                mock.patch.object(contract, "EXPECTED_VIEW_COUNT", 2):
+            return checker.canon_view_ids()
+
+    def test_ids_come_from_the_block_under_the_inventory_heading(self):
+        bible = (
+            "```json\n[{\"id\": \"V99\"}]\n```\n"
+            f"{contract.CANON_VIEWS_HEADING}\n\nDigest note.\n\n"
+            "```json\n[{\"id\": \"V01\"}, {\"id\": \"V139\"}]\n```\n"
+        )
+        self.assertEqual(self.read_views(bible), {"V01", "V139"})
+
+    def test_missing_inventory_block_is_an_error(self):
+        with self.assertRaises(ValueError):
+            self.read_views("# Bible without an inventory\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

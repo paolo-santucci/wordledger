@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OpenFlags, TransactionBehavior, params};
 use std::{path::Path, time::Duration};
 use wl_backend_api::{BackendError, PolicyRecord, Result};
-use wl_domain::{AccessMode, Capability, ExternalInterface};
+use wl_domain::{AccessMode, Capability, ExternalInterface, UtcTimestamp};
 
 /// Bounded wait for a concurrent SQLite lock. Keeps every authorization path
 /// fail-closed under contention instead of blocking indefinitely.
@@ -179,12 +179,15 @@ pub fn read_policy(path: &Path, interface: ExternalInterface) -> Result<PolicyRe
 /// caller from overwriting a newer decision after an ABA mode change. A no-op
 /// change (same mode) succeeds without bumping the revision only when the caller
 /// is current.
+///
+/// `changed_at` comes from the caller's clock and stamps the history row.
 pub fn set_policy(
     path: &Path,
     interface: ExternalInterface,
     desired: AccessMode,
     expected_revision: i64,
     confirmed: bool,
+    changed_at: UtcTimestamp,
 ) -> Result<PolicyRecord> {
     let mut c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
         .map_err(|_| BackendError::Storage)?;
@@ -217,8 +220,14 @@ pub fn set_policy(
     )
     .map_err(|_| BackendError::Storage)?;
     t.execute(
-        "INSERT INTO policy_history(interface,previous_mode,new_mode) VALUES (?1,?2,?3)",
-        params![interface.as_str(), current.mode.as_str(), desired.as_str()],
+        "INSERT INTO policy_history(interface,previous_mode,new_mode,changed_at)
+            VALUES (?1,?2,?3,?4)",
+        params![
+            interface.as_str(),
+            current.mode.as_str(),
+            desired.as_str(),
+            changed_at.to_rfc3339()
+        ],
     )
     .map_err(|_| BackendError::Storage)?;
     t.commit().map_err(|_| BackendError::Storage)?;
@@ -260,6 +269,40 @@ mod tests {
         ));
         let _ = std::fs::remove_file(&path);
         TempStore(path)
+    }
+
+    fn changed_at() -> UtcTimestamp {
+        UtcTimestamp::parse_rfc3339("2001-02-03T04:05:06.007Z").unwrap()
+    }
+
+    fn history(path: &Path) -> Vec<String> {
+        let connection = Connection::open(path).unwrap();
+        let mut statement = connection
+            .prepare("SELECT changed_at FROM policy_history ORDER BY id")
+            .unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.map(|row| row.unwrap()).collect()
+    }
+
+    #[test]
+    fn history_is_stamped_with_the_supplied_time_and_skips_refusals() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        let change = |mode, revision, confirmed| {
+            set_policy(
+                &store.0,
+                ExternalInterface::Cli,
+                mode,
+                revision,
+                confirmed,
+                changed_at(),
+            )
+        };
+
+        assert!(change(AccessMode::ReadOnly, 0, false).is_err());
+        change(AccessMode::ReadOnly, 0, true).unwrap();
+
+        assert_eq!(history(&store.0), ["2001-02-03T04:05:06.007Z"]);
     }
 
     fn tamper(path: &Path, sql: &str) {
@@ -352,6 +395,7 @@ mod tests {
             AccessMode::ReadWrite,
             created.revision,
             true,
+            changed_at(),
         )
         .unwrap();
         assert_eq!(granted.mode, AccessMode::ReadWrite);
@@ -381,7 +425,8 @@ mod tests {
                 ExternalInterface::Cli,
                 AccessMode::Disabled,
                 granted.revision,
-                false
+                false,
+                changed_at()
             ),
             Err(BackendError::AccessDenied)
         ));
@@ -426,6 +471,7 @@ mod tests {
             AccessMode::ReadOnly,
             created.revision,
             true,
+            changed_at(),
         )
         .unwrap();
         initialize(&store.0).unwrap();

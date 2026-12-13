@@ -1,18 +1,50 @@
-use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior};
-use std::{
-    path::Path,
-    thread,
-    time::{Duration, Instant},
-};
-use wl_backend_api::{BackendError, Result};
-use wl_domain::{DemoRecord, checked_increment};
+mod audit;
+mod bulk_load;
+mod connection;
+mod copy_aside;
+mod dataset_files;
+mod dictionary;
+mod error;
+mod export;
+mod fault;
+mod files;
+mod inspection;
+mod migrations;
+mod profile;
+mod profile_backup;
+mod records;
+mod snapshot;
+mod staged;
+mod store;
 
-const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
-const SCHEMA_VERSION: i64 = 1;
+#[cfg(test)]
+mod backup_catalog_tests;
+#[cfg(test)]
+mod migration_tests;
+#[cfg(test)]
+mod profile_tests;
+
+pub use dataset_files::SqliteDatasetFiles;
+pub use migrations::{SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, schema_fingerprint};
+
+pub use profile::SqliteProfileCatalog;
+pub use store::{SqliteBusinessStore, SqliteBusinessTx};
+
+use connection::Access;
+use rusqlite::Connection;
+use sha2::{Digest, Sha256};
+use std::path::Path;
+use wl_backend_api::{BackendError, Result};
+
+const LEGACY_SCHEMA: i64 = 1;
+
+/// Lowercase hex SHA-256, for compositions that may not hash by themselves.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    migrations::hex(&Sha256::digest(bytes))
+}
 
 fn journal_mode(c: &Connection) -> Result<String> {
-    c.query_row("PRAGMA journal_mode", [], |r| r.get(0))
-        .map_err(|_| BackendError::Storage)
+    connection::journal_mode(c).map_err(|_| BackendError::Storage)
 }
 
 /// The business database is a WAL database. A read-only open must still be able
@@ -26,126 +58,21 @@ fn require_wal(c: &Connection) -> Result<()> {
     }
 }
 
-fn enable_wal(c: &Connection) -> Result<()> {
-    let deadline = Instant::now() + BUSY_TIMEOUT;
-    loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        c.busy_timeout(remaining)
-            .map_err(|_| BackendError::Storage)?;
-        match c.query_row("PRAGMA journal_mode=WAL", [], |row| row.get::<_, String>(0)) {
-            Ok(mode) if mode.eq_ignore_ascii_case("wal") => {
-                return c
-                    .busy_timeout(BUSY_TIMEOUT)
-                    .map_err(|_| BackendError::Storage);
-            }
-            Err(error)
-                if matches!(
-                    error.sqlite_error_code(),
-                    Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)
-                ) && Instant::now() < deadline =>
-            {
-                // SQLite can skip its busy handler when concurrent initializers
-                // try to upgrade their journal locks. Retry the whole statement.
-                thread::sleep(Duration::from_millis(10).min(remaining));
-            }
-            _ => return Err(BackendError::Storage),
-        }
-    }
-}
-
 fn open(path: &Path, read_only: bool) -> Result<Connection> {
-    let flags = if read_only {
-        OpenFlags::SQLITE_OPEN_READ_ONLY
+    let access = if read_only {
+        Access::ReadOnly
     } else {
-        OpenFlags::SQLITE_OPEN_READ_WRITE
+        Access::Write
     };
-    let c = Connection::open_with_flags(path, flags).map_err(|_| BackendError::Storage)?;
-    c.busy_timeout(BUSY_TIMEOUT)
-        .map_err(|_| BackendError::Storage)?;
+    let c = connection::open(path, access).map_err(|_| BackendError::Storage)?;
     let version: i64 = c
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(|_| BackendError::Storage)?;
-    if version != SCHEMA_VERSION {
+    if version != LEGACY_SCHEMA {
         return Err(BackendError::Storage);
-    }
-    if !read_only {
-        c.execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")
-            .map_err(|_| BackendError::Storage)?;
     }
     require_wal(&c)?;
     Ok(c)
-}
-
-/// Initialize a new business store, or validate an existing one.
-///
-/// First-run races are safe: a second initializer re-reads `user_version` under
-/// `BEGIN IMMEDIATE` and only validates the store the first one committed, so a
-/// version, row or permission is never reset. An existing store is never
-/// converted from another journal mode; only a genuinely new file moves to WAL.
-pub fn initialize(path: &Path) -> Result<()> {
-    let mut c = Connection::open(path).map_err(|_| BackendError::Storage)?;
-    c.busy_timeout(BUSY_TIMEOUT)
-        .map_err(|_| BackendError::Storage)?;
-    let version: i64 = c
-        .query_row("PRAGMA user_version", [], |r| r.get(0))
-        .map_err(|_| BackendError::Storage)?;
-    if version != 0 {
-        // Existing store: validate in place; never rewrite version or journal mode.
-        return open(path, false).map(|_| ());
-    }
-    let mode = journal_mode(&c)?;
-    if !mode.eq_ignore_ascii_case("delete") && !mode.eq_ignore_ascii_case("wal") {
-        return Err(BackendError::Storage);
-    }
-    enable_wal(&c)?;
-    c.execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")
-        .map_err(|_| BackendError::Storage)?;
-    require_wal(&c)?;
-    let t = c
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|_| BackendError::Storage)?;
-    let version: i64 = t
-        .query_row("PRAGMA user_version", [], |r| r.get(0))
-        .map_err(|_| BackendError::Storage)?;
-    if version == 0 {
-        t.execute_batch("CREATE TABLE IF NOT EXISTS demo(id INTEGER PRIMARY KEY CHECK(id=1), value INTEGER NOT NULL, revision INTEGER NOT NULL) STRICT;
-            INSERT OR IGNORE INTO demo VALUES (1,0,0);
-            PRAGMA user_version=1;").map_err(|_| BackendError::Storage)?;
-    }
-    t.commit().map_err(|_| BackendError::Storage)?;
-    open(path, false).map(|_| ())
-}
-
-fn read(c: &Connection) -> Result<DemoRecord> {
-    c.query_row("SELECT value,revision FROM demo WHERE id=1", [], |r| {
-        Ok(DemoRecord {
-            value: r.get(0)?,
-            revision: r.get(1)?,
-        })
-    })
-    .map_err(|_| BackendError::Storage)
-}
-pub fn read_demo(path: &Path) -> Result<DemoRecord> {
-    read(&open(path, true)?)
-}
-pub fn increment(path: &Path, expected_revision: i64) -> Result<DemoRecord> {
-    let mut c = open(path, false)?;
-    let tx = c
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|_| BackendError::Storage)?;
-    let previous = read(&tx)?;
-    if previous.revision != expected_revision {
-        return Err(BackendError::Conflict);
-    }
-    let value = checked_increment(previous.value).ok_or(BackendError::InvalidValue)?;
-    let revision = checked_increment(previous.revision).ok_or(BackendError::InvalidValue)?;
-    tx.execute(
-        "UPDATE demo SET value=?1,revision=?2 WHERE id=1",
-        [value, revision],
-    )
-    .map_err(|_| BackendError::Storage)?;
-    tx.commit().map_err(|_| BackendError::Storage)?;
-    Ok(DemoRecord { value, revision })
 }
 
 #[cfg(test)]
@@ -153,6 +80,7 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use wl_application::{BusinessStore, BusinessTx, StoredDemo};
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -181,38 +109,26 @@ mod tests {
         TempDb(path)
     }
 
-    #[test]
-    fn concurrent_initialization_keeps_the_first_store() {
-        let db = temp_db();
-        let path = db.0.clone();
-        let start = std::sync::Barrier::new(2);
-        std::thread::scope(|scope| {
-            let initialize_together = || {
-                start.wait();
-                initialize(&path)
-            };
-            let first = scope.spawn(initialize_together);
-            let second = scope.spawn(initialize_together);
-            first.join().unwrap().unwrap();
-            second.join().unwrap().unwrap();
-        });
-        assert_eq!(
-            read_demo(&db.0).unwrap(),
-            DemoRecord {
-                value: 0,
-                revision: 0
-            }
-        );
-        increment(&db.0, 0).unwrap();
-        // Re-initializing must not reset the committed value or revision.
-        initialize(&db.0).unwrap();
-        assert_eq!(
-            read_demo(&db.0).unwrap(),
-            DemoRecord {
+    /// The version-1 store, which only the upgrade paths still read and write.
+    fn v1_store(path: &Path) {
+        let c = Connection::open(path).unwrap();
+        assert!(connection::enable_wal(&c).unwrap());
+        c.execute_batch(migrations::CHAIN[0].sql).unwrap();
+        c.pragma_update(None, "user_version", LEGACY_SCHEMA)
+            .unwrap();
+    }
+
+    fn read_demo(path: &Path) -> Result<StoredDemo> {
+        SqliteBusinessStore::new(path.into()).read(|tx| tx.demo())
+    }
+
+    fn bump(path: &Path) -> Result<()> {
+        SqliteBusinessStore::new(path.into()).write(|tx| {
+            tx.store_demo(StoredDemo {
                 value: 1,
-                revision: 1
-            }
-        );
+                revision: 1,
+            })
+        })
     }
 
     #[test]
@@ -227,6 +143,63 @@ mod tests {
         .unwrap();
         drop(c);
         assert!(matches!(read_demo(&db.0), Err(BackendError::Storage)));
-        assert!(matches!(initialize(&db.0), Err(BackendError::Storage)));
+    }
+
+    #[test]
+    fn write_commits_only_on_ok_and_rolls_back_on_error_or_panic() {
+        let db = temp_db();
+        v1_store(&db.0);
+        let store = SqliteBusinessStore::new(db.0.clone());
+        let changed = StoredDemo {
+            value: 9,
+            revision: 9,
+        };
+        let untouched = StoredDemo {
+            value: 0,
+            revision: 0,
+        };
+
+        let failed: Result<()> = store.write(|tx| {
+            tx.store_demo(changed)?;
+            // Uncommitted data is invisible to a concurrent reader.
+            assert_eq!(read_demo(&db.0)?, untouched);
+            Err(BackendError::InvalidValue)
+        });
+        assert!(matches!(failed, Err(BackendError::InvalidValue)));
+        assert_eq!(read_demo(&db.0).unwrap(), untouched);
+
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            store.write(|tx| -> Result<()> {
+                tx.store_demo(changed)?;
+                panic!("abandon the transaction");
+            })
+        }));
+        assert!(panicked.is_err());
+        assert_eq!(read_demo(&db.0).unwrap(), untouched);
+
+        store.write(|tx| tx.store_demo(changed)).unwrap();
+        assert_eq!(read_demo(&db.0).unwrap(), changed);
+    }
+
+    #[test]
+    fn second_writer_is_refused_after_the_busy_timeout() {
+        let db = temp_db();
+        v1_store(&db.0);
+        let store = SqliteBusinessStore::new(db.0.clone());
+        store
+            .write(|_| {
+                assert!(matches!(bump(&db.0), Err(BackendError::Busy)));
+                Ok(())
+            })
+            .unwrap();
+        bump(&db.0).unwrap();
+    }
+
+    #[test]
+    fn m1_store_reports_epoch_zero() {
+        let db = temp_db();
+        v1_store(&db.0);
+        let store = SqliteBusinessStore::new(db.0.clone());
+        assert_eq!(store.read(|tx| tx.epoch()).unwrap(), 0);
     }
 }

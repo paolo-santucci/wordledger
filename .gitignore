@@ -8,6 +8,11 @@
 *.sqlite-shm
 *.sqlite-journal
 *.age
+*.agekey
+*.identity
+*identity*.txt
+keys.txt
+__pycache__/
 *.bak
 *.mdf
 *.ldf

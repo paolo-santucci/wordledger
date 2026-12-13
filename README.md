@@ -4,7 +4,7 @@ Local-first translation business management application for Windows 11 and Linux
 
 ## Walking skeleton
 
-The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering worker. The desktop app starts in Italian and can switch to English. For development, use only the synthetic demonstration data. The source-code license has not been selected.
+The workspace provides a desktop app, CLI, stdio MCP server, and Typst rendering worker. The desktop app starts in Italian and can switch to English. It now has explicit dataset creation and upgrade, a versioned schema, verified age-encrypted backups and restore. For development, use only synthetic data. The source-code license has not been selected.
 
 ## Development setup
 
@@ -17,7 +17,7 @@ podman run -it --rm --init --userns=keep-id:uid=1000,gid=1000 \
 wordlegger-bootstrap            # add --accept-sdk-license only after reading the Microsoft terms
 ```
 
-`wordlegger-bootstrap` sets up git, GitHub CLI, the crate cache, the Wine prefix and, with your acceptance, the Windows cross toolchain; `wordlegger-smoke-test` checks the environment. See the **[container guide](CONTAINER.md)** for registry login, Podman and airtight-box options, Linux/Windows builds, probes, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
+`wordlegger-bootstrap` sets up git, GitHub CLI, the crate cache, the Wine prefix and, with your acceptance, the Windows cross toolchain; `wordlegger-smoke-test` checks the environment. The image also has `age`, `sqlite3` and `unzip`, the standard tools for recovering a backup without WordLegger. See the **[container guide](CONTAINER.md)** for registry login, Podman and airtight-box options, Linux/Windows builds, probes, GUI and packaging. For a manually provisioned x86-64 Ubuntu container, use the commands below. `rust-toolchain.toml` pins Rust, and `Cargo.lock` pins the dependency graph.
 
 ```bash
 ./scripts/setup-dev.sh --linux-only
@@ -47,7 +47,7 @@ export WORDLEGGER_DEV_PROFILE=phase0-demo
 ./scripts/run.sh linux gui
 ```
 
-Both external interfaces start disabled in a fresh profile. Enable CLI read-only or read-write in the GUI, then use a second terminal with the same profile. For Windows under Wine, substitute `windows` consistently in all commands.
+No interface creates a dataset implicitly: confirm its creation in the GUI first (until then the CLI exits 4 with `DATASET_NOT_INITIALIZED`). Both external interfaces start disabled in a fresh profile. Enable CLI read-only or read-write in the GUI, then use a second terminal with the same profile. For Windows under Wine, substitute `windows` consistently in all commands.
 
 ```bash
 export WORDLEGGER_DEV_PROFILE=phase0-demo
@@ -63,6 +63,14 @@ To render a synthetic PDF:
 printf '%s\n' '{"schema_version":1,"label":"Synthetic document"}' |
   ./scripts/run.sh linux render-worker > smoke.pdf
 ```
+
+## Backup, recovery and diagnostics
+
+Set up destinations and the encryption choice in the GUI. To read a backup or a damaged database without WordLegger, follow the recovery guide in [English](docs/recovery/recovery.en.md) or [Italian](docs/recovery/recovery.it.md). The GUI embeds the copies in `apps/gui/recovery`: change both together (a test compares them).
+
+The development-only `wordlegger-diagnostics` executable seeds, checks, backs up and restores synthetic datasets; `cargo run --locked -p wordlegger-diagnostics -- --help` lists its commands.
+
+`cargo test --workspace --locked` needs `age` (or `rage`), `sqlite3` and `unzip`. Only on a machine without `age`, outside CI, `WL_ALLOW_MISSING_AGE=1` lets the run finish; encrypted recovery is then not verified.
 
 See [Phase 0 validation](docs/PHASE-0-VALIDATION.md) for command results, blockers, and the GUI test procedure. [Architecture](docs/ARCHITECTURE.md) documents the process and crate boundaries.
 

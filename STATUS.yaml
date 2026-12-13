@@ -1,32 +1,32 @@
 schema-version: 2
-last-updated: "2026-12-11T08:10:00+01:00"
+last-updated: "2026-12-12T15:52:00Z"
 active-plan: null
-last-plan: null
+last-plan: docs/plans/archive/sp-20261212-wordlegger-m2-foundation-safety-plan.md
 
 short-plan:
   feature: null
   slug: null
   auto: false
-  request-type: null
-  workflow: null
-  parent:
-    spec: null
-    plan: null
-    milestone: null
-    frs: null
+  request-type: null      # bug-fix | feature
+  workflow: null          # quick | canonical
+  parent:                 # null fields when standalone
+    spec: null            # LP-spec path
+    plan: null            # LP-plan path
+    milestone: null       # milestone number
+    frs: null             # comma-separated FR IDs from LP milestone brief
   paths:
     spec: null
     plan: null
     assess-dir: null
   phases:
-    brainstorm: pending
+    brainstorm: pending   # pending | done | skipped
     assess: pending
     triage: pending
     spec: pending
     plan: pending
     build: pending
   approvals:
-    spec: null
+    spec: null            # null | approved | "<rejection note>"
     plan: null
   rejection-note: null
   build-progress:
@@ -36,9 +36,9 @@ short-plan:
 long-plan:
   feature: >-
     Implement the WordLegger MVP specified in docs/wordlegger-product-spec-v0.18.md as one
-    strategic initiative sequenced by §12 steps 1-7, starting from the existing validated
-    egui/eframe/wgpu walking skeleton rather than rebuilding it. Seven milestones: Phase 0
-    closure and skeleton acceptance; persistence, exact money/FX primitives, fixtures,
+    strategic initiative sequenced by §12 steps 1-7, starting from the accepted Phase 0
+    egui/eframe/wgpu walking skeleton rather than rebuilding it. Seven milestones: baseline
+    traceability; persistence, exact money/FX primitives, fixtures,
     portable age-encrypted backup and migration safety; CRM/pricing/workflow/quotes/jobs
     behind the capability registry; financial lifecycle, allocations, corrections and
     FIN-06-11 with FIN-FX-T01-20; folders, managed/linked files and TPL-01-20 issuance;
@@ -59,40 +59,46 @@ long-plan:
     spec: done
     plan: done
   approvals:
-    spec: "pending owner review - interactive gate could not be raised because the environment cancelled the question prompts; v0.18 records the owner's product decisions"
+    spec: approved
 
 pending-consolidation: []
 
 recently-completed:
-  - date: 2026-12-07
-    summary: Record native Windows 11 manual acceptance
-  - date: 2026-12-07
-    summary: Record hosted CI and installer artifact validation
-  - date: 2026-12-07
-    summary: Record screen-reader and installer validation
-  - date: 2026-12-07
-    summary: Record keyboard, Flatpak, and Wine idle validation
-  - date: 2026-12-07
-    summary: Record passing Windows MSVC and Wine validation
+  - date: 2026-12-12
+    summary: M2 backup, restore and recovery, CI green on Linux, Windows and container (draft PR 3, unmerged)
+  - date: 2026-12-12
+    summary: M2 deterministic fixtures and diagnostics CLI
+  - date: 2026-12-12
+    summary: M2 exact money, migrations, profile layout and locking
+  - date: 2026-12-12
+    summary: M1 traceability and MVP planning baseline committed; Lavapipe probe fixed
+  - date: 2026-12-11
+    summary: Build the development container on common-container (PR #2 merged)
 
 in-progress:
-  - title: Development container on common-container (PR #2 into bootstrap/walking-skeleton)
-    state: container/ rebuilt on paolo-santucci/common-container (container/common submodule, Dependabot gitsubmodule targeting bootstrap/walking-skeleton; adds just); wordlegger-bootstrap/-smoke-test keep only WordLegger's steps and checks. Commands run at authoring - bash -n on the container scripts, --help and the image smoke test outside the image (flow only). Not run - shellcheck, image build, smoke tests in the image.
-    touched: [container/, .gitmodules, .dockerignore, .github/workflows/container.yml, .github/dependabot.yml, CONTAINER.md, README.md, AGENTS.md]
-    next-step: Read the Container image workflow on PR #2; fix anything red.
-    blocker: null
   - title: MVP long-plan for spec v0.18
-    state: LP spec and plan written at docs/specs/lp-20261207-wordlegger-mvp-spec.md and docs/plans/lp-20261207-wordlegger-mvp-plan.md; awaiting owner review.
-    touched: [docs/specs/lp-20261207-wordlegger-mvp-spec.md, docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/specs/lp-20261207-wordlegger-mvp-assessment.md]
-    next-step: Owner reviews the spec gate, confirms the five owner-gated items, then start M1.
+    state: M1 and M2 built; M2 is on draft PR 3 against bootstrap/walking-skeleton, awaiting owner review.
+    touched: [docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/traceability/]
+    next-step: Owner reviews PR 3 and the M2 open decisions, then M3.
     blocker: null
 
 next-steps:
-  - Review the LP spec and plan; confirm OQ-01..OQ-05 (Windows 11 machine, sanitized dataset, Italian reviewer, licence, canon ratification).
-  - Review Phase 0 acceptance in the MVP plan and decide the source licence.
-  - Enable the optional GitHub cargo-xwin job with the SDK/CRT acceptance repository variable if hosted cross-compilation evidence is required.
-  - Address the Visual C++ x64 runtime prerequisite before distribution to machines without it.
+  - "Decide M2 open points: restore over a damaged database vs canon V139/OD-11; no passphrase mode; V126 relaxation without a destination; revision epoch reset after create-after-damage; path policy for --archive/--identity."
+  - Try the M2 backup and restore screens in a real window, including screen reader and 200% text scale.
+  - Re-run M2 traceability rows against the committed tree and promote those CI now proves.
+  - Decide the source licence before M6 packaging.
+  - Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7.
+  - Bundle the Visual C++ x64 runtime prerequisite before distribution.
+
 known-issues:
+  - severity: warning
+    description: Ubuntu 24.04 sqlite3 cannot run .recover; manual recovery of a damaged database needs the official sqlite.org tools.
+    impact: medium
+    workaround: The recovery guides point to the official tools; CI pins them.
+  - severity: warning
+    description: "M2 limits: no free-space check before restore extraction, unplugged destinations not cleaned, read-only quick_check misses CHECK violations in the live store."
+    impact: low
+    workaround: null
   - severity: warning
     description: Two quick-xml advisories remain through Typst citation parsing.
     impact: low

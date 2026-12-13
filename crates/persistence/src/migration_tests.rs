@@ -1,0 +1,438 @@
+use crate::audit::append_audit;
+use crate::error::PersistenceError;
+use crate::migrations::{CHAIN, Migration, checksum, migrate_chain};
+use crate::{
+    SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, SqliteDatasetFiles, connection, schema_fingerprint,
+};
+use rusqlite::{Connection, ffi};
+use wl_application::{
+    AuditAction, AuditActor, AuditEntry, AuditOutcome, AuditSubject, DatasetFiles, DatasetLocation,
+    MigrationOutcome, NewDatasetInfo,
+};
+use wl_backend_api::BackendError;
+use wl_domain::{RecordId, UtcTimestamp};
+
+const M1: &str = include_str!("../../../tests/fixtures/schema/m1.sql");
+const WLGD: i64 = 1_464_616_772;
+const NOW: &str = "2026-12-12T10:00:00.000Z";
+
+fn now() -> UtcTimestamp {
+    UtcTimestamp::parse_rfc3339(NOW).unwrap()
+}
+
+fn upgrade_audit() -> AuditEntry {
+    AuditEntry::succeeded(now(), AuditActor::Gui, AuditAction::SchemaMigrate)
+}
+
+fn new_info() -> NewDatasetInfo {
+    NewDatasetInfo {
+        lineage_id: RecordId::from_bytes([7; 16]),
+        synthetic: true,
+        created_at: now(),
+        created_by_version: "9.9.9".into(),
+        actor: AuditActor::Cli,
+    }
+}
+
+fn raw(location: &DatasetLocation) -> Connection {
+    Connection::open(location.database()).unwrap()
+}
+
+fn v1_store() -> (tempfile::TempDir, DatasetLocation) {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    let c = raw(&location);
+    c.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))
+        .unwrap();
+    c.execute_batch(M1).unwrap();
+    c.execute("UPDATE demo SET value=7, revision=3", [])
+        .unwrap();
+    (directory, location)
+}
+
+fn number(c: &Connection, query: &str) -> i64 {
+    c.query_row(query, [], |row| row.get(0)).unwrap()
+}
+
+fn rows(c: &Connection, query: &str) -> Vec<String> {
+    let mut statement = c.prepare(query).unwrap();
+    let found = statement.query_map([], |row| row.get(0)).unwrap();
+    found.map(Result::unwrap).collect()
+}
+
+/// Everything a rolled-back migration must leave alone.
+fn identity(c: &Connection) -> (i64, i64, Vec<String>) {
+    (
+        number(c, "PRAGMA user_version"),
+        number(c, "PRAGMA application_id"),
+        rows(
+            c,
+            "SELECT name || coalesce(sql,'') FROM sqlite_schema ORDER BY type, name",
+        ),
+    )
+}
+
+fn chain_with(step: usize, sql: String) -> [Migration; 3] {
+    let mut chain = CHAIN;
+    chain[step - 1].sql = sql.leak();
+    chain
+}
+
+#[test]
+fn chain_is_contiguous_and_starts_with_the_m1_schema() {
+    let versions: Vec<u32> = CHAIN.iter().map(|step| step.version).collect();
+    assert_eq!(versions, [1, 2, 3]);
+    assert_eq!(SUPPORTED_SCHEMA, 3);
+    assert!(M1.starts_with(CHAIN[0].sql));
+}
+
+#[test]
+fn checksum_ignores_line_endings_only() {
+    let lf = "CREATE TABLE a(x);\nSELECT 1;\n";
+    assert_eq!(checksum(lf), checksum(&lf.replace('\n', "\r\n")));
+    assert_ne!(checksum(lf), checksum(&lf.replace('1', "2")));
+    assert_ne!(checksum(lf), checksum(&format!("{lf} ")));
+    assert_eq!(checksum(lf).len(), 64);
+}
+
+#[test]
+fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
+    let (_directory, location) = v1_store();
+    let outcome = SqliteDatasetFiles
+        .migrate(&location, upgrade_audit())
+        .unwrap();
+    assert_eq!(outcome, MigrationOutcome { from: 1, to: 3 });
+
+    let c = raw(&location);
+    assert_eq!(number(&c, "PRAGMA user_version"), 3);
+    assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
+    assert_eq!(
+        rows(
+            &c,
+            "SELECT version || ' ' || coalesce(applied_at,'NULL') FROM schema_migration ORDER BY version"
+        ),
+        ["1 NULL".to_string(), format!("2 {NOW}"), format!("3 {NOW}")]
+    );
+    assert_eq!(
+        rows(&c, "SELECT sha256 FROM schema_migration ORDER BY version"),
+        CHAIN.map(|step| checksum(step.sql))
+    );
+    assert_eq!(
+        rows(
+            &c,
+            "SELECT synthetic || ' ' || created_at || ' ' || length(lineage_id) FROM dataset_info"
+        ),
+        [format!("0 {NOW} 32")]
+    );
+    assert_eq!(
+        rows(
+            &c,
+            "SELECT actor || ' ' || category || ' ' || action || ' ' || outcome FROM audit_event"
+        ),
+        ["gui maintenance schema.migrate succeeded"]
+    );
+    assert_eq!(schema_fingerprint(&c).unwrap(), SCHEMA_FINGERPRINT);
+    assert_eq!(
+        number(&c, "SELECT value * 10 + revision FROM demo WHERE id = 1"),
+        73
+    );
+}
+
+#[test]
+fn create_builds_a_fresh_current_schema() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    SqliteDatasetFiles.create(&location, new_info()).unwrap();
+
+    let c = raw(&location);
+    assert_eq!(number(&c, "PRAGMA user_version"), 3);
+    assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
+    assert_eq!(rows(&c, "PRAGMA journal_mode"), ["wal"]);
+    assert_eq!(
+        number(
+            &c,
+            "SELECT count(*) FROM schema_migration WHERE applied_at IS NOT NULL"
+        ),
+        3
+    );
+    assert_eq!(
+        rows(
+            &c,
+            "SELECT lineage_id || ' ' || synthetic || ' ' || created_by_version FROM dataset_info"
+        ),
+        [format!("{} 1 9.9.9", "07".repeat(16))]
+    );
+    assert_eq!(
+        rows(&c, "SELECT actor || ' ' || action FROM audit_event"),
+        ["cli dataset.create"]
+    );
+    assert_eq!(schema_fingerprint(&c).unwrap(), SCHEMA_FINGERPRINT);
+    assert_eq!(number(&c, "SELECT value + revision FROM demo"), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_created_database_is_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    SqliteDatasetFiles.create(&location, new_info()).unwrap();
+    let mode = std::fs::metadata(location.database())
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn create_refuses_an_existing_file_and_leaves_it_unchanged() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    std::fs::write(location.database(), b"keep me").unwrap();
+    assert_eq!(
+        SqliteDatasetFiles.create(&location, new_info()),
+        Err(BackendError::InvalidValue)
+    );
+    assert_eq!(std::fs::read(location.database()).unwrap(), b"keep me");
+}
+
+/// Runs the migration that the parent kills at its armed fault point.
+#[test]
+fn migrate_until_killed() {
+    let Some(directory) = std::env::var_os(crate::fault::DIRECTORY) else {
+        return;
+    };
+    let _ = SqliteDatasetFiles.migrate(&DatasetLocation::new(directory), upgrade_audit());
+}
+
+fn kill_migration_at(point: &str, directory: &std::path::Path) {
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "migration_tests::migrate_until_killed"])
+        .env(crate::fault::DIRECTORY, directory)
+        .env(crate::fault::POINT, point)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let marker = directory.join(crate::fault::MARKER);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !marker.exists() && std::time::Instant::now() < deadline {
+        assert_eq!(child.try_wait().unwrap(), None, "never reached {point}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(marker.exists(), "never reached {point}");
+}
+
+#[test]
+fn a_kill_during_migration_leaves_the_old_schema_and_a_retry_succeeds() {
+    for point in ["after-step-2", "after-step-3", "before-commit"] {
+        let (directory, location) = v1_store();
+        let before = identity(&raw(&location));
+
+        kill_migration_at(point, directory.path());
+
+        assert_eq!(identity(&raw(&location)), before, "{point}");
+        let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
+        assert_eq!(outcome.unwrap().to, SUPPORTED_SCHEMA, "{point}");
+    }
+}
+
+#[test]
+fn a_failed_step_leaves_the_store_unchanged() {
+    let (_directory, location) = v1_store();
+    let before = identity(&raw(&location));
+    let chain = chain_with(
+        3,
+        format!("{}INSERT INTO missing VALUES (1);", CHAIN[2].sql),
+    );
+    assert_eq!(
+        migrate_chain(&location, &chain, upgrade_audit()),
+        Err(BackendError::Storage)
+    );
+    assert_eq!(identity(&raw(&location)), before);
+}
+
+#[test]
+fn a_dangling_reference_is_not_committed() {
+    let (_directory, location) = v1_store();
+    let before = identity(&raw(&location));
+    let dangling = "PRAGMA defer_foreign_keys=ON;
+        INSERT INTO code_allocation VALUES ('XX-1','missing','now',1);";
+    let chain = chain_with(3, format!("{}{dangling}", CHAIN[2].sql));
+    assert_eq!(
+        migrate_chain(&location, &chain, upgrade_audit()),
+        Err(BackendError::DatasetDamaged)
+    );
+    assert_eq!(identity(&raw(&location)), before);
+}
+
+#[test]
+fn a_full_disk_is_reported_and_rolls_back() {
+    let (_directory, location) = v1_store();
+    let before = identity(&raw(&location));
+    let chain = chain_with(2, format!("PRAGMA max_page_count=1;{}", CHAIN[1].sql));
+    assert_eq!(
+        migrate_chain(&location, &chain, upgrade_audit()),
+        Err(BackendError::DiskFull)
+    );
+    assert_eq!(identity(&raw(&location)), before);
+}
+
+#[test]
+fn a_failed_creation_leaves_no_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path().join("absent"));
+    assert!(SqliteDatasetFiles.create(&location, new_info()).is_err());
+    assert!(!location.database().exists());
+}
+
+#[test]
+fn migrate_refuses_stores_it_must_not_touch() {
+    let cases = [
+        ("PRAGMA user_version=4", BackendError::SchemaTooNew),
+        ("PRAGMA user_version=0", BackendError::DatasetForeign),
+        ("PRAGMA application_id=99", BackendError::DatasetForeign),
+    ];
+    for (change, expected) in cases {
+        let (_directory, location) = v1_store();
+        raw(&location).execute_batch(change).unwrap();
+        let before = identity(&raw(&location));
+        assert_eq!(
+            SqliteDatasetFiles.migrate(&location, upgrade_audit()),
+            Err(expected),
+            "{change}"
+        );
+        assert_eq!(identity(&raw(&location)), before, "{change}");
+    }
+    let (_directory, location) = v1_store();
+    SqliteDatasetFiles
+        .migrate(&location, upgrade_audit())
+        .unwrap();
+    assert_eq!(
+        SqliteDatasetFiles.migrate(&location, upgrade_audit()),
+        Err(BackendError::InvalidValue)
+    );
+}
+
+#[test]
+fn a_tampered_ledger_blocks_further_steps() {
+    // A version 2 store whose ledger does not match the embedded chain.
+    let (_directory, location) = v1_store();
+    let c = raw(&location);
+    c.execute_batch(CHAIN[1].sql).unwrap();
+    for step in &CHAIN[..2] {
+        c.execute(
+            "INSERT INTO schema_migration VALUES (?1, ?2, ?3, NULL)",
+            (step.version, step.name, "0".repeat(64)),
+        )
+        .unwrap();
+    }
+    c.execute_batch("PRAGMA user_version=2").unwrap();
+    assert_eq!(
+        SqliteDatasetFiles.migrate(&location, upgrade_audit()),
+        Err(BackendError::SchemaChecksumMismatch)
+    );
+}
+
+#[test]
+fn every_connection_has_foreign_keys_and_the_busy_timeout() {
+    let (_directory, location) = v1_store();
+    for (access, synchronous) in [
+        (connection::Access::ReadOnly, None),
+        (connection::Access::Write, Some(2)),
+    ] {
+        let c = connection::open(&location.database(), access).unwrap();
+        assert_eq!(number(&c, "PRAGMA foreign_keys"), 1);
+        assert_eq!(number(&c, "PRAGMA busy_timeout"), 3_000);
+        if let Some(expected) = synchronous {
+            assert_eq!(number(&c, "PRAGMA synchronous"), expected);
+        }
+    }
+}
+
+#[test]
+fn a_file_that_is_not_a_database_is_damaged() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    std::fs::write(location.database(), [b'x'; 4096]).unwrap();
+    assert_eq!(
+        SqliteDatasetFiles.migrate(&location, upgrade_audit()),
+        Err(BackendError::DatasetDamaged)
+    );
+}
+
+fn sqlite_failure(code: i32) -> PersistenceError {
+    rusqlite::Error::SqliteFailure(
+        ffi::Error::new(code),
+        Some("SELECT secret FROM /home/x".into()),
+    )
+    .into()
+}
+
+#[test]
+fn sqlite_and_io_causes_map_to_closed_errors_without_details() {
+    let cases = [
+        (ffi::SQLITE_FULL, BackendError::DiskFull),
+        (ffi::SQLITE_PERM, BackendError::PermissionDenied),
+        (ffi::SQLITE_READONLY, BackendError::PermissionDenied),
+        (ffi::SQLITE_BUSY, BackendError::Busy),
+        (ffi::SQLITE_LOCKED, BackendError::Busy),
+        (ffi::SQLITE_CORRUPT, BackendError::DatasetDamaged),
+        (ffi::SQLITE_NOTADB, BackendError::DatasetDamaged),
+        (ffi::SQLITE_ERROR, BackendError::Storage),
+    ];
+    for (code, expected) in cases {
+        let cause = sqlite_failure(code);
+        let diagnostic = cause.to_string();
+        assert!(
+            diagnostic.ends_with(&format!("sqlite={code}")),
+            "{diagnostic}"
+        );
+        assert!(!diagnostic.contains("secret") && !diagnostic.contains('/'));
+        assert_eq!(BackendError::from(cause), expected, "{code}");
+    }
+    use std::io::{Error, ErrorKind};
+    for (kind, expected) in [
+        (ErrorKind::StorageFull, BackendError::DiskFull),
+        (ErrorKind::PermissionDenied, BackendError::PermissionDenied),
+        (ErrorKind::Other, BackendError::Storage),
+    ] {
+        assert_eq!(
+            BackendError::from(PersistenceError::from(Error::from(kind))),
+            expected
+        );
+    }
+}
+
+#[test]
+fn audit_rows_keep_their_fields_and_never_reuse_a_sequence() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    SqliteDatasetFiles.create(&location, new_info()).unwrap();
+    let c = raw(&location);
+    let entry = AuditEntry {
+        occurred_at: now(),
+        actor: AuditActor::Mcp,
+        action: AuditAction::DemoIncrement,
+        subject: Some(AuditSubject {
+            kind: "client",
+            id: RecordId::from_bytes([1; 16]),
+        }),
+        outcome: AuditOutcome::Refused,
+        detail_code: Some("ACCESS_DENIED"),
+    };
+    let first = append_audit(&c, &entry).unwrap();
+    assert_eq!(
+        rows(
+            &c,
+            "SELECT concat_ws('|', occurred_at, actor, category, action, subject_kind, subject_id, outcome, detail_code) FROM audit_event WHERE seq = 2"
+        ),
+        [format!(
+            "{NOW}|mcp|business|demo.increment|client|{}|refused|ACCESS_DENIED",
+            "01".repeat(16)
+        )]
+    );
+    c.execute("DELETE FROM audit_event", []).unwrap();
+    assert!(append_audit(&c, &entry).unwrap() > first);
+}

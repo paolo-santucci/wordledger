@@ -1,5 +1,31 @@
 use serde::{Deserialize, Serialize};
 
+mod currency;
+mod decimal;
+mod decimal_string;
+mod error;
+mod fixtures;
+mod identity;
+mod money;
+mod rounding;
+mod summary;
+mod time;
+mod unknown;
+
+pub use currency::{Currency, CurrencyCode, CurrencyTable};
+pub use decimal::{ExactDecimal, Quantity, Rate};
+pub use error::DomainError;
+pub use fixtures::{
+    AllocationRow, ClientRow, FileRow, FixtureBatch, FixtureSize, InvoiceLineRow, InvoiceRow,
+    JobRow, KnownValueProbe, PaymentRow, ProbeEntity, ProbeField,
+};
+pub use identity::{HumanCode, IdSource, RecordId};
+pub use money::Money;
+pub use rounding::{apply_rate, convert, cumulative_share, extend};
+pub use summary::{ColumnTotals, DatasetSummary, FileSummary, RecordCounts, TotalsByCurrency};
+pub use time::{CivilDate, Clock, FixedClock, UtcTimestamp};
+pub use unknown::{CodeSet, Coded, FeeKind, InvoiceStatus, JobStatus, RawCode, StoredMoney};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AccessMode {
@@ -78,6 +104,21 @@ pub struct PolicyRecord {
 pub fn checked_increment(value: i64) -> Option<i64> {
     value.checked_add(1)
 }
+
+#[cfg(test)]
+mod decimal_tests;
+#[cfg(test)]
+mod fixture_tests;
+#[cfg(test)]
+mod identity_tests;
+#[cfg(test)]
+mod money_tests;
+#[cfg(test)]
+mod property_tests;
+#[cfg(test)]
+mod time_tests;
+#[cfg(test)]
+mod value_tests;
 
 #[cfg(test)]
 mod tests {

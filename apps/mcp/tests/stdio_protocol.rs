@@ -16,12 +16,16 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use wl_backend_api::{AccessMode, ExternalInterface, PolicyAdmin};
+use wl_backend_api::{AccessMode, DatasetAdmin, ExternalInterface, PolicyAdmin, UserConfirmed};
 use wl_backend_local::GuiBackend;
 use wl_platform::{DEVELOPMENT_PROFILE_ENV, development_profile_dir};
 
+#[path = "../../cli/tests/support/bad_dataset.rs"]
+mod bad_dataset;
 #[path = "../../../tests/support/executable.rs"]
 mod executable;
+
+use bad_dataset::{BadDataset, data_files};
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -31,7 +35,17 @@ struct Profile {
 }
 
 impl Profile {
+    /// A profile with the MCP mode set and a dataset created by its owner.
     fn new(mode: AccessMode) -> Self {
+        let profile = Self::without_dataset(mode);
+        GuiBackend::open_profile(&profile.name)
+            .unwrap()
+            .create_dataset(UserConfirmed::by_owner())
+            .unwrap();
+        profile
+    }
+
+    fn without_dataset(mode: AccessMode) -> Self {
         let token = tempfile::Builder::new()
             .prefix("mcp-")
             .rand_bytes(20)
@@ -46,8 +60,8 @@ impl Profile {
             .to_ascii_lowercase();
         let path = development_profile_dir(&name).unwrap();
 
-        // Composition-root fixture: initializes both stores and seeds the MCP
-        // mode. The child process only reads the resulting policy.
+        // Composition-root fixture: initializes the policy store and seeds the
+        // MCP mode. The child process only reads the resulting policy.
         {
             let gui = GuiBackend::open_profile(&name).unwrap();
             let current = gui.policy(ExternalInterface::Mcp).unwrap();
@@ -76,7 +90,10 @@ struct Session {
 
 impl Session {
     fn spawn(mode: AccessMode) -> Self {
-        let profile = Profile::new(mode);
+        Self::start(Profile::new(mode))
+    }
+
+    fn start(profile: Profile) -> Self {
         let mut child = Command::new(executable::built_executable(env!(
             "CARGO_BIN_EXE_wordlegger-mcp"
         )))
@@ -459,4 +476,100 @@ fn write_is_revision_checked_and_input_is_narrow() {
 fn transport_close_shuts_down_cleanly() {
     let session = Session::spawn(AccessMode::ReadOnly);
     session.shutdown();
+}
+
+#[test]
+fn an_absent_or_empty_store_is_never_created_or_changed() {
+    for (content, code) in [
+        (None, "DATASET_NOT_INITIALIZED"),
+        (Some(b""), "DATASET_DAMAGED"),
+    ] {
+        let profile = Profile::without_dataset(AccessMode::ReadWrite);
+        let root = profile.path.clone();
+        let store = root.join("business.sqlite");
+        if let Some(content) = content {
+            std::fs::write(&store, content).unwrap();
+        }
+        let mut session = Session::start(profile);
+
+        assert_tool_error(&session.call("read_demo", json!({})), code);
+        assert_tool_error(
+            &session.call("increment_demo", json!({ "expected_revision": 0 })),
+            code,
+        );
+
+        assert_eq!(
+            std::fs::read(&store).ok(),
+            content.map(|bytes| bytes.to_vec())
+        );
+        for name in ["business.sqlite-wal", "profile.sqlite", "datasets"] {
+            assert!(!root.join(name).exists(), "{name}");
+        }
+        session.shutdown();
+    }
+}
+
+#[test]
+fn every_bad_dataset_is_refused_per_call_and_left_unchanged() {
+    for case in BadDataset::ALL {
+        let profile = Profile::without_dataset(AccessMode::ReadWrite);
+        let root = profile.path.clone();
+        let gui = GuiBackend::open_profile(&profile.name).unwrap();
+        case.arrange(&gui, &root);
+        let before = data_files(&root);
+        let mut session = Session::start(profile);
+
+        for result in [
+            session.call("read_demo", json!({})),
+            session.call("increment_demo", json!({ "expected_revision": 0 })),
+        ] {
+            assert_eq!(result["isError"], json!(true), "{case:?}: {result}");
+            assert_eq!(
+                payload(&result),
+                json!({ "error": case.code() }),
+                "{case:?}"
+            );
+        }
+
+        assert_eq!(data_files(&root), before, "{case:?}");
+        session.shutdown();
+    }
+}
+
+/// Takes a profile lock as a maintenance operation in another process would.
+fn hold(root: &std::path::Path, lock: &str) -> std::fs::File {
+    let file = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(root.join(lock))
+        .unwrap();
+    file.try_lock().unwrap();
+    file
+}
+
+#[test]
+fn a_busy_or_damaged_dataset_keeps_the_session_until_it_is_disabled() {
+    let mut session = Session::spawn(AccessMode::ReadWrite);
+    let root = session.profile.path.clone();
+    let held = [hold(&root, "maintenance.lock"), hold(&root, "dataset.lock")];
+    // Longer than the policy monitor's poll.
+    std::thread::sleep(Duration::from_millis(1200));
+
+    assert_tool_error(&session.call("read_demo", json!({})), "MAINTENANCE_BUSY");
+    drop(held);
+    assert_success(&session.call("read_demo", json!({})));
+
+    let dataset = std::fs::read_dir(root.join("datasets"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    std::fs::write(dataset.path().join("business.sqlite"), b"not a database").unwrap();
+    std::thread::sleep(Duration::from_millis(1200));
+    assert_tool_error(&session.call("read_demo", json!({})), "DATASET_DAMAGED");
+
+    session.set_mode(AccessMode::Disabled);
+    session.expect_terminated();
 }
