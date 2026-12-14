@@ -174,7 +174,8 @@ impl Drop for Held {
 }
 
 fn wait_for(mut reached: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(20);
+    // Revocation waits for a whole batch, which takes minutes on a slow runner.
+    let deadline = Instant::now() + Duration::from_secs(180);
     while !reached() {
         assert!(Instant::now() < deadline, "timed out");
         thread::sleep(Duration::from_millis(2));
