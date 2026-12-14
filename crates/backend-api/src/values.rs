@@ -3,7 +3,9 @@
 use serde::de::Deserializer;
 use serde::ser::{Error as _, Serializer};
 use serde::{Deserialize, Serialize};
-use wl_domain::RecordId;
+use wl_domain::{CivilDate, RecordId};
+
+use crate::{RateDirection, RateSource, RecordKind};
 
 /// Text as a user types and reads it, for the graphical interface.
 pub mod input {
@@ -54,7 +56,68 @@ record_ids!(
     JobId,
     QuoteId,
     QuoteItemId,
+    InvoiceId,
+    InvoiceLineId,
+    CreditNoteId,
+    PaymentId,
+    RefundId,
+    SettlementId,
+    ExchangeRateId,
+    NumberingId,
+    BatchId,
+    LegacyInvoiceId,
+    LegacyPaymentId,
 );
+
+/// A record named by another one, with the text a user knows it by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecordRef {
+    pub kind: RecordKind,
+    pub id: RecordId,
+    pub code: Option<String>,
+    /// The legal number, once one is allocated.
+    pub number: Option<String>,
+}
+
+/// A figure that may be impossible to know. It is never shown as zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", content = "value", rename_all = "snake_case")]
+pub enum Availability<T> {
+    Available(T),
+    Unavailable(UnavailableReason),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnavailableReason {
+    NetOnlyMovement,
+    LegacyWithoutRate,
+    NoValuationRate,
+    UnknownCurrency,
+    NotApplicable,
+}
+
+/// A rate as entered: base-currency units per one unit of the other currency.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RateInput {
+    /// Decimal text above zero, with a scale of at most 12.
+    pub rate: String,
+    pub rate_on: CivilDate,
+    pub catalogue_rate: Option<ExchangeRateId>,
+}
+
+/// The rate a document or movement was posted with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RateSnapshotView {
+    pub currency: String,
+    pub base_currency: String,
+    pub rate: String,
+    pub direction: RateDirection,
+    pub rate_on: CivilDate,
+    pub source: RateSource,
+    pub catalogue_rate: Option<ExchangeRateId>,
+}
 
 /// Money as text, in the JSON shape of the domain's `Money`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

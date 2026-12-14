@@ -2,19 +2,23 @@
 //! JSON and CSV, the schema and the data dictionary. Every exported value is text or null.
 
 use rusqlite::{Connection, Row, types::ValueRef};
+use serde::{Serialize, de::DeserializeOwned};
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
     path::Path,
 };
-use wl_application::ExportReport;
-use wl_backend_api::{BackendError, Result};
-use wl_domain::RecordId;
+use wl_application::finance::batch::BatchCodec;
+use wl_application::finance::export::ReportCodec;
+use wl_application::{CsvRenderer, ExportReport};
+use wl_backend_api::{BackendError, NewInvoiceDraft, PaymentBatchItem, Result};
+use wl_domain::{RecordId, UtcTimestamp};
 
 use crate::{
     dictionary::{self, Table},
     error::{self, sql},
     files,
+    fingerprint::canonical,
     inspection::number,
     migrations::{
         ArchiveSchema, SUPPORTED_SCHEMA, archive_schema, expected_ledger, ledger,
@@ -22,6 +26,67 @@ use crate::{
     },
     records, staged,
 };
+
+/// The JSON this crate writes for the finance use cases: a batch item as stored
+/// and a report as exported, both canonical, so equal content is equal text.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct JsonFinanceCodec;
+
+fn encode<T: Serialize + ?Sized>(value: &T) -> Result<String> {
+    let value = serde_json::to_value(value).map_err(|_| BackendError::InvalidValue)?;
+    Ok(canonical(value).to_string())
+}
+
+/// A stored item that does not read back is damage, never an input error.
+fn decode<T: DeserializeOwned>(text: &str) -> Result<T> {
+    serde_json::from_str(text).map_err(|_| BackendError::DatasetDamaged)
+}
+
+impl BatchCodec for JsonFinanceCodec {
+    fn encode_draft(&self, draft: &NewInvoiceDraft) -> Result<String> {
+        encode(draft)
+    }
+
+    fn decode_draft(&self, text: &str) -> Result<NewInvoiceDraft> {
+        decode(text)
+    }
+
+    fn encode_payment(&self, item: &PaymentBatchItem) -> Result<String> {
+        encode(item)
+    }
+
+    fn decode_payment(&self, text: &str) -> Result<PaymentBatchItem> {
+        decode(text)
+    }
+}
+
+impl ReportCodec for JsonFinanceCodec {
+    fn report_json<R, E>(
+        &self,
+        policy: &str,
+        generated_at: UtcTimestamp,
+        report: &R,
+        entries: &[E],
+    ) -> Result<String>
+    where
+        R: Serialize + ?Sized,
+        E: Serialize,
+    {
+        #[derive(Serialize)]
+        struct Document<'a, R: ?Sized, E> {
+            policy: &'a str,
+            generated_at: UtcTimestamp,
+            report: &'a R,
+            entries: &'a [E],
+        }
+        encode(&Document {
+            policy,
+            generated_at,
+            report,
+            entries,
+        })
+    }
+}
 
 pub(crate) fn export(snapshot: &Path, out_dir: &Path, schema: u32) -> Result<ExportReport> {
     let pinned = archive_schema(schema).ok_or_else(|| unarchivable(schema))?;
@@ -221,6 +286,25 @@ fn write_json_row(
     write_text(output, "}")
 }
 
+/// The CSV of the financial reports.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Rfc4180Renderer;
+
+impl CsvRenderer for Rfc4180Renderer {
+    fn render_csv(&self, rows: &[Vec<String>]) -> Result<String> {
+        let mut writer = csv::WriterBuilder::new()
+            .terminator(csv::Terminator::CRLF)
+            .from_writer(Vec::new());
+        for row in rows {
+            writer.write_record(row).map_err(csv_failure)?;
+        }
+        let bytes = writer
+            .into_inner()
+            .map_err(|cause| error::io(cause.into_error()))?;
+        String::from_utf8(bytes).map_err(|_| BackendError::InvalidValue)
+    }
+}
+
 fn csv_failure(cause: csv::Error) -> BackendError {
     match cause.into_kind() {
         csv::ErrorKind::Io(cause) => error::io(cause),
@@ -241,4 +325,98 @@ fn report(database: &Connection, schema: u32) -> Result<ExportReport> {
         lineage_id: RecordId::parse(&lineage).map_err(|_| BackendError::DatasetDamaged)?,
         synthetic,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use wl_application::CsvRenderer;
+    use wl_application::finance::batch::BatchCodec;
+    use wl_application::finance::export::ReportCodec;
+    use wl_backend_api::{
+        AllocationInput, BackendError, CashAmounts, ClientId, DocumentTarget, InvoiceId, JobId,
+        NewCashMovementDraft, NewInvoiceDraft, PaymentBatchItem, PaymentId,
+    };
+    use wl_domain::{CivilDate, RecordId, UtcTimestamp};
+
+    use super::{JsonFinanceCodec, Rfc4180Renderer};
+
+    #[test]
+    fn fr_batch_a_stored_item_decodes_to_what_was_encoded() {
+        let id = RecordId::from_bytes([7; 16]);
+        let draft = NewInvoiceDraft {
+            client: ClientId(id),
+            currency: "EUR".to_owned(),
+            jobs: vec![JobId(id)],
+            components: Vec::new(),
+            notes: None,
+            due_on: None,
+        };
+        let existing = PaymentBatchItem::Existing {
+            payment: PaymentId(id),
+            allocations: vec![AllocationInput {
+                document: DocumentTarget::Invoice(InvoiceId(id)),
+                document_amount: "1.50".to_owned(),
+                cash_amount: None,
+                effective_on: Some(CivilDate::parse("2027-01-10").unwrap()),
+            }],
+        };
+        let new = PaymentBatchItem::New {
+            movement: Box::new(NewCashMovementDraft {
+                client: ClientId(id),
+                currency: "EUR".to_owned(),
+                date: CivilDate::parse("2027-01-10").unwrap(),
+                amounts: Some(CashAmounts::NetOnly("95".to_owned())),
+                rate: None,
+                fee: None,
+                method: None,
+                reference: Some("=1".to_owned()),
+                allocations: Vec::new(),
+            }),
+        };
+        let codec = JsonFinanceCodec;
+
+        let stored = codec.encode_draft(&draft).unwrap();
+        assert_eq!(codec.decode_draft(&stored).unwrap(), draft);
+        for item in [existing, new] {
+            let stored = codec.encode_payment(&item).unwrap();
+            assert_eq!(codec.decode_payment(&stored).unwrap(), item);
+        }
+        assert_eq!(
+            codec.decode_payment("{}").unwrap_err(),
+            BackendError::DatasetDamaged
+        );
+    }
+
+    #[test]
+    fn oq_50_a_json_report_is_canonical_and_never_alters_stored_text() {
+        let at = UtcTimestamp::parse_rfc3339("2027-01-10T10:00:00.000Z").unwrap();
+
+        let text = JsonFinanceCodec
+            .report_json("fin-alloc/1", at, &"=A1", &[1, 2])
+            .unwrap();
+
+        assert_eq!(
+            text,
+            "{\"entries\":[1,2],\"generated_at\":\"2027-01-10T10:00:00.000Z\",\
+             \"policy\":\"fin-alloc/1\",\"report\":\"=A1\"}"
+        );
+    }
+
+    /// SP-spec M4 OQ-50: RFC 4180 quoting and CRLF rows. Neutralizing formulas
+    /// is the caller's, which knows the text columns from the numeric ones.
+    #[test]
+    fn report_rows_are_rendered_as_rfc_4180_csv() {
+        let rows = [
+            vec!["name".to_owned(), "amount".to_owned()],
+            vec!["a,b \"c\"".to_owned(), "-1.50".to_owned()],
+            vec!["two\nlines".to_owned(), String::new()],
+        ];
+
+        let text = Rfc4180Renderer.render_csv(&rows).unwrap();
+
+        assert_eq!(
+            text,
+            "name,amount\r\n\"a,b \"\"c\"\"\",-1.50\r\n\"two\nlines\",\r\n"
+        );
+    }
 }

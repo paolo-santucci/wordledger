@@ -11,13 +11,23 @@ pub enum Route {
     Projects,
     Jobs,
     Quotes,
+    Invoices,
+    CreditNotes,
+    Payments,
+    Refunds,
+    Batch,
+    Accounts,
+    Rates,
     Settings,
     Protection,
 }
 
 impl Route {
     /// In the order of the module navigation.
-    pub const ALL: [Self; 9] = [
+    // <!-- CANON GAP: canon section 10 reaches batch operations and client
+    // accounts from their records and exchange rates from the settings; they
+    // are listed here until those links exist. -->
+    pub const ALL: [Self; 16] = [
         Self::Home,
         Self::Clients,
         Self::Catalog,
@@ -25,6 +35,13 @@ impl Route {
         Self::Projects,
         Self::Jobs,
         Self::Quotes,
+        Self::Invoices,
+        Self::CreditNotes,
+        Self::Payments,
+        Self::Refunds,
+        Self::Batch,
+        Self::Accounts,
+        Self::Rates,
         Self::Settings,
         Self::Protection,
     ];
@@ -39,6 +56,13 @@ impl Route {
             Self::Projects => "projects.title",
             Self::Jobs => "jobs.title",
             Self::Quotes => "quotes.title",
+            Self::Invoices => "invoices.title",
+            Self::CreditNotes => "credit_notes.title",
+            Self::Payments => "payments.title",
+            Self::Refunds => "refunds.title",
+            Self::Batch => "batch.title",
+            Self::Accounts => "accounts.title",
+            Self::Rates => "rates.title",
             Self::Settings => "settings.title",
             Self::Protection => "app.page.protection",
         }

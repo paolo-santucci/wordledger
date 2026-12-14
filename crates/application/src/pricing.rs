@@ -92,6 +92,8 @@ pub fn create_price<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerpr
             Ok(PlanBody {
                 affected: Vec::new(),
                 consequences: vec![consequence(ConsequenceCode::RecordCreated, 1)],
+                financial: None,
+                provisional: Vec::new(),
             })
         },
         |tx, ctx| {
@@ -707,6 +709,8 @@ fn copy_plan<T: PricingTx + ReferenceTx + BusinessTx + ?Sized>(
     Ok(PlanBody {
         affected,
         consequences: vec![consequence(ConsequenceCode::RecordCreated, count)],
+        financial: None,
+        provisional: Vec::new(),
     })
 }
 
@@ -760,6 +764,8 @@ fn change_plan<T: PricingTx + BusinessTx + ?Sized>(
     Ok(PlanBody {
         affected: vec![planned(tx.epoch()?, price)?],
         consequences,
+        financial: None,
+        provisional: Vec::new(),
     })
 }
 

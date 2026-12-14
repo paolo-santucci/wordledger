@@ -1,0 +1,249 @@
+//! The rate views (V95 catalogue, V96 editor). They draw what the model holds
+//! and return what the owner asked for.
+// <!-- CANON GAP: V95 and V96 name the currencies as finite choices; no read of
+// the contract lists the known currencies, so the source one is typed and the
+// backend checks it. The target is the base currency and is shown once the
+// backend has said it. -->
+// <!-- CANON GAP: ExchangeRateView carries no status; "superseded" is read
+// from the replacement links of the whole filtered catalogue. -->
+
+use eframe::egui;
+use wl_backend_api::{FieldId, FinancialPreview, Language, RatePreview};
+
+use super::Model;
+use super::model::{Editor, Intent, Target, shown_rate};
+use crate::features::{Context, Feature};
+use crate::forms::flow::{Step, commit_buttons, entry, failed, figure, shown_date};
+use crate::i18n::Catalog;
+use crate::widgets::conflict::{self, Resolution};
+use crate::widgets::form;
+use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::metrics::SECTION_GAP;
+use crate::widgets::scroll;
+use crate::widgets::state::{self, PanelAction};
+use crate::widgets::status::Tone;
+
+impl Feature for Model {
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
+        self.load(cx);
+        let texts = cx.texts;
+        ui.heading(texts.tr("rates.title"));
+        ui.label(texts.tr("rates.direction"));
+        let language = cx.language;
+        let intent = if let Some(open) = &mut self.editor {
+            let area = egui::ScrollArea::vertical().id_salt("rate-editor");
+            scroll::show(ui, area, |ui| editor(ui, open, language, texts))
+        } else {
+            catalogue(ui, self, language, texts)
+        };
+        if let Some(intent) = intent {
+            self.act(intent, cx);
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn invalidate(&mut self) {
+        self.reload();
+        if let Some(editor) = &mut self.editor {
+            editor.flow.invalidate();
+        }
+    }
+
+    fn is_dirty(&self) -> bool {
+        self.editor.as_ref().is_some_and(|e| e.flow.is_dirty())
+    }
+
+    fn is_saving(&self) -> bool {
+        self.editor.as_ref().is_some_and(|e| e.flow.is_committing())
+    }
+
+    /// The dry run only: the confirmation is given on the plan.
+    fn save(&mut self, cx: &mut Context) {
+        self.act(Intent::Send(false), cx);
+    }
+
+    fn discard(&mut self) {
+        self.editor = None;
+    }
+
+    fn close_editor(&mut self) {
+        self.editor = None;
+    }
+}
+
+fn catalogue(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    language: Language,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let mut intent = None;
+    ui.horizontal_wrapped(|ui| {
+        let label = ui.label(texts.tr("rates.filter.currency"));
+        let edit = egui::TextEdit::singleline(&mut model.filter).desired_width(96.0);
+        ui.add(edit).labelled_by(label.id);
+        if ui.button(texts.tr("rates.filter.apply")).clicked() {
+            intent = Some(Intent::Filter);
+        }
+    });
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(texts.tr("rates.new")).clicked() {
+            intent = Some(Intent::New);
+        }
+        let replaceable = model.replaceable();
+        let button = egui::Button::new(texts.tr("rates.supersede"));
+        let button = ui.add_enabled(replaceable.is_some(), button);
+        let button = button.on_disabled_hover_text(texts.tr("rates.supersede_reason"));
+        if button.clicked() {
+            intent = replaceable.map(Intent::Supersede);
+        }
+    });
+    if let Some(panel) = model.list.panel() {
+        let action = state::show(ui, panel, Some(texts.tr("rates.new")), texts);
+        let chosen = action.map(|action| match action {
+            PanelAction::Create => Intent::New,
+            PanelAction::Retry => Intent::Retry,
+        });
+        return chosen.or(intent);
+    }
+    table(ui, model, language, texts).or(intent)
+}
+
+fn table(
+    ui: &mut egui::Ui,
+    model: &Model,
+    language: Language,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let columns = [
+        Column::text(texts.tr("rates.column.source"), 120.0),
+        Column::text(texts.tr("rates.column.target"), 120.0),
+        Column::number(texts.tr("rates.column.rate"), 136.0),
+        Column::text(texts.tr("rates.column.date"), 144.0),
+        Column::text(texts.tr("rates.column.status"), 128.0),
+    ];
+    let rows = model.list.rows();
+    let row = |index: usize| {
+        let rate = &rows[index];
+        let (tone, status) = if model.is_superseded(rate.id) {
+            (Tone::Warning, "rates.status.superseded")
+        } else {
+            (Tone::Neutral, "rates.status.active")
+        };
+        Row::new([
+            rate.currency.clone(),
+            rate.base_currency.clone(),
+            shown_rate(&rate.rate, language),
+            shown_date(rate.rate_on, language),
+        ])
+        .status(tone, texts.tr(status))
+    };
+    let event = grid::show(
+        ui,
+        "exchange-rates",
+        &columns,
+        rows.len(),
+        model.selected,
+        false,
+        row,
+        texts,
+    );
+    event.and_then(|event| match event {
+        GridEvent::Select(index) | GridEvent::Open(index) => Some(Intent::Select(index)),
+        // The catalogue is read whole.
+        GridEvent::More => None,
+    })
+}
+
+/// "1 USD = 0.92 EUR": the direction in words, with the backend's figures.
+fn direction(preview: &wl_backend_api::ExchangeRateView, language: Language) -> String {
+    format!(
+        "1 {} = {} {}",
+        preview.currency,
+        shown_rate(&preview.rate, language),
+        preview.base_currency
+    )
+}
+
+fn planned(ui: &mut egui::Ui, preview: &RatePreview, language: Language, texts: &'static Catalog) {
+    ui.add_space(SECTION_GAP);
+    ui.strong(texts.tr("rates.preview.title"));
+    let rate = &preview.rate;
+    figure(
+        ui,
+        texts.tr("rates.preview.rate"),
+        &direction(rate, language),
+    );
+    let on = shown_date(rate.rate_on, language);
+    figure(ui, texts.tr("rates.column.date"), &on);
+    if let Some(old) = &preview.superseded {
+        let on = shown_date(old.rate_on, language);
+        let text = format!("{} ({on})", direction(old, language));
+        figure(ui, texts.tr("rates.preview.replaces"), &text);
+    }
+    ui.label(texts.tr("rates.preview.history"));
+}
+
+fn editor(
+    ui: &mut egui::Ui,
+    editor: &mut Editor,
+    language: Language,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let superseding = matches!(editor.target, Target::Supersede { .. });
+    let flow = &mut editor.flow;
+    let title = if superseding {
+        "rates.supersede_title"
+    } else {
+        "rates.new_title"
+    };
+    ui.strong(texts.tr(title));
+    form::error_summary(ui, &flow.errors, texts);
+    if superseding {
+        let label = texts.tr("field.rate.currency");
+        form::read_only(ui, label, &flow.entries.currency);
+    } else {
+        let label = texts.tr("field.rate.currency");
+        let field = entry(flow, FieldId::RateCurrency, label, true);
+        form::text(ui, field, &mut flow.entries.currency, texts);
+    }
+    let label = texts.tr("field.rate.rate");
+    let field = entry(flow, FieldId::RateValue, label, true);
+    let suffix = texts.tr("rates.suffix");
+    form::number(ui, field, &mut flow.entries.rate, suffix, texts);
+    let label = texts.tr("field.rate.rate_on");
+    let field = entry(flow, FieldId::RateOn, label, true);
+    form::date(ui, field, &mut flow.entries.on, texts);
+    let label = texts.tr("field.rate.note");
+    let field = entry(flow, FieldId::RateNote, label, false);
+    form::multiline(ui, field, &mut flow.entries.note, texts);
+    let mut intent = None;
+    if flow.stale {
+        intent = conflict::show(ui, &[], texts).and_then(|resolution| match resolution {
+            Resolution::KeepDraft => Some(Intent::Keep),
+            Resolution::Reload => Some(Intent::Reload),
+            Resolution::TakeCurrent(_) => None,
+        });
+    }
+    if let Some(failure) = flow.failure {
+        failed(ui, failure, texts);
+    }
+    if let Some(plan) = flow.plan()
+        && let Some(FinancialPreview::Rate(preview)) = plan.financial.as_deref()
+    {
+        planned(ui, preview, language, texts);
+    }
+    let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    ui.separator();
+    ui.horizontal(|ui| {
+        match commit_buttons(ui, flow, "rates.plan", "rates.save", texts) {
+            Some(Step::Plan) => intent = Some(Intent::Send(false)),
+            Some(Step::Commit) => intent = Some(Intent::Send(true)),
+            None => {}
+        }
+        if ui.button(texts.tr("shell.commit.cancel")).clicked() {
+            intent = Some(Intent::Cancel);
+        }
+    });
+    intent.or(shortcut.then_some(Intent::Send(false)))
+}

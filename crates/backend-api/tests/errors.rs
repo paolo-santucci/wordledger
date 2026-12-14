@@ -7,6 +7,7 @@ use wl_backend_api::{
     PathRejection, RequestProblem, RuleViolation,
 };
 use wl_domain::DomainError;
+use wl_domain::finance::{ComponentProblem, FinanceError};
 
 /// Every payload-free variant plus one instance of each variant with a reason.
 const EVERY_VARIANT: [BackendError; 25] = [
@@ -289,4 +290,148 @@ fn cancellation_is_shared_between_clones_and_language_defaults_to_italian() {
     token.cancel();
     assert!(observer.is_cancelled());
     assert_eq!(Language::default(), Language::It);
+}
+
+const FINANCE_RULES: [(RuleViolation, &str); 46] = {
+    use RuleViolation as R;
+    [
+        (R::JobNotCompleted, "JOB_NOT_COMPLETED"),
+        (R::JobAlreadyBilled, "JOB_ALREADY_BILLED"),
+        (R::JobBilled, "JOB_BILLED"),
+        (R::JobLegacyBilled, "JOB_LEGACY_BILLED"),
+        (R::JobHasNoAmount, "JOB_HAS_NO_AMOUNT"),
+        (R::NotADraft, "NOT_A_DRAFT"),
+        (R::DraftEmpty, "DRAFT_EMPTY"),
+        (R::TotalNotPositive, "TOTAL_NOT_POSITIVE"),
+        (R::NegativeNet, "NEGATIVE_NET"),
+        (R::NegativeTaxBasis, "NEGATIVE_TAX_BASIS"),
+        (R::DueBeforeIssue, "DUE_BEFORE_ISSUE"),
+        (R::RateRequired, "RATE_REQUIRED"),
+        (R::RateNotAllowed, "RATE_NOT_ALLOWED"),
+        (R::DocumentNotIssued, "DOCUMENT_NOT_ISSUED"),
+        (R::DocumentVoid, "DOCUMENT_VOID"),
+        (R::VoidBlocked, "VOID_BLOCKED"),
+        (R::NotVoided, "NOT_VOIDED"),
+        (R::LegacyReadOnly, "LEGACY_READ_ONLY"),
+        (R::CreditExceedsInvoice, "CREDIT_EXCEEDS_INVOICE"),
+        (R::CreditExceedsRefundable, "CREDIT_EXCEEDS_REFUNDABLE"),
+        (R::CreditLineExceeded, "CREDIT_LINE_EXCEEDED"),
+        (R::CreditVoidOrder, "CREDIT_VOID_ORDER"),
+        (R::CreditNothingLeft, "CREDIT_NOTHING_LEFT"),
+        (R::NumberCollision, "NUMBER_COLLISION"),
+        (R::SequenceOverlap, "SEQUENCE_OVERLAP"),
+        (R::SequenceFormat, "SEQUENCE_FORMAT"),
+        (R::NextValueUsed, "NEXT_VALUE_USED"),
+        (R::NumberingNotConfigured, "NUMBERING_NOT_CONFIGURED"),
+        (R::BaseCurrencyLocked, "BASE_CURRENCY_LOCKED"),
+        (R::OverAllocatedDocument, "OVER_ALLOCATED_DOCUMENT"),
+        (R::OverAllocatedCash, "OVER_ALLOCATED_CASH"),
+        (R::AllocationBeforePosting, "ALLOCATION_BEFORE_POSTING"),
+        (R::AmountsRequired, "AMOUNTS_REQUIRED"),
+        (R::SameCurrencyAmountsDiffer, "SAME_CURRENCY_AMOUNTS_DIFFER"),
+        (R::AlreadyReversed, "ALREADY_REVERSED"),
+        (R::ReversalBeforePosting, "REVERSAL_BEFORE_POSTING"),
+        (R::ActiveAllocations, "ACTIVE_ALLOCATIONS"),
+        (R::CreditDependsOnPayment, "CREDIT_DEPENDS_ON_PAYMENT"),
+        (R::RefundExceedsCredit, "REFUND_EXCEEDS_CREDIT"),
+        (R::NetOnlyNotAllowed, "NET_ONLY_NOT_ALLOWED"),
+        (R::BatchTooLarge, "BATCH_TOO_LARGE"),
+        (R::BatchEmpty, "BATCH_EMPTY"),
+        // M3 codes that M4 operations reuse (OQ-52).
+        (R::ClientMismatch, "CLIENT_MISMATCH"),
+        (R::RecordCancelled, "RECORD_CANCELLED"),
+        (R::DuplicateName, "DUPLICATE_NAME"),
+        (R::InvalidTransition, "INVALID_TRANSITION"),
+    ]
+};
+
+#[test]
+fn finance_rules_are_rule_violations_with_exact_codes() {
+    for (violation, code) in FINANCE_RULES {
+        let error = BackendError::Rule(violation);
+        assert_eq!(error.to_string(), "RULE_VIOLATION");
+        assert_eq!(error.reason_code(), Some(code));
+    }
+}
+
+#[test]
+fn amount_reasons_are_exact_codes() {
+    for (reason, code) in [
+        (FieldReason::Negative, "NEGATIVE"),
+        (FieldReason::NotPositive, "NOT_POSITIVE"),
+        (FieldReason::PercentNotAllowed, "PERCENT_NOT_ALLOWED"),
+    ] {
+        let error = BackendError::Validation(FieldError {
+            field: FieldId::InvoiceComponents,
+            reason,
+        });
+        assert_eq!(error.reason_code(), Some(code));
+        assert_eq!(error.field_code(), Some("invoice.components"));
+    }
+}
+
+#[test]
+fn finance_failures_map_to_their_public_codes() {
+    use FinanceError as F;
+    use RuleViolation as R;
+    let component = |problem| F::Component {
+        position: 3,
+        problem,
+    };
+    let refused = |reason| {
+        BackendError::Validation(FieldError {
+            field: FieldId::InvoiceComponents,
+            reason,
+        })
+    };
+    for (finance, expected) in [
+        (
+            F::Domain(DomainError::Overflow),
+            BackendError::ArithmeticOverflow,
+        ),
+        (F::Negative, BackendError::InvalidValue),
+        (F::OutOfRange, BackendError::InvalidValue),
+        (
+            component(ComponentProblem::PercentNotAllowed),
+            refused(FieldReason::PercentNotAllowed),
+        ),
+        (
+            component(ComponentProblem::FixedNotAllowed),
+            refused(FieldReason::Malformed),
+        ),
+        (
+            component(ComponentProblem::ComputedOnly),
+            refused(FieldReason::Malformed),
+        ),
+        (
+            component(ComponentProblem::Negative),
+            refused(FieldReason::Negative),
+        ),
+    ] {
+        assert_eq!(BackendError::from(finance), expected, "{finance:?}");
+    }
+    for (finance, rule) in [
+        (F::NegativeNet, R::NegativeNet),
+        (F::NegativeTaxBasis, R::NegativeTaxBasis),
+        (F::TotalNotPositive, R::TotalNotPositive),
+        (F::DraftEmpty, R::DraftEmpty),
+        (F::CreditExceedsInvoice, R::CreditExceedsInvoice),
+        (F::CreditLineExceeded, R::CreditLineExceeded),
+        (F::CreditNothingLeft, R::CreditNothingLeft),
+        (F::CreditExceedsRefundable, R::CreditExceedsRefundable),
+        (F::OverAllocatedDocument, R::OverAllocatedDocument),
+        (F::OverAllocatedCash, R::OverAllocatedCash),
+        (F::AlreadyReversed, R::AlreadyReversed),
+        (F::AmountsRequired, R::AmountsRequired),
+        (F::SameCurrencyAmountsDiffer, R::SameCurrencyAmountsDiffer),
+        (F::RateRequired, R::RateRequired),
+        (F::RateNotAllowed, R::RateNotAllowed),
+        (F::SequenceFormat, R::SequenceFormat),
+    ] {
+        assert_eq!(
+            BackendError::from(finance),
+            BackendError::Rule(rule),
+            "{finance:?}"
+        );
+    }
 }

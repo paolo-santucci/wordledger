@@ -7223,6 +7223,7 @@ dependencies = [
 name = "wl-backend-local"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "tempfile",
  "wl-application",
  "wl-authorization",

@@ -14,3 +14,20 @@ How the archive was produced, on Linux with `XDG_DATA_HOME` set to a temporary d
 1. `wordlegger-diagnostics seed --profile v3gen --size small`, to create a synthetic profile.
 2. In its dataset directory, delete the database, `files/` and the fixture manifest of the seed. Build `business.sqlite` from the three migrations and `v3-rows.sql` with `sqlite3 -bail`, and write the managed file as `files/<first two hex digits>/<sha256>`.
 3. `wordlegger-diagnostics backup --profile v3gen --destination <dir> --plaintext`, then copy the published archive to `archives/v3-plain.zip`.
+
+## Schema 4 compatibility
+
+Both fixtures stand for data written by M3, before any M4 code existed. Do not regenerate them with a later build.
+
+- `schema/v4-rows.sql`: hand-written rows with the legacy finance cases: an invoice with stored `paid`, `JB-000001` on two invoices, the cancelled `JB-000002` on an invoice, and unknown status, currency and fee codes. Schema 4 has no rate on a payment: the payment without rate is `PM-000002`, in a foreign currency and with no allocation. Run it on an empty database after migrations 0001 to 0004. It has no managed file.
+- `archives/v4-plain.zip`: unencrypted archive of those rows, written by the M3 build (production code of `62c1f89`). SHA-256: `d208771e199e70dbb2742164378fff90be8b545ed6e9d77b5f194fabf70bb55d`.
+
+How the archive was produced, on Linux with `XDG_DATA_HOME` set to a temporary directory:
+
+1. `wordlegger-diagnostics seed --profile v4gen --size small`, to create a synthetic profile.
+2. In its dataset directory, delete the database, `files/` and the fixture manifest of the seed. Create an empty `files/`, and build `business.sqlite` from the four migrations and `v4-rows.sql` with `sqlite3 -bail`.
+3. `wordlegger-diagnostics backup --profile v4gen --destination <dir> --plaintext`, then copy the published archive to `archives/v4-plain.zip`.
+
+## Generated fixtures
+
+`expected-manifests.json` pins the SHA-256 of the manifest of each size at seed 20261212; change it only together with `GENERATOR_VERSION`. From generator version 3 the finance rows are written to the `fin_*` tables only, and the legacy invoice, payment and allocation tables stay empty. The generator's own arithmetic is not an oracle for the financial rules: the hand-written files in `financial/` are.

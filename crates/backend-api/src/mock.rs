@@ -1,13 +1,19 @@
 //! In-memory test double of the external contract (FR-26, EC-32).
 //!
 //! It implements the demo, and clients and jobs: create, get, list, update and
-//! keyed replay. Every other operation is [`BackendError::Unsupported`].
-//! Business rules are proven against the local backend only, so jobs are priced
-//! as free or as a manual flat total; other pricing is unsupported.
+//! keyed replay. The finance traits are scripted: a test queues the result of a
+//! method with [`MockBackend::queue`] and reads the calls made back with
+//! [`MockBackend::calls`]. Every other operation, and a finance method with
+//! nothing queued, is [`BackendError::Unsupported`]. Business rules are proven
+//! against the local backend only, so jobs are priced as free or as a manual
+//! flat total; other pricing is unsupported.
 
-use std::collections::BTreeMap;
+use std::any::Any;
+use std::collections::{BTreeMap, VecDeque};
+use std::fmt::Debug;
 use std::ops::Bound;
-use std::sync::{Mutex, MutexGuard};
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use wl_domain::{CodeSet, CurrencyTable, HumanCode, Money};
 
@@ -18,11 +24,68 @@ const DEFAULT_CURRENCY: &str = "EUR";
 #[derive(Debug, Default)]
 pub struct MockBackend {
     state: Mutex<State>,
+    script: Mutex<Script>,
 }
+
+/// One finance method call, as the mock received it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MockCall {
+    pub method: &'static str,
+    /// The `Debug` form of the arguments, as a tuple.
+    pub arguments: String,
+}
+
+#[derive(Debug, Default)]
+struct Script {
+    /// Results not yet returned, per method, oldest first.
+    results: BTreeMap<&'static str, VecDeque<Box<dyn Scripted>>>,
+    calls: Vec<MockCall>,
+}
+
+/// A queued `Result<T>` of any method.
+trait Scripted: Any + Debug + Send {}
+
+impl<T: Any + Debug + Send> Scripted for T {}
 
 impl MockBackend {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Queues what the next unanswered call of the finance method `method`
+    /// returns. `T` is the success type of that method; a call that finds
+    /// another type is [`BackendError::InvalidValue`].
+    pub fn queue<T: Debug + Send + 'static>(&self, method: &'static str, result: Result<T>) {
+        let mut script = self.script();
+        script
+            .results
+            .entry(method)
+            .or_default()
+            .push_back(Box::new(result));
+    }
+
+    /// The finance calls made so far, oldest first.
+    pub fn calls(&self) -> Vec<MockCall> {
+        self.script().calls.clone()
+    }
+
+    /// Every change to the script is a single step, so a poisoned lock holds a
+    /// usable script.
+    fn script(&self) -> MutexGuard<'_, Script> {
+        self.script.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn scripted<T: 'static>(&self, method: &'static str, arguments: &dyn Debug) -> Result<T> {
+        let mut script = self.script();
+        script.calls.push(MockCall {
+            method,
+            arguments: format!("{arguments:?}"),
+        });
+        let queued = script.results.get_mut(method).and_then(VecDeque::pop_front);
+        let result: Box<dyn Any> = queued.ok_or(BackendError::Unsupported)?;
+        *result
+            .downcast::<Result<T>>()
+            .map_err(|_| BackendError::InvalidValue)?
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, State>> {
@@ -377,6 +440,7 @@ fn job_view(id: RecordId, code: String, client_currency: &str, r: &NewJob) -> Re
         instructions: r.instructions.clone(),
         special_statuses: Vec::new(),
         origin: None,
+        billing: JobBilling::Unbilled,
         created_at: created_at()?,
         revision: 0,
     })
@@ -413,6 +477,7 @@ fn job_row(view: &JobView) -> JobRow {
         deadline_at: view.deadline_at,
         status: view.status.clone(),
         total: view.pricing.total.clone(),
+        billing: view.billing.clone(),
         revision: view.revision,
     }
 }
@@ -598,5 +663,153 @@ impl QuoteBackend for MockBackend {
         fn decide_quote(QuoteId, i64, QuoteDecision) -> QuoteView;
         fn clone_quote(QuoteId, Option<&IdempotencyKey>) -> QuoteView;
         fn convert_quote(QuoteId, i64, ConversionTarget, Option<&IdempotencyKey>) -> ConversionView;
+    }
+}
+
+/// Declares finance methods that return what a test queued for them.
+macro_rules! scripted {
+    ($(fn $name:ident($($argument:ident: $type:ty),* $(,)?) -> $output:ty;)*) => {
+        $(
+            fn $name(&self, $($argument: $type),*) -> Result<$output> {
+                self.scripted(stringify!($name), &($($argument,)*))
+            }
+        )*
+    };
+}
+
+impl FinanceBackend for MockBackend {
+    scripted! {
+        fn finance_today() -> CivilDate;
+        fn billable_jobs(q: &BillableQuery, p: &PageRequest) -> Page<BillableJob>;
+        fn list_invoices(q: &InvoiceQuery, p: &PageRequest) -> Page<InvoiceRow>;
+        fn invoice(id: InvoiceId) -> InvoiceDetail;
+        fn legacy_invoice(id: LegacyInvoiceId) -> LegacyInvoiceView;
+        fn calculate_invoice(r: &CalculateInvoice) -> InvoiceTotalsView;
+        fn list_credit_notes(q: &CreditNoteQuery, p: &PageRequest) -> Page<CreditNoteRow>;
+        fn credit_note(id: CreditNoteId) -> CreditNoteView;
+        fn list_payments(q: &CashQuery, p: &PageRequest) -> Page<CashRow>;
+        fn payment(id: PaymentId) -> CashView;
+        fn legacy_payment(id: LegacyPaymentId) -> LegacyPaymentView;
+        fn list_refunds(q: &CashQuery, p: &PageRequest) -> Page<CashRow>;
+        fn refund(id: RefundId) -> CashView;
+        fn settlement(id: SettlementId) -> SettlementView;
+        fn simulate_settlement(r: &SettlementProposal) -> SettlementPreview;
+        fn client_account(q: &AccountQuery) -> ClientAccountView;
+        fn account_activity(q: &AccountQuery, p: &PageRequest) -> Page<AccountEntry>;
+        fn financial_summary(q: &SummaryQuery) -> FinancialSummaryView;
+        fn realized_fx(q: &SummaryQuery, p: &PageRequest) -> Page<RealizedFxRow>;
+        fn valuation(q: &ValuationQuery) -> ValuationView;
+        fn export_report(r: &ExportRequest) -> ExportDocument;
+        fn list_rates(q: &RateQuery, p: &PageRequest) -> Page<ExchangeRateView>;
+        fn suggest_rate(q: &RateKey) -> Option<ExchangeRateView>;
+        fn list_numbering() -> Vec<NumberingView>;
+        fn preview_invoice_batch(r: &InvoiceBatchRequest) -> InvoiceBatchPreview;
+        fn preview_payment_batch(r: &PaymentBatchRequest) -> PaymentBatchPreview;
+        fn batch(id: BatchId) -> BatchReport;
+        fn create_invoice_draft(r: &NewInvoiceDraft, key: Key<'_>) -> InvoiceDetail;
+        fn update_invoice_draft(id: InvoiceId, rev: i64, p: &InvoiceDraftPatch) -> InvoiceDetail;
+        fn discard_invoice_draft(id: InvoiceId, rev: i64) -> DiscardedDraft;
+        fn correct_invoice(id: InvoiceId, rev: i64, key: Key<'_>) -> InvoiceDetail;
+        fn create_credit_note_draft(r: &NewCreditNoteDraft, key: Key<'_>) -> CreditNoteView;
+        fn update_credit_note_draft(
+            id: CreditNoteId,
+            rev: i64,
+            p: &CreditNotePatch,
+        ) -> CreditNoteView;
+        fn discard_credit_note_draft(id: CreditNoteId, rev: i64) -> DiscardedDraft;
+        fn commit_invoice_batch(
+            r: &InvoiceBatchRequest,
+            key: &IdempotencyKey,
+            ex: Execution,
+        ) -> Outcome<BatchReport>;
+        fn issue_invoice(
+            id: InvoiceId,
+            rev: i64,
+            r: &IssueInvoice,
+            key: Key<'_>,
+            ex: Execution,
+        ) -> Outcome<InvoiceDetail>;
+        fn void_invoice(
+            id: InvoiceId,
+            rev: i64,
+            r: &VoidDocument,
+            ex: Execution,
+        ) -> Outcome<InvoiceDetail>;
+        fn issue_credit_note(
+            id: CreditNoteId,
+            rev: i64,
+            r: &IssueCreditNote,
+            key: Key<'_>,
+            ex: Execution,
+        ) -> Outcome<CreditNoteView>;
+        fn void_credit_note(
+            id: CreditNoteId,
+            rev: i64,
+            r: &VoidDocument,
+            ex: Execution,
+        ) -> Outcome<CreditNoteView>;
+        fn record_payment(r: &NewCashMovement, key: Key<'_>, ex: Execution) -> Outcome<CashView>;
+        fn record_refund(r: &NewCashMovement, key: Key<'_>, ex: Execution) -> Outcome<CashView>;
+        fn allocate_payment(
+            id: PaymentId,
+            rev: i64,
+            r: &[AllocationInput],
+            key: Key<'_>,
+            ex: Execution,
+        ) -> Outcome<Vec<SettlementView>>;
+        fn allocate_refund(
+            id: RefundId,
+            rev: i64,
+            r: &[AllocationInput],
+            key: Key<'_>,
+            ex: Execution,
+        ) -> Outcome<Vec<SettlementView>>;
+        fn record_adjustment(
+            r: &NewAdjustment,
+            key: Key<'_>,
+            ex: Execution,
+        ) -> Outcome<SettlementView>;
+        fn reverse_settlement(
+            id: SettlementId,
+            target_rev: i64,
+            r: &Reversal,
+            ex: Execution,
+        ) -> Outcome<SettlementView>;
+        fn reverse_payment(
+            id: PaymentId,
+            rev: i64,
+            r: &Reversal,
+            ex: Execution,
+        ) -> Outcome<CashView>;
+        fn reverse_refund(id: RefundId, rev: i64, r: &Reversal, ex: Execution) -> Outcome<CashView>;
+        fn add_rate(r: &NewExchangeRate, key: Key<'_>, ex: Execution) -> Outcome<ExchangeRateView>;
+        fn supersede_rate(
+            id: ExchangeRateId,
+            rev: i64,
+            r: &NewExchangeRate,
+            ex: Execution,
+        ) -> Outcome<ExchangeRateView>;
+        fn commit_payment_batch(
+            r: &PaymentBatchRequest,
+            key: &IdempotencyKey,
+            ex: Execution,
+        ) -> Outcome<BatchReport>;
+    }
+}
+
+impl FinanceSettingsAdmin for MockBackend {
+    scripted! {
+        fn define_numbering(r: &NumberingInput) -> NumberingView;
+        fn update_numbering(id: NumberingId, rev: i64, r: &NumberingInput) -> NumberingView;
+        fn archive_numbering(id: NumberingId, rev: i64) -> NumberingView;
+        fn set_next_number(
+            id: NumberingId,
+            rev: i64,
+            period: &str,
+            next_value: u64,
+        ) -> NumberingView;
+        fn base_currency() -> BaseCurrencyView;
+        fn set_base_currency(currency: &str, rev: i64) -> BaseCurrencyView;
+        fn save_export(r: &ExportRequest, destination: &Path) -> ExportSaved;
     }
 }

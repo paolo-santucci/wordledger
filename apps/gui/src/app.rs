@@ -218,7 +218,7 @@ impl App {
         }
     }
 
-    fn apply(&mut self, event: Event) {
+    pub(crate) fn apply(&mut self, event: Event) {
         let features = &mut self.shell.features;
         match event {
             Event::Clients(tag, reply) => features.clients.apply(tag, reply),
@@ -227,7 +227,107 @@ impl App {
             Event::Projects(tag, reply) => features.projects.apply(tag, reply),
             Event::Jobs(tag, reply) => features.jobs.apply(tag, reply),
             Event::Quotes(tag, reply) => features.quotes.apply(tag, reply),
+            Event::Invoices(tag, reply) => {
+                use crate::features::invoices::worker::Reply;
+                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Discarded));
+                features.invoices.apply(tag, reply);
+                if wrote {
+                    features.accounts.invalidate_reports();
+                    features.settings.base_currency.reload();
+                }
+            }
+            Event::Accounts(tag, reply) => features.accounts.apply(tag, reply),
+            Event::CreditNotes(tag, reply) => {
+                use crate::features::credit_notes::worker::Reply;
+                let wrote = matches!(reply, Ok(Reply::Saved(..) | Reply::Discarded));
+                features.credit_notes.apply(tag, reply);
+                // A credit note changes the balances of its invoice and what
+                // its payments may give back.
+                if wrote {
+                    features.accounts.invalidate_reports();
+                    features.settings.base_currency.reload();
+                    features.invoices.list.invalidate();
+                    features.invoices.record.invalidate();
+                    features.payments.list.invalidate();
+                    features.payments.record.invalidate();
+                }
+            }
+            Event::Payments(tag, reply) => {
+                use crate::features::payments::worker::Reply;
+                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Posted));
+                features.payments.apply(tag, reply);
+                // A posting changes balances and billing shown elsewhere.
+                if wrote {
+                    features.accounts.invalidate_reports();
+                    features.settings.base_currency.reload();
+                    features.invoices.list.invalidate();
+                    features.invoices.record.invalidate();
+                    features.jobs.list.invalidate();
+                    features.jobs.record.invalidate();
+                    features.credit_notes.list.invalidate();
+                    features.credit_notes.record.invalidate();
+                    // A refund shows what the invoice payments realized.
+                    features.refunds.record.invalidate();
+                }
+            }
+            Event::Refunds(tag, reply) => {
+                use crate::features::refunds::worker::Reply;
+                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Posted));
+                features.refunds.apply(tag, reply);
+                // A refund takes from the refundable credit that the credit
+                // notes and their invoices show.
+                if wrote {
+                    features.accounts.invalidate_reports();
+                    features.settings.base_currency.reload();
+                    features.credit_notes.list.invalidate();
+                    features.credit_notes.record.invalidate();
+                    features.invoices.list.invalidate();
+                    features.invoices.record.invalidate();
+                }
+            }
+            Event::Batch(tag, reply) => {
+                use crate::features::batch::worker::Reply;
+                // A commit that failed may have applied some of its items.
+                let wrote = matches!(reply, Ok(Reply::Done(_)) | Err(_));
+                features.batch.apply(tag, reply);
+                if wrote {
+                    features.accounts.invalidate_reports();
+                    features.settings.base_currency.reload();
+                    features.invoices.list.invalidate();
+                    features.invoices.record.invalidate();
+                    features.jobs.list.invalidate();
+                    features.jobs.record.invalidate();
+                    features.payments.list.invalidate();
+                    features.payments.record.invalidate();
+                    features.credit_notes.list.invalidate();
+                    features.credit_notes.record.invalidate();
+                    features.refunds.record.invalidate();
+                }
+            }
             Event::Settings(tag, reply) => features.settings.apply(tag, reply),
+            Event::Rates(tag, reply) => {
+                use crate::features::rates::worker::Reply;
+                let wrote = matches!(reply, Ok(Reply::Saved));
+                features.rates.apply(tag, reply);
+                // The valuation reads the catalogue.
+                if wrote {
+                    features.accounts.invalidate_reports();
+                }
+            }
+            Event::Numbering(tag, reply) => features.settings.numbering.apply(tag, reply),
+            Event::BaseCurrency(tag, reply) => {
+                use crate::features::settings::base_currency::Reply;
+                let changed = matches!(reply, Ok(Reply::Changed));
+                features.settings.base_currency.apply(tag, reply);
+                // Every report is in the base currency, and a draft in another
+                // one now needs a rate.
+                if changed {
+                    features.accounts.invalidate_reports();
+                    features.rates.list.invalidate();
+                    features.invoices.list.invalidate();
+                    features.invoices.record.invalidate();
+                }
+            }
             Event::Loaded {
                 generation,
                 language,
@@ -481,6 +581,15 @@ impl App {
         self.send_all(commands);
         if let Some(leave) = leave {
             self.leave(leave);
+        }
+        self.hand_over();
+    }
+
+    /// What one module asks of another once its view is drawn.
+    pub(crate) fn hand_over(&mut self) {
+        let features = &mut self.shell.features;
+        if let Some(start) = features.credit_notes.refund_asked.take() {
+            features.refunds.start_for(start);
         }
     }
 

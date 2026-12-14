@@ -157,6 +157,7 @@ fn job_json(job: &JobView) -> String {
         ("instructions", optional(job.instructions.as_deref(), text)),
         ("special_statuses", "[]".to_owned()),
         ("origin", "null".to_owned()),
+        ("billing", text("unbilled")),
         ("created_at", text(&job.created_at.to_rfc3339())),
         ("revision", job.revision.to_string()),
     ])

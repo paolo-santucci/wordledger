@@ -3,8 +3,7 @@ use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
 use wl_domain::{
-    CurrencyTable, FixtureSize, Money, ProbeField, Rate, UnitPrice, convert, cumulative_share,
-    extend, price_item,
+    CurrencyTable, FixtureSize, Money, ProbeEntity, ProbeField, UnitPrice, extend, price_item,
 };
 
 use crate::rng::{SplitMix64, fnv1a64};
@@ -64,29 +63,25 @@ fn bounded_draws_stay_in_range() {
 
 #[test]
 fn row_counts_equal_the_size_table() {
-    let table: [[usize; 7]; 3] = [
-        [20, 200, 40, 160, 30, 36, 60],
-        [500, 10_000, 2_000, 8_000, 1_500, 1_800, 3_000],
-        [2_000, 100_000, 20_000, 80_000, 15_000, 18_000, 30_000],
+    // Clients, jobs, billed groups; one invoice in ten is corrected once more.
+    let table: [[usize; 3]; 3] = [
+        [20, 200, 40],
+        [500, 10_000, 2_000],
+        [2_000, 100_000, 20_000],
     ];
-    for (size, expected) in SIZES.into_iter().zip(table) {
+    for (size, [clients, jobs, groups]) in SIZES.into_iter().zip(table) {
         let Fixture {
             batch,
             file_contents,
             manifest,
         } = fixture(size);
-        let actual = [
-            batch.clients.len(),
-            batch.jobs.len(),
-            batch.invoices.len(),
-            batch.invoice_lines.len(),
-            batch.payments.len(),
-            batch.allocations.len(),
-            batch.files.len(),
-        ];
-        assert_eq!(actual, expected, "{size:?}");
+        let finance = &batch.business.finance;
+        assert_eq!((batch.clients.len(), batch.jobs.len()), (clients, jobs));
+        assert_eq!(finance.invoices.len(), groups + groups / 10, "{size:?}");
+        let issued = finance.invoices.iter().filter(|row| row.issue.is_some());
+        assert_eq!(batch.files.len(), issued.count() + jobs / 10);
         assert_eq!(file_contents.len(), batch.files.len());
-        assert_eq!(manifest.counts.job, expected[1] as u64);
+        assert_eq!(manifest.counts.job, jobs as u64);
         assert_eq!(manifest.lineage_id, batch.lineage_id);
     }
 }
@@ -94,21 +89,34 @@ fn row_counts_equal_the_size_table() {
 #[test]
 fn identifiers_and_codes_are_unique_and_codes_follow_generation_order() {
     let batch = &fixture(FixtureSize::Medium).batch;
+    let finance = &batch.business.finance;
     let mut ids = BTreeSet::new();
     let all = (batch.clients.iter().map(|row| row.id))
         .chain(batch.jobs.iter().map(|row| row.id))
-        .chain(batch.invoices.iter().map(|row| row.id))
-        .chain(batch.invoice_lines.iter().map(|row| row.id))
-        .chain(batch.payments.iter().map(|row| row.id))
-        .chain(batch.allocations.iter().map(|row| row.id))
+        .chain(finance.exchange_rates.iter().map(|row| row.id))
+        .chain(finance.rate_snapshots.iter().map(|row| row.id))
+        .chain(finance.numbering_sequences.iter().map(|row| row.id))
+        .chain(finance.document_numbers.iter().map(|row| row.id))
+        .chain(finance.invoices.iter().map(|row| row.id))
+        .chain(finance.invoice_lines.iter().map(|row| row.id))
+        .chain(finance.credit_notes.iter().map(|row| row.id))
+        .chain(finance.credit_note_lines.iter().map(|row| row.id))
+        .chain(finance.components.iter().map(|row| row.id))
+        .chain(finance.payments.iter().map(|row| row.id))
+        .chain(finance.refunds.iter().map(|row| row.id))
+        .chain(finance.bank_fees.iter().map(|row| row.id))
+        .chain(finance.settlements.iter().map(|row| row.id))
+        .chain(finance.settlement_legs.iter().map(|row| row.id))
         .chain(batch.files.iter().map(|row| row.id));
     for id in all {
         assert!(ids.insert(id), "{id}");
     }
     assert_eq!(batch.clients[0].code.as_str(), "CL-000001");
     assert_eq!(batch.jobs[9_999].code.as_str(), "JB-010000");
-    assert_eq!(batch.invoices[1].code.as_str(), "IV-000002");
-    assert_eq!(batch.payments[2].code.as_str(), "PM-000003");
+    assert_eq!(finance.invoices[1].code.as_str(), "IV-000002");
+    assert_eq!(finance.payments[2].code.as_str(), "PM-000003");
+    assert_eq!(finance.credit_notes[0].code.as_str(), "CN-000001");
+    assert_eq!(finance.refunds[0].code.as_str(), "RF-000001");
     assert_eq!(
         batch.clients[0].created_at.to_rfc3339().get(..5),
         Some("2025-")
@@ -139,9 +147,7 @@ fn unknown_values_are_present_in_the_expected_numbers() {
             .iter()
             .filter(|job| job.status == "LEGACY_STATUS_7");
         let currencies = batch.jobs.iter().filter(|job| job.currency == "ZZQ");
-        let fees = (batch.payments.iter())
-            .filter(|payment| payment.fee_kind.as_deref() == Some("wire_legacy"));
-        let found = [statuses.count(), currencies.count(), fees.count()];
+        let found = [statuses.count(), currencies.count()];
         assert!(found.iter().all(|count| *count > 0), "{found:?}");
         assert_eq!(found.iter().sum::<usize>(), expected);
         assert_eq!(manifest.unknown_values, expected as u64);
@@ -175,79 +181,21 @@ fn line_sums_and_amounts_are_exact() {
         };
         assert_eq!(job.amount_minor, amount.minor());
     }
+    let finance = &batch.business.finance;
     let mut sums = BTreeMap::new();
-    for line in &batch.invoice_lines {
+    for line in &finance.invoice_lines {
         *sums.entry(line.invoice_id).or_insert(0) += line.amount_minor;
     }
-    for invoice in &batch.invoices {
-        assert_eq!(sums[&invoice.id], invoice.total_minor);
-        assert_eq!(invoice.base_currency, "EUR");
-        assert_eq!(invoice.fx_rate.is_none(), invoice.currency == "EUR");
-        let total = money(&invoice.currency, invoice.total_minor);
-        let rate = invoice.fx_rate.unwrap_or(Rate::parse("1").expect("rate"));
-        let base = convert(total, rate, money("EUR", 0).currency()).expect("base");
-        assert_eq!(invoice.base_total_minor, base.minor());
-    }
-}
-
-#[test]
-fn allocations_stay_within_their_payment_and_invoice() {
-    for size in SIZES {
-        let batch = &fixture(size).batch;
-        let invoices: BTreeMap<_, _> = batch.invoices.iter().map(|row| (row.id, row)).collect();
-        let payments: BTreeMap<_, _> = batch.payments.iter().map(|row| (row.id, row)).collect();
-        let mut per_payment = BTreeMap::new();
-        let mut per_invoice = BTreeMap::new();
-        for allocation in &batch.allocations {
-            let invoice = invoices[&allocation.invoice_id];
-            let payment = payments[&allocation.payment_id];
-            assert_eq!(allocation.currency, payment.currency);
-            assert_eq!(allocation.currency, invoice.currency);
-            assert_eq!(payment.client_id, invoice.client_id);
-            assert!(allocation.amount_minor > 0);
-            *per_payment.entry(payment.id).or_insert(0) += allocation.amount_minor;
-            let sums = per_invoice.entry(invoice.id).or_insert((0, 0));
-            sums.0 += allocation.amount_minor;
-            sums.1 += allocation.base_amount_minor;
-        }
-        for (id, sum) in per_payment {
-            assert!(sum <= payments[&id].amount_minor);
-        }
-        for (id, (sum, base)) in per_invoice {
-            assert!(sum <= invoices[&id].total_minor);
-            assert!(base <= invoices[&id].base_total_minor);
-        }
-    }
-}
-
-#[test]
-fn a_cross_currency_invoice_is_partially_allocated_by_cumulative_share() {
-    for size in SIZES {
-        let batch = &fixture(size).batch;
-        let partial = batch.invoices.iter().find(|invoice| {
-            let parts: Vec<_> = (batch.allocations.iter())
-                .filter(|row| row.invoice_id == invoice.id)
-                .collect();
-            let paid: i64 = parts.iter().map(|row| row.amount_minor).sum();
-            invoice.currency != invoice.base_currency
-                && parts.len() > 1
-                && paid < invoice.total_minor
-        });
-        let invoice = partial.expect("a partially allocated cross-currency invoice");
-        let eur = CurrencyTable::builtin().get("EUR").expect("currency");
-        let base_total = Money::from_minor(eur, invoice.base_total_minor);
-        let mut paid = 0;
-        let mut assigned = Money::from_minor(eur, 0);
-        for row in batch
-            .allocations
-            .iter()
-            .filter(|r| r.invoice_id == invoice.id)
-        {
-            paid += row.amount_minor;
-            let share =
-                cumulative_share(base_total, paid, invoice.total_minor, assigned).expect("share");
-            assert_eq!(row.base_amount_minor, share.minor());
-            assigned = assigned.checked_add(share).expect("sum");
+    for invoice in &finance.invoices {
+        let Some(issue) = &invoice.issue else {
+            continue;
+        };
+        let posting = &issue.posting;
+        assert_eq!(sums[&invoice.id], posting.lines_total_minor);
+        assert_eq!(posting.base_currency, "EUR");
+        assert_eq!(posting.fx_snapshot_id.is_none(), invoice.currency == "EUR");
+        if invoice.currency == "EUR" {
+            assert_eq!(posting.base_total_minor, posting.total_minor);
         }
     }
 }
@@ -281,7 +229,9 @@ fn file_rows_describe_their_contents() {
             .filter(|row| row.media_type == kind)
             .count()
     };
-    assert_eq!(of_kind("application/pdf"), batch.invoices.len());
+    let finance = &batch.business.finance;
+    let issued = finance.invoices.iter().filter(|row| row.issue.is_some());
+    assert_eq!(of_kind("application/pdf"), issued.count());
     assert_eq!(of_kind("text/plain"), batch.jobs.len() / 10);
 }
 
@@ -329,22 +279,23 @@ fn the_manifest_totals_and_digest_follow_the_rows() {
         batch, manifest, ..
     } = fixture(FixtureSize::Small);
     let json = String::from_utf8(manifest.to_bytes().expect("bytes")).expect("utf-8");
-    let eur: i128 = (batch.payments.iter())
+    let eur: i128 = (batch.business.finance.bank_fees.iter())
         .filter(|row| row.currency == "EUR")
-        .filter_map(|row| row.fee_minor.map(i128::from))
+        .map(|row| i128::from(row.amount_minor))
         .sum();
     let entry = format!(
-        "\"column\": \"payment.fee_minor\",\n      \"currency\": \"EUR\",\n      \"sum_minor\": \"{eur}\""
+        "\"column\": \"fin_bank_fee.amount_minor\",\n      \"currency\": \"EUR\",\n      \"sum_minor\": \"{eur}\""
     );
     assert!(json.contains(&entry), "{entry}");
     for column in [
         "job.amount_minor",
-        "invoice.total_minor",
-        "invoice.base_total_minor",
-        "invoice_line.amount_minor",
-        "payment.amount_minor",
-        "allocation.amount_minor",
-        "allocation.base_amount_minor",
+        "fin_invoice.total_minor",
+        "fin_invoice.base_total_minor",
+        "fin_invoice_line.amount_minor",
+        "fin_payment.gross_minor",
+        "fin_payment.observed_net_minor",
+        "fin_settlement_leg.amount_minor",
+        "fin_settlement_leg.base_minor",
     ] {
         assert!(json.contains(&format!("\"{column}\"")), "{column}");
     }
@@ -360,7 +311,11 @@ fn the_manifest_totals_and_digest_follow_the_rows() {
 #[test]
 fn known_values_cover_every_probe_field_in_sorted_order() {
     let manifest = &fixture(FixtureSize::Small).manifest;
-    for field in ProbeField::ALL {
+    // Invoice and payment probes read the legacy tables, which stay empty.
+    let probed = ProbeField::ALL
+        .into_iter()
+        .filter(|field| matches!(field.entity(), ProbeEntity::Client | ProbeEntity::Job));
+    for field in probed {
         assert!(
             manifest.known_values.iter().any(|v| v.probe.field == field),
             "{field:?}"
@@ -411,12 +366,27 @@ fn a_second_run_is_identical_and_another_seed_differs() {
     );
 }
 
+/// The legacy finance tables, and what only later operations write.
+const NOT_GENERATED: [&str; 9] = [
+    "invoice",
+    "invoice_line",
+    "payment",
+    "allocation",
+    "fin_batch_item",
+    "fin_batch_run",
+    "fin_cash_reversal",
+    "fin_reversal",
+    "fin_share_adjustment",
+];
+
 #[test]
 fn every_table_of_the_manifest_has_rows() {
     for size in SIZES {
         let counts = serde_json::to_value(fixture(size).manifest.counts).expect("counts");
         let empty: Vec<&String> = (counts.as_object().expect("object").iter())
-            .filter(|(_, rows)| rows.as_str() == Some("0"))
+            .filter(|(table, rows)| {
+                rows.as_str() == Some("0") && !NOT_GENERATED.contains(&table.as_str())
+            })
             .map(|(table, _)| table)
             .collect();
         assert!(empty.is_empty(), "{size:?}: {empty:?}");
@@ -452,5 +422,193 @@ fn jobs_are_both_priced_and_of_the_older_shape_and_references_agree() {
             .map(|item| item.amount_minor)
             .sum();
         assert_eq!(quote.total_minor, total);
+    }
+}
+
+// Generator version 3: finance rows only, following the M4 invariants.
+
+mod finance {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    use wl_domain::{FinInvoiceRow, FixtureSize, RecordId};
+
+    use super::{SIZES, fixture};
+
+    fn void(row: &FinInvoiceRow) -> bool {
+        row.issue
+            .as_ref()
+            .is_some_and(|issue| issue.voided.is_some())
+    }
+
+    #[test]
+    fn fr_fin_01_no_legacy_finance_row_is_generated() {
+        for size in SIZES {
+            let batch = &fixture(size).batch;
+            assert!(batch.invoices.is_empty() && batch.invoice_lines.is_empty());
+            assert!(batch.payments.is_empty() && batch.allocations.is_empty());
+            assert!(!batch.business.finance.invoices.is_empty());
+        }
+    }
+
+    #[test]
+    fn fr_fin_01_each_job_is_actively_billed_at_most_once_and_only_when_completed() {
+        for size in SIZES {
+            let batch = &fixture(size).batch;
+            let finance = &batch.business.finance;
+            let jobs: BTreeMap<RecordId, &str> = (batch.jobs.iter())
+                .map(|job| (job.id, job.status.as_str()))
+                .collect();
+            let active: BTreeSet<_> = (finance.invoices.iter())
+                .filter(|invoice| !void(invoice))
+                .map(|invoice| invoice.id)
+                .collect();
+            let mut billed = BTreeSet::new();
+            for row in &finance.job_billing {
+                assert!(billed.insert(row.job_id), "{}", row.job_id);
+                assert!(active.contains(&row.invoice_id));
+            }
+            let lines = finance.invoice_lines.iter();
+            let active_lines = lines.filter(|line| active.contains(&line.invoice_id));
+            assert_eq!(active_lines.count(), finance.job_billing.len());
+            for line in &finance.invoice_lines {
+                assert_eq!(jobs[&line.job_id], "delivered");
+            }
+        }
+    }
+
+    #[test]
+    fn fr_fin_02_voided_invoices_are_rebilled_on_a_later_correction() {
+        for size in SIZES {
+            let finance = &fixture(size).batch.business.finance;
+            let mut seen = BTreeMap::new();
+            let mut corrections = 0;
+            for invoice in &finance.invoices {
+                if let Some(corrected) = invoice.corrects_invoice_id {
+                    assert!(void(seen[&corrected]), "corrects a void, earlier invoice");
+                    corrections += 1;
+                }
+                seen.insert(invoice.id, invoice);
+            }
+            assert!(corrections > 0);
+            assert!(finance.invoices.iter().any(|row| row.issue.is_none()));
+        }
+    }
+
+    #[test]
+    fn fr_fin_05_credits_refunds_and_one_net_only_receipt_are_planted() {
+        for size in SIZES {
+            let finance = &fixture(size).batch.business.finance;
+            assert!(!finance.credit_notes.is_empty() && !finance.refunds.is_empty());
+            let kinds: BTreeSet<&str> = (finance.settlements.iter())
+                .map(|row| row.kind.as_str())
+                .collect();
+            let expected = [
+                "credit_reduction",
+                "payment_allocation",
+                "refund_allocation",
+            ];
+            assert_eq!(kinds, BTreeSet::from(expected));
+            let net_only = (finance.payments.iter())
+                .filter(|row| row.completeness == "net_only")
+                .count();
+            assert_eq!(net_only, 1);
+            assert!(!finance.bank_fees.is_empty());
+        }
+    }
+
+    #[test]
+    fn fr_fin_07_legal_numbers_are_consecutive_per_sequence_and_period() {
+        for size in SIZES {
+            let finance = &fixture(size).batch.business.finance;
+            let mut last = BTreeMap::<_, i64>::new();
+            for number in &finance.document_numbers {
+                let key = (number.sequence_id, number.period_key.clone());
+                let previous = last.entry(key).or_default();
+                assert_eq!(number.value, Some(*previous + 1), "{}", number.number);
+                *previous += 1;
+            }
+            let counters: BTreeMap<_, i64> = (finance.numbering_counters.iter())
+                .map(|row| {
+                    let key = (Some(row.sequence_id), Some(row.period_key.clone()));
+                    (key, row.next_value - 1)
+                })
+                .collect();
+            assert_eq!(counters, last);
+            let shown: BTreeSet<_> = (finance.document_numbers.iter())
+                .map(|row| (&row.document_kind, &row.number))
+                .collect();
+            assert_eq!(shown.len(), finance.document_numbers.len());
+        }
+    }
+
+    #[test]
+    fn fr_fin_09_ledgers_conserve_amounts_and_positions() {
+        for size in SIZES {
+            let finance = &fixture(size).batch.business.finance;
+            // Per record: legs, amount and base taken from it.
+            let mut ledgers = BTreeMap::<RecordId, (u32, i64, Option<i64>)>::new();
+            for leg in &finance.settlement_legs {
+                let owners = [
+                    leg.invoice_id,
+                    leg.credit_note_id,
+                    leg.payment_id,
+                    leg.refund_id,
+                ];
+                let owner = owners.into_iter().flatten().next().expect("one owner");
+                let entry = ledgers.entry(owner).or_insert((0, 0, Some(0)));
+                entry.0 += 1;
+                entry.1 += leg.amount_minor;
+                entry.2 = entry.2.zip(leg.base_minor).map(|(sum, base)| sum + base);
+                assert_eq!(leg.seq, entry.0);
+            }
+            let seq = |id| ledgers.get(&id).map_or(0, |entry| entry.0);
+            let mut partial = 0;
+            for row in &finance.invoices {
+                assert_eq!(row.ledger_seq, seq(row.id));
+                let Some(issue) = &row.issue else {
+                    assert_eq!(seq(row.id), 0);
+                    continue;
+                };
+                let posting = &issue.posting;
+                let (_, amount, base) = ledgers.get(&row.id).copied().unwrap_or((0, 0, Some(0)));
+                assert!(amount <= posting.total_minor);
+                partial += usize::from(amount > 0 && amount < posting.total_minor);
+                if amount == posting.total_minor {
+                    assert_eq!(base, Some(posting.base_total_minor));
+                }
+            }
+            assert!(partial > 0);
+            for row in finance.payments.iter().chain(&finance.refunds) {
+                assert_eq!(row.ledger_seq, seq(row.id));
+                let total = row.gross_minor.or(row.observed_net_minor).expect("amount");
+                assert!(ledgers.get(&row.id).is_none_or(|entry| entry.1 <= total));
+            }
+            for row in &finance.credit_notes {
+                assert_eq!(row.ledger_seq, seq(row.id));
+            }
+            let cross = finance
+                .settlements
+                .iter()
+                .any(|row| row.implied_rate.is_some());
+            let gains = finance.settlements.iter().any(|row| {
+                row.difference_kind == "realized_fx" && row.difference_minor.is_some_and(|v| v != 0)
+            });
+            assert!(cross && gains);
+        }
+    }
+
+    #[test]
+    fn fr_fin_01_the_manifest_counts_the_finance_rows() {
+        let fixture = fixture(FixtureSize::Small);
+        let finance = &fixture.batch.business.finance;
+        let counts = fixture.manifest.counts;
+        assert_eq!(counts.fin_invoice, finance.invoices.len() as u64);
+        assert_eq!(
+            counts.fin_settlement_leg,
+            finance.settlement_legs.len() as u64
+        );
+        assert_eq!(counts.invoice, 0);
+        let json = String::from_utf8(fixture.manifest.to_bytes().expect("bytes")).expect("utf-8");
+        assert!(json.contains("\"column\": \"fin_invoice.total_minor\""));
     }
 }

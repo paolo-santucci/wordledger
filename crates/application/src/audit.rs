@@ -50,6 +50,9 @@ pub enum AuditAction {
     BackupPublish,
     RestoreActivate,
     FixtureSeed,
+    /// The allocation of a legal document number, written by the operation
+    /// that takes it, beside its own row.
+    NumberAllocate,
     /// A business operation, recorded under its registry code.
     Business(OperationId),
 }
@@ -65,6 +68,7 @@ impl AuditAction {
             Self::BackupPublish => "backup.publish",
             Self::RestoreActivate => "restore.activate",
             Self::FixtureSeed => "fixture.seed",
+            Self::NumberAllocate => "number.allocate",
             Self::Business(operation) => operation.code(),
         }
     }
@@ -78,9 +82,11 @@ impl AuditAction {
             | Self::BackupSnapshot
             | Self::BackupPublish
             | Self::RestoreActivate => AuditCategory::Maintenance,
-            Self::DemoIncrement | Self::CodeAllocate | Self::FixtureSeed | Self::Business(_) => {
-                AuditCategory::Business
-            }
+            Self::DemoIncrement
+            | Self::CodeAllocate
+            | Self::NumberAllocate
+            | Self::FixtureSeed
+            | Self::Business(_) => AuditCategory::Business,
         }
     }
 }

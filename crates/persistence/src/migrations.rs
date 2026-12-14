@@ -20,17 +20,22 @@ const LEDGER_VERSION: u32 = 2;
 /// "WLPR", the registry's own application id.
 pub(crate) const REGISTRY_APPLICATION_ID: i64 = 0x574C_5052;
 pub(crate) const REGISTRY_VERSION: i64 = 1;
-pub const SUPPORTED_SCHEMA: u32 = 4;
+pub const SUPPORTED_SCHEMA: u32 = 5;
 const SCHEMA_3_FINGERPRINT: &str =
     "faa1d9881ca5ceb3c589f81f98f37a9faefd883be802d33e62c537ba376bb3ae";
 const SCHEMA_4_FINGERPRINT: &str =
     "1171e7249c805005282bbd4ce10ccd37431fce0db95738eb8756ca6ba0e5a80e";
+const SCHEMA_5_FINGERPRINT: &str =
+    "6522289ba3fa4856b6fe5ebeae788fb2419def86876cd5f35f72a764d6d8d04a";
 /// [`schema_fingerprint`] of a store at [`SUPPORTED_SCHEMA`]. A changed
 /// migration changes both in the same commit.
-pub const SCHEMA_FINGERPRINT: &str = SCHEMA_4_FINGERPRINT;
+pub const SCHEMA_FINGERPRINT: &str = SCHEMA_5_FINGERPRINT;
 /// One per schema from [`OLDEST_ARCHIVE_SCHEMA`] to [`SUPPORTED_SCHEMA`].
-const ARCHIVE_FINGERPRINTS: [&str; (SUPPORTED_SCHEMA - OLDEST_ARCHIVE_SCHEMA + 1) as usize] =
-    [SCHEMA_3_FINGERPRINT, SCHEMA_4_FINGERPRINT];
+const ARCHIVE_FINGERPRINTS: [&str; (SUPPORTED_SCHEMA - OLDEST_ARCHIVE_SCHEMA + 1) as usize] = [
+    SCHEMA_3_FINGERPRINT,
+    SCHEMA_4_FINGERPRINT,
+    SCHEMA_5_FINGERPRINT,
+];
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Migration {
@@ -59,6 +64,11 @@ pub(crate) const CHAIN: [Migration; SUPPORTED_SCHEMA as usize] = [
         version: 4,
         name: "business_core",
         sql: include_str!("../migrations/0004_business_core.sql"),
+    },
+    Migration {
+        version: 5,
+        name: "finance",
+        sql: include_str!("../migrations/0005_finance.sql"),
     },
 ];
 

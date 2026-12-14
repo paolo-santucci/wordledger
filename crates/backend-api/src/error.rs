@@ -6,6 +6,7 @@
 
 use thiserror::Error;
 use wl_domain::DomainError;
+use wl_domain::finance::{ComponentProblem, FinanceError};
 
 use crate::FieldId;
 
@@ -107,6 +108,9 @@ pub enum FieldReason {
     DateOrder,
     Duplicate,
     UnknownCode,
+    Negative,
+    NotPositive,
+    PercentNotAllowed,
 }
 
 impl FieldReason {
@@ -120,6 +124,9 @@ impl FieldReason {
             Self::DateOrder => "DATE_ORDER",
             Self::Duplicate => "DUPLICATE",
             Self::UnknownCode => "UNKNOWN_CODE",
+            Self::Negative => "NEGATIVE",
+            Self::NotPositive => "NOT_POSITIVE",
+            Self::PercentNotAllowed => "PERCENT_NOT_ALLOWED",
         }
     }
 }
@@ -171,6 +178,53 @@ pub enum RuleViolation {
     InvalidTransition,
     RecordCancelled,
     FinancialRestatementRequired,
+    // Eligibility and billing.
+    JobNotCompleted,
+    JobAlreadyBilled,
+    JobBilled,
+    JobLegacyBilled,
+    JobHasNoAmount,
+    // Documents.
+    NotADraft,
+    DraftEmpty,
+    TotalNotPositive,
+    NegativeNet,
+    NegativeTaxBasis,
+    DueBeforeIssue,
+    RateRequired,
+    RateNotAllowed,
+    DocumentNotIssued,
+    DocumentVoid,
+    VoidBlocked,
+    NotVoided,
+    LegacyReadOnly,
+    CreditExceedsInvoice,
+    CreditExceedsRefundable,
+    CreditLineExceeded,
+    CreditVoidOrder,
+    CreditNothingLeft,
+    // Numbering and settings.
+    NumberCollision,
+    SequenceOverlap,
+    SequenceFormat,
+    NextValueUsed,
+    NumberingNotConfigured,
+    BaseCurrencyLocked,
+    // Settlement.
+    OverAllocatedDocument,
+    OverAllocatedCash,
+    AllocationBeforePosting,
+    AmountsRequired,
+    SameCurrencyAmountsDiffer,
+    AlreadyReversed,
+    ReversalBeforePosting,
+    ActiveAllocations,
+    CreditDependsOnPayment,
+    RefundExceedsCredit,
+    NetOnlyNotAllowed,
+    // Batches.
+    BatchTooLarge,
+    BatchEmpty,
 }
 
 impl RuleViolation {
@@ -198,6 +252,48 @@ impl RuleViolation {
             Self::InvalidTransition => "INVALID_TRANSITION",
             Self::RecordCancelled => "RECORD_CANCELLED",
             Self::FinancialRestatementRequired => "FINANCIAL_RESTATEMENT_REQUIRED",
+            Self::JobNotCompleted => "JOB_NOT_COMPLETED",
+            Self::JobAlreadyBilled => "JOB_ALREADY_BILLED",
+            Self::JobBilled => "JOB_BILLED",
+            Self::JobLegacyBilled => "JOB_LEGACY_BILLED",
+            Self::JobHasNoAmount => "JOB_HAS_NO_AMOUNT",
+            Self::NotADraft => "NOT_A_DRAFT",
+            Self::DraftEmpty => "DRAFT_EMPTY",
+            Self::TotalNotPositive => "TOTAL_NOT_POSITIVE",
+            Self::NegativeNet => "NEGATIVE_NET",
+            Self::NegativeTaxBasis => "NEGATIVE_TAX_BASIS",
+            Self::DueBeforeIssue => "DUE_BEFORE_ISSUE",
+            Self::RateRequired => "RATE_REQUIRED",
+            Self::RateNotAllowed => "RATE_NOT_ALLOWED",
+            Self::DocumentNotIssued => "DOCUMENT_NOT_ISSUED",
+            Self::DocumentVoid => "DOCUMENT_VOID",
+            Self::VoidBlocked => "VOID_BLOCKED",
+            Self::NotVoided => "NOT_VOIDED",
+            Self::LegacyReadOnly => "LEGACY_READ_ONLY",
+            Self::CreditExceedsInvoice => "CREDIT_EXCEEDS_INVOICE",
+            Self::CreditExceedsRefundable => "CREDIT_EXCEEDS_REFUNDABLE",
+            Self::CreditLineExceeded => "CREDIT_LINE_EXCEEDED",
+            Self::CreditVoidOrder => "CREDIT_VOID_ORDER",
+            Self::CreditNothingLeft => "CREDIT_NOTHING_LEFT",
+            Self::NumberCollision => "NUMBER_COLLISION",
+            Self::SequenceOverlap => "SEQUENCE_OVERLAP",
+            Self::SequenceFormat => "SEQUENCE_FORMAT",
+            Self::NextValueUsed => "NEXT_VALUE_USED",
+            Self::NumberingNotConfigured => "NUMBERING_NOT_CONFIGURED",
+            Self::BaseCurrencyLocked => "BASE_CURRENCY_LOCKED",
+            Self::OverAllocatedDocument => "OVER_ALLOCATED_DOCUMENT",
+            Self::OverAllocatedCash => "OVER_ALLOCATED_CASH",
+            Self::AllocationBeforePosting => "ALLOCATION_BEFORE_POSTING",
+            Self::AmountsRequired => "AMOUNTS_REQUIRED",
+            Self::SameCurrencyAmountsDiffer => "SAME_CURRENCY_AMOUNTS_DIFFER",
+            Self::AlreadyReversed => "ALREADY_REVERSED",
+            Self::ReversalBeforePosting => "REVERSAL_BEFORE_POSTING",
+            Self::ActiveAllocations => "ACTIVE_ALLOCATIONS",
+            Self::CreditDependsOnPayment => "CREDIT_DEPENDS_ON_PAYMENT",
+            Self::RefundExceedsCredit => "REFUND_EXCEEDS_CREDIT",
+            Self::NetOnlyNotAllowed => "NET_ONLY_NOT_ALLOWED",
+            Self::BatchTooLarge => "BATCH_TOO_LARGE",
+            Self::BatchEmpty => "BATCH_EMPTY",
         }
     }
 }
@@ -326,4 +422,50 @@ impl From<DomainError> for BackendError {
             | DomainError::InvalidValue => Self::InvalidValue,
         }
     }
+}
+
+/// A refusal of the financial arithmetic. A value refused outside an entered
+/// component names no field: the service that knows it validates first.
+impl From<FinanceError> for BackendError {
+    fn from(error: FinanceError) -> Self {
+        use FinanceError as F;
+        use RuleViolation as R;
+        let rule = match error {
+            F::Domain(error) => return error.into(),
+            F::Negative | F::OutOfRange => return Self::InvalidValue,
+            F::Component { problem, .. } => return refused_component(problem),
+            F::NegativeNet => R::NegativeNet,
+            F::NegativeTaxBasis => R::NegativeTaxBasis,
+            F::TotalNotPositive => R::TotalNotPositive,
+            F::DraftEmpty => R::DraftEmpty,
+            F::CreditExceedsInvoice => R::CreditExceedsInvoice,
+            F::CreditLineExceeded => R::CreditLineExceeded,
+            F::CreditNothingLeft => R::CreditNothingLeft,
+            F::CreditExceedsRefundable => R::CreditExceedsRefundable,
+            F::OverAllocatedDocument => R::OverAllocatedDocument,
+            F::OverAllocatedCash => R::OverAllocatedCash,
+            F::AlreadyReversed => R::AlreadyReversed,
+            F::AmountsRequired => R::AmountsRequired,
+            F::SameCurrencyAmountsDiffer => R::SameCurrencyAmountsDiffer,
+            F::RateRequired => R::RateRequired,
+            F::RateNotAllowed => R::RateNotAllowed,
+            F::SequenceFormat => R::SequenceFormat,
+        };
+        Self::Rule(rule)
+    }
+}
+
+/// A fixed tax and an entered minimum fee are values of the wrong form.
+fn refused_component(problem: ComponentProblem) -> BackendError {
+    let reason = match problem {
+        ComponentProblem::PercentNotAllowed => FieldReason::PercentNotAllowed,
+        ComponentProblem::Negative => FieldReason::Negative,
+        ComponentProblem::FixedNotAllowed | ComponentProblem::ComputedOnly => {
+            FieldReason::Malformed
+        }
+    };
+    BackendError::Validation(FieldError {
+        field: FieldId::InvoiceComponents,
+        reason,
+    })
 }

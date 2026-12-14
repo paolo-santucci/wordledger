@@ -7,6 +7,7 @@ use wl_backend_api::{
 };
 
 use super::worker::{Reply, Request, Write};
+use super::{base_currency, numbering};
 use crate::features::Context;
 use crate::features::catalog::editing::{EditIntent, Editing, Finished, Form, Target, refused};
 use crate::messages::Failure;
@@ -185,6 +186,8 @@ pub enum Intent {
 
 #[derive(Default)]
 pub struct Model {
+    pub numbering: numbering::Model,
+    pub base_currency: base_currency::Model,
     pub workflow: Remote<WorkflowView>,
     pub review: Option<ModeReview>,
     pub filter: ArchivedFilter,
@@ -264,6 +267,8 @@ impl Model {
             Ok(()) => {
                 self.review = None;
                 self.workflow.invalidate();
+                // The mode shares the revision of the business settings.
+                self.base_currency.reload();
             }
             Err(failure) => {
                 review.failure = Some(failure);
@@ -321,6 +326,8 @@ impl Model {
         self.reload_list();
         self.edit.invalidate();
         self.current.invalidate();
+        self.numbering.invalidate();
+        self.base_currency.invalidate();
     }
 
     /// Sends what the view is missing.

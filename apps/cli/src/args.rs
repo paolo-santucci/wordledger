@@ -7,10 +7,14 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use wl_backend_api::{
-    ArchivedFilter, Cursor, Execution, IdempotencyKey, PageRequest, PlanToken, RecordId,
+    ArchivedFilter, CivilDate, Cursor, DocumentStatus, Execution, IdempotencyKey, PageRequest,
+    PlanToken, RecordId, Reversal,
 };
 
-use crate::commands::{catalog, clients, contacts, demo, history, prices, quotes, work};
+use crate::commands::{
+    batch, catalog, clients, contacts, credit_notes, demo, finance, history, invoices, payments,
+    prices, quotes, rates, refunds, settlements, work,
+};
 use crate::exit::Failure;
 use crate::output::Format;
 
@@ -94,6 +98,61 @@ pub enum Command {
         #[command(subcommand)]
         action: quotes::Quotes,
     },
+    /// Invoices.
+    Invoices {
+        #[command(subcommand)]
+        action: invoices::Invoices,
+    },
+    /// Credit notes.
+    CreditNotes {
+        #[command(subcommand)]
+        action: credit_notes::CreditNotes,
+    },
+    /// Money received.
+    Payments {
+        #[command(subcommand)]
+        action: payments::Payments,
+    },
+    /// Money paid back.
+    Refunds {
+        #[command(subcommand)]
+        action: refunds::Refunds,
+    },
+    /// Postings against invoices and credit notes.
+    Settlements {
+        #[command(subcommand)]
+        action: settlements::Settlements,
+    },
+    /// Non-cash reductions of an invoice.
+    Adjustments {
+        #[command(subcommand)]
+        action: settlements::Adjustments,
+    },
+    /// The account of a client.
+    Account {
+        #[command(subcommand)]
+        action: finance::Account,
+    },
+    /// Summaries, exchange differences and exports.
+    Finance {
+        #[command(subcommand)]
+        action: finance::Finance,
+    },
+    /// Many invoices or payments at once.
+    Batch {
+        #[command(subcommand)]
+        action: batch::Batch,
+    },
+    /// Exchange rates.
+    Rates {
+        #[command(subcommand)]
+        action: rates::Rates,
+    },
+    /// Document numbering.
+    Numbering {
+        #[command(subcommand)]
+        action: rates::Numbering,
+    },
     /// The technical demonstration record.
     Demo {
         #[command(subcommand)]
@@ -104,6 +163,14 @@ pub enum Command {
 /// Reads an identifier; clap reports a refusal as a usage error.
 pub fn record_id(text: &str) -> Result<RecordId, String> {
     RecordId::parse(text).map_err(|_| "expected 32 lowercase hex digits".to_owned())
+}
+
+pub fn civil_date(text: &str) -> Result<CivilDate, String> {
+    CivilDate::parse(text).map_err(|_| "expected a date as YYYY-MM-DD".to_owned())
+}
+
+pub fn document_status(text: &str) -> Result<DocumentStatus, serde_json::Error> {
+    serde_json::from_value(text.into())
 }
 
 fn archived_filter(text: &str) -> Result<ArchivedFilter, serde_json::Error> {
@@ -182,6 +249,42 @@ impl Confirmation {
             None if self.dry_run => Execution::DryRun,
             None => Execution::Unconfirmed,
         }
+    }
+}
+
+/// Withdraw an issued document.
+#[derive(Debug, clap::Args)]
+pub struct Void {
+    #[command(flatten)]
+    pub record: Revised,
+    #[arg(long, value_name = "DATE", value_parser = civil_date)]
+    pub voided_on: CivilDate,
+    #[arg(long, value_name = "TEXT")]
+    pub reason: String,
+    #[command(flatten)]
+    pub confirmation: Confirmation,
+}
+
+/// Take back a posting or a cash movement, from a date on.
+#[derive(Debug, clap::Args)]
+pub struct Reverse {
+    #[command(flatten)]
+    pub record: Revised,
+    #[arg(long, value_name = "DATE", value_parser = civil_date)]
+    effective_on: CivilDate,
+    #[arg(long, value_name = "TEXT")]
+    reason: String,
+    #[command(flatten)]
+    confirmation: Confirmation,
+}
+
+impl Reverse {
+    pub fn into_parts(self) -> (Revised, Reversal, Execution) {
+        let reversal = Reversal {
+            effective_on: self.effective_on,
+            reason: self.reason,
+        };
+        (self.record, reversal, self.confirmation.execution())
     }
 }
 

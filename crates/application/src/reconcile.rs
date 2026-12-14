@@ -225,6 +225,27 @@ fn tables(counts: &RecordCounts) -> impl Iterator<Item = (&'static str, u64)> {
         ("project_special_status", counts.project_special_status),
         ("job_membership_change", counts.job_membership_change),
         ("idempotency_record", counts.idempotency_record),
+        ("fin_bank_fee", counts.fin_bank_fee),
+        ("fin_batch_item", counts.fin_batch_item),
+        ("fin_batch_run", counts.fin_batch_run),
+        ("fin_cash_reversal", counts.fin_cash_reversal),
+        ("fin_component", counts.fin_component),
+        ("fin_credit_note", counts.fin_credit_note),
+        ("fin_credit_note_line", counts.fin_credit_note_line),
+        ("fin_document_number", counts.fin_document_number),
+        ("fin_exchange_rate", counts.fin_exchange_rate),
+        ("fin_invoice", counts.fin_invoice),
+        ("fin_invoice_line", counts.fin_invoice_line),
+        ("fin_job_billing", counts.fin_job_billing),
+        ("fin_numbering_counter", counts.fin_numbering_counter),
+        ("fin_numbering_sequence", counts.fin_numbering_sequence),
+        ("fin_payment", counts.fin_payment),
+        ("fin_rate_snapshot", counts.fin_rate_snapshot),
+        ("fin_refund", counts.fin_refund),
+        ("fin_reversal", counts.fin_reversal),
+        ("fin_settlement", counts.fin_settlement),
+        ("fin_settlement_leg", counts.fin_settlement_leg),
+        ("fin_share_adjustment", counts.fin_share_adjustment),
     ]
     .into_iter()
 }
@@ -250,5 +271,31 @@ impl Failures {
         self.compare(&format!("{name}.count"), expected.count, actual.count);
         self.compare(&format!("{name}.bytes"), expected.bytes, actual.bytes);
         self.compare(&format!("{name}.digest"), &expected.digest, &actual.digest);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    #[test]
+    fn every_record_count_but_the_audit_trail_is_reconciled() {
+        // The field names, read from `Name { field: 0, .. }`.
+        let shown = format!("{:?}", RecordCounts::default());
+        let (_, fields) = shown.split_once('{').unwrap();
+        let mut counted: BTreeSet<&str> = (fields.trim_end_matches('}').split(','))
+            .filter_map(|field| field.split_once(':'))
+            .map(|(name, _)| name.trim())
+            .collect();
+        assert!(counted.remove("audit_event"));
+
+        let listed: Vec<&str> = tables(&RecordCounts::default())
+            .map(|(table, _)| table)
+            .collect();
+
+        assert_eq!(listed.len(), counted.len(), "a table listed twice");
+        assert_eq!(listed.into_iter().collect::<BTreeSet<_>>(), counted);
     }
 }

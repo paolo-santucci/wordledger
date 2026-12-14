@@ -16,5 +16,6 @@ wl-persistence = { path = "../persistence" }
 wl-platform = { path = "../platform" }
 
 [dev-dependencies]
+proptest.workspace = true
 wl-backend-api = { path = "../backend-api", features = ["mock"] }
 tempfile.workspace = true

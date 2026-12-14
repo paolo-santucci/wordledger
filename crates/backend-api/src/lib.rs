@@ -2,6 +2,7 @@ mod admin;
 mod backup;
 mod crm;
 mod error;
+mod finance;
 mod fixtures;
 #[cfg(feature = "mock")]
 pub mod mock;
@@ -37,8 +38,8 @@ pub use fixtures::{
     OracleFailure, OracleReport,
 };
 pub use plan::{
-    Consequence, ConsequenceCode, Execution, IdempotencyKey, Outcome, Plan, PlanToken,
-    PlannedRecord, RecordKind,
+    Consequence, ConsequenceCode, Execution, FinancialPreview, IdempotencyKey, Outcome, Plan,
+    PlanToken, PlannedRecord, ProvisionalNumber, RecordKind,
 };
 pub use pricing::{
     CopyPrices, ItemPreview, ItemPricing, NewPrice, NewService, NewServiceGroup, NewUnit,
@@ -48,9 +49,9 @@ pub use pricing::{
     UnitView,
 };
 pub use query::{
-    ArchivedFilter, CatalogQuery, ClientQuery, ContactQuery, Cursor, DEFAULT_PAGE_SIZE,
-    HistoryQuery, JobQuery, MAX_PAGE_SIZE, MembershipFilter, Page, PageRequest, PriceQuery,
-    PriceScope, ProjectQuery, QuoteQuery, ServiceQuery,
+    ArchivedFilter, CashQuery, CatalogQuery, ClientQuery, ContactQuery, CreditNoteQuery, Cursor,
+    DEFAULT_PAGE_SIZE, HistoryQuery, InvoiceQuery, JobQuery, MAX_PAGE_SIZE, MembershipFilter, Page,
+    PageRequest, PriceQuery, PriceScope, ProjectQuery, QuoteQuery, RateQuery, ServiceQuery,
 };
 pub use quotes::{
     ConversionKind, ConversionTarget, ConversionView, NewQuote, OpenQuoteStatus, QuoteBackend,
@@ -63,9 +64,16 @@ pub use restore::{ActivationReport, RestoreAdmin, StageRestore, StagedRestore, S
 /// Bound of the payloads the application fingerprints.
 pub use serde::Serialize;
 pub use values::{
-    Amount, ChannelInput, ClientId, Coded, ContactId, HistoryEntryId, JobId, Patch, PriceId,
-    ProjectId, QuoteId, QuoteItemId, ServiceGroupId, ServiceId, SpecialStatusId, UnitId,
-    UnitRatioId, input,
+    Amount, Availability, BatchId, ChannelInput, ClientId, Coded, ContactId, CreditNoteId,
+    ExchangeRateId, HistoryEntryId, InvoiceId, InvoiceLineId, JobId, LegacyInvoiceId,
+    LegacyPaymentId, NumberingId, Patch, PaymentId, PriceId, ProjectId, QuoteId, QuoteItemId,
+    RateInput, RateSnapshotView, RecordRef, RefundId, ServiceGroupId, ServiceId, SettlementId,
+    SpecialStatusId, UnavailableReason, UnitId, UnitRatioId, input,
+};
+pub use wl_domain::finance::codes::{
+    BatchItemStatus, BatchKind, ComponentKind as ComponentKindView,
+    CreditScopeKind as CreditScopeView, DifferenceKind, DocumentKind, DocumentStatus, LegRole,
+    RateDirection, RateSource, ResetPeriod, SettlementKind as SettlementKindView,
 };
 pub use wl_domain::{
     AccessMode, CivilDate, CivilDateTime, DemoRecord, ExternalInterface, FixtureSize, HistoryKind,
@@ -78,8 +86,10 @@ pub use work::{
     SpecialStatusView, StatusColour, WorkBackend, WorkflowView,
 };
 
+pub use finance::*;
+
 /// Version of the typed contract in this crate.
-pub const CONTRACT_VERSION: u32 = 1;
+pub const CONTRACT_VERSION: u32 = 2;
 
 pub type Result<T> = std::result::Result<T, BackendError>;
 
@@ -108,11 +118,14 @@ pub trait Backend: Send + Sync {
 
 /// The whole external contract: what an adapter is composed with.
 pub trait BusinessBackend:
-    Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend
+    Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend + FinanceBackend
 {
 }
 
-impl<T: Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend> BusinessBackend for T {}
+impl<T> BusinessBackend for T where
+    T: Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend + FinanceBackend
+{
+}
 
 /// Administration is not part of the external Backend contract.
 ///

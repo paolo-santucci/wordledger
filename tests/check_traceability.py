@@ -177,6 +177,7 @@ def check_requirement_matrix(text, cargo_tests):
         found = (
             _classification_errors(row, ident in lp_ids, briefs)
             + _reference_errors(row, cargo_tests)
+            + _naming_errors(row)
             + _status_errors(row)
             + _forbidden_evidence(row.values())
         )
@@ -251,6 +252,24 @@ def _rust_errors(name, cargo_tests):
     return [f"rust:{name} is not in the cargo test list"]
 
 
+def _naming_errors(row):
+    ident = row["ID"]
+    if contract.NAMED_REF_MILESTONE not in _split(row["Milestone"]):
+        return []
+    exempt = contract.PRE_M4_RUST_REFS.get(ident, frozenset())
+    words = "_?".join(map(re.escape, ident.lower().split("-")))
+    carries_id = re.compile(rf"(?<![a-z0-9]){words}(?![a-z0-9])")
+    names = (
+        reference.removeprefix("rust:").strip()
+        for reference in _split(row["Test reference"]) if reference.startswith("rust:")
+    )
+    return [
+        f"rust:{name} needs {ident} in the test name"
+        for name in names
+        if name not in exempt and not carries_id.search(name.rsplit("::", 1)[-1].lower())
+    ]
+
+
 def _not_built_here(name):
     if sys.platform.startswith("linux"):
         return False
@@ -316,6 +335,9 @@ def _planned_errors(row):
     result = row["Result"]
     if result != NOTHING and contract.UNLISTED_BRIEF_NOTE not in result:
         errors.append(f"PLANNED must leave Result as {NOTHING}")
+    closed = contract.CLOSED_MILESTONES.intersection(_split(row["Milestone"]))
+    errors.extend(
+        f"PLANNED row of closed milestone {milestone}" for milestone in sorted(closed))
     return errors
 
 

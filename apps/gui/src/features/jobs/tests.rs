@@ -84,6 +84,7 @@ fn job() -> JobView {
         origin: None,
         created_at: UtcTimestamp::from_unix_millis(0).expect("a time"),
         revision: 3,
+        billing: JobBilling::Unbilled,
     }
 }
 
@@ -166,6 +167,7 @@ impl Desk {
                     status: self.job.status.clone(),
                     total: self.job.pricing.total.clone(),
                     revision: self.job.revision,
+                    billing: JobBilling::Unbilled,
                 },
                 client: "Aster".to_owned(),
             })),

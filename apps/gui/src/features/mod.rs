@@ -1,12 +1,19 @@
 //! The business modules. Each edits only its own folder and catalog fragments:
 //! it draws its views, sends its requests and applies the tagged replies.
 
+pub mod accounts;
+pub mod batch;
 pub mod catalog;
 pub mod clients;
+pub mod credit_notes;
+pub mod invoices;
 pub mod jobs;
+pub mod payments;
 pub mod prices;
 pub mod projects;
 pub mod quotes;
+pub mod rates;
+pub mod refunds;
 pub mod settings;
 
 use eframe::egui;
@@ -91,6 +98,13 @@ pub struct Features {
     pub jobs: jobs::Model,
     pub quotes: quotes::Model,
     pub settings: settings::Model,
+    pub invoices: invoices::Model,
+    pub credit_notes: credit_notes::Model,
+    pub payments: payments::Model,
+    pub refunds: refunds::Model,
+    pub batch: batch::Model,
+    pub accounts: accounts::Model,
+    pub rates: rates::Model,
 }
 
 impl Features {
@@ -103,6 +117,13 @@ impl Features {
             Route::Projects => &mut self.projects,
             Route::Jobs => &mut self.jobs,
             Route::Quotes => &mut self.quotes,
+            Route::Invoices => &mut self.invoices,
+            Route::CreditNotes => &mut self.credit_notes,
+            Route::Payments => &mut self.payments,
+            Route::Refunds => &mut self.refunds,
+            Route::Batch => &mut self.batch,
+            Route::Accounts => &mut self.accounts,
+            Route::Rates => &mut self.rates,
             Route::Settings => &mut self.settings,
             Route::Home | Route::Protection => return None,
         })

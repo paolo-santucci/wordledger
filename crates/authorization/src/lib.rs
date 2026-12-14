@@ -10,6 +10,14 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(3);
 /// treated as incompatible and denied rather than silently migrated.
 const SCHEMA_VERSION: i64 = 1;
 
+/// A policy write that lost to a lock is `Busy`; nothing was changed.
+fn write_failure(error: rusqlite::Error) -> BackendError {
+    match error.sqlite_error_code() {
+        Some(ErrorCode::DatabaseBusy) => BackendError::Busy,
+        _ => BackendError::Storage,
+    }
+}
+
 /// A failed read of the store always denies. Lock contention is reported as
 /// `Busy` so that a caller can retry instead of treating it as a revocation.
 fn read_failure(error: rusqlite::Error) -> BackendError {
@@ -240,13 +248,12 @@ pub fn set_policy(
 ) -> Result<PolicyRecord> {
     let mut c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
         .map_err(|_| BackendError::Storage)?;
-    c.busy_timeout(BUSY_TIMEOUT)
-        .map_err(|_| BackendError::Storage)?;
+    c.busy_timeout(BUSY_TIMEOUT).map_err(write_failure)?;
     c.execute_batch("PRAGMA synchronous=FULL")
-        .map_err(|_| BackendError::Storage)?;
+        .map_err(write_failure)?;
     let t = c
         .transaction_with_behavior(TransactionBehavior::Exclusive)
-        .map_err(|_| BackendError::Storage)?;
+        .map_err(write_failure)?;
     validate(&t)?;
     let current = policy(&t, interface)?;
     if current.revision != expected_revision {
@@ -256,7 +263,7 @@ pub fn set_policy(
         return Err(BackendError::AccessDenied);
     }
     if desired == current.mode {
-        t.commit().map_err(|_| BackendError::Storage)?;
+        t.commit().map_err(write_failure)?;
         return Ok(current);
     }
     let revision = current
@@ -267,7 +274,7 @@ pub fn set_policy(
         "UPDATE policy SET mode=?1, revision=?2 WHERE interface=?3",
         params![desired.as_str(), revision, interface.as_str()],
     )
-    .map_err(|_| BackendError::Storage)?;
+    .map_err(write_failure)?;
     t.execute(
         "INSERT INTO policy_history(interface,previous_mode,new_mode,changed_at)
             VALUES (?1,?2,?3,?4)",
@@ -278,8 +285,8 @@ pub fn set_policy(
             changed_at.to_rfc3339()
         ],
     )
-    .map_err(|_| BackendError::Storage)?;
-    t.commit().map_err(|_| BackendError::Storage)?;
+    .map_err(write_failure)?;
+    t.commit().map_err(write_failure)?;
     Ok(PolicyRecord {
         interface,
         mode: desired,
@@ -376,6 +383,38 @@ mod tests {
 
     fn tamper(path: &Path, sql: &str) {
         Connection::open(path).unwrap().execute_batch(sql).unwrap();
+    }
+
+    /// EC-10: an operation that holds the policy past one wait is contention,
+    /// which the caller may retry, never a storage fault.
+    #[test]
+    fn a_change_that_cannot_get_the_lock_is_busy_and_changes_nothing() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        let granted = set_policy(
+            &store.0,
+            ExternalInterface::Cli,
+            AccessMode::ReadOnly,
+            0,
+            true,
+            changed_at(),
+        )
+        .unwrap();
+
+        let refused = guarded(&store.0, ExternalInterface::Cli, Exposure::Read, |_| {
+            set_policy(
+                &store.0,
+                ExternalInterface::Cli,
+                AccessMode::Disabled,
+                granted.revision,
+                false,
+                changed_at(),
+            )
+        });
+
+        assert_eq!(refused, Err(BackendError::Busy));
+        let kept = read_policy(&store.0, ExternalInterface::Cli).unwrap();
+        assert_eq!(kept.revision, granted.revision);
     }
 
     #[test]

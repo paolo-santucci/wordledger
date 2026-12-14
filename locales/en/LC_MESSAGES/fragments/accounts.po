@@ -1,0 +1,386 @@
+# Messages of the accounts fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "accounts.title"
+msgid "Client accounts"
+msgstr "Client accounts"
+
+msgctxt "accounts.tab.account"
+msgid "Client account"
+msgstr "Client account"
+
+msgctxt "accounts.tab.summary"
+msgid "Period summaries"
+msgstr "Period summaries"
+
+msgctxt "accounts.tab.realized"
+msgid "Realized FX"
+msgstr "Realized FX"
+
+msgctxt "accounts.tab.valuation"
+msgid "Potential FX"
+msgstr "Potential FX"
+
+msgctxt "accounts.field.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "accounts.field.as_of"
+msgid "Balances as of"
+msgstr "Balances as of"
+
+msgctxt "accounts.field.from"
+msgid "From"
+msgstr "From"
+
+msgctxt "accounts.field.to"
+msgid "To"
+msgstr "To"
+
+msgctxt "accounts.field.valued_on"
+msgid "Valuation as of"
+msgstr "Valuation as of"
+
+msgctxt "accounts.field.period"
+msgid "Period"
+msgstr "Period"
+
+msgctxt "accounts.field.base"
+msgid "Base currency"
+msgstr "Base currency"
+
+msgctxt "accounts.field.rate"
+msgid "Valuation rate"
+msgstr "Valuation rate"
+
+msgctxt "accounts.field.coverage"
+msgid "Coverage"
+msgstr "Coverage"
+
+msgctxt "accounts.field.path"
+msgid "Export file (full path)"
+msgstr "Export file (full path)"
+
+msgctxt "accounts.client.choose"
+msgid "Choose client"
+msgstr "Choose client"
+
+msgctxt "accounts.client.clear"
+msgid "Show all clients"
+msgstr "Show all clients"
+
+msgctxt "accounts.client.all"
+msgid "All clients"
+msgstr "All clients"
+
+msgctxt "accounts.client.required"
+msgid "No client chosen"
+msgstr "No client chosen"
+
+msgctxt "accounts.show"
+msgid "Show figures"
+msgstr "Show figures"
+
+msgctxt "accounts.refresh"
+msgid "Refresh valuation"
+msgstr "Refresh valuation"
+
+msgctxt "accounts.export"
+msgid "Export"
+msgstr "Export"
+
+msgctxt "accounts.export.csv"
+msgid "CSV"
+msgstr "CSV"
+
+msgctxt "accounts.export.json"
+msgid "JSON"
+msgstr "JSON"
+
+msgctxt "accounts.export.saved"
+msgid "Saved {file} ({bytes} bytes)."
+msgstr "Saved {file} ({bytes} bytes)."
+
+msgctxt "accounts.export.failed"
+msgid "The file was not saved."
+msgstr "The file was not saved."
+
+msgctxt "accounts.coverage.complete"
+msgid "Complete coverage"
+msgstr "Complete coverage"
+
+msgctxt "accounts.coverage.incomplete"
+msgid "Incomplete coverage"
+msgstr "Incomplete coverage"
+
+msgctxt "accounts.figure.open_receivable"
+msgid "Open receivables"
+msgstr "Open receivables"
+
+msgctxt "accounts.figure.overdue"
+msgid "of which overdue"
+msgstr "of which overdue"
+
+msgctxt "accounts.figure.unallocated_cash"
+msgid "Unallocated cash"
+msgstr "Unallocated cash"
+
+msgctxt "accounts.figure.unrefunded_credit"
+msgid "Unrefunded credit"
+msgstr "Unrefunded credit"
+
+msgctxt "accounts.figure.base_open_receivable"
+msgid "Open receivables in base currency"
+msgstr "Open receivables in base currency"
+
+msgctxt "accounts.figure.base_unrefunded_credit"
+msgid "Unrefunded credit in base currency"
+msgstr "Unrefunded credit in base currency"
+
+msgctxt "accounts.figure.net_turnover"
+msgid "Net turnover"
+msgstr "Net turnover"
+
+msgctxt "accounts.figure.gross_receipts"
+msgid "Gross cash receipts"
+msgstr "Gross cash receipts"
+
+msgctxt "accounts.figure.net_receipts"
+msgid "Net cash receipts"
+msgstr "Net cash receipts"
+
+msgctxt "accounts.figure.refunds"
+msgid "Refunds"
+msgstr "Refunds"
+
+msgctxt "accounts.figure.bank_fees"
+msgid "Bank fees"
+msgstr "Bank fees"
+
+msgctxt "accounts.figure.non_cash"
+msgid "Non-cash adjustments"
+msgstr "Non-cash adjustments"
+
+msgctxt "accounts.figure.realized_gains"
+msgid "Realized FX gains"
+msgstr "Realized FX gains"
+
+msgctxt "accounts.figure.realized_losses"
+msgid "Realized FX losses"
+msgstr "Realized FX losses"
+
+msgctxt "accounts.figure.realized_net"
+msgid "Net realized FX"
+msgstr "Net realized FX"
+
+msgctxt "accounts.figure.rounding"
+msgid "Credit rounding residual"
+msgstr "Credit rounding residual"
+
+msgctxt "accounts.figure.potential"
+msgid "Potential FX"
+msgstr "Potential FX"
+
+msgctxt "accounts.figure.native"
+msgid "Original currencies"
+msgstr "Original currencies"
+
+msgctxt "accounts.figure.receivable"
+msgid "Open receivable"
+msgstr "Open receivable"
+
+msgctxt "accounts.figure.refundable"
+msgid "Refundable credit"
+msgstr "Refundable credit"
+
+msgctxt "accounts.count.invoices"
+msgid "Invoices"
+msgstr "Invoices"
+
+msgctxt "accounts.count.credit_notes"
+msgid "Credit notes"
+msgstr "Credit notes"
+
+msgctxt "accounts.count.payments"
+msgid "Payments"
+msgstr "Payments"
+
+msgctxt "accounts.count.refunds"
+msgid "Refunds issued"
+msgstr "Refunds issued"
+
+msgctxt "accounts.count.adjustments"
+msgid "Adjustments"
+msgstr "Adjustments"
+
+msgctxt "accounts.column.record"
+msgid "Record"
+msgstr "Record"
+
+msgctxt "accounts.column.type"
+msgid "Type"
+msgstr "Type"
+
+msgctxt "accounts.column.date"
+msgid "Date"
+msgstr "Date"
+
+msgctxt "accounts.column.amount"
+msgid "Amount"
+msgstr "Amount"
+
+msgctxt "accounts.column.base"
+msgid "Base amount"
+msgstr "Base amount"
+
+msgctxt "accounts.column.open"
+msgid "Open"
+msgstr "Open"
+
+msgctxt "accounts.column.notes"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "accounts.column.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "accounts.column.exposure"
+msgid "Exposure"
+msgstr "Exposure"
+
+msgctxt "accounts.column.historical"
+msgid "Historical base"
+msgstr "Historical base"
+
+msgctxt "accounts.column.current"
+msgid "Current base"
+msgstr "Current base"
+
+msgctxt "accounts.column.movement"
+msgid "Movement"
+msgstr "Movement"
+
+msgctxt "accounts.column.difference"
+msgid "Difference"
+msgstr "Difference"
+
+msgctxt "accounts.column.cause"
+msgid "Cause"
+msgstr "Cause"
+
+msgctxt "accounts.column.document_rate"
+msgid "Document rate"
+msgstr "Document rate"
+
+msgctxt "accounts.column.movement_rate"
+msgid "Movement rate"
+msgstr "Movement rate"
+
+msgctxt "accounts.kind.invoice"
+msgid "Invoice"
+msgstr "Invoice"
+
+msgctxt "accounts.kind.credit_note"
+msgid "Credit note"
+msgstr "Credit note"
+
+msgctxt "accounts.kind.payment"
+msgid "Payment"
+msgstr "Payment"
+
+msgctxt "accounts.kind.refund"
+msgid "Refund"
+msgstr "Refund"
+
+msgctxt "accounts.kind.adjustment"
+msgid "Adjustment"
+msgstr "Adjustment"
+
+msgctxt "accounts.kind.legacy_invoice"
+msgid "Legacy invoice"
+msgstr "Legacy invoice"
+
+msgctxt "accounts.kind.legacy_payment"
+msgid "Legacy payment"
+msgstr "Legacy payment"
+
+msgctxt "accounts.kind.receivable"
+msgid "Receivable"
+msgstr "Receivable"
+
+msgctxt "accounts.kind.refundable"
+msgid "Refundable credit"
+msgstr "Refundable credit"
+
+msgctxt "accounts.flag.legacy_record"
+msgid "Legacy record"
+msgstr "Legacy record"
+
+msgctxt "accounts.flag.missing_rate"
+msgid "Missing rate"
+msgstr "Missing rate"
+
+msgctxt "accounts.flag.incomplete_movement"
+msgid "Incomplete movement"
+msgstr "Incomplete movement"
+
+msgctxt "accounts.flag.needs_review"
+msgid "Needs review"
+msgstr "Needs review"
+
+msgctxt "accounts.rate.catalogue"
+msgid "exchange rate list"
+msgstr "exchange rate list"
+
+msgctxt "accounts.rate.override"
+msgid "entered rate"
+msgstr "entered rate"
+
+msgctxt "accounts.cause.posting"
+msgid "Settlement"
+msgstr "Settlement"
+
+msgctxt "accounts.cause.conguaglio"
+msgid "Final adjustment"
+msgstr "Final adjustment"
+
+msgctxt "accounts.cause.reversal"
+msgid "Reversal"
+msgstr "Reversal"
+
+msgctxt "accounts.valuation.counts"
+msgid "{valued} valued · {missing} without rate"
+msgstr "{valued} valued · {missing} without rate"
+
+msgctxt "accounts.valuation.none"
+msgid "No open foreign-currency position on this date."
+msgstr "No open foreign-currency position on this date."
+
+msgctxt "accounts.valuation.truncated"
+msgid "Only the first positions are listed. The export holds all of them."
+msgstr "Only the first positions are listed. The export holds all of them."
+
+msgctxt "accounts.realized.none"
+msgid "No realized exchange difference in this period."
+msgstr "No realized exchange difference in this period."
+
+msgctxt "accounts.missing.title"
+msgid "Valuation rate unavailable"
+msgstr "Valuation rate unavailable"
+
+msgctxt "accounts.missing.open_rates"
+msgid "Open exchange rates"
+msgstr "Open exchange rates"

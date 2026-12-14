@@ -293,7 +293,7 @@ fn restrictive_update_times_out_without_acknowledging_a_change() {
 
     let start = Instant::now();
     let result = gui.set_policy(cli, AccessMode::Disabled, allowed.revision, false);
-    assert!(matches!(result, Err(BackendError::Storage)));
+    assert!(matches!(result, Err(BackendError::Busy)));
     assert!(start.elapsed() < Duration::from_secs(8));
     assert_eq!(gui.policy(cli).unwrap(), allowed);
     drop(writer);

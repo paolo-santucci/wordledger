@@ -2,8 +2,9 @@ use wl_backend_api::{BackendError, FieldId, OperationId, Result, Serialize, Stag
 use wl_domain::{DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp};
 
 use crate::{
-    AuditActor, AuditEntry, AuditSeq, CrmTx, IdempotencyTx, PricingTx, QuoteTx, ReferenceTx,
-    SettingsTx, WorkTx,
+    AuditActor, AuditEntry, AuditSeq, BatchTx, CashTx, CreditTx, CrmTx, FinanceReportTx,
+    IdempotencyTx, InvoiceTx, LedgerTx, LegacyFinanceTx, NumberingTx, PricingTx, QuoteTx, RateTx,
+    ReferenceTx, SettingsTx, WorkTx,
 };
 
 /// The demo row as persisted: its revision carries no dataset epoch.
@@ -22,6 +23,9 @@ pub enum CodeSeries {
     Payment,
     Project,
     Quote,
+    CreditNote,
+    Refund,
+    Batch,
 }
 
 impl CodeSeries {
@@ -34,6 +38,9 @@ impl CodeSeries {
             Self::Payment => "payment",
             Self::Project => "project",
             Self::Quote => "quote",
+            Self::CreditNote => "credit_note",
+            Self::Refund => "refund",
+            Self::Batch => "batch",
         }
     }
 }
@@ -48,6 +55,15 @@ pub trait BusinessStore: Send + Sync {
         + QuoteTx
         + SettingsTx
         + IdempotencyTx
+        + InvoiceTx
+        + CreditTx
+        + CashTx
+        + LedgerTx
+        + NumberingTx
+        + RateTx
+        + FinanceReportTx
+        + BatchTx
+        + LegacyFinanceTx
     where
         Self: 'a;
 
@@ -152,4 +168,16 @@ impl HeldLock {
 
 pub trait ProfileLock: Send + Sync {
     fn acquire(&self, kind: LockKind) -> Result<HeldLock>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CodeSeries;
+
+    #[test]
+    fn the_finance_series_have_their_stored_names() {
+        assert_eq!(CodeSeries::CreditNote.name(), "credit_note");
+        assert_eq!(CodeSeries::Refund.name(), "refund");
+        assert_eq!(CodeSeries::Batch.name(), "batch");
+    }
 }

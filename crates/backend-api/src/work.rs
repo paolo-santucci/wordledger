@@ -7,9 +7,9 @@ use wl_domain::{CivilDateTime, UtcTimestamp, WorkStatus, WorkflowMode};
 
 use crate::{
     Amount, CatalogQuery, ClientId, Coded, ContactId, Execution, FieldId, Fields, IdempotencyKey,
-    ItemPricing, JobId, JobQuery, Outcome, Page, PageRequest, Patch, PricingView, ProjectId,
-    ProjectQuery, QuoteId, QuoteItemId, Result, ServiceGroupId, ServiceId, SpecialStatusId,
-    reported,
+    ItemPricing, JobBilling, JobId, JobQuery, Outcome, Page, PageRequest, Patch, PricingView,
+    ProjectId, ProjectQuery, QuoteId, QuoteItemId, Result, ServiceGroupId, ServiceId,
+    SpecialStatusId, reported,
 };
 
 /// The colour a special status is shown with, next to its name.
@@ -366,6 +366,7 @@ pub struct JobView {
     pub instructions: Option<String>,
     pub special_statuses: Vec<SpecialStatusId>,
     pub origin: Option<JobOrigin>,
+    pub billing: JobBilling,
     pub created_at: UtcTimestamp,
     pub revision: i64,
 }
@@ -380,6 +381,7 @@ pub struct JobRow {
     pub deadline_at: Option<CivilDateTime>,
     pub status: Coded<WorkStatus>,
     pub total: Amount,
+    pub billing: JobBilling,
     pub revision: i64,
 }
 

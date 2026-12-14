@@ -2,21 +2,30 @@
 //! prepares the records a request names, so both are valid apart from what the
 //! refusal is about.
 
-use std::{cell::Cell, thread, time::Duration};
+use std::{cell::Cell, path::Path, thread, time::Duration};
 
 use wl_backend_api::{
-    AppliesTo, Backend, BackendError, BusinessBackend, BusinessSettingsAdmin, CatalogQuery,
-    CivilDate, CivilDateTime, ClientId, ClientPatch, ClientQuery, ClientView, ContactPatch,
-    ContactQuery, ConversionTarget, CopyPrices, CrmBackend, Execution, FieldError, FieldId,
-    FieldReason, HistoryKind, HistoryPatch, HistoryQuery, IdempotencyKey, ItemPreview, ItemPricing,
-    JobId, JobPatch, JobQuery, JobView, Membership, NewClient, NewContact, NewHistoryEntry, NewJob,
-    NewPrice, NewProject, NewQuote, NewService, NewServiceGroup, NewSpecialStatus, NewUnit,
-    NewUnitRatio, OperationId, Outcome, PageRequest, PartyKind, PriceKey, PricePatch, PriceQuery,
-    PricingBackend, PricingMode, ProjectPatch, ProjectQuery, ProjectView, QuoteBackend,
-    QuoteDecision, QuoteItemInput, QuotePatch, QuoteQuery, QuoteView, RateChoice, RecordId,
-    RequestProblem, Result, RuleViolation, ServiceGroupId, ServiceGroupPatch, ServiceId,
-    ServicePatch, ServiceQuery, SpecialStatusPatch, StatusColour, UnitId, UnitKind, UnitPatch,
-    UnitRatioPatch, UserConfirmed, WorkBackend, WorkflowMode,
+    AccountQuery, AdjustmentKind, AllocationInput, AppliesTo, Backend, BackendError,
+    BatchSelection, BillableQuery, BusinessBackend, BusinessSettingsAdmin, CalculateInvoice,
+    CashAmounts, CashQuery, CashView, CatalogQuery, CivilDate, CivilDateTime, ClientId,
+    ClientPatch, ClientQuery, ClientView, ContactPatch, ContactQuery, ConversionTarget, CopyPrices,
+    CreditNoteId, CreditNotePatch, CreditNoteQuery, CreditNoteView, CreditScope, CrmBackend,
+    DocumentKind, DocumentTarget, ExchangeRateView, Execution, ExportFormat, ExportRequest,
+    FieldError, FieldId, FieldReason, FinanceBackend, FinanceSettingsAdmin, HistoryKind,
+    HistoryPatch, HistoryQuery, IdempotencyKey, InvoiceBatchRequest, InvoiceDetail,
+    InvoiceDraftPatch, InvoiceId, InvoiceQuery, IssueCreditNote, IssueInvoice, ItemPreview,
+    ItemPricing, JobId, JobPatch, JobQuery, JobView, Membership, NewAdjustment, NewCashMovement,
+    NewCashMovementDraft, NewClient, NewContact, NewCreditNoteDraft, NewExchangeRate,
+    NewHistoryEntry, NewInvoiceDraft, NewJob, NewPrice, NewProject, NewQuote, NewService,
+    NewServiceGroup, NewSpecialStatus, NewUnit, NewUnitRatio, NumberingId, NumberingInput,
+    OperationId, Outcome, PageRequest, PartyKind, Patch, PathRejection, PaymentBatchItem,
+    PaymentBatchRequest, PaymentId, PriceKey, PricePatch, PriceQuery, PricingBackend, PricingMode,
+    ProjectPatch, ProjectQuery, ProjectView, QuoteBackend, QuoteDecision, QuoteItemInput,
+    QuotePatch, QuoteQuery, QuoteView, RateChoice, RateKey, RateOverride, RateQuery, RecordId,
+    RefundId, ReportKind, RequestProblem, ResetPeriod, Result, Reversal, RuleViolation,
+    ServiceGroupId, ServiceGroupPatch, ServiceId, ServicePatch, ServiceQuery, SettlementProposal,
+    SpecialStatusPatch, StatusColour, SummaryQuery, UnitId, UnitKind, UnitPatch, UnitRatioPatch,
+    UserConfirmed, ValuationQuery, VoidDocument, WorkBackend, WorkflowMode,
 };
 use wl_backend_local::GuiBackend;
 
@@ -90,7 +99,20 @@ macro_rules! unknown_ids {
 }
 
 unknown_ids!(
-    ClientId, ContactId, ServiceId, UnitId, PriceId, ProjectId, JobId, QuoteId
+    ClientId,
+    ContactId,
+    ServiceId,
+    UnitId,
+    PriceId,
+    ProjectId,
+    JobId,
+    QuoteId,
+    InvoiceId,
+    CreditNoteId,
+    PaymentId,
+    RefundId,
+    SettlementId,
+    BatchId
 );
 
 fn missing(field: FieldId) -> BackendError {
@@ -374,6 +396,142 @@ impl<'a> World<'a> {
             .unwrap()
     }
 
+    fn billable_job(&self, client: ClientId) -> JobId {
+        let job = self.job(client);
+        let done = self.gui.complete_job(job.id, job.revision, date_time());
+        done.unwrap().id
+    }
+
+    /// A draft of 12.50 EUR for a new client.
+    fn new_draft(&self) -> NewInvoiceDraft {
+        let client = self.client().id;
+        NewInvoiceDraft {
+            client,
+            currency: "EUR".into(),
+            jobs: vec![self.billable_job(client)],
+            components: Vec::new(),
+            notes: None,
+            due_on: None,
+        }
+    }
+
+    fn draft(&self) -> InvoiceDetail {
+        let request = self.new_draft();
+        self.gui.create_invoice_draft(&request, None).unwrap()
+    }
+
+    fn issued(&self) -> InvoiceDetail {
+        let draft = self.draft();
+        done(|ex| {
+            let request = issue_request();
+            self.gui
+                .issue_invoice(draft.id, draft.revision, &request, None, ex)
+        })
+    }
+
+    fn voided(&self) -> InvoiceDetail {
+        let issued = self.issued();
+        done(|ex| {
+            self.gui
+                .void_invoice(issued.id, issued.revision, &void_request(), ex)
+        })
+    }
+
+    fn payment(&self, request: &NewCashMovement) -> CashView {
+        done(|ex| self.gui.record_payment(request, None, ex))
+    }
+
+    fn refund(&self, request: &NewCashMovement) -> CashView {
+        done(|ex| self.gui.record_refund(request, None, ex))
+    }
+
+    /// An issued invoice and a payment of it that nothing is allocated from.
+    fn open_payment(&self) -> (InvoiceDetail, CashView) {
+        let invoice = self.issued();
+        let payment = self.payment(&movement(invoice.client, Vec::new()));
+        (invoice, payment)
+    }
+
+    /// A paid invoice and its payment.
+    fn paid(&self) -> (InvoiceDetail, CashView) {
+        let invoice = self.issued();
+        let allocation = to_invoice(invoice.id);
+        let payment = self.payment(&movement(invoice.client, vec![allocation]));
+        (self.gui.invoice(invoice.id).unwrap(), payment)
+    }
+
+    fn credit_draft_of(&self, invoice: InvoiceId) -> CreditNoteView {
+        let request = new_credit(invoice);
+        self.gui.create_credit_note_draft(&request, None).unwrap()
+    }
+
+    fn credit_draft(&self) -> CreditNoteView {
+        self.credit_draft_of(self.issued().id)
+    }
+
+    fn issued_credit_of(&self, invoice: InvoiceId) -> CreditNoteView {
+        let draft = self.credit_draft_of(invoice);
+        let (id, revision) = (CreditNoteId(draft.row.id.id), draft.row.revision);
+        done(|ex| {
+            let request = IssueCreditNote { issue_on: date() };
+            self.gui.issue_credit_note(id, revision, &request, None, ex)
+        })
+    }
+
+    /// The client of a paid invoice that was then credited in full, and the
+    /// credit note, which is now to be refunded.
+    fn refundable(&self) -> (ClientId, CreditNoteId) {
+        let (invoice, _) = self.paid();
+        let credit = self.issued_credit_of(invoice.id);
+        (invoice.client, CreditNoteId(credit.row.id.id))
+    }
+
+    /// A refund that nothing is allocated from, and the credit it can repay.
+    fn open_refund(&self) -> (CreditNoteId, CashView) {
+        let (client, credit) = self.refundable();
+        (credit, self.refund(&movement(client, Vec::new())))
+    }
+
+    /// A rate on a date no earlier record has.
+    fn new_rate(&self) -> NewExchangeRate {
+        self.serial.set(self.serial.get() + 1);
+        let day = self.serial.get();
+        let (year, month, day) = (1980 + day / 336, day / 28 % 12 + 1, day % 28 + 1);
+        NewExchangeRate {
+            currency: "USD".into(),
+            rate: "0.9".into(),
+            rate_on: CivilDate::parse(&format!("{year:04}-{month:02}-{day:02}")).unwrap(),
+            note: None,
+        }
+    }
+
+    fn rate(&self) -> ExchangeRateView {
+        let request = self.new_rate();
+        done(|ex| self.gui.add_rate(&request, None, ex))
+    }
+
+    /// A sequence of a new client.
+    fn new_sequence(&self) -> NumberingInput {
+        let client = self.client().id;
+        self.serial.set(self.serial.get() + 1);
+        NumberingInput {
+            kind: DocumentKind::Invoice,
+            client: Some(client),
+            prefix: format!("S{}-{{YYYY}}-", self.serial.get()),
+            suffix: String::new(),
+            min_digits: 4,
+            reset: ResetPeriod::Yearly,
+        }
+    }
+
+    /// A client sequence, which needs the global one that an issue creates.
+    fn sequence(&self) -> (NumberingInput, NumberingId, i64) {
+        self.issued();
+        let input = self.new_sequence();
+        let view = self.gui.define_numbering(&input).unwrap();
+        (input, view.id.unwrap(), view.revision.unwrap())
+    }
+
     /// One more record in every list; contacts and history under `client`.
     pub fn one_of_each(&self, client: ClientId) {
         // Lists keyed by creation time have millisecond resolution.
@@ -388,6 +546,83 @@ impl<'a> World<'a> {
         self.project();
         self.job(client);
         self.quote();
+    }
+}
+
+/// Plans, confirms and returns what was applied.
+fn done<T: std::fmt::Debug>(run: impl Fn(Execution) -> Result<Outcome<T>>) -> T {
+    match run(Execution::DryRun).unwrap() {
+        Outcome::Planned(plan) => applied(run(Execution::Confirm(plan.token))),
+        Outcome::Applied(value) => panic!("a dry run applied {value:?}"),
+    }
+}
+
+fn issue_request() -> IssueInvoice {
+    IssueInvoice {
+        issue_on: date(),
+        due_on: None,
+        rate: None,
+    }
+}
+
+fn void_request() -> VoidDocument {
+    VoidDocument {
+        voided_on: date(),
+        reason: "Synthetic".into(),
+    }
+}
+
+fn reversal() -> Reversal {
+    Reversal {
+        effective_on: date(),
+        reason: "Synthetic".into(),
+    }
+}
+
+fn to_invoice(invoice: InvoiceId) -> AllocationInput {
+    allocation(DocumentTarget::Invoice(invoice))
+}
+
+fn allocation(document: DocumentTarget) -> AllocationInput {
+    AllocationInput {
+        document,
+        document_amount: "12.50".into(),
+        cash_amount: None,
+        effective_on: None,
+    }
+}
+
+/// 12.50 EUR received from or paid to `client`.
+fn movement(client: ClientId, allocations: Vec<AllocationInput>) -> NewCashMovement {
+    NewCashMovement {
+        client,
+        currency: "EUR".into(),
+        date: date(),
+        amounts: CashAmounts::Gross("12.50".into()),
+        rate: None,
+        fee: None,
+        method: None,
+        reference: None,
+        notes: None,
+        allocations,
+    }
+}
+
+fn new_credit(invoice: InvoiceId) -> NewCreditNoteDraft {
+    NewCreditNoteDraft {
+        invoice,
+        scope: CreditScope::Remainder,
+        notes: None,
+    }
+}
+
+fn adjustment(invoice: InvoiceId) -> NewAdjustment {
+    NewAdjustment {
+        invoice,
+        kind: AdjustmentKind::WriteOff,
+        amount: "1.00".into(),
+        effective_on: date(),
+        reason: "Synthetic".into(),
     }
 }
 
@@ -485,6 +720,60 @@ pub fn sample(op: OperationId, world: &World) -> Sample {
         | Op::QuoteDecide
         | Op::QuoteClone
         | Op::QuoteConvert => quotes(op, world),
+        Op::FinanceToday
+        | Op::InvoiceList
+        | Op::InvoiceGet
+        | Op::InvoiceBillableJobs
+        | Op::InvoiceCalculate
+        | Op::InvoiceCreateDraft
+        | Op::InvoiceUpdateDraft
+        | Op::InvoiceDiscardDraft
+        | Op::InvoiceIssue
+        | Op::InvoiceVoid
+        | Op::InvoiceCorrect => invoices(op, world),
+        Op::CreditNoteList
+        | Op::CreditNoteGet
+        | Op::CreditNoteCreateDraft
+        | Op::CreditNoteUpdateDraft
+        | Op::CreditNoteDiscardDraft
+        | Op::CreditNoteIssue
+        | Op::CreditNoteVoid => credit_notes(op, world),
+        Op::PaymentList
+        | Op::PaymentGet
+        | Op::PaymentRecord
+        | Op::PaymentAllocate
+        | Op::PaymentReverse
+        | Op::RefundList
+        | Op::RefundGet
+        | Op::RefundRecord
+        | Op::RefundAllocate
+        | Op::RefundReverse => cash(op, world),
+        Op::SettlementGet
+        | Op::SettlementSimulate
+        | Op::SettlementReverse
+        | Op::AdjustmentRecord => settlements(op, world),
+        Op::AccountGet
+        | Op::AccountActivity
+        | Op::FinanceSummary
+        | Op::FinanceRealizedFx
+        | Op::FinanceValuation
+        | Op::FinanceExport
+        | Op::FinanceSaveExport => reports(op, world),
+        Op::FxRateList | Op::FxRateSuggest | Op::FxRateAdd | Op::FxRateSupersede => {
+            rates(op, world)
+        }
+        Op::BatchInvoicePreview
+        | Op::BatchInvoiceCommit
+        | Op::BatchPaymentPreview
+        | Op::BatchPaymentCommit
+        | Op::BatchGet => batches(op, world),
+        Op::NumberingList
+        | Op::NumberingDefine
+        | Op::NumberingUpdate
+        | Op::NumberingArchive
+        | Op::NumberingSetNext
+        | Op::SettingsSetBaseCurrency
+        | Op::SettingsGetBaseCurrency => numbering(op, world),
     }
 }
 
@@ -1477,5 +1766,623 @@ fn quotes(op: OperationId, world: &World) -> Sample {
             )
         }
         _ => unreachable!("{op:?} is not a quote operation"),
+    }
+}
+
+/// A list, and the same list refused for its page size.
+fn paged(
+    run: impl Fn(&dyn BusinessBackend, &PageRequest) -> Result<()> + Copy + 'static,
+) -> Sample {
+    let (page, error) = page_of_none();
+    both(
+        external(move |b| run(b, &PageRequest::default())),
+        external(move |b| run(b, &page)),
+        error,
+    )
+}
+
+/// A request that names a record, and one naming a record that is not there.
+fn found<I: From<Unknown> + Copy + 'static>(
+    id: I,
+    run: impl Fn(&dyn BusinessBackend, I) -> Result<()> + Copy + 'static,
+) -> Sample {
+    both(
+        external(move |b| run(b, id)),
+        external(move |b| run(b, unknown())),
+        BackendError::NotFound,
+    )
+}
+
+/// A change of a record at the revision read, and at one never read.
+fn revised(
+    seen: i64,
+    run: impl Fn(&dyn BusinessBackend, i64) -> Result<()> + Clone + 'static,
+) -> Sample {
+    let stale = run.clone();
+    both(
+        external(move |b| run(b, seen)),
+        external(move |b| stale(b, seen + NEVER_READ)),
+        BackendError::Conflict,
+    )
+}
+
+fn invoices(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    match op {
+        Op::FinanceToday => Sample {
+            success: external(|b| b.finance_today().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::InvoiceList => paged(|b, p| b.list_invoices(&InvoiceQuery::default(), p).map(drop)),
+        Op::InvoiceBillableJobs => {
+            paged(|b, p| b.billable_jobs(&BillableQuery::default(), p).map(drop))
+        }
+        Op::InvoiceGet => found(world.issued().id, |b, id| b.invoice(id).map(drop)),
+        Op::InvoiceCalculate => found(world.draft().id, |b, id| {
+            b.calculate_invoice(&CalculateInvoice::Draft(id)).map(drop)
+        }),
+        Op::InvoiceCreateDraft => {
+            let request = world.new_draft();
+            let orphan = NewInvoiceDraft {
+                client: unknown(),
+                ..request.clone()
+            };
+            both(
+                external(move |b| {
+                    b.create_invoice_draft(&request, key("invoice").as_ref())
+                        .map(drop)
+                }),
+                external(move |b| b.create_invoice_draft(&orphan, None).map(drop)),
+                BackendError::NotFound,
+            )
+        }
+        Op::InvoiceUpdateDraft => {
+            let draft = world.draft();
+            let id = draft.id;
+            revised(draft.revision, move |b, revision| {
+                let patch = InvoiceDraftPatch {
+                    notes: Patch::Set("Synthetic".into()),
+                    ..InvoiceDraftPatch::default()
+                };
+                b.update_invoice_draft(id, revision, &patch).map(drop)
+            })
+        }
+        Op::InvoiceDiscardDraft => {
+            // The success removes its draft, so the stale request names another.
+            let (draft, kept) = (world.draft(), world.draft());
+            both(
+                external(move |b| b.discard_invoice_draft(draft.id, draft.revision).map(drop)),
+                external(move |b| {
+                    b.discard_invoice_draft(kept.id, kept.revision + NEVER_READ)
+                        .map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::InvoiceIssue => {
+            let draft = world.draft();
+            let id = draft.id;
+            revised(draft.revision, move |b, revision| {
+                let key = key("issue");
+                confirmed(|ex| b.issue_invoice(id, revision, &issue_request(), key.as_ref(), ex))
+            })
+        }
+        Op::InvoiceVoid => {
+            let issued = world.issued();
+            let id = issued.id;
+            revised(issued.revision, move |b, revision| {
+                confirmed(|ex| b.void_invoice(id, revision, &void_request(), ex))
+            })
+        }
+        Op::InvoiceCorrect => {
+            let voided = world.voided();
+            let id = voided.id;
+            revised(voided.revision, move |b, revision| {
+                b.correct_invoice(id, revision, key("correct").as_ref())
+                    .map(drop)
+            })
+        }
+        _ => unreachable!("{op:?} is not an invoice operation"),
+    }
+}
+
+fn credit_notes(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    let ids = |view: CreditNoteView| (CreditNoteId(view.row.id.id), view.row.revision);
+    match op {
+        Op::CreditNoteList => paged(|b, p| {
+            b.list_credit_notes(&CreditNoteQuery::default(), p)
+                .map(drop)
+        }),
+        Op::CreditNoteGet => {
+            let (id, _) = ids(world.credit_draft());
+            found(id, |b, id| b.credit_note(id).map(drop))
+        }
+        Op::CreditNoteCreateDraft => {
+            let request = new_credit(world.issued().id);
+            both(
+                external(move |b| {
+                    b.create_credit_note_draft(&request, key("credit").as_ref())
+                        .map(drop)
+                }),
+                external(|b| {
+                    b.create_credit_note_draft(&new_credit(unknown()), None)
+                        .map(drop)
+                }),
+                BackendError::NotFound,
+            )
+        }
+        Op::CreditNoteUpdateDraft => {
+            let (id, seen) = ids(world.credit_draft());
+            revised(seen, move |b, revision| {
+                let patch = CreditNotePatch {
+                    notes: Patch::Set("Synthetic".into()),
+                    ..CreditNotePatch::default()
+                };
+                b.update_credit_note_draft(id, revision, &patch).map(drop)
+            })
+        }
+        Op::CreditNoteDiscardDraft => {
+            let (id, seen) = ids(world.credit_draft());
+            let (kept, unread) = ids(world.credit_draft());
+            both(
+                external(move |b| b.discard_credit_note_draft(id, seen).map(drop)),
+                external(move |b| {
+                    b.discard_credit_note_draft(kept, unread + NEVER_READ)
+                        .map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::CreditNoteIssue => {
+            let (id, seen) = ids(world.credit_draft());
+            revised(seen, move |b, revision| {
+                let request = IssueCreditNote { issue_on: date() };
+                let key = key("credit-issue");
+                confirmed(|ex| b.issue_credit_note(id, revision, &request, key.as_ref(), ex))
+            })
+        }
+        Op::CreditNoteVoid => {
+            let (id, seen) = ids(world.issued_credit_of(world.issued().id));
+            revised(seen, move |b, revision| {
+                confirmed(|ex| b.void_credit_note(id, revision, &void_request(), ex))
+            })
+        }
+        _ => unreachable!("{op:?} is not a credit note operation"),
+    }
+}
+
+/// A payment or refund to record, and one for a client that is not there.
+fn recorded(
+    client: ClientId,
+    run: impl Fn(&dyn BusinessBackend, &NewCashMovement) -> Result<()> + Copy + 'static,
+) -> Sample {
+    both(
+        external(move |b| run(b, &movement(client, Vec::new()))),
+        external(move |b| run(b, &movement(unknown(), Vec::new()))),
+        BackendError::NotFound,
+    )
+}
+
+fn cash(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    match op {
+        Op::PaymentList => paged(|b, p| b.list_payments(&CashQuery::default(), p).map(drop)),
+        Op::RefundList => paged(|b, p| b.list_refunds(&CashQuery::default(), p).map(drop)),
+        Op::PaymentGet => {
+            let (_, view) = world.open_payment();
+            found(PaymentId(view.row.id.id), |b, id| b.payment(id).map(drop))
+        }
+        Op::RefundGet => {
+            let (_, view) = world.open_refund();
+            found(RefundId(view.row.id.id), |b, id| b.refund(id).map(drop))
+        }
+        Op::PaymentRecord => recorded(world.client().id, |b, request| {
+            let key = key("payment");
+            confirmed(|ex| b.record_payment(request, key.as_ref(), ex))
+        }),
+        Op::RefundRecord => recorded(world.refundable().0, |b, request| {
+            let key = key("refund");
+            confirmed(|ex| b.record_refund(request, key.as_ref(), ex))
+        }),
+        Op::PaymentAllocate => {
+            let (invoice, view) = world.open_payment();
+            let (invoice, id) = (invoice.id, PaymentId(view.row.id.id));
+            revised(view.row.revision, move |b, revision| {
+                let allocations = [to_invoice(invoice)];
+                let key = key("allocate");
+                confirmed(|ex| b.allocate_payment(id, revision, &allocations, key.as_ref(), ex))
+            })
+        }
+        Op::RefundAllocate => {
+            let (credit, view) = world.open_refund();
+            let id = RefundId(view.row.id.id);
+            revised(view.row.revision, move |b, revision| {
+                let allocations = [allocation(DocumentTarget::CreditNote(credit))];
+                let key = key("allocate-refund");
+                confirmed(|ex| b.allocate_refund(id, revision, &allocations, key.as_ref(), ex))
+            })
+        }
+        Op::PaymentReverse => {
+            let (_, view) = world.open_payment();
+            let id = PaymentId(view.row.id.id);
+            revised(view.row.revision, move |b, revision| {
+                confirmed(|ex| b.reverse_payment(id, revision, &reversal(), ex))
+            })
+        }
+        Op::RefundReverse => {
+            let (_, view) = world.open_refund();
+            let id = RefundId(view.row.id.id);
+            revised(view.row.revision, move |b, revision| {
+                confirmed(|ex| b.reverse_refund(id, revision, &reversal(), ex))
+            })
+        }
+        _ => unreachable!("{op:?} is not a cash operation"),
+    }
+}
+
+fn settlements(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    let paid = || {
+        let (invoice, payment) = world.paid();
+        let settlement = payment.settlements[0].id.unwrap();
+        (invoice.revision, settlement)
+    };
+    match op {
+        Op::SettlementGet => found(paid().1, |b, id| b.settlement(id).map(drop)),
+        Op::SettlementSimulate => found(paid().1, |b, settlement| {
+            let proposal = SettlementProposal::Reverse {
+                settlement,
+                effective_on: date(),
+            };
+            b.simulate_settlement(&proposal).map(drop)
+        }),
+        Op::SettlementReverse => {
+            let (seen, id) = paid();
+            revised(seen, move |b, revision| {
+                confirmed(|ex| b.reverse_settlement(id, revision, &reversal(), ex))
+            })
+        }
+        Op::AdjustmentRecord => {
+            let invoice = world.issued().id;
+            both(
+                external(move |b| {
+                    let key = key("adjustment");
+                    confirmed(|ex| b.record_adjustment(&adjustment(invoice), key.as_ref(), ex))
+                }),
+                external(|b| confirmed(|ex| b.record_adjustment(&adjustment(unknown()), None, ex))),
+                BackendError::NotFound,
+            )
+        }
+        _ => unreachable!("{op:?} is not a settlement operation"),
+    }
+}
+
+fn period(from: CivilDate, to: CivilDate) -> SummaryQuery {
+    SummaryQuery {
+        from,
+        to,
+        client: None,
+    }
+}
+
+fn export_of(from: CivilDate, to: CivilDate) -> ExportRequest {
+    ExportRequest {
+        report: ReportKind::Summary(period(from, to)),
+        format: ExportFormat::Csv,
+    }
+}
+
+/// The day before [`date`]: a period ending there ends before it starts.
+fn too_early() -> CivilDate {
+    CivilDate::parse("2001-02-02").unwrap()
+}
+
+fn date_order() -> BackendError {
+    BackendError::Validation(FieldError {
+        field: FieldId::SummaryTo,
+        reason: FieldReason::DateOrder,
+    })
+}
+
+fn reports(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    let account = |client| AccountQuery {
+        client,
+        as_of: None,
+    };
+    match op {
+        Op::AccountGet => {
+            let client = world.paid().0.client;
+            both(
+                external(move |b| {
+                    let query = AccountQuery {
+                        client,
+                        as_of: None,
+                    };
+                    b.client_account(&query).map(drop)
+                }),
+                external(|b| {
+                    let query = AccountQuery {
+                        client: unknown(),
+                        as_of: None,
+                    };
+                    b.client_account(&query).map(drop)
+                }),
+                BackendError::NotFound,
+            )
+        }
+        Op::AccountActivity => {
+            let query = account(world.paid().0.client);
+            let refused = query.clone();
+            let (page, error) = page_of_none();
+            both(
+                external(move |b| {
+                    b.account_activity(&query, &PageRequest::default())
+                        .map(drop)
+                }),
+                external(move |b| b.account_activity(&refused, &page).map(drop)),
+                error,
+            )
+        }
+        Op::FinanceSummary => both(
+            external(|b| b.financial_summary(&period(date(), date())).map(drop)),
+            external(|b| b.financial_summary(&period(date(), too_early())).map(drop)),
+            date_order(),
+        ),
+        Op::FinanceRealizedFx => paged(|b, p| b.realized_fx(&period(date(), date()), p).map(drop)),
+        Op::FinanceValuation => {
+            let valuation = |currency: &str| ValuationQuery {
+                as_of: date(),
+                client: None,
+                overrides: vec![RateOverride {
+                    currency: currency.into(),
+                    rate: "0.9".into(),
+                }],
+            };
+            let (foreign, base) = (valuation("USD"), valuation("EUR"));
+            both(
+                external(move |b| b.valuation(&foreign).map(drop)),
+                external(move |b| b.valuation(&base).map(drop)),
+                BackendError::Rule(RuleViolation::RateNotAllowed),
+            )
+        }
+        Op::FinanceExport => both(
+            external(|b| b.export_report(&export_of(date(), date())).map(drop)),
+            external(|b| b.export_report(&export_of(date(), too_early())).map(drop)),
+            date_order(),
+        ),
+        Op::FinanceSaveExport => {
+            let folder = tempfile::tempdir().unwrap();
+            both(
+                owner(move |b| {
+                    let destination = folder.path().join("summary.csv");
+                    b.save_export(&export_of(date(), date()), &destination)
+                        .map(drop)
+                }),
+                owner(|b| {
+                    let relative = Path::new("summary.csv");
+                    b.save_export(&export_of(date(), date()), relative)
+                        .map(drop)
+                }),
+                BackendError::DestinationRejected(PathRejection::NotAbsolute),
+            )
+        }
+        _ => unreachable!("{op:?} is not a report operation"),
+    }
+}
+
+fn rates(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    match op {
+        Op::FxRateList => paged(|b, p| b.list_rates(&RateQuery::default(), p).map(drop)),
+        Op::FxRateSuggest => Sample {
+            success: external(|b| {
+                let key = RateKey {
+                    currency: "USD".into(),
+                    on: date(),
+                };
+                b.suggest_rate(&key).map(drop)
+            }),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::FxRateAdd => {
+            let request = world.new_rate();
+            let base = NewExchangeRate {
+                currency: "EUR".into(),
+                ..world.new_rate()
+            };
+            both(
+                external(move |b| confirmed(|ex| b.add_rate(&request, key("rate").as_ref(), ex))),
+                external(move |b| confirmed(|ex| b.add_rate(&base, None, ex))),
+                BackendError::Rule(RuleViolation::RateNotAllowed),
+            )
+        }
+        Op::FxRateSupersede => {
+            let view = world.rate();
+            let request = NewExchangeRate {
+                currency: view.currency,
+                rate: "0.95".into(),
+                rate_on: view.rate_on,
+                note: None,
+            };
+            let id = view.id;
+            revised(view.revision, move |b, revision| {
+                confirmed(|ex| b.supersede_rate(id, revision, &request, ex))
+            })
+        }
+        _ => unreachable!("{op:?} is not a rate operation"),
+    }
+}
+
+fn no_jobs() -> InvoiceBatchRequest {
+    InvoiceBatchRequest {
+        selection: BatchSelection::default(),
+        components: Vec::new(),
+    }
+}
+
+fn no_payments() -> PaymentBatchRequest {
+    PaymentBatchRequest { items: Vec::new() }
+}
+
+fn batch_key() -> IdempotencyKey {
+    key("batch").unwrap()
+}
+
+/// One completed job to invoice.
+fn one_job(world: &World) -> InvoiceBatchRequest {
+    let client = world.client().id;
+    let mut request = no_jobs();
+    request.selection.jobs = vec![world.billable_job(client)];
+    request
+}
+
+/// One payment of an issued invoice.
+fn one_payment(world: &World) -> PaymentBatchRequest {
+    let invoice = world.issued();
+    let movement = NewCashMovementDraft {
+        client: invoice.client,
+        currency: "EUR".into(),
+        date: date(),
+        amounts: Some(CashAmounts::Gross("12.50".into())),
+        rate: None,
+        fee: None,
+        method: None,
+        reference: None,
+        allocations: vec![to_invoice(invoice.id)],
+    };
+    PaymentBatchRequest {
+        items: vec![PaymentBatchItem::New {
+            movement: Box::new(movement),
+        }],
+    }
+}
+
+fn batches(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    let empty = BackendError::Rule(RuleViolation::BatchEmpty);
+    match op {
+        // A preview of nothing is an empty preview; only a commit refuses it.
+        Op::BatchInvoicePreview => {
+            let request = one_job(world);
+            let mut orphan = no_jobs();
+            orphan.selection.jobs = vec![unknown()];
+            both(
+                external(move |b| b.preview_invoice_batch(&request).map(drop)),
+                external(move |b| b.preview_invoice_batch(&orphan).map(drop)),
+                BackendError::NotFound,
+            )
+        }
+        Op::BatchPaymentPreview => {
+            let request = one_payment(world);
+            let large = PaymentBatchRequest {
+                items: vec![request.items[0].clone(); 501],
+            };
+            both(
+                external(move |b| b.preview_payment_batch(&request).map(drop)),
+                external(move |b| b.preview_payment_batch(&large).map(drop)),
+                BackendError::Rule(RuleViolation::BatchTooLarge),
+            )
+        }
+        Op::BatchInvoiceCommit => {
+            let request = one_job(world);
+            both(
+                external(move |b| {
+                    let key = batch_key();
+                    confirmed(|ex| b.commit_invoice_batch(&request, &key, ex))
+                }),
+                external(|b| {
+                    let key = batch_key();
+                    confirmed(|ex| b.commit_invoice_batch(&no_jobs(), &key, ex))
+                }),
+                empty,
+            )
+        }
+        Op::BatchPaymentCommit => {
+            let request = one_payment(world);
+            both(
+                external(move |b| {
+                    let key = batch_key();
+                    confirmed(|ex| b.commit_payment_batch(&request, &key, ex))
+                }),
+                external(|b| {
+                    let key = batch_key();
+                    confirmed(|ex| b.commit_payment_batch(&no_payments(), &key, ex))
+                }),
+                empty,
+            )
+        }
+        Op::BatchGet => {
+            let request = one_job(world);
+            let key = batch_key();
+            let report = done(|ex| world.gui.commit_invoice_batch(&request, &key, ex));
+            found(report.id, |b, id| b.batch(id).map(drop))
+        }
+        _ => unreachable!("{op:?} is not a batch operation"),
+    }
+}
+
+fn numbering(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    match op {
+        Op::NumberingList => Sample {
+            success: external(|b| b.list_numbering().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::NumberingDefine => {
+            world.issued();
+            let input = world.new_sequence();
+            let long = NumberingInput {
+                prefix: "p".repeat(25),
+                ..world.new_sequence()
+            };
+            both(
+                owner(move |b| b.define_numbering(&input).map(drop)),
+                owner(move |b| b.define_numbering(&long).map(drop)),
+                BackendError::Rule(RuleViolation::SequenceFormat),
+            )
+        }
+        Op::NumberingUpdate => {
+            let (input, id, seen) = world.sequence();
+            let stale = input.clone();
+            both(
+                owner(move |b| b.update_numbering(id, seen, &input).map(drop)),
+                owner(move |b| b.update_numbering(id, seen + NEVER_READ, &stale).map(drop)),
+                BackendError::Conflict,
+            )
+        }
+        Op::NumberingArchive => {
+            let (_, id, seen) = world.sequence();
+            both(
+                owner(move |b| b.archive_numbering(id, seen).map(drop)),
+                owner(move |b| b.archive_numbering(id, seen + NEVER_READ).map(drop)),
+                BackendError::Conflict,
+            )
+        }
+        Op::NumberingSetNext => {
+            let (_, id, seen) = world.sequence();
+            let year = world.gui.finance_today().unwrap().to_string()[..4].to_owned();
+            let period = year.clone();
+            both(
+                owner(move |b| b.set_next_number(id, seen, &period, 7).map(drop)),
+                owner(move |b| b.set_next_number(id, seen + NEVER_READ, &year, 7).map(drop)),
+                BackendError::Conflict,
+            )
+        }
+        Op::SettingsGetBaseCurrency => Sample {
+            success: owner(|b| b.base_currency().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::SettingsSetBaseCurrency => {
+            // Its success is run first: a posted record locks the currency.
+            let seen = world.gui.workflow().unwrap().revision;
+            both(
+                owner(move |b| b.set_base_currency("EUR", seen).map(drop)),
+                owner(move |b| b.set_base_currency("EUR", seen + NEVER_READ).map(drop)),
+                BackendError::Conflict,
+            )
+        }
+        _ => unreachable!("{op:?} is not a numbering operation"),
     }
 }

@@ -12,18 +12,26 @@ mod price;
 mod rounding;
 mod summary;
 mod time;
+#[macro_use]
 mod unknown;
+// Declared after `unknown`: its code sets use that module's `code_set!`.
+pub mod finance;
 
 pub use currency::{Currency, CurrencyCode, CurrencyTable};
 pub use decimal::{ExactDecimal, Quantity, Rate};
 pub use error::{DomainError, ValueError};
 pub use fixtures::{
     AllocationRow, BusinessRows, ClientCategoryRow, ClientDetailRow, ClientHistoryRow, ClientRow,
-    ContactRow, ConversionRow, FileRow, FixtureBatch, FixtureSize, IdempotencyRow, InvoiceLineRow,
-    InvoiceRow, JobDetailRow, JobRow, KnownValueProbe, MembershipChangeRow, PartyChannelRow,
-    PaymentRow, PriceRow, PricingRow, ProbeEntity, ProbeField, ProjectRow, QuoteItemRow, QuoteRow,
-    ServiceGroupRow, ServiceRow, SpecialStatusLink, SpecialStatusRow, UnitRatioRow, UnitRow,
-    UnitSnapshotRow,
+    ContactRow, ConversionRow, FileRow, FinBankFeeRow, FinBatchItemRow, FinBatchRunRow,
+    FinCashReversalRow, FinCashRow, FinComponentRow, FinCreditNoteIssueRow, FinCreditNoteLineRow,
+    FinCreditNoteRow, FinDocumentNumberRow, FinExchangeRateRow, FinInvoiceIssueRow,
+    FinInvoiceLineRow, FinInvoiceRow, FinJobBillingRow, FinNumberingCounterRow,
+    FinNumberingSequenceRow, FinPostingRow, FinRateSnapshotRow, FinReversalRow,
+    FinSettlementLegRow, FinSettlementRow, FinShareAdjustmentRow, FinVoidRow, FinanceRows,
+    FixtureBatch, FixtureSize, IdempotencyRow, InvoiceLineRow, InvoiceRow, JobDetailRow, JobRow,
+    KnownValueProbe, MembershipChangeRow, PartyChannelRow, PaymentRow, PriceRow, PricingRow,
+    ProbeEntity, ProbeField, ProjectRow, QuoteItemRow, QuoteRow, ServiceGroupRow, ServiceRow,
+    SpecialStatusLink, SpecialStatusRow, UnitRatioRow, UnitRow, UnitSnapshotRow,
 };
 pub use identity::{HumanCode, IdSource, RecordId};
 pub use money::Money;

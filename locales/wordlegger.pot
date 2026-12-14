@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-13 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: \n"
@@ -219,7 +219,7 @@ msgid "The backup archive failed verification"
 msgstr ""
 
 msgctxt "failure.destination_rejected"
-msgid "This backup destination cannot be used"
+msgid "This destination cannot be used"
 msgstr ""
 
 msgctxt "failure.identity_location_rejected"
@@ -1300,6 +1300,18 @@ msgctxt "field_reason.unknown_code"
 msgid "The value is not one of the known choices."
 msgstr ""
 
+msgctxt "field_reason.negative"
+msgid "The value cannot be negative."
+msgstr ""
+
+msgctxt "field_reason.not_positive"
+msgid "The value must be greater than zero."
+msgstr ""
+
+msgctxt "field_reason.percent_not_allowed"
+msgid "A percentage cannot be used here: enter a fixed amount."
+msgstr ""
+
 msgctxt "rule.archived_reference"
 msgid "An archived record cannot be used in new work."
 msgstr ""
@@ -1386,6 +1398,174 @@ msgstr ""
 
 msgctxt "rule.financial_restatement_required"
 msgid "When the currency changes, enter the minimum fee and the invoicing threshold again or clear them."
+msgstr ""
+
+msgctxt "rule.job_not_completed"
+msgid "The job is not completed, so it cannot be billed yet."
+msgstr ""
+
+msgctxt "rule.job_already_billed"
+msgid "The job is already on another invoice or draft."
+msgstr ""
+
+msgctxt "rule.job_billed"
+msgid "The job is billed, so its price, client, currency, project and status cannot change."
+msgstr ""
+
+msgctxt "rule.job_legacy_billed"
+msgid "The job is already on an invoice from an earlier version."
+msgstr ""
+
+msgctxt "rule.job_has_no_amount"
+msgid "The job has no amount to bill."
+msgstr ""
+
+msgctxt "rule.not_a_draft"
+msgid "Only a draft can be changed, discarded or issued."
+msgstr ""
+
+msgctxt "rule.draft_empty"
+msgid "The document has no line."
+msgstr ""
+
+msgctxt "rule.total_not_positive"
+msgid "The document total must be greater than zero."
+msgstr ""
+
+msgctxt "rule.negative_net"
+msgid "Discounts and adjustments cannot bring the net amount below zero."
+msgstr ""
+
+msgctxt "rule.negative_tax_basis"
+msgid "The amount subject to tax cannot be below zero."
+msgstr ""
+
+msgctxt "rule.due_before_issue"
+msgid "The due date cannot be before the issue date."
+msgstr ""
+
+msgctxt "rule.rate_required"
+msgid "A document in a foreign currency needs an exchange rate."
+msgstr ""
+
+msgctxt "rule.rate_not_allowed"
+msgid "An exchange rate cannot be given for the base currency."
+msgstr ""
+
+msgctxt "rule.document_not_issued"
+msgid "The document has not been issued."
+msgstr ""
+
+msgctxt "rule.document_void"
+msgid "The document is void."
+msgstr ""
+
+msgctxt "rule.void_blocked"
+msgid "Reverse the linked payments, credit notes, refunds or adjustments before voiding the document."
+msgstr ""
+
+msgctxt "rule.not_voided"
+msgid "Only a void invoice can be corrected."
+msgstr ""
+
+msgctxt "rule.legacy_read_only"
+msgid "Records from an earlier version are read-only."
+msgstr ""
+
+msgctxt "rule.credit_exceeds_invoice"
+msgid "The credit is larger than what is left of the invoice."
+msgstr ""
+
+msgctxt "rule.credit_exceeds_refundable"
+msgid "The credit is larger than what can be refunded."
+msgstr ""
+
+msgctxt "rule.credit_line_exceeded"
+msgid "The credit is larger than what is left of the invoice line."
+msgstr ""
+
+msgctxt "rule.credit_void_order"
+msgid "Void the later credit notes of this invoice first."
+msgstr ""
+
+msgctxt "rule.credit_nothing_left"
+msgid "Nothing is left to credit on this invoice."
+msgstr ""
+
+msgctxt "rule.number_collision"
+msgid "The next number is already used. Set a different next value or format."
+msgstr ""
+
+msgctxt "rule.sequence_overlap"
+msgid "This numbering would produce the same numbers as another one."
+msgstr ""
+
+msgctxt "rule.sequence_format"
+msgid "The number format is not valid for this reset period."
+msgstr ""
+
+msgctxt "rule.next_value_used"
+msgid "The next value has already been used in this period."
+msgstr ""
+
+msgctxt "rule.numbering_not_configured"
+msgid "No numbering is active for this kind of document."
+msgstr ""
+
+msgctxt "rule.base_currency_locked"
+msgid "The base currency cannot change once documents or payments exist."
+msgstr ""
+
+msgctxt "rule.over_allocated_document"
+msgid "The allocation is larger than what is open on the document."
+msgstr ""
+
+msgctxt "rule.over_allocated_cash"
+msgid "The allocation is larger than the unallocated amount of the payment or refund."
+msgstr ""
+
+msgctxt "rule.allocation_before_posting"
+msgid "The allocation date cannot be before the movement or the document."
+msgstr ""
+
+msgctxt "rule.amounts_required"
+msgid "Enter both the document amount and the amount in the payment currency."
+msgstr ""
+
+msgctxt "rule.same_currency_amounts_differ"
+msgid "In a single currency the two amounts must be equal."
+msgstr ""
+
+msgctxt "rule.already_reversed"
+msgid "This entry has already been reversed."
+msgstr ""
+
+msgctxt "rule.reversal_before_posting"
+msgid "The reversal date cannot be before the entry it reverses."
+msgstr ""
+
+msgctxt "rule.active_allocations"
+msgid "Reverse the allocations first."
+msgstr ""
+
+msgctxt "rule.credit_depends_on_payment"
+msgid "A credit note depends on this payment: reversing it would leave more refundable credit than cash received."
+msgstr ""
+
+msgctxt "rule.refund_exceeds_credit"
+msgid "The refund is larger than the credit still to be refunded."
+msgstr ""
+
+msgctxt "rule.net_only_not_allowed"
+msgid "With only the net amount known, a fee cannot be entered and each refund allocation needs a confirmed amount."
+msgstr ""
+
+msgctxt "rule.batch_too_large"
+msgid "A batch can hold at most 500 items."
+msgstr ""
+
+msgctxt "rule.batch_empty"
+msgid "The selection has no item to process."
 msgstr ""
 
 msgctxt "field.client.kind"
@@ -1750,4 +1930,180 @@ msgstr ""
 
 msgctxt "field.workflow.mode"
 msgid "Operating mode"
+msgstr ""
+
+msgctxt "field.invoice.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "field.invoice.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "field.invoice.jobs"
+msgid "Jobs"
+msgstr ""
+
+msgctxt "field.invoice.components"
+msgid "Adjustments, expenses and taxes"
+msgstr ""
+
+msgctxt "field.invoice.notes"
+msgid "Notes"
+msgstr ""
+
+msgctxt "field.invoice.due_on"
+msgid "Due date"
+msgstr ""
+
+msgctxt "field.invoice.issue_on"
+msgid "Issue date"
+msgstr ""
+
+msgctxt "field.invoice.rate"
+msgid "Exchange rate"
+msgstr ""
+
+msgctxt "field.credit_note.invoice"
+msgid "Invoice"
+msgstr ""
+
+msgctxt "field.credit_note.scope"
+msgid "What to credit"
+msgstr ""
+
+msgctxt "field.credit_note.lines"
+msgid "Lines"
+msgstr ""
+
+msgctxt "field.credit_note.notes"
+msgid "Notes"
+msgstr ""
+
+msgctxt "field.credit_note.issue_on"
+msgid "Issue date"
+msgstr ""
+
+msgctxt "field.document.voided_on"
+msgid "Void date"
+msgstr ""
+
+msgctxt "field.document.void_reason"
+msgid "Reason for voiding"
+msgstr ""
+
+msgctxt "field.cash.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "field.cash.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "field.cash.date"
+msgid "Date"
+msgstr ""
+
+msgctxt "field.cash.amounts"
+msgid "Amount"
+msgstr ""
+
+msgctxt "field.cash.rate"
+msgid "Exchange rate"
+msgstr ""
+
+msgctxt "field.cash.fee"
+msgid "Bank fee"
+msgstr ""
+
+msgctxt "field.cash.method"
+msgid "Method"
+msgstr ""
+
+msgctxt "field.cash.reference"
+msgid "Reference"
+msgstr ""
+
+msgctxt "field.cash.notes"
+msgid "Notes"
+msgstr ""
+
+msgctxt "field.cash.allocations"
+msgid "Allocations"
+msgstr ""
+
+msgctxt "field.allocation.document"
+msgid "Document"
+msgstr ""
+
+msgctxt "field.allocation.document_amount"
+msgid "Document amount"
+msgstr ""
+
+msgctxt "field.allocation.cash_amount"
+msgid "Amount in payment currency"
+msgstr ""
+
+msgctxt "field.allocation.effective_on"
+msgid "Allocation date"
+msgstr ""
+
+msgctxt "field.adjustment.invoice"
+msgid "Invoice"
+msgstr ""
+
+msgctxt "field.adjustment.kind"
+msgid "Adjustment type"
+msgstr ""
+
+msgctxt "field.adjustment.amount"
+msgid "Amount"
+msgstr ""
+
+msgctxt "field.adjustment.effective_on"
+msgid "Effective date"
+msgstr ""
+
+msgctxt "field.adjustment.reason"
+msgid "Reason"
+msgstr ""
+
+msgctxt "field.reversal.effective_on"
+msgid "Reversal date"
+msgstr ""
+
+msgctxt "field.reversal.reason"
+msgid "Reason for reversal"
+msgstr ""
+
+msgctxt "field.rate.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "field.rate.rate"
+msgid "Exchange rate"
+msgstr ""
+
+msgctxt "field.rate.rate_on"
+msgid "Rate date"
+msgstr ""
+
+msgctxt "field.rate.note"
+msgid "Note"
+msgstr ""
+
+msgctxt "field.batch.selection"
+msgid "Selection"
+msgstr ""
+
+msgctxt "field.batch.components"
+msgid "Adjustments, expenses and taxes"
+msgstr ""
+
+msgctxt "field.batch.items"
+msgid "Items"
+msgstr ""
+
+msgctxt "field.summary.to"
+msgid "End date"
 msgstr ""

@@ -1,6 +1,7 @@
 //! One repository per application store port, all on [`crate::SqliteBusinessTx`].
 
 mod crm;
+mod finance;
 mod idempotency;
 mod pricing;
 mod quotes;

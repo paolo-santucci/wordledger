@@ -56,7 +56,7 @@ pub struct OperationSpec {
     pub revision: RevisionRule,
     /// Accepts an idempotency key.
     pub keyed: bool,
-    /// True for every mutation.
+    /// True for every mutation. An export writes nothing to the dataset.
     pub audited: bool,
 }
 
@@ -179,6 +179,50 @@ fields! {
     SpecialStatusColour => "special_status.colour",
     SpecialStatusAppliesTo => "special_status.applies_to",
     WorkflowMode => "workflow.mode",
+    InvoiceClient => "invoice.client",
+    InvoiceCurrency => "invoice.currency",
+    InvoiceJobs => "invoice.jobs",
+    InvoiceComponents => "invoice.components",
+    InvoiceNotes => "invoice.notes",
+    InvoiceDueOn => "invoice.due_on",
+    InvoiceIssueOn => "invoice.issue_on",
+    InvoiceRate => "invoice.rate",
+    CreditNoteInvoice => "credit_note.invoice",
+    CreditNoteScope => "credit_note.scope",
+    CreditNoteLines => "credit_note.lines",
+    CreditNoteNotes => "credit_note.notes",
+    CreditNoteIssueOn => "credit_note.issue_on",
+    DocumentVoidedOn => "document.voided_on",
+    DocumentVoidReason => "document.void_reason",
+    CashClient => "cash.client",
+    CashCurrency => "cash.currency",
+    CashDate => "cash.date",
+    CashAmounts => "cash.amounts",
+    CashRate => "cash.rate",
+    CashFee => "cash.fee",
+    CashMethod => "cash.method",
+    CashReference => "cash.reference",
+    CashNotes => "cash.notes",
+    CashAllocations => "cash.allocations",
+    AllocationDocument => "allocation.document",
+    AllocationDocumentAmount => "allocation.document_amount",
+    AllocationCashAmount => "allocation.cash_amount",
+    AllocationEffectiveOn => "allocation.effective_on",
+    AdjustmentInvoice => "adjustment.invoice",
+    AdjustmentKind => "adjustment.kind",
+    AdjustmentAmount => "adjustment.amount",
+    AdjustmentEffectiveOn => "adjustment.effective_on",
+    AdjustmentReason => "adjustment.reason",
+    ReversalEffectiveOn => "reversal.effective_on",
+    ReversalReason => "reversal.reason",
+    RateCurrency => "rate.currency",
+    RateValue => "rate.rate",
+    RateOn => "rate.rate_on",
+    RateNote => "rate.note",
+    BatchSelection => "batch.selection",
+    BatchComponents => "batch.components",
+    BatchItems => "batch.items",
+    SummaryTo => "summary.to",
 }
 
 /// The writable fields of each request.
@@ -385,6 +429,56 @@ mod writable {
     ];
     pub const QUOTE_DECISION: &[FieldId] = &[QuoteDecision];
     pub const QUOTE_CONVERSION: &[FieldId] = &[QuoteTarget];
+    pub const INVOICE_DRAFT: &[FieldId] = &[
+        InvoiceClient,
+        InvoiceCurrency,
+        InvoiceJobs,
+        InvoiceComponents,
+        InvoiceNotes,
+        InvoiceDueOn,
+    ];
+    /// Client and currency of a draft are fixed.
+    pub const INVOICE_DRAFT_PATCH: &[FieldId] =
+        &[InvoiceJobs, InvoiceComponents, InvoiceNotes, InvoiceDueOn];
+    pub const INVOICE_ISSUE: &[FieldId] = &[InvoiceIssueOn, InvoiceDueOn, InvoiceRate];
+    pub const CREDIT_DRAFT: &[FieldId] = &[
+        CreditNoteInvoice,
+        CreditNoteScope,
+        CreditNoteLines,
+        CreditNoteNotes,
+    ];
+    pub const CREDIT_DRAFT_PATCH: &[FieldId] = &[CreditNoteScope, CreditNoteLines, CreditNoteNotes];
+    pub const CREDIT_ISSUE: &[FieldId] = &[CreditNoteIssueOn];
+    pub const DOCUMENT_VOID: &[FieldId] = &[DocumentVoidedOn, DocumentVoidReason];
+    pub const CASH_NEW: &[FieldId] = &[
+        CashClient,
+        CashCurrency,
+        CashDate,
+        CashAmounts,
+        CashRate,
+        CashFee,
+        CashMethod,
+        CashReference,
+        CashNotes,
+        CashAllocations,
+    ];
+    pub const ALLOCATION: &[FieldId] = &[
+        AllocationDocument,
+        AllocationDocumentAmount,
+        AllocationCashAmount,
+        AllocationEffectiveOn,
+    ];
+    pub const REVERSAL: &[FieldId] = &[ReversalEffectiveOn, ReversalReason];
+    pub const ADJUSTMENT: &[FieldId] = &[
+        AdjustmentInvoice,
+        AdjustmentKind,
+        AdjustmentAmount,
+        AdjustmentEffectiveOn,
+        AdjustmentReason,
+    ];
+    pub const RATE: &[FieldId] = &[RateCurrency, RateValue, RateOn, RateNote];
+    pub const INVOICE_BATCH: &[FieldId] = &[BatchSelection, BatchComponents];
+    pub const PAYMENT_BATCH: &[FieldId] = &[BatchItems];
 }
 
 /// A hidden operation accepts no field from that interface.
@@ -424,7 +518,10 @@ macro_rules! operations {
                             ),
                             revision: RevisionRule::$revision,
                             keyed: $keyed,
-                            audited: !matches!(CapabilityClass::$class, CapabilityClass::Read),
+                            audited: !matches!(
+                                CapabilityClass::$class,
+                                CapabilityClass::Read | CapabilityClass::Export
+                            ),
                         };
                         &SPEC
                     })+
@@ -521,6 +618,65 @@ operations! {
     QuoteClone "quote.clone" Draft Write Write None true NONE;
     QuoteDecide "quote.decide" Write Write Hidden Expected false QUOTE_DECISION;
     QuoteConvert "quote.convert" Write Write Write Expected true QUOTE_CONVERSION;
+
+    FinanceToday "finance.today" Read Read Read None false NONE;
+    InvoiceList "invoice.list" Read Read Read None false NONE;
+    InvoiceGet "invoice.get" Read Read Read None false NONE;
+    InvoiceBillableJobs "invoice.billable_jobs" Read Read Read None false NONE;
+    InvoiceCalculate "invoice.calculate" Read Read Read None false NONE;
+    CreditNoteList "credit_note.list" Read Read Read None false NONE;
+    CreditNoteGet "credit_note.get" Read Read Read None false NONE;
+    PaymentList "payment.list" Read Read Read None false NONE;
+    PaymentGet "payment.get" Read Read Read None false NONE;
+    RefundList "refund.list" Read Read Read None false NONE;
+    RefundGet "refund.get" Read Read Read None false NONE;
+    SettlementGet "settlement.get" Read Read Read None false NONE;
+    SettlementSimulate "settlement.simulate" Read Read Read None false NONE;
+    AccountGet "account.get" Read Read Read None false NONE;
+    AccountActivity "account.activity" Read Read Read None false NONE;
+    FinanceSummary "finance.summary" Read Read Read None false NONE;
+    FinanceRealizedFx "finance.realized_fx" Read Read Read None false NONE;
+    FinanceValuation "finance.valuation" Read Read Read None false NONE;
+    FxRateList "fx_rate.list" Read Read Read None false NONE;
+    FxRateSuggest "fx_rate.suggest" Read Read Read None false NONE;
+    BatchInvoicePreview "batch.invoice_preview" Read Read Read None false NONE;
+    BatchPaymentPreview "batch.payment_preview" Read Read Read None false NONE;
+    BatchGet "batch.get" Read Read Read None false NONE;
+    NumberingList "numbering.list" Read Read Hidden None false NONE;
+    FinanceExport "finance.export" Export Read Hidden None false NONE;
+
+    InvoiceCreateDraft "invoice.create_draft" Draft Write Write None true INVOICE_DRAFT;
+    InvoiceUpdateDraft "invoice.update_draft" Draft Write Write Expected false INVOICE_DRAFT_PATCH;
+    InvoiceDiscardDraft "invoice.discard_draft" Draft Write Hidden Expected false NONE;
+    InvoiceCorrect "invoice.correct" Draft Write Hidden Expected true NONE;
+    CreditNoteCreateDraft "credit_note.create_draft" Draft Write Write None true CREDIT_DRAFT;
+    CreditNoteUpdateDraft "credit_note.update_draft" Draft Write Write Expected false CREDIT_DRAFT_PATCH;
+    CreditNoteDiscardDraft "credit_note.discard_draft" Draft Write Hidden Expected false NONE;
+    BatchInvoiceCommit "batch.invoice_commit" Draft Confirm Hidden None true INVOICE_BATCH;
+
+    InvoiceIssue "invoice.issue" Financial Confirm Hidden Expected true INVOICE_ISSUE;
+    InvoiceVoid "invoice.void" Financial Confirm Hidden Expected false DOCUMENT_VOID;
+    CreditNoteVoid "credit_note.void" Financial Confirm Hidden Expected false DOCUMENT_VOID;
+    CreditNoteIssue "credit_note.issue" Financial Confirm Hidden Expected true CREDIT_ISSUE;
+    PaymentRecord "payment.record" Financial Confirm Hidden None true CASH_NEW;
+    RefundRecord "refund.record" Financial Confirm Hidden None true CASH_NEW;
+    PaymentAllocate "payment.allocate" Financial Confirm Hidden Expected true ALLOCATION;
+    RefundAllocate "refund.allocate" Financial Confirm Hidden Expected true ALLOCATION;
+    PaymentReverse "payment.reverse" Financial Confirm Hidden Expected false REVERSAL;
+    RefundReverse "refund.reverse" Financial Confirm Hidden Expected false REVERSAL;
+    AdjustmentRecord "adjustment.record" Financial Confirm Hidden None true ADJUSTMENT;
+    SettlementReverse "settlement.reverse" Financial Confirm Hidden Expected false REVERSAL;
+    FxRateAdd "fx_rate.add" Financial Confirm Hidden None true RATE;
+    FxRateSupersede "fx_rate.supersede" Financial Confirm Hidden Expected false RATE;
+    BatchPaymentCommit "batch.payment_commit" Financial Confirm Hidden None true PAYMENT_BATCH;
+
+    NumberingDefine "numbering.define" Admin Hidden Hidden None false NONE;
+    NumberingUpdate "numbering.update" Admin Hidden Hidden Expected false NONE;
+    NumberingArchive "numbering.archive" Admin Hidden Hidden Expected false NONE;
+    NumberingSetNext "numbering.set_next" Admin Hidden Hidden Expected false NONE;
+    SettingsSetBaseCurrency "settings.set_base_currency" Admin Hidden Hidden Expected false NONE;
+    SettingsGetBaseCurrency "settings.get_base_currency" Read Hidden Hidden None false NONE;
+    FinanceSaveExport "finance.save_export" Export Hidden Hidden None false NONE;
 }
 
 impl Serialize for OperationId {

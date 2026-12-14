@@ -129,7 +129,7 @@ fn seed_check_and_info_succeed_with_fixed_key_order() {
     let (code, info) = home.on("info", &[]);
     assert_eq!(code, 0, "{info}");
     let head =
-        r#"{"ok":true,"command":"info","schema_version":"4","synthetic":true,"counts":{"client":""#;
+        r#"{"ok":true,"command":"info","schema_version":"5","synthetic":true,"counts":{"client":""#;
     assert!(info.starts_with(head), "{info}");
 
     assert_eq!(home.seed(), (5, refusal("seed", "DATASET_NOT_EMPTY")));
@@ -214,7 +214,7 @@ fn backup_and_restore_report_names_and_counts_but_no_paths() {
     confirmed.push("--confirm");
     let (code, line) = outcome(&home.run(&confirmed));
     assert_eq!(code, 0, "{line}");
-    assert!(line.starts_with(r#"{"ok":true,"command":"restore","schema_version":"4","encrypted":false,"replaced_previous":false,"summary":{"counts":{"client":""#));
+    assert!(line.starts_with(r#"{"ok":true,"command":"restore","schema_version":"5","encrypted":false,"replaced_previous":false,"summary":{"counts":{"client":""#));
     assert!(!line.contains(home.0.to_str().unwrap()), "{line}");
     let (code, line) = outcome(&home.run(&["check", "--profile", "second"]));
     assert_eq!(code, 0, "{line}");

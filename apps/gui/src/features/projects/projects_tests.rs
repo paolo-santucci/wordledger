@@ -105,6 +105,7 @@ fn job() -> JobRow {
             amount: "0".to_owned(),
         },
         revision: 1,
+        billing: JobBilling::Unbilled,
     }
 }
 

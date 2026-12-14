@@ -320,3 +320,108 @@ fn other_operations_are_unsupported() {
         Err(BackendError::Unsupported)
     );
 }
+
+fn draft_detail() -> InvoiceDetail {
+    let money = |amount: &str| Amount {
+        currency: "EUR".to_owned(),
+        amount: amount.to_owned(),
+    };
+    InvoiceDetail {
+        id: InvoiceId(RecordId::from_bytes([1; 16])),
+        code: "IV-1".to_owned(),
+        number: None,
+        client: ClientId(RecordId::from_bytes([2; 16])),
+        client_snapshot: None,
+        status: DocumentStatus::Draft,
+        settlement: None,
+        overdue: false,
+        currency: "EUR".to_owned(),
+        issue_on: None,
+        due_on: None,
+        lines: Vec::new(),
+        totals: InvoiceTotalsView {
+            lines_total: money("1.00"),
+            components: Vec::new(),
+            net: money("1.00"),
+            tax_basis: money("1.00"),
+            tax_total: money("0.00"),
+            total: money("1.00"),
+            calc_policy: "m4".to_owned(),
+        },
+        base_total: None,
+        rate: None,
+        balance: None,
+        credit_notes: Vec::new(),
+        settlements: Vec::new(),
+        void_blockers: Vec::new(),
+        void: None,
+        corrects: None,
+        corrected_by: Vec::new(),
+        excluded_jobs: Vec::new(),
+        flags: Vec::new(),
+        revision: 1,
+    }
+}
+
+fn issue(mock: &MockBackend) -> Result<Outcome<InvoiceDetail>> {
+    let request = IssueInvoice {
+        issue_on: CivilDate::parse("2027-01-02").unwrap(),
+        due_on: None,
+        rate: None,
+    };
+    mock.issue_invoice(draft_detail().id, 7, &request, None, Execution::DryRun)
+}
+
+#[test]
+fn a_queued_finance_result_is_returned_once_and_the_call_is_logged() {
+    let mock = MockBackend::new();
+    mock.queue("issue_invoice", Ok(Outcome::Applied(draft_detail())));
+
+    assert_eq!(issue(&mock), Ok(Outcome::Applied(draft_detail())));
+    assert_eq!(issue(&mock), Err(BackendError::Unsupported));
+
+    let calls = mock.calls();
+    let methods: Vec<_> = calls.iter().map(|call| call.method).collect();
+    assert_eq!(methods, ["issue_invoice", "issue_invoice"]);
+    assert!(calls[0].arguments.contains("IssueInvoice"));
+    assert!(calls[0].arguments.contains("DryRun"));
+}
+
+#[test]
+fn queued_results_are_per_method_and_first_in_first_out() {
+    let mock = MockBackend::new();
+    mock.queue::<CivilDate>("finance_today", Err(BackendError::Storage));
+    let day = CivilDate::parse("2027-01-02").unwrap();
+    mock.queue("finance_today", Ok(day));
+    mock.queue::<Vec<NumberingView>>("list_numbering", Ok(Vec::new()));
+
+    assert_eq!(mock.list_numbering(), Ok(Vec::new()));
+    assert_eq!(mock.finance_today(), Err(BackendError::Storage));
+    assert_eq!(mock.finance_today(), Ok(day));
+}
+
+#[test]
+fn a_result_queued_with_the_wrong_type_is_reported_as_invalid() {
+    let mock = MockBackend::new();
+    mock.queue("finance_today", Ok("not a date"));
+
+    assert_eq!(mock.finance_today(), Err(BackendError::InvalidValue));
+}
+
+#[test]
+fn the_finance_settings_of_the_mock_are_scripted_too() {
+    let mock = MockBackend::new();
+    let settings: &dyn FinanceSettingsAdmin = &mock;
+    let view = BaseCurrencyView {
+        currency: "EUR".to_owned(),
+        locked: false,
+        revision: 2,
+    };
+    mock.queue("set_base_currency", Ok(view.clone()));
+    mock.queue("base_currency", Ok(view.clone()));
+
+    assert_eq!(settings.set_base_currency("EUR", 1), Ok(view.clone()));
+    assert_eq!(settings.base_currency(), Ok(view));
+    assert_eq!(mock.calls()[0].method, "set_base_currency");
+    assert_eq!(mock.calls()[1].method, "base_currency");
+}

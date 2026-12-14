@@ -11,11 +11,12 @@ use wl_domain::{
 };
 
 use crate::attachments::sha256_hex;
+use crate::finance_totals::finance_totals;
 
-pub const GENERATOR_VERSION: u32 = 2;
+pub const GENERATOR_VERSION: u32 = 3;
 const FORMAT: &str = "wordlegger-fixture-manifest";
 const FORMAT_VERSION: u32 = 1;
-const SCHEMA_VERSION: u32 = 4;
+const SCHEMA_VERSION: u32 = 5;
 
 /// Field order is the key order of the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +91,48 @@ pub struct ManifestCounts {
     pub job_membership_change: u64,
     #[serde(default, with = "text")]
     pub idempotency_record: u64,
+    #[serde(default, with = "text")]
+    pub fin_bank_fee: u64,
+    #[serde(default, with = "text")]
+    pub fin_batch_item: u64,
+    #[serde(default, with = "text")]
+    pub fin_batch_run: u64,
+    #[serde(default, with = "text")]
+    pub fin_cash_reversal: u64,
+    #[serde(default, with = "text")]
+    pub fin_component: u64,
+    #[serde(default, with = "text")]
+    pub fin_credit_note: u64,
+    #[serde(default, with = "text")]
+    pub fin_credit_note_line: u64,
+    #[serde(default, with = "text")]
+    pub fin_document_number: u64,
+    #[serde(default, with = "text")]
+    pub fin_exchange_rate: u64,
+    #[serde(default, with = "text")]
+    pub fin_invoice: u64,
+    #[serde(default, with = "text")]
+    pub fin_invoice_line: u64,
+    #[serde(default, with = "text")]
+    pub fin_job_billing: u64,
+    #[serde(default, with = "text")]
+    pub fin_numbering_counter: u64,
+    #[serde(default, with = "text")]
+    pub fin_numbering_sequence: u64,
+    #[serde(default, with = "text")]
+    pub fin_payment: u64,
+    #[serde(default, with = "text")]
+    pub fin_rate_snapshot: u64,
+    #[serde(default, with = "text")]
+    pub fin_refund: u64,
+    #[serde(default, with = "text")]
+    pub fin_reversal: u64,
+    #[serde(default, with = "text")]
+    pub fin_settlement: u64,
+    #[serde(default, with = "text")]
+    pub fin_settlement_leg: u64,
+    #[serde(default, with = "text")]
+    pub fin_share_adjustment: u64,
 }
 
 impl From<RecordCounts> for ManifestCounts {
@@ -119,6 +162,81 @@ impl From<RecordCounts> for ManifestCounts {
             project_special_status: counts.project_special_status,
             job_membership_change: counts.job_membership_change,
             idempotency_record: counts.idempotency_record,
+            fin_bank_fee: counts.fin_bank_fee,
+            fin_batch_item: counts.fin_batch_item,
+            fin_batch_run: counts.fin_batch_run,
+            fin_cash_reversal: counts.fin_cash_reversal,
+            fin_component: counts.fin_component,
+            fin_credit_note: counts.fin_credit_note,
+            fin_credit_note_line: counts.fin_credit_note_line,
+            fin_document_number: counts.fin_document_number,
+            fin_exchange_rate: counts.fin_exchange_rate,
+            fin_invoice: counts.fin_invoice,
+            fin_invoice_line: counts.fin_invoice_line,
+            fin_job_billing: counts.fin_job_billing,
+            fin_numbering_counter: counts.fin_numbering_counter,
+            fin_numbering_sequence: counts.fin_numbering_sequence,
+            fin_payment: counts.fin_payment,
+            fin_rate_snapshot: counts.fin_rate_snapshot,
+            fin_refund: counts.fin_refund,
+            fin_reversal: counts.fin_reversal,
+            fin_settlement: counts.fin_settlement,
+            fin_settlement_leg: counts.fin_settlement_leg,
+            fin_share_adjustment: counts.fin_share_adjustment,
+        }
+    }
+}
+
+/// What a freshly loaded dataset holds: the audit trail is not generated.
+impl From<ManifestCounts> for RecordCounts {
+    fn from(counts: ManifestCounts) -> Self {
+        Self {
+            audit_event: 0,
+            client: counts.client,
+            job: counts.job,
+            invoice: counts.invoice,
+            invoice_line: counts.invoice_line,
+            payment: counts.payment,
+            allocation: counts.allocation,
+            file: counts.file,
+            contact: counts.contact,
+            party_channel: counts.party_channel,
+            client_category: counts.client_category,
+            client_history: counts.client_history,
+            service_group: counts.service_group,
+            service: counts.service,
+            unit: counts.unit,
+            unit_ratio: counts.unit_ratio,
+            price: counts.price,
+            special_status: counts.special_status,
+            project: counts.project,
+            quote: counts.quote,
+            quote_item: counts.quote_item,
+            job_special_status: counts.job_special_status,
+            project_special_status: counts.project_special_status,
+            job_membership_change: counts.job_membership_change,
+            idempotency_record: counts.idempotency_record,
+            fin_bank_fee: counts.fin_bank_fee,
+            fin_batch_item: counts.fin_batch_item,
+            fin_batch_run: counts.fin_batch_run,
+            fin_cash_reversal: counts.fin_cash_reversal,
+            fin_component: counts.fin_component,
+            fin_credit_note: counts.fin_credit_note,
+            fin_credit_note_line: counts.fin_credit_note_line,
+            fin_document_number: counts.fin_document_number,
+            fin_exchange_rate: counts.fin_exchange_rate,
+            fin_invoice: counts.fin_invoice,
+            fin_invoice_line: counts.fin_invoice_line,
+            fin_job_billing: counts.fin_job_billing,
+            fin_numbering_counter: counts.fin_numbering_counter,
+            fin_numbering_sequence: counts.fin_numbering_sequence,
+            fin_payment: counts.fin_payment,
+            fin_rate_snapshot: counts.fin_rate_snapshot,
+            fin_refund: counts.fin_refund,
+            fin_reversal: counts.fin_reversal,
+            fin_settlement: counts.fin_settlement,
+            fin_settlement_leg: counts.fin_settlement_leg,
+            fin_share_adjustment: counts.fin_share_adjustment,
         }
     }
 }
@@ -202,6 +320,7 @@ impl FixtureManifest {
 
 fn counts(batch: &FixtureBatch) -> ManifestCounts {
     let business = &batch.business;
+    let finance = &business.finance;
     ManifestCounts {
         client: batch.clients.len() as u64,
         job: batch.jobs.len() as u64,
@@ -227,6 +346,27 @@ fn counts(batch: &FixtureBatch) -> ManifestCounts {
         project_special_status: business.project_special_statuses.len() as u64,
         job_membership_change: business.membership_changes.len() as u64,
         idempotency_record: business.idempotency_records.len() as u64,
+        fin_bank_fee: finance.bank_fees.len() as u64,
+        fin_batch_item: finance.batch_items.len() as u64,
+        fin_batch_run: finance.batch_runs.len() as u64,
+        fin_cash_reversal: finance.cash_reversals.len() as u64,
+        fin_component: finance.components.len() as u64,
+        fin_credit_note: finance.credit_notes.len() as u64,
+        fin_credit_note_line: finance.credit_note_lines.len() as u64,
+        fin_document_number: finance.document_numbers.len() as u64,
+        fin_exchange_rate: finance.exchange_rates.len() as u64,
+        fin_invoice: finance.invoices.len() as u64,
+        fin_invoice_line: finance.invoice_lines.len() as u64,
+        fin_job_billing: finance.job_billing.len() as u64,
+        fin_numbering_counter: finance.numbering_counters.len() as u64,
+        fin_numbering_sequence: finance.numbering_sequences.len() as u64,
+        fin_payment: finance.payments.len() as u64,
+        fin_rate_snapshot: finance.rate_snapshots.len() as u64,
+        fin_refund: finance.refunds.len() as u64,
+        fin_reversal: finance.reversals.len() as u64,
+        fin_settlement: finance.settlements.len() as u64,
+        fin_settlement_leg: finance.settlement_legs.len() as u64,
+        fin_share_adjustment: finance.share_adjustments.len() as u64,
     }
 }
 
@@ -236,6 +376,7 @@ fn totals(batch: &FixtureBatch) -> Result<ColumnTotals, DomainError> {
     let mut add =
         |column: &str, currency: &str, minor: i64| totals.add(column, currency, i128::from(minor));
     business_totals(batch, &mut add)?;
+    finance_totals(&batch.business.finance, &mut add)?;
     let mut invoices = BTreeMap::new();
     for row in &batch.invoices {
         add("invoice.total_minor", &row.currency, row.total_minor)?;

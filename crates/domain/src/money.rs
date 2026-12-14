@@ -49,6 +49,24 @@ impl Money {
             .map_err(|_| DomainError::Overflow)
     }
 
+    pub fn zero(currency: Currency) -> Money {
+        Money::from_minor(currency, 0)
+    }
+
+    pub fn checked_neg(self) -> Result<Money, DomainError> {
+        Self::from_wide(self.currency, -i128::from(self.minor))
+    }
+
+    /// The sum of amounts that are all in `currency`; zero for none.
+    pub fn checked_sum(
+        currency: Currency,
+        amounts: impl IntoIterator<Item = Money>,
+    ) -> Result<Money, DomainError> {
+        amounts
+            .into_iter()
+            .try_fold(Money::zero(currency), Money::checked_add)
+    }
+
     pub fn minor(self) -> i64 {
         self.minor
     }

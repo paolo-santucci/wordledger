@@ -185,37 +185,10 @@ fn expected(bytes: &[u8]) -> Result<((FixtureSize, u64), Expected)> {
     if manifest.generator_version != GENERATOR_VERSION {
         return Err(BackendError::InvalidValue);
     }
-    let counts = manifest.counts;
     let expected = Expected {
         schema_version: manifest.schema_version,
         lineage_id: manifest.lineage_id,
-        counts: RecordCounts {
-            client: counts.client,
-            job: counts.job,
-            invoice: counts.invoice,
-            invoice_line: counts.invoice_line,
-            payment: counts.payment,
-            allocation: counts.allocation,
-            file: counts.file,
-            audit_event: 0,
-            contact: counts.contact,
-            party_channel: counts.party_channel,
-            client_category: counts.client_category,
-            client_history: counts.client_history,
-            service_group: counts.service_group,
-            service: counts.service,
-            unit: counts.unit,
-            unit_ratio: counts.unit_ratio,
-            price: counts.price,
-            special_status: counts.special_status,
-            project: counts.project,
-            quote: counts.quote,
-            quote_item: counts.quote_item,
-            job_special_status: counts.job_special_status,
-            project_special_status: counts.project_special_status,
-            job_membership_change: counts.job_membership_change,
-            idempotency_record: counts.idempotency_record,
-        },
+        counts: manifest.counts.into(),
         totals: manifest.totals,
         files: manifest.files,
         unknown_values: manifest.unknown_values,
@@ -235,4 +208,25 @@ fn rows(counts: &RecordCounts) -> u64 {
         + counts.payment
         + counts.allocation
         + counts.file
+        + counts.fin_bank_fee
+        + counts.fin_batch_item
+        + counts.fin_batch_run
+        + counts.fin_cash_reversal
+        + counts.fin_component
+        + counts.fin_credit_note
+        + counts.fin_credit_note_line
+        + counts.fin_document_number
+        + counts.fin_exchange_rate
+        + counts.fin_invoice
+        + counts.fin_invoice_line
+        + counts.fin_job_billing
+        + counts.fin_numbering_counter
+        + counts.fin_numbering_sequence
+        + counts.fin_payment
+        + counts.fin_rate_snapshot
+        + counts.fin_refund
+        + counts.fin_reversal
+        + counts.fin_settlement
+        + counts.fin_settlement_leg
+        + counts.fin_share_adjustment
 }

@@ -98,7 +98,7 @@ pub fn jobs(
             match plan.planted_job(index) {
                 Some(Planted::JobStatus) => job.status = UNKNOWN_STATUS.to_owned(),
                 Some(Planted::JobCurrency) => job.currency = UNKNOWN_CURRENCY.to_owned(),
-                Some(Planted::PaymentFeeKind) | None => {}
+                None => {}
             }
             Ok(job)
         })

@@ -109,6 +109,37 @@ LEGACY_MILESTONE = "n/a"
 # any milestone and must say "not in any LP brief" in Result.
 UNLISTED_BRIEF_NOTE = "not in any LP brief"
 
+# Finished milestones: no row that lists one of them may still be PLANNED.
+CLOSED_MILESTONES = frozenset({"M1", "M2", "M3", "M4"})
+
+# On rows of this milestone, the test name of every rust: reference (its last
+# "::" segment) carries the row ID, e.g. fr_fin_01_..., nfr01_..., fin_fx_t07_...
+NAMED_REF_MILESTONE = "M4"
+# Exempt: references these rows cited before the rule. They are not renamed,
+# and the exemption does not extend to other rows. Do not add new tests here.
+PRE_M4_RUST_REFS = {
+    "FR-DOM-04": frozenset({
+        "identity_tests::record_id_round_trips_as_32_lowercase_hex_digits",
+        "a_committed_code_is_never_reissued_but_a_rolled_back_one_may_be",
+        "concurrent_allocations_yield_distinct_codes",
+    }),
+    "FR-DATA-08": frozenset({
+        "profile_tests::increment_commits_the_value_and_one_audit_row",
+        "business_text_never_appears_in_audit_columns",
+        "recovery_audit_tests::a_refused_backup_leaves_a_refused_audit_row",
+    }),
+    "NFR-01": frozenset({"nfr01_m3_business_queries_stay_bounded_on_100k_jobs"}),
+    "NFR-02": frozenset({
+        "process_tests::a_killed_upgrade_leaves_the_old_dataset_and_can_be_retried",
+        "restore_kill_tests::a_kill_after_the_registry_commit_keeps_the_restored_dataset",
+        "restore_tests::a_damaged_database_is_copied_aside_before_a_restore_replaces_it",
+    }),
+    "NFR-07": frozenset({
+        "price_tests::total_is_one_rounding_of_the_exact_product_and_monotonic",
+        "business::projects::tests::codes_are_unique_and_increasing_across_rolled_back_creates",
+    }),
+}
+
 TEST_TYPES = ("automated", "manual", "mixed")
 
 STATUSES = ("PASS", "PARTIAL", "FAIL", "PLANNED")
@@ -154,7 +185,8 @@ UNRECORDED_COMMIT = "unrecorded"
 #   PARTIAL Result non-empty (what is proven and what is not).
 #   FAIL    Result non-empty (what fails).
 #   PLANNED Command, Result, Commit, Environment all EMPTY_CELL, except that
-#           Result may carry UNLISTED_BRIEF_NOTE.
+#           Result may carry UNLISTED_BRIEF_NOTE; not allowed on a row that
+#           lists one of CLOSED_MILESTONES.
 #   Any row with a non-empty Command needs a non-empty Commit (hex or unrecorded).
 
 # Phase 0 evidence rows (MC-03): Status must not be PLANNED; Command and

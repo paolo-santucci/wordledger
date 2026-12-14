@@ -5,6 +5,10 @@
 /// answer.
 const CHECK_EVERY: Duration = Duration::from_secs(60);
 
+/// The longest a policy change waits for the operation holding the policy; a
+/// batch holds it for its at most 500 items.
+const REVOCATION_WAIT: Duration = Duration::from_secs(120);
+
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
@@ -13,13 +17,17 @@ use std::time::{Duration, Instant};
 use wl_backend_api::{
     AccessMode, Backend, BackendError, BackupAdmin, BackupTrigger, BusinessBackend,
     BusinessSettingsAdmin, CancelToken, CopyAsideReport, DatasetAdmin, DatasetState, DatasetStatus,
-    DemoRecord, ExternalInterface, Language, OperationStage, PolicyAdmin, PolicyRecord,
-    PreferenceAdmin, ProgressSink, RestoreAdmin, UserConfirmed,
+    DemoRecord, ExternalInterface, FinanceSettingsAdmin, Language, OperationStage, PolicyAdmin,
+    PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin, UserConfirmed,
 };
 
 use crate::backup::{BackupEvent, Request};
 use crate::backup_worker::Jobs;
-use crate::features::{catalog, clients, jobs, prices, projects, quotes, settings};
+use crate::features::settings::{base_currency, numbering};
+use crate::features::{
+    accounts, batch, catalog, clients, credit_notes, invoices, jobs, payments, prices, projects,
+    quotes, rates, refunds, settings,
+};
 use crate::messages::Failure;
 use crate::restore::{Request as RestoreRequest, RestoreEvent};
 use crate::startup::Completion;
@@ -83,7 +91,16 @@ pub enum Command {
     Projects(RequestTag, projects::worker::Request),
     Jobs(RequestTag, jobs::worker::Request),
     Quotes(RequestTag, quotes::worker::Request),
+    Invoices(RequestTag, invoices::worker::Request),
+    CreditNotes(RequestTag, credit_notes::worker::Request),
+    Payments(RequestTag, payments::worker::Request),
+    Refunds(RequestTag, refunds::worker::Request),
+    Batch(RequestTag, batch::worker::Request),
+    Accounts(RequestTag, accounts::worker::Request),
     Settings(RequestTag, settings::worker::Request),
+    Rates(RequestTag, rates::worker::Request),
+    Numbering(RequestTag, numbering::Request),
+    BaseCurrency(RequestTag, base_currency::Request),
     Increment {
         expected_revision: i64,
     },
@@ -118,7 +135,16 @@ pub enum Event {
     Projects(RequestTag, Result<projects::worker::Reply, Failure>),
     Jobs(RequestTag, Result<jobs::worker::Reply, Failure>),
     Quotes(RequestTag, Result<quotes::worker::Reply, Failure>),
+    Invoices(RequestTag, Result<invoices::worker::Reply, Failure>),
+    CreditNotes(RequestTag, Result<credit_notes::worker::Reply, Failure>),
+    Payments(RequestTag, Result<payments::worker::Reply, Failure>),
+    Refunds(RequestTag, Result<refunds::worker::Reply, Failure>),
+    Batch(RequestTag, Result<batch::worker::Reply, Failure>),
+    Accounts(RequestTag, Result<accounts::worker::Reply, Failure>),
     Settings(RequestTag, Result<settings::worker::Reply, Failure>),
+    Rates(RequestTag, Result<rates::worker::Reply, Failure>),
+    Numbering(RequestTag, Result<numbering::Reply, Failure>),
+    BaseCurrency(RequestTag, Result<base_currency::Reply, Failure>),
     Loaded {
         generation: u64,
         language: Option<Language>,
@@ -173,7 +199,7 @@ pub fn run<B, R, A>(
 ) where
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
-    A: BusinessSettingsAdmin,
+    A: BusinessSettingsAdmin + FinanceSettingsAdmin,
 {
     run_every(backend, records, generation, commands, emit, CHECK_EVERY);
 }
@@ -188,7 +214,7 @@ fn run_every<B, R, A>(
 ) where
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
-    A: BusinessSettingsAdmin,
+    A: BusinessSettingsAdmin + FinanceSettingsAdmin,
 {
     let status = backend.dataset_status().map_err(Failure::from);
     let ready = is_ready(&status);
@@ -248,7 +274,7 @@ fn execute<B, R, A>(jobs: &Jobs<'_, '_, B>, records: Records<'_, R, A>, command:
 where
     B: Backend + PolicyAdmin + DatasetAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
-    A: BusinessSettingsAdmin,
+    A: BusinessSettingsAdmin + FinanceSettingsAdmin,
 {
     let (backend, emit) = (jobs.backend, jobs.emit);
     let Records {
@@ -289,9 +315,51 @@ where
                 quotes::worker::handle(business, request),
             ));
         }
+        Command::Invoices(tag, request) => {
+            emit(Event::Invoices(
+                tag,
+                invoices::worker::handle(business, request),
+            ));
+        }
+        Command::CreditNotes(tag, request) => {
+            emit(Event::CreditNotes(
+                tag,
+                credit_notes::worker::handle(business, request),
+            ));
+        }
+        Command::Payments(tag, request) => {
+            emit(Event::Payments(
+                tag,
+                payments::worker::handle(business, request),
+            ));
+        }
+        Command::Refunds(tag, request) => {
+            emit(Event::Refunds(
+                tag,
+                refunds::worker::handle(business, request),
+            ));
+        }
+        Command::Batch(tag, request) => {
+            emit(Event::Batch(tag, batch::worker::handle(business, request)));
+        }
+        Command::Accounts(tag, request) => {
+            let reply = accounts::worker::handle(business, owner, request);
+            emit(Event::Accounts(tag, reply));
+        }
         Command::Settings(tag, request) => {
             let reply = settings::worker::handle(business, owner, request);
             emit(Event::Settings(tag, reply));
+        }
+        Command::Rates(tag, request) => {
+            emit(Event::Rates(tag, rates::worker::handle(business, request)));
+        }
+        Command::Numbering(tag, request) => {
+            let reply = numbering::handle(business, owner, request);
+            emit(Event::Numbering(tag, reply));
+        }
+        Command::BaseCurrency(tag, request) => {
+            let reply = base_currency::handle(owner, request);
+            emit(Event::BaseCurrency(tag, reply));
         }
         Command::Increment { expected_revision } => {
             let notice = match backend.increment_demo(expected_revision) {
@@ -307,8 +375,8 @@ where
             expected_revision,
             confirmed,
         } => {
-            let notice = match backend.set_policy(interface, desired, expected_revision, confirmed)
-            {
+            let change = || backend.set_policy(interface, desired, expected_revision, confirmed);
+            let notice = match while_held(change) {
                 Ok(_) => Some(Notice::Saved),
                 Err(BackendError::Conflict) => Some(Notice::PolicyConflict),
                 Err(error) => Some(Notice::Failed(Failure::from(error))),
@@ -397,6 +465,20 @@ fn is_ready(status: &Result<DatasetStatus, Failure>) -> bool {
     )
 }
 
+/// Repeats a policy change while an operation of an external interface holds
+/// the policy: a revocation waits for a running batch, then applies (EC-10).
+/// Each attempt waits in the store first; after `REVOCATION_WAIT` the change is
+/// reported as not made.
+fn while_held<T>(change: impl Fn() -> wl_backend_api::Result<T>) -> wl_backend_api::Result<T> {
+    let deadline = Instant::now() + REVOCATION_WAIT;
+    loop {
+        match change() {
+            Err(BackendError::Busy) if Instant::now() < deadline => {}
+            answer => return answer,
+        }
+    }
+}
+
 fn send_state<B: Backend + PolicyAdmin>(backend: &B, emit: &Emit, notice: Option<Notice>) {
     let policy = |interface| backend.policy(interface).map_err(Failure::from);
     emit(Event::State {
@@ -424,6 +506,9 @@ mod tests {
         StagedRestore, StagedRestoreId, UpgradeReport, WorkflowMode, WorkflowView,
         mock::MockBackend,
     };
+    use wl_backend_api::{
+        BaseCurrencyView, ExportRequest, ExportSaved, NumberingId, NumberingInput, NumberingView,
+    };
 
     /// Records which dataset operations the worker asked for.
     struct FakeOwner {
@@ -432,6 +517,8 @@ mod tests {
         overviews: AtomicUsize,
         /// The first overview, counted from zero, that says a run is overdue.
         overdue_from: usize,
+        /// Policy writes that find the store held before one gets through.
+        policy_held: AtomicUsize,
     }
 
     impl FakeOwner {
@@ -441,6 +528,7 @@ mod tests {
                 calls: Mutex::default(),
                 overviews: AtomicUsize::new(0),
                 overdue_from: usize::MAX,
+                policy_held: AtomicUsize::new(0),
             }
         }
 
@@ -514,12 +602,22 @@ mod tests {
 
         fn set_policy(
             &self,
-            _: ExternalInterface,
-            _: AccessMode,
-            _: i64,
+            interface: ExternalInterface,
+            mode: AccessMode,
+            revision: i64,
             _: bool,
         ) -> wl_backend_api::Result<PolicyRecord> {
-            Err(BackendError::Storage)
+            self.call("set_policy");
+            let held = self.policy_held.load(Ordering::SeqCst);
+            if held > 0 {
+                self.policy_held.store(held - 1, Ordering::SeqCst);
+                return Err(BackendError::Busy);
+            }
+            Ok(PolicyRecord {
+                interface,
+                mode,
+                revision: revision + 1,
+            })
         }
     }
 
@@ -647,6 +745,55 @@ mod tests {
     /// No settings request exists for the worker to make yet.
     struct NoSettings;
 
+    impl FinanceSettingsAdmin for NoSettings {
+        fn define_numbering(&self, _: &NumberingInput) -> wl_backend_api::Result<NumberingView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn update_numbering(
+            &self,
+            _: NumberingId,
+            _: i64,
+            _: &NumberingInput,
+        ) -> wl_backend_api::Result<NumberingView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn archive_numbering(
+            &self,
+            _: NumberingId,
+            _: i64,
+        ) -> wl_backend_api::Result<NumberingView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn set_next_number(
+            &self,
+            _: NumberingId,
+            _: i64,
+            _: &str,
+            _: u64,
+        ) -> wl_backend_api::Result<NumberingView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn base_currency(&self) -> wl_backend_api::Result<BaseCurrencyView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn set_base_currency(&self, _: &str, _: i64) -> wl_backend_api::Result<BaseCurrencyView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn save_export(
+            &self,
+            _: &ExportRequest,
+            _: &std::path::Path,
+        ) -> wl_backend_api::Result<ExportSaved> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
     impl BusinessSettingsAdmin for NoSettings {
         fn set_workflow_mode(
             &self,
@@ -696,7 +843,16 @@ mod tests {
             | Event::Projects(..)
             | Event::Jobs(..)
             | Event::Quotes(..)
-            | Event::Settings(..) => "records",
+            | Event::Invoices(..)
+            | Event::Payments(..)
+            | Event::Refunds(..)
+            | Event::Batch(..)
+            | Event::Accounts(..)
+            | Event::CreditNotes(..)
+            | Event::Settings(..)
+            | Event::Rates(..)
+            | Event::Numbering(..)
+            | Event::BaseCurrency(..) => "records",
             Event::Loaded { .. } => "loaded",
             Event::Progress { .. } => "progress",
             Event::Completed { .. } => "completed",
@@ -799,6 +955,43 @@ mod tests {
             log.lock().unwrap().push(name(&event));
         });
         std::mem::take(&mut *seen.lock().unwrap())
+    }
+
+    /// EC-10: a revocation waits for the running batch, then applies.
+    #[test]
+    fn a_policy_change_waits_for_an_operation_that_holds_the_policy() {
+        let owner = FakeOwner::new(DatasetState::Ready { schema: 3 });
+        owner.policy_held.store(2, Ordering::SeqCst);
+        let (sender, receiver) = mpsc::channel();
+        sender
+            .send(Command::SetPolicy {
+                interface: ExternalInterface::Cli,
+                desired: AccessMode::Disabled,
+                expected_revision: 1,
+                confirmed: false,
+            })
+            .unwrap();
+        drop(sender);
+        let notices = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let seen = std::sync::Arc::clone(&notices);
+        let business = MockBackend::new();
+
+        run(&owner, records(&business), 7, &receiver, &move |event| {
+            if let Event::State {
+                notice: Some(notice),
+                ..
+            } = event
+            {
+                seen.lock().unwrap().push(matches!(notice, Notice::Saved));
+            }
+        });
+
+        assert_eq!(*notices.lock().unwrap(), [true]);
+        let attempts = owner
+            .calls()
+            .into_iter()
+            .filter(|&call| call == "set_policy");
+        assert_eq!(attempts.count(), 3);
     }
 
     #[test]

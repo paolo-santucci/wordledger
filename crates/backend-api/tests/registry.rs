@@ -30,16 +30,31 @@ const TABLE: &[(&str, C, E, E)] = &[
     ("quote.create quote.update quote.clone", C::Draft, E::Write, E::Write),
     ("quote.decide", C::Write, E::Write, E::Hidden),
     ("quote.convert", C::Write, E::Write, E::Write),
+    ("finance.today invoice.list invoice.get invoice.billable_jobs invoice.calculate credit_note.list credit_note.get payment.list payment.get refund.list refund.get settlement.get settlement.simulate account.get account.activity finance.summary finance.realized_fx finance.valuation fx_rate.list fx_rate.suggest batch.invoice_preview batch.payment_preview batch.get", C::Read, E::Read, E::Read),
+    ("numbering.list", C::Read, E::Read, E::Hidden),
+    ("finance.export", C::Export, E::Read, E::Hidden),
+    ("invoice.create_draft invoice.update_draft credit_note.create_draft credit_note.update_draft", C::Draft, E::Write, E::Write),
+    ("invoice.discard_draft invoice.correct credit_note.discard_draft", C::Draft, E::Write, E::Hidden),
+    ("batch.invoice_commit", C::Draft, E::Confirm, E::Hidden),
+    ("invoice.issue invoice.void credit_note.issue credit_note.void payment.record refund.record payment.allocate refund.allocate payment.reverse refund.reverse adjustment.record settlement.reverse fx_rate.add fx_rate.supersede batch.payment_commit", C::Financial, E::Confirm, E::Hidden),
+    ("numbering.define numbering.update numbering.archive numbering.set_next settings.set_base_currency", C::Admin, E::Hidden, E::Hidden),
+    ("finance.save_export", C::Export, E::Hidden, E::Hidden),
+    // FR-55, EC-40: V32 reads the lock state; GUI only, like its change.
+    ("settings.get_base_currency", C::Read, E::Hidden, E::Hidden),
 ];
 
 const KEYED: &str = "client.create contact.create history.create service_group.create service.create \
     unit.create ratio.create price.create price.copy_to_client project.create job.create \
-    quote.create quote.clone quote.convert";
+    quote.create quote.clone quote.convert invoice.create_draft invoice.correct \
+    credit_note.create_draft batch.invoice_commit invoice.issue credit_note.issue payment.record \
+    refund.record payment.allocate refund.allocate adjustment.record fx_rate.add batch.payment_commit";
 
 /// Audited operations that create records and so check no expected revision.
 const CREATES: &str = "client.create contact.create history.create service_group.create \
     service.create unit.create ratio.create price.create price.copy_to_client \
-    special_status.define project.create job.create quote.create quote.clone";
+    special_status.define project.create job.create quote.create quote.clone invoice.create_draft credit_note.create_draft \
+    batch.invoice_commit payment.record refund.record adjustment.record fx_rate.add \
+    batch.payment_commit numbering.define finance.save_export";
 
 const FIN: [&str; 5] = [
     "client.currency",
@@ -82,6 +97,25 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     ("special_status", "name colour applies_to"),
     ("workflow", "mode"),
+    (
+        "invoice",
+        "client currency jobs components notes due_on issue_on rate",
+    ),
+    ("credit_note", "invoice scope lines notes issue_on"),
+    ("document", "voided_on void_reason"),
+    (
+        "cash",
+        "client currency date amounts rate fee method reference notes allocations",
+    ),
+    (
+        "allocation",
+        "document document_amount cash_amount effective_on",
+    ),
+    ("adjustment", "invoice kind amount effective_on reason"),
+    ("reversal", "effective_on reason"),
+    ("rate", "currency rate rate_on note"),
+    ("batch", "selection components items"),
+    ("summary", "to"),
 ];
 
 fn operation(code: &str) -> OperationId {
@@ -147,7 +181,8 @@ fn every_mutation_is_audited_keyed_and_revision_checked_as_declared() {
     let creates: BTreeSet<&str> = CREATES.split_whitespace().collect();
     for operation in OperationId::ALL {
         let spec = operation.spec();
-        let mutation = spec.capability != C::Read;
+        // An export writes nothing to the dataset.
+        let mutation = !matches!(spec.capability, C::Read | C::Export);
         assert_eq!(spec.audited, mutation, "{}", spec.code);
         assert_eq!(spec.keyed, keyed.contains(spec.code), "{}", spec.code);
         let expected = if mutation && !creates.contains(spec.code) {
@@ -241,6 +276,86 @@ fn each_mutation_lists_the_writable_fields_of_its_request() {
         "quote.clone",
     ] {
         assert_fields(code, "");
+    }
+}
+
+#[test]
+fn issuing_is_financial_confirmed_keyed_and_never_offered_to_mcp() {
+    let spec = operation("invoice.issue").spec();
+    assert_eq!(
+        (spec.capability, spec.cli, spec.mcp, spec.keyed),
+        (C::Financial, E::Confirm, E::Hidden, true)
+    );
+    for operation in OperationId::ALL {
+        let spec = operation.spec();
+        if spec.capability == C::Financial {
+            assert_eq!(spec.mcp, E::Hidden, "{}", spec.code);
+        }
+    }
+}
+
+#[test]
+fn each_finance_mutation_lists_the_writable_fields_of_its_request() {
+    let cash = "client currency date amounts rate fee method reference notes allocations";
+    let allocation = "document document_amount cash_amount effective_on";
+    for (codes_of, entity, names) in [
+        (
+            "invoice.create_draft",
+            "invoice",
+            "client currency jobs components notes due_on",
+        ),
+        (
+            "invoice.update_draft",
+            "invoice",
+            "jobs components notes due_on",
+        ),
+        ("invoice.issue", "invoice", "issue_on due_on rate"),
+        (
+            "credit_note.create_draft",
+            "credit_note",
+            "invoice scope lines notes",
+        ),
+        (
+            "credit_note.update_draft",
+            "credit_note",
+            "scope lines notes",
+        ),
+        ("credit_note.issue", "credit_note", "issue_on"),
+        (
+            "invoice.void credit_note.void",
+            "document",
+            "voided_on void_reason",
+        ),
+        ("payment.record refund.record", "cash", cash),
+        ("payment.allocate refund.allocate", "allocation", allocation),
+        (
+            "payment.reverse refund.reverse settlement.reverse",
+            "reversal",
+            "effective_on reason",
+        ),
+        (
+            "adjustment.record",
+            "adjustment",
+            "invoice kind amount effective_on reason",
+        ),
+        (
+            "fx_rate.add fx_rate.supersede",
+            "rate",
+            "currency rate rate_on note",
+        ),
+        ("batch.invoice_commit", "batch", "selection components"),
+        ("batch.payment_commit", "batch", "items"),
+        (
+            "invoice.discard_draft invoice.correct credit_note.discard_draft",
+            "invoice",
+            "",
+        ),
+    ] {
+        for code in codes_of.split_whitespace() {
+            let found = codes(operation(code).spec().cli_fields);
+            let found: BTreeSet<String> = found.into_iter().map(str::to_owned).collect();
+            assert_eq!(found, prefixed(entity, names), "{code}");
+        }
     }
 }
 

@@ -1,0 +1,106 @@
+# Messages of the rates fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-13 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "rates.title"
+msgid "Exchange rates"
+msgstr "Tassi di cambio"
+
+msgctxt "rates.direction"
+msgid "A rate is how many units of the base currency one unit of another currency is worth. It suggests and values; it never changes a posted record."
+msgstr "Un tasso indica quante unità della valuta base vale un'unità di un'altra valuta. Serve come suggerimento e per la valutazione; non modifica mai un documento registrato."
+
+msgctxt "rates.new"
+msgid "New rate"
+msgstr "Nuovo tasso"
+
+msgctxt "rates.supersede"
+msgid "Replace rate"
+msgstr "Sostituisci tasso"
+
+msgctxt "rates.supersede_reason"
+msgid "Select a current rate to replace it."
+msgstr "Seleziona un tasso in vigore per sostituirlo."
+
+msgctxt "rates.new_title"
+msgid "New exchange rate"
+msgstr "Nuovo tasso di cambio"
+
+msgctxt "rates.supersede_title"
+msgid "Replace exchange rate"
+msgstr "Sostituzione del tasso di cambio"
+
+msgctxt "rates.filter.currency"
+msgid "Currency filter"
+msgstr "Filtro valuta"
+
+msgctxt "rates.filter.apply"
+msgid "Apply filter"
+msgstr "Applica filtro"
+
+msgctxt "rates.column.source"
+msgid "Source currency"
+msgstr "Valuta di origine"
+
+msgctxt "rates.column.target"
+msgid "Target currency"
+msgstr "Valuta di destinazione"
+
+msgctxt "rates.column.rate"
+msgid "Rate"
+msgstr "Tasso"
+
+msgctxt "rates.column.date"
+msgid "Effective date"
+msgstr "Data di validità"
+
+msgctxt "rates.column.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "rates.status.active"
+msgid "Current"
+msgstr "In vigore"
+
+msgctxt "rates.status.superseded"
+msgid "Replaced"
+msgstr "Sostituito"
+
+msgctxt "rates.suffix"
+msgid "base currency units per 1"
+msgstr "unità di valuta base per 1"
+
+msgctxt "rates.plan"
+msgid "Check rate"
+msgstr "Controlla tasso"
+
+msgctxt "rates.save"
+msgid "Save rate"
+msgstr "Salva tasso"
+
+msgctxt "rates.preview.title"
+msgid "Effect of saving"
+msgstr "Effetto del salvataggio"
+
+msgctxt "rates.preview.rate"
+msgid "Direction"
+msgstr "Direzione"
+
+msgctxt "rates.preview.replaces"
+msgid "Replaces"
+msgstr "Sostituisce"
+
+msgctxt "rates.preview.history"
+msgid "Posted documents and payments keep their own rate."
+msgstr "I documenti e i pagamenti registrati mantengono il proprio tasso."

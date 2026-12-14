@@ -23,13 +23,19 @@ const UNCOUNTED: [&str; 6] = [
 const UNIT_PRICES: [&str; 2] = ["invoice_line.unit_price_minor", "job.unit_price_minor"];
 
 /// Text columns named like a code that hold no closed set of codes of the data.
-const NOT_CODED: [&str; 9] = [
+const NOT_CODED: [&str; 15] = [
     "audit_event.detail_code",
     "audit_event.subject_kind",
     "client.tax_code",
     "code_allocation.series",
     "code_series.series",
     "file.owner_kind",
+    "fin_batch_item.request",
+    "fin_batch_item.result_ids",
+    "fin_document_number.period_key",
+    "fin_invoice.client_tax_code",
+    "fin_invoice_line.job_code",
+    "fin_numbering_counter.period_key",
     "idempotency_record.result_ids",
     "idempotency_record.operation",
     "service.service_type",
@@ -78,7 +84,7 @@ fn columns(database: &Connection) -> Vec<String> {
 }
 
 #[test]
-fn a_new_store_is_at_schema_4_with_the_business_defaults() {
+fn a_new_store_has_the_current_schema_and_the_business_defaults() {
     let (_directory, database) = current_store();
 
     assert_eq!(
@@ -86,7 +92,7 @@ fn a_new_store_is_at_schema_4_with_the_business_defaults() {
             &database,
             "SELECT user_version || '' FROM pragma_user_version"
         ),
-        ["4"]
+        ["5"]
     );
     assert_eq!(
         texts(
@@ -103,6 +109,14 @@ fn a_new_store_is_at_schema_4_with_the_business_defaults() {
                 WHERE series IN ('project', 'quote') ORDER BY series"
         ),
         ["project PJ 1", "quote QT 1"]
+    );
+    assert_eq!(
+        texts(
+            &database,
+            "SELECT series || ' ' || prefix || ' ' || next_value FROM code_series
+                WHERE series IN ('batch', 'credit_note', 'refund') ORDER BY series"
+        ),
+        ["batch BT 1", "credit_note CN 1", "refund RF 1"]
     );
 }
 
@@ -143,6 +157,15 @@ fn every_table_is_counted_or_exempt_and_every_money_column_is_totalled() {
     database
         .execute_batch("PRAGMA foreign_keys=OFF; PRAGMA ignore_check_constraints=ON;")
         .unwrap();
+    // The rows below are not valid records: the immutability rules would refuse them.
+    for trigger in texts(
+        &database,
+        "SELECT name FROM sqlite_schema WHERE type = 'trigger'",
+    ) {
+        database
+            .execute_batch(&format!("DROP TRIGGER {trigger}"))
+            .unwrap();
+    }
     let counted: Vec<String> = tables(&database)
         .into_iter()
         .filter(|table| !UNCOUNTED.contains(&table.as_str()))
@@ -201,9 +224,24 @@ fn every_code_column_is_checked_for_unknown_values() {
             ]
             .contains(&name)
     };
+    // Codes of migration 0005 whose names do not say so.
+    let is_finance_code = |column: &String| {
+        column.split_once('.').is_some_and(|(table, name)| {
+            table.starts_with("fin_")
+                && [
+                    "actor",
+                    "cause",
+                    "completeness",
+                    "direction",
+                    "origin",
+                    "role",
+                ]
+                .contains(&name)
+        })
+    };
     let expected: BTreeSet<String> = columns(&database)
         .into_iter()
-        .filter(named_like_a_code)
+        .filter(|column| named_like_a_code(column) || is_finance_code(column))
         .filter(|column| !NOT_CODED.contains(&column.as_str()))
         // A human code identifies its record.
         .filter(|column| !column.ends_with(".code"))
@@ -217,7 +255,7 @@ fn every_code_column_is_checked_for_unknown_values() {
 #[test]
 fn every_table_and_column_is_described_in_italian_and_english_since_its_schema() {
     let (_directory, database) = current_store();
-    let dictionary = serde_json::to_value(dictionary::document(&database, 4).unwrap()).unwrap();
+    let dictionary = serde_json::to_value(dictionary::document(&database, 5).unwrap()).unwrap();
     let described = dictionary["tables"].as_array().unwrap();
     assert_eq!(described.len(), tables(&database).len());
     for table in described {
@@ -233,6 +271,10 @@ fn every_table_and_column_is_described_in_italian_and_english_since_its_schema()
     assert_eq!(older, 13);
     assert!(!dictionary::has_column(3, "client.kind"));
     assert!(dictionary::has_column(4, "client.kind"));
+    assert_eq!(dictionary::tables_at(4).count(), 31);
+    assert_eq!(dictionary::tables_at(5).count(), 52);
+    assert!(!dictionary::has_column(4, "fin_invoice.status"));
+    assert!(dictionary::has_column(5, "fin_invoice.status"));
 }
 
 #[test]

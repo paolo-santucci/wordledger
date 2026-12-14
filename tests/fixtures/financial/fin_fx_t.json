@@ -1,0 +1,231 @@
+{
+  "_format": [
+    "Hand-written oracle for FIN-FX-T01-T05 and T07-T20. Never regenerate or recompute these values with code. FIN-FX-T06 (import) belongs to M6.",
+    "Each top-level key other than _format is a test id with source, inputs, expected and an optional note.",
+    "Amounts and rates are decimal strings at the currency scale. JSON integers appear only for counts and sequence positions.",
+    "Base currency is EUR. Rates are base units per one document unit. FX is signed: gains positive, losses negative.",
+    "An unknown value is an object with the key unavailable and a reason, never zero.",
+    "A note starting with Fixture choice marks inputs that the specification does not fix."
+  ],
+  "FIN-FX-T01": {
+    "source": ["product v0.18 5.4 T01", "SP ALG-6 checks"],
+    "inputs": {"invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"}, "payment": {"currency": "USD", "gross": "1000.00", "rate": "0.95"}, "allocation": "1000.00"},
+    "expected": {"invoice_base": "920.00", "payment_base": "950.00", "realized_fx": "30.00", "outstanding": "0.00"}
+  },
+  "FIN-FX-T02": {
+    "source": ["product v0.18 5.4 T02", "SP ALG-6 checks"],
+    "inputs": {"invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"}, "payment": {"currency": "USD", "gross": "1000.00", "rate": "0.90"}, "allocation": "1000.00", "equal_rate_variant": {"payment_rate": "0.92"}},
+    "expected": {"invoice_base": "920.00", "payment_base": "900.00", "realized_fx": "-20.00", "outstanding": "0.00", "settlement": "settled", "equal_rate_variant": {"payment_base": "920.00", "realized_fx": "0.00"}}
+  },
+  "FIN-FX-T03": {
+    "source": ["product v0.18 5.4 T03", "SP ALG-6 checks"],
+    "inputs": {"invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"}, "payments": [{"gross": "400.00", "rate": "0.95", "allocation": "400.00"}, {"gross": "600.00", "rate": "0.90", "allocation": "600.00"}]},
+    "expected": {
+      "steps": [
+        {"invoice_share": "368.00", "payment_share": "380.00", "realized_fx": "12.00", "outstanding": "600.00"},
+        {"invoice_share": "552.00", "payment_share": "540.00", "realized_fx": "-12.00", "outstanding": "0.00"}
+      ],
+      "realized_gains": "12.00", "realized_losses": "-12.00", "fx_net": "0.00", "settlement": "settled"
+    }
+  },
+  "FIN-FX-T04": {
+    "source": ["product v0.18 5.4 T04", "SP ALG-6 checks"],
+    "note": "Fixture choice: invoice totals equal to the allocated amounts.",
+    "inputs": {"invoices": [{"ref": "A", "currency": "USD", "total": "600.00", "rate": "0.92"}, {"ref": "B", "currency": "USD", "total": "400.00", "rate": "0.96"}], "payment": {"currency": "USD", "gross": "1000.00", "rate": "0.95"}, "allocations": [{"invoice": "A", "amount": "600.00"}, {"invoice": "B", "amount": "400.00"}]},
+    "expected": {"invoice_shares": ["552.00", "384.00"], "payment_shares": ["570.00", "380.00"], "realized_fx": ["18.00", "-4.00"], "fx_net": "14.00", "allocated_base_receipt": "950.00", "unallocated": "0.00"}
+  },
+  "FIN-FX-T05": {
+    "source": ["product v0.18 5.4 T05", "SP 7.3 FR-25", "SP ALG-5", "SP ALG-6", "SP 5.4 Conservation 4"],
+    "note": "Fixture choice: the whole run. An advance is recorded, partly allocated with a write-off, the middle settlement is reversed, the third part is allocated again, then the catalogue rate changes. Values in after_step are cumulative state.",
+    "inputs": {
+      "invoice": {"currency": "USD", "total": "1.00", "rate": "0.92"},
+      "advance": {"currency": "USD", "gross": "2.00", "rate": "0.95"},
+      "steps": [
+        {"id": "a1", "op": "allocate", "amount": "0.33"},
+        {"id": "a2", "op": "allocate", "amount": "0.33"},
+        {"id": "w1", "op": "write_off", "amount": "0.34"},
+        {"id": "r1", "op": "reverse", "ref": "a2"},
+        {"id": "a3", "op": "allocate", "amount": "0.33"}
+      ],
+      "later_catalogue_rate": {"currency": "USD", "rate": "0.99"}
+    },
+    "expected": {
+      "advance_recorded": {"base": "1.90", "unallocated": "2.00", "realized_fx": "0.00"},
+      "after_step": {
+        "a1": {"invoice_share": "0.30", "payment_share": "0.31", "realized_fx": "0.01", "outstanding": "0.67", "unallocated": "1.67", "fx_net": "0.01"},
+        "a2": {"invoice_share": "0.31", "payment_share": "0.32", "realized_fx": "0.01", "outstanding": "0.34", "unallocated": "1.34", "fx_net": "0.02"},
+        "w1": {"invoice_share": "0.31", "outstanding": "0.00", "unallocated": "1.34", "fx_net": "0.02"},
+        "r1": {"invoice_deltas": {"a2": "-0.31", "w1": "0.01"}, "payment_deltas": {"a2": "-0.32"}, "fx_delta": "-0.01", "outstanding": "0.33", "historical_base_remaining": "0.30", "unallocated": "1.67", "fx_net": "0.01"},
+        "a3": {"invoice_share": "0.30", "payment_share": "0.32", "realized_fx": "0.02", "outstanding": "0.00", "unallocated": "1.34", "fx_net": "0.03"}
+      },
+      "final": {"invoice_base": "0.92", "consumed_base": "0.92", "payment_base": "1.90", "allocated_payment_base": "0.63", "unallocated_base": "1.27", "written_off": "0.34", "fx_net": "0.03"}
+    }
+  },
+  "FIN-FX-T07": {
+    "source": ["product v0.18 5.4 T07", "SP ALG-5 check", "SP 7.1 ledger append"],
+    "note": "Fixture choice: JPY and KWD vectors (scale 0 and 3) with rates that give the same EUR base.",
+    "inputs": {
+      "currency": "USD", "total": "1.00", "rate": "0.92", "allocations": ["0.33", "0.33", "0.34"],
+      "ledger_kinds": [{"kind": "invoice"}, {"kind": "credit_note"}, {"kind": "payment"}, {"kind": "refund"}],
+      "other_scales": [
+        {"currency": "JPY", "total": "100", "rate": "0.0092", "allocations": ["33", "33", "34"]},
+        {"currency": "KWD", "total": "1.000", "rate": "0.92", "allocations": ["0.330", "0.330", "0.340"]}
+      ]
+    },
+    "expected": {"base_total": "0.92", "shares": ["0.30", "0.31", "0.31"], "cumulative_base": ["0.30", "0.61", "0.92"], "base_remaining": ["0.62", "0.31", "0.00"]}
+  },
+  "FIN-FX-T08": {
+    "source": ["product v0.18 5.4 T08", "SP ALG-5 check", "SP 7.3 FR-26"],
+    "note": "Fixture choice: the payment side (USD 1.00 at 0.95) used to show FX conguagli.",
+    "inputs": {"invoice": {"currency": "USD", "total": "1.00", "rate": "0.92"}, "payment": {"currency": "USD", "gross": "1.00", "rate": "0.95"}, "allocations": ["0.33", "0.33", "0.34"], "reverse_position": 2},
+    "expected": {
+      "before": {"invoice_shares": ["0.30", "0.31", "0.31"], "payment_shares": ["0.31", "0.32", "0.32"], "realized_fx": ["0.01", "0.01", "0.01"], "fx_net": "0.03"},
+      "invoice_deltas": {"reversed": "-0.31", "third": "0.01"},
+      "payment_deltas": {"reversed": "-0.32", "third": "0.01"},
+      "fx_deltas": {"reversed": "-0.01", "third": "0.00"},
+      "after": {"invoice_shares": ["0.30", "0.00", "0.32"], "payment_shares": ["0.31", "0.00", "0.33"], "fx_net": "0.02", "remaining_native": "0.33", "remaining_base": "0.30", "unallocated": "0.33", "unallocated_base": "0.31"}
+    }
+  },
+  "FIN-FX-T09": {
+    "source": ["product v0.18 5.4 T09", "SP ALG-1", "SP 7.1 percent_of / to_base", "SP 7.3 FR-25"],
+    "inputs": {
+      "rounding": [{"value": "1.005"}, {"value": "-1.005"}],
+      "percent_of": [{"currency": "EUR", "amount": "10.05", "percent": "10"}, {"currency": "EUR", "amount": "-10.05", "percent": "10"}, {"currency": "JPY", "amount": "1005", "percent": "10"}],
+      "to_base": [{"currency": "KWD", "amount": "1.005", "rate": "3"}, {"currency": "KWD", "amount": "-1.005", "rate": "3"}],
+      "overflow": {"currency": "USD", "amount_minor": "9223372036854775807", "rate": "2"}
+    },
+    "expected": {"rounded": ["1.01", "-1.01"], "percent_of": ["1.01", "-1.01", "101"], "to_base": ["3.02", "-3.02"], "overflow": {"code": "Overflow"}}
+  },
+  "FIN-FX-T10": {
+    "source": ["product v0.18 5.4 T10", "SP 7.3 FR-35"],
+    "inputs": {"credit": {"currency": "USD", "refundable": "1000.00", "rate": "0.92"}, "refund": {"currency": "USD", "gross": "1000.00", "rate": "0.90"}},
+    "expected": {"credit_base": "920.00", "refund_base": "900.00", "realized_fx": "20.00", "unrefunded": "0.00"}
+  },
+  "FIN-FX-T11": {
+    "source": ["product v0.18 5.4 T11", "SP 7.3 FR-35"],
+    "inputs": {"credit": {"currency": "USD", "refundable": "1000.00", "rate": "0.92"}, "refund": {"currency": "USD", "gross": "1000.00", "rate": "0.95"}},
+    "expected": {"credit_base": "920.00", "refund_base": "950.00", "realized_fx": "-30.00", "unrefunded": "0.00"}
+  },
+  "FIN-FX-T12": {
+    "source": ["product v0.18 5.4 T12", "SP ALG-7", "SP 7.1 credit split and base", "SP EC-33", "SP ALG-6"],
+    "note": "Fixture choices: payment rate 0.95 on the USD 700; the whole multi_credit_variant (one EUR refund over a USD and a GBP credit).",
+    "inputs": {
+      "invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"},
+      "payment": {"currency": "USD", "gross": "700.00", "rate": "0.95", "allocation": "700.00"},
+      "credit_total": "400.00",
+      "refunds": [{"gross": "40.00", "rate": "0.90"}, {"gross": "60.00", "rate": "0.95"}],
+      "residual_variant": {"invoice_total": "1.00", "rate": "0.92", "paid": "0.07", "credit_total": "0.94"},
+      "multi_credit_variant": {
+        "credits": [{"ref": "CN-USD", "currency": "USD", "refundable": "100.00", "rate": "0.92"}, {"ref": "CN-GBP", "currency": "GBP", "refundable": "100.00", "rate": "1.20"}],
+        "refund": {"currency": "EUR", "gross": "220.00", "allocations": [{"credit_note": "CN-USD", "document_amount": "100.00", "cash_amount": "95.00"}, {"credit_note": "CN-GBP", "document_amount": "100.00", "cash_amount": "125.00"}]}
+      }
+    },
+    "expected": {
+      "invoice_base": "920.00", "payment_invoice_share": "644.00", "payment_base": "665.00", "payment_fx": "21.00",
+      "reduction": "300.00", "refundable": "100.00", "credit_base": "368.00", "reduction_invoice_share": "276.00", "reduction_credit_share": "276.00", "rounding_residual": "0.00", "reduction_fx": "0.00", "outstanding": "0.00",
+      "refunds": [
+        {"refund_base": "36.00", "credit_share": "36.80", "realized_fx": "0.80"},
+        {"refund_base": "57.00", "credit_share": "55.20", "realized_fx": "-1.80"}
+      ],
+      "unrefunded": "0.00", "payment_fx_after_refunds": "21.00",
+      "residual_variant": {"payment_invoice_share": "0.06", "reduction": "0.93", "refundable": "0.01", "credit_base": "0.86", "reduction_invoice_share": "0.86", "reduction_credit_share": "0.85", "rounding_residual": "-0.01", "realized_fx": "0.00"},
+      "multi_credit_variant": {"refund_base": "220.00", "credit_shares": ["92.00", "120.00"], "refund_shares": ["95.00", "125.00"], "realized_fx": ["-3.00", "-5.00"], "fx_net": "-8.00", "unrefunded": ["0.00", "0.00"], "refund_unallocated": "0.00"}
+    }
+  },
+  "FIN-FX-T13": {
+    "source": ["product v0.18 5.4 T13", "SP ALG-4", "SP ALG-6", "SP 7.3 FR-23"],
+    "note": "Fixture choice: the refund and partial variants reuse the T13 rates.",
+    "inputs": {
+      "invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"},
+      "payment": {"currency": "GBP", "gross": "800.00", "rate": "1.1875"},
+      "allocation": {"document_amount": "1000.00", "cash_amount": "800.00"},
+      "refund_variant": {"refundable": "1000.00", "credit_rate": "0.92", "refund_gross": "800.00", "refund_rate": "1.1875", "document_amount": "1000.00", "cash_amount": "800.00"},
+      "partial_variant": {"document_amount": "500.00", "cash_amount": "400.00"}
+    },
+    "expected": {
+      "invoice_base": "920.00", "payment_base": "950.00", "implied_rate": "1.25", "realized_fx": "30.00", "outstanding": "0.00", "unallocated": "0.00",
+      "refund_variant": {"credit_base": "920.00", "refund_base": "950.00", "implied_rate": "1.25", "realized_fx": "-30.00", "unrefunded": "0.00"},
+      "partial_variant": {"invoice_share": "460.00", "payment_share": "475.00", "implied_rate": "1.25", "realized_fx": "15.00", "outstanding": "500.00", "unallocated": "400.00", "historical_base_remaining": "460.00"}
+    }
+  },
+  "FIN-FX-T14": {
+    "source": ["product v0.18 5.4 T14", "SP ALG-6 checks", "SP 5.1.2"],
+    "note": "Fixture choice: the refusal probes.",
+    "inputs": {
+      "payment": {"currency": "GBP", "gross": "800.00", "rate": "1.1875"},
+      "invoices": [{"ref": "A", "currency": "USD", "total": "500.00", "rate": "0.92"}, {"ref": "B", "currency": "EUR", "total": "480.00"}],
+      "allocations": [{"invoice": "A", "document_amount": "500.00", "cash_amount": "400.00"}, {"invoice": "B", "document_amount": "480.00", "cash_amount": "400.00"}],
+      "refused_probes": [
+        {"id": "document", "invoice": "A", "document_amount": "500.01", "cash_amount": "400.00"},
+        {"id": "cash", "invoice": "A", "document_amount": "500.00", "cash_amount": "800.01"},
+        {"id": "other_client", "invoice": "C", "document_amount": "1.00", "cash_amount": "1.00"}
+      ]
+    },
+    "expected": {"payment_base": "950.00", "invoice_shares": ["460.00", "480.00"], "payment_shares": ["475.00", "475.00"], "realized_fx": ["15.00", "-5.00"], "fx_net": "10.00", "refused": {"document": {"code": "OVER_ALLOCATED_DOCUMENT"}, "cash": {"code": "OVER_ALLOCATED_CASH"}, "other_client": {"code": "CLIENT_MISMATCH"}}}
+  },
+  "FIN-FX-T15": {
+    "source": ["product v0.18 5.4 T15", "SP OQ-37", "SP ALG-6", "SP 7.3 FR-28 and FR-29", "SP EC-34"],
+    "note": "Per OQ-37 the EUR 920 historical invoice is USD 1000.00 at 0.92.",
+    "inputs": {
+      "invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"},
+      "payment": {"currency": "EUR", "gross": "950.00", "fee": "5.00"},
+      "allocation": {"document_amount": "1000.00", "cash_amount": "950.00"},
+      "net_only_variant": {"invoice": {"currency": "EUR", "total": "950.00"}, "observed_net": "945.00", "refused_allocation": "950.00", "allocation": "945.00"}
+    },
+    "expected": {
+      "invoice_base": "920.00", "gross_base": "950.00", "realized_fx": "30.00", "fee": "5.00", "net_receipt": "945.00", "turnover": "920.00", "outstanding": "0.00",
+      "net_only_variant": {"refused_allocation": {"code": "OVER_ALLOCATED_CASH"}, "outstanding": "5.00", "net_receipt": "945.00", "gross": {"unavailable": "NetOnlyMovement"}, "fee": {"unavailable": "NetOnlyMovement"}, "realized_fx": {"unavailable": "NetOnlyMovement"}, "complete": false}
+    }
+  },
+  "FIN-FX-T16": {
+    "source": ["product v0.18 5.4 T16", "SP ALG-9 checks"],
+    "note": "Fixture choice: dates.",
+    "inputs": {"invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92", "issue_on": "2027-01-10"}, "refundable_credit": {"currency": "USD", "unrefunded": "100.00", "rate": "0.92"}, "valuation": {"as_of": "2027-03-31", "rate": "0.98"}},
+    "expected": {
+      "receivable": {"historical_base": "920.00", "current_base": "980.00", "potential": "60.00"},
+      "refundable_credit": {"historical_base": "92.00", "current_base": "98.00", "potential": "-6.00"},
+      "realized_fx": "0.00", "turnover_unchanged": "920.00"
+    }
+  },
+  "FIN-FX-T17": {
+    "source": ["product v0.18 5.4 T17", "SP ALG-9 checks", "SP 7.3 FR-37"],
+    "note": "Fixture choice: dates and the second payment rate 0.90.",
+    "inputs": {
+      "invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92", "issue_on": "2027-01-10"},
+      "payments": [{"gross": "400.00", "rate": "0.95", "received_on": "2027-02-01"}, {"gross": "600.00", "rate": "0.90", "received_on": "2027-04-15"}],
+      "valuation_rate": "0.98", "as_of_before_settlement": "2027-03-31", "as_of_after_settlement": "2027-04-30"
+    },
+    "expected": {
+      "realized_fx_first": "12.00",
+      "before_settlement": {"native_exposure": "600.00", "historical_base": "552.00", "current_base": "588.00", "potential": "36.00"},
+      "after_settlement": {"potential": "0.00", "positions": 0},
+      "historical_view_after_settlement": {"native_exposure": "600.00", "potential": "36.00"}
+    }
+  },
+  "FIN-FX-T18": {
+    "source": ["product v0.18 5.4 T18", "SP ALG-9", "SP 7.3 FR-38", "SP OQ-47"],
+    "note": "Fixture choice: the valued USD position and the unvalued CHF position.",
+    "inputs": {"as_of": "2027-03-31", "invoices": [{"ref": "A", "currency": "USD", "total": "1000.00", "rate": "0.92"}, {"ref": "B", "currency": "CHF", "total": "500.00", "rate": "1.05"}], "valuation_rates": [{"currency": "USD", "rate": "0.98"}]},
+    "expected": {
+      "A": {"potential": "60.00"},
+      "B": {"native_exposure": "500.00", "historical_base": "525.00", "potential": {"unavailable": "NoValuationRate"}},
+      "total_potential": "60.00", "valued": 1, "unavailable_count": 1, "complete": false,
+      "no_rate_at_all": {"total_potential": {"unavailable": "NoValuationRate"}, "complete": false}
+    }
+  },
+  "FIN-FX-T19": {
+    "source": ["product v0.18 5.4 T19", "SP 7.3 FR-36", "SP EC-36"],
+    "note": "Fixture choice: T17 first state with a superseding catalogue rate of 0.99.",
+    "inputs": {"invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"}, "payment": {"gross": "400.00", "rate": "0.95"}, "as_of": "2027-03-31", "rate_before": {"rate": "0.98", "rate_on": "2027-03-31"}, "rate_after": {"rate": "0.99", "rate_on": "2027-03-31"}},
+    "expected": {
+      "posted_unchanged": {"invoice_base": "920.00", "payment_base": "380.00", "invoice_share": "368.00", "realized_fx": "12.00"},
+      "before": {"current_base": "588.00", "potential": "36.00"},
+      "after": {"current_base": "594.00", "potential": "42.00"}
+    }
+  },
+  "FIN-FX-T20": {
+    "source": ["product v0.18 5.4 T20", "SP ALG-7 check", "SP ALG-10 check", "SP 7.3 FR-44"],
+    "inputs": {"invoice": {"currency": "USD", "total": "1000.00", "rate": "0.92"}, "payment": {"gross": "1000.00", "rate": "0.95"}, "credit": {"total": "1000.00"}, "refund": {"gross": "1000.00", "rate": "0.90"}},
+    "expected": {"reduction": "0.00", "refundable": "1000.00", "credit_base": "920.00", "turnover": "0.00", "receipts": "950.00", "refunds": "900.00", "payment_fx": "30.00", "refund_fx": "20.00", "fx_net": "50.00", "outstanding": "0.00", "unrefunded": "0.00"}
+  }
+}

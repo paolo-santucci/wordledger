@@ -143,3 +143,24 @@ fn timestamps_serialize_as_rfc3339_strings() {
     );
     assert!(serde_json::from_str::<UtcTimestamp>("\"2025-01-01\"").is_err());
 }
+
+#[test]
+fn checked_add_days_crosses_months_and_stays_in_four_digit_years() {
+    assert_eq!(
+        date(2027, 1, 10).checked_add_days(60),
+        Some(date(2027, 3, 11))
+    );
+    assert_eq!(
+        date(2028, 3, 1).checked_add_days(-1),
+        Some(date(2028, 2, 29))
+    );
+    assert_eq!(
+        date(9999, 12, 30).checked_add_days(1),
+        Some(date(9999, 12, 31))
+    );
+    assert_eq!(date(9999, 12, 31).checked_add_days(1), None);
+    assert_eq!(date(0, 1, 1).checked_add_days(-1), None);
+    for days in [i64::MAX, i64::MIN] {
+        assert_eq!(date(2027, 1, 10).checked_add_days(days), None);
+    }
+}

@@ -180,3 +180,167 @@ msgstr "Jobs and projects"
 msgctxt "settings.value.unrecognised"
 msgid "Unrecognised value"
 msgstr "Unrecognised value"
+
+msgctxt "settings.base.title"
+msgid "Base currency"
+msgstr "Base currency"
+
+msgctxt "settings.base.current"
+msgid "Current base currency"
+msgstr "Current base currency"
+
+msgctxt "settings.base.new"
+msgid "New base currency"
+msgstr "New base currency"
+
+msgctxt "settings.base.change"
+msgid "Change base currency"
+msgstr "Change base currency"
+
+msgctxt "settings.base.rule"
+msgid "It can be changed only before any document or payment is posted."
+msgstr "It can be changed only before any document or payment is posted."
+
+msgctxt "settings.base.confirm_title"
+msgid "Confirm base currency"
+msgstr "Confirm base currency"
+
+msgctxt "settings.base.confirm_body"
+msgid "Amounts and reports will use {currency}."
+msgstr "Amounts and reports will use {currency}."
+
+msgctxt "settings.base.confirm_accept"
+msgid "Use this currency"
+msgstr "Use this currency"
+
+msgctxt "settings.base.changed_elsewhere"
+msgid "The settings changed elsewhere. Check the current value and try again."
+msgstr "The settings changed elsewhere. Check the current value and try again."
+
+msgctxt "settings.numbering.title"
+msgid "Document numbering"
+msgstr "Document numbering"
+
+msgctxt "settings.numbering.new"
+msgid "New sequence"
+msgstr "New sequence"
+
+msgctxt "settings.numbering.edit"
+msgid "Edit format"
+msgstr "Edit format"
+
+msgctxt "settings.numbering.set_next"
+msgid "Set next value"
+msgstr "Set next value"
+
+msgctxt "settings.numbering.archive"
+msgid "Archive sequence"
+msgstr "Archive sequence"
+
+msgctxt "settings.numbering.save"
+msgid "Save sequence"
+msgstr "Save sequence"
+
+msgctxt "settings.numbering.archive_title"
+msgid "Archive this sequence?"
+msgstr "Archive this sequence?"
+
+msgctxt "settings.numbering.archive_body"
+msgid "Numbers already issued stay. Without another sequence of this kind, issuing is refused."
+msgstr "Numbers already issued stay. Without another sequence of this kind, issuing is refused."
+
+msgctxt "settings.numbering.archive_accept"
+msgid "Archive it"
+msgstr "Archive it"
+
+msgctxt "settings.numbering.choose_client"
+msgid "Choose client"
+msgstr "Choose client"
+
+msgctxt "settings.numbering.all_clients"
+msgid "All clients"
+msgstr "All clients"
+
+msgctxt "settings.numbering.kind.invoice"
+msgid "Invoice"
+msgstr "Invoice"
+
+msgctxt "settings.numbering.kind.credit_note"
+msgid "Credit note"
+msgstr "Credit note"
+
+msgctxt "settings.numbering.reset.never"
+msgid "Never"
+msgstr "Never"
+
+msgctxt "settings.numbering.reset.yearly"
+msgid "Yearly"
+msgstr "Yearly"
+
+msgctxt "settings.numbering.reset.monthly"
+msgid "Monthly"
+msgstr "Monthly"
+
+msgctxt "settings.numbering.period.all"
+msgid "All periods"
+msgstr "All periods"
+
+msgctxt "settings.numbering.state.not_created"
+msgid "Not yet created"
+msgstr "Not yet created"
+
+msgctxt "settings.numbering.state.active"
+msgid "Active"
+msgstr "Active"
+
+msgctxt "settings.numbering.state.archived"
+msgid "Archived"
+msgstr "Archived"
+
+msgctxt "settings.numbering.column.document"
+msgid "Document"
+msgstr "Document"
+
+msgctxt "settings.numbering.column.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "settings.numbering.column.example"
+msgid "Next number"
+msgstr "Next number"
+
+msgctxt "settings.numbering.column.reset"
+msgid "Restarts"
+msgstr "Restarts"
+
+msgctxt "settings.numbering.column.period"
+msgid "Current period"
+msgstr "Current period"
+
+msgctxt "settings.numbering.column.next_value"
+msgid "Next value"
+msgstr "Next value"
+
+msgctxt "settings.numbering.column.last"
+msgid "Last number"
+msgstr "Last number"
+
+msgctxt "settings.numbering.column.status"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "settings.numbering.field.prefix"
+msgid "Prefix"
+msgstr "Prefix"
+
+msgctxt "settings.numbering.field.suffix"
+msgid "Suffix"
+msgstr "Suffix"
+
+msgctxt "settings.numbering.field.digits"
+msgid "Minimum digits"
+msgstr "Minimum digits"
+
+msgctxt "settings.numbering.field.next_value"
+msgid "New next value"
+msgstr "New next value"

@@ -1,0 +1,426 @@
+# Messages of the refunds fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "refunds.title"
+msgid "Refunds"
+msgstr ""
+
+msgctxt "refunds.open"
+msgid "Open details"
+msgstr ""
+
+msgctxt "refunds.back"
+msgid "Back to refunds"
+msgstr ""
+
+msgctxt "refunds.record"
+msgid "Record refund"
+msgstr ""
+
+msgctxt "refunds.record.title"
+msgid "Record refund"
+msgstr ""
+
+msgctxt "refunds.record.confirm"
+msgid "Confirm and record refund"
+msgstr ""
+
+msgctxt "refunds.review"
+msgid "Review refund"
+msgstr ""
+
+msgctxt "refunds.review.title"
+msgid "Review refund"
+msgstr ""
+
+msgctxt "refunds.review.edit"
+msgid "Change entries"
+msgstr ""
+
+msgctxt "refunds.review.immutable"
+msgid "A recorded refund cannot be edited. An error is corrected by a reversal."
+msgstr ""
+
+msgctxt "refunds.from_credit_note"
+msgid "Record refund"
+msgstr ""
+
+msgctxt "refunds.reverse"
+msgid "Reverse refund"
+msgstr ""
+
+msgctxt "refunds.reversal"
+msgid "Reversal"
+msgstr ""
+
+msgctxt "refunds.reversal.title"
+msgid "Reverse a refund"
+msgstr ""
+
+msgctxt "refunds.reversal.consequence"
+msgid "The refund stays visible with its code and leaves the cash totals from the reversal date."
+msgstr ""
+
+msgctxt "refunds.reversal.review"
+msgid "Review reversal"
+msgstr ""
+
+msgctxt "refunds.reversal.confirm"
+msgid "Confirm reversal"
+msgstr ""
+
+msgctxt "refunds.client.choose"
+msgid "Choose client"
+msgstr ""
+
+msgctxt "refunds.column.refund"
+msgid "Refund"
+msgstr ""
+
+msgctxt "refunds.field.code"
+msgid "Refund code"
+msgstr ""
+
+msgctxt "refunds.field.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "refunds.field.date"
+msgid "Refund date"
+msgstr ""
+
+msgctxt "refunds.field.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "refunds.field.amount"
+msgid "Refunded amount"
+msgstr ""
+
+msgctxt "refunds.field.method"
+msgid "Method"
+msgstr ""
+
+msgctxt "refunds.field.reference"
+msgid "Reference"
+msgstr ""
+
+msgctxt "refunds.field.notes"
+msgid "Notes"
+msgstr ""
+
+msgctxt "refunds.field.status"
+msgid "Status"
+msgstr ""
+
+msgctxt "refunds.field.gross"
+msgid "Gross refunded"
+msgstr ""
+
+msgctxt "refunds.field.fee"
+msgid "Bank fee"
+msgstr ""
+
+msgctxt "refunds.field.net"
+msgid "Net outflow"
+msgstr ""
+
+msgctxt "refunds.field.unallocated"
+msgid "Unallocated refund"
+msgstr ""
+
+msgctxt "refunds.field.rate"
+msgid "Refund rate"
+msgstr ""
+
+msgctxt "refunds.field.rate_on"
+msgid "Rate date"
+msgstr ""
+
+msgctxt "refunds.field.base_gross"
+msgid "Base-currency value"
+msgstr ""
+
+msgctxt "refunds.field.realized_fx"
+msgid "Realized FX"
+msgstr ""
+
+msgctxt "refunds.field.fx_before"
+msgid "Before correction"
+msgstr ""
+
+msgctxt "refunds.field.fx_after"
+msgid "After correction"
+msgstr ""
+
+msgctxt "refunds.field.credit_note"
+msgid "Credit note"
+msgstr ""
+
+msgctxt "refunds.field.original_invoice"
+msgid "Original invoice"
+msgstr ""
+
+msgctxt "refunds.field.reduction"
+msgid "Receivable reduction"
+msgstr ""
+
+msgctxt "refunds.field.refundable"
+msgid "Refundable credit"
+msgstr ""
+
+msgctxt "refunds.field.unrefunded"
+msgid "Still refundable"
+msgstr ""
+
+msgctxt "refunds.field.allocated"
+msgid "Allocated amount"
+msgstr ""
+
+msgctxt "refunds.field.allocated_on"
+msgid "Allocation date"
+msgstr ""
+
+msgctxt "refunds.field.allocation_reversed"
+msgid "Allocation reversed"
+msgstr ""
+
+msgctxt "refunds.field.historical_base"
+msgid "Historical credit value"
+msgstr ""
+
+msgctxt "refunds.field.settlement_base"
+msgid "Gross refund value"
+msgstr ""
+
+msgctxt "refunds.field.cash_part"
+msgid "From the refund"
+msgstr ""
+
+msgctxt "refunds.field.implied_rate"
+msgid "Implied cross rate"
+msgstr ""
+
+msgctxt "refunds.field.payment_fx"
+msgid "Payment exchange difference"
+msgstr ""
+
+msgctxt "refunds.field.reversed_on"
+msgid "Reversal date"
+msgstr ""
+
+msgctxt "refunds.field.reason"
+msgid "Reason"
+msgstr ""
+
+msgctxt "refunds.field.excluded_from"
+msgid "Excluded from cash totals from"
+msgstr ""
+
+msgctxt "refunds.field.allocation_amount"
+msgid "Amount off the credit"
+msgstr ""
+
+msgctxt "refunds.field.allocation_cash"
+msgid "Amount from the refund"
+msgstr ""
+
+msgctxt "refunds.field.allocation_on"
+msgid "Allocation date"
+msgstr ""
+
+msgctxt "refunds.field.fee_amount"
+msgid "Fee amount"
+msgstr ""
+
+msgctxt "refunds.field.fee_currency"
+msgid "Fee currency"
+msgstr ""
+
+msgctxt "refunds.field.fee_on"
+msgid "Fee date"
+msgstr ""
+
+msgctxt "refunds.field.fee_rate"
+msgid "Fee exchange rate"
+msgstr ""
+
+msgctxt "refunds.field.fee_rate_on"
+msgid "Fee rate date"
+msgstr ""
+
+msgctxt "refunds.field.fee_rate_used"
+msgid "Fee exchange rate"
+msgstr ""
+
+msgctxt "refunds.field.policy"
+msgid "Calculation policy"
+msgstr ""
+
+msgctxt "refunds.field.refundable_before"
+msgid "Refundable credit before"
+msgstr ""
+
+msgctxt "refunds.field.refundable_after"
+msgid "Refundable credit after"
+msgstr ""
+
+msgctxt "refunds.field.unallocated_before"
+msgid "Unallocated before"
+msgstr ""
+
+msgctxt "refunds.field.unallocated_after"
+msgid "Unallocated after"
+msgstr ""
+
+msgctxt "refunds.field.base_adjustment"
+msgid "Base value adjustment"
+msgstr ""
+
+msgctxt "refunds.field.fx_adjustment"
+msgid "Exchange difference adjustment"
+msgstr ""
+
+msgctxt "refunds.amounts.gross"
+msgid "Gross amount"
+msgstr ""
+
+msgctxt "refunds.amounts.net_only"
+msgid "Only the net amount is known"
+msgstr ""
+
+msgctxt "refunds.net_only.notice"
+msgid "Gross amount and fee are not available. Only the net amount was recorded."
+msgstr ""
+
+msgctxt "refunds.rate.hint"
+msgid "Enter a rate only if the currency is not the base currency."
+msgstr ""
+
+msgctxt "refunds.fee.hint"
+msgid "Leave the amount empty if there is no fee. An empty currency or date is that of the refund."
+msgstr ""
+
+msgctxt "refunds.money"
+msgid "Amounts"
+msgstr ""
+
+msgctxt "refunds.exchange"
+msgid "Exchange"
+msgstr ""
+
+msgctxt "refunds.allocations"
+msgid "Credit note allocations"
+msgstr ""
+
+msgctxt "refunds.allocations.none"
+msgid "No allocations. The full amount is unallocated."
+msgstr ""
+
+msgctxt "refunds.prior_fx"
+msgid "Exchange difference on the original invoice"
+msgstr ""
+
+msgctxt "refunds.prior_fx.note"
+msgid "Realized when the invoice was paid. It is not part of the refund difference and is not added to it."
+msgstr ""
+
+msgctxt "refunds.prior_fx.none"
+msgid "No payment exchange difference."
+msgstr ""
+
+msgctxt "refunds.value.none"
+msgid "None recorded"
+msgstr ""
+
+msgctxt "refunds.status.recorded"
+msgid "Recorded"
+msgstr ""
+
+msgctxt "refunds.status.reversed"
+msgid "Reversed"
+msgstr ""
+
+msgctxt "refunds.flag.legacy_record"
+msgid "Legacy record"
+msgstr ""
+
+msgctxt "refunds.flag.missing_rate"
+msgid "Exchange rate missing"
+msgstr ""
+
+msgctxt "refunds.flag.incomplete_movement"
+msgid "Incomplete: net only"
+msgstr ""
+
+msgctxt "refunds.flag.needs_review"
+msgid "Needs review"
+msgstr ""
+
+msgctxt "refunds.rate_source.entered"
+msgid "Entered"
+msgstr ""
+
+msgctxt "refunds.rate_source.catalogue"
+msgid "From the rate list"
+msgstr ""
+
+msgctxt "refunds.allocate"
+msgid "Allocate to credit notes"
+msgstr ""
+
+msgctxt "refunds.allocate.title"
+msgid "Allocate refund"
+msgstr ""
+
+msgctxt "refunds.allocate.review"
+msgid "Review allocation"
+msgstr ""
+
+msgctxt "refunds.allocate.confirm"
+msgid "Confirm and allocate"
+msgstr ""
+
+msgctxt "refunds.allocation.add"
+msgid "Add a credit note to refund"
+msgstr ""
+
+msgctxt "refunds.allocation.choose"
+msgid "Choose credit note"
+msgstr ""
+
+msgctxt "refunds.allocation.remove"
+msgid "Remove allocation"
+msgstr ""
+
+msgctxt "refunds.allocation.reverse"
+msgid "Reverse allocation"
+msgstr ""
+
+msgctxt "refunds.allocation.reversal.title"
+msgid "Reverse allocation"
+msgstr ""
+
+msgctxt "refunds.allocation.reversal.consequence"
+msgid "The allocation stays in the history. A linked reversal and any adjustments to later allocations are added."
+msgstr ""
+
+msgctxt "refunds.allocation.reversal.review"
+msgid "Review allocation reversal"
+msgstr ""
+
+msgctxt "refunds.allocation.reversal.confirm"
+msgid "Confirm allocation reversal"
+msgstr ""

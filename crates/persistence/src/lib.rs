@@ -1,5 +1,6 @@
 mod audit;
 mod bulk_load;
+mod calendar;
 mod connection;
 mod copy_aside;
 mod dataset_files;
@@ -28,7 +29,9 @@ mod profile_tests;
 #[cfg(test)]
 mod schema4_tests;
 
+pub use calendar::SqliteLocalCalendar;
 pub use dataset_files::SqliteDatasetFiles;
+pub use export::{JsonFinanceCodec, Rfc4180Renderer};
 pub use fingerprint::Sha256Fingerprinter;
 pub use migrations::{SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, schema_fingerprint};
 

@@ -1,10 +1,10 @@
-//! Synthetic managed files: a one-page PDF per invoice and a text note per
+//! Synthetic managed files: a one-page PDF per issued invoice and a text note per
 //! [`JOBS_PER_NOTE`] jobs.
 
 use std::fmt::Write;
 
 use sha2::{Digest, Sha256};
-use wl_domain::{DomainError, FileRow, InvoiceRow, JobRow, RecordId};
+use wl_domain::{DomainError, FileRow, FinInvoiceRow, JobRow, RecordId};
 
 use crate::rng::{SplitMix64, Stamps};
 use crate::sizes::JOBS_PER_NOTE;
@@ -25,20 +25,21 @@ const NOTE_LINES: [&str; 4] = [
 
 pub fn files(
     seed: u64,
-    invoices: &[InvoiceRow],
+    invoices: &[FinInvoiceRow],
     jobs: &[JobRow],
     stamps: &mut Stamps,
 ) -> Result<(Vec<FileRow>, Vec<Vec<u8>>), DomainError> {
     let mut rng = SplitMix64::stream(seed, "file");
     let mut rows = Vec::new();
     let mut contents = Vec::new();
-    for (index, invoice) in invoices.iter().enumerate() {
+    let issued = (invoices.iter()).filter_map(|invoice| Some((invoice, invoice.issue.as_ref()?)));
+    for (index, (invoice, issue)) in issued.enumerate() {
         let stem = PDF_STEMS[index % PDF_STEMS.len()];
         let text = format!(
             "{} {} {} ref {:016x}",
             invoice.code,
             invoice.currency,
-            invoice.total_minor,
+            issue.posting.total_minor,
             rng.next_u64()
         );
         let bytes = pdf(&text).into_bytes();

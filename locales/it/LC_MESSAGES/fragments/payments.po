@@ -1,0 +1,402 @@
+# Messages of the payments fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-13 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "payments.title"
+msgid "Payments"
+msgstr "Pagamenti"
+
+msgctxt "payments.open"
+msgid "Open details"
+msgstr "Apri dettagli"
+
+msgctxt "payments.back"
+msgid "Back to payments"
+msgstr "Torna ai pagamenti"
+
+msgctxt "payments.record"
+msgid "Record payment"
+msgstr "Registra pagamento"
+
+msgctxt "payments.record.title"
+msgid "Record payment"
+msgstr "Registra pagamento"
+
+msgctxt "payments.record.confirm"
+msgid "Confirm and record"
+msgstr "Conferma e registra"
+
+msgctxt "payments.review"
+msgid "Review payment"
+msgstr "Verifica pagamento"
+
+msgctxt "payments.review.title"
+msgid "Review payment"
+msgstr "Verifica pagamento"
+
+msgctxt "payments.review.edit"
+msgid "Change entries"
+msgstr "Modifica i dati"
+
+msgctxt "payments.review.immutable"
+msgid "A recorded payment cannot be edited. An error is corrected by a reversal."
+msgstr "Un pagamento registrato non è modificabile. Un errore si corregge con uno storno."
+
+msgctxt "payments.reverse"
+msgid "Reverse payment"
+msgstr "Storna pagamento"
+
+msgctxt "payments.reversal"
+msgid "Reversal"
+msgstr "Storno"
+
+msgctxt "payments.reversal.title"
+msgid "Reverse a payment"
+msgstr "Storno di un pagamento"
+
+msgctxt "payments.reversal.consequence"
+msgid "The payment stays visible with its code and leaves the cash totals from the reversal date."
+msgstr "Il pagamento resta visibile con il suo codice ed esce dai totali di cassa dalla data di storno."
+
+msgctxt "payments.reversal.review"
+msgid "Review reversal"
+msgstr "Verifica storno"
+
+msgctxt "payments.reversal.confirm"
+msgid "Confirm reversal"
+msgstr "Conferma storno"
+
+msgctxt "payments.client.choose"
+msgid "Choose client"
+msgstr "Scegli cliente"
+
+msgctxt "payments.column.payment"
+msgid "Payment"
+msgstr "Pagamento"
+
+msgctxt "payments.field.code"
+msgid "Payment code"
+msgstr "Codice pagamento"
+
+msgctxt "payments.field.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "payments.field.date"
+msgid "Received date"
+msgstr "Data di incasso"
+
+msgctxt "payments.field.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "payments.field.amount"
+msgid "Amount received"
+msgstr "Importo incassato"
+
+msgctxt "payments.field.method"
+msgid "Method"
+msgstr "Metodo di pagamento"
+
+msgctxt "payments.field.reference"
+msgid "Reference"
+msgstr "Riferimento"
+
+msgctxt "payments.field.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "payments.field.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "payments.field.gross"
+msgid "Gross received"
+msgstr "Importo lordo incassato"
+
+msgctxt "payments.field.fee"
+msgid "Bank fee"
+msgstr "Commissione bancaria"
+
+msgctxt "payments.field.net"
+msgid "Net received"
+msgstr "Netto incassato"
+
+msgctxt "payments.field.unallocated"
+msgid "Unallocated"
+msgstr "Non allocato"
+
+msgctxt "payments.field.rate"
+msgid "Payment rate"
+msgstr "Cambio del pagamento"
+
+msgctxt "payments.field.rate_on"
+msgid "Rate date"
+msgstr "Data del cambio"
+
+msgctxt "payments.field.base_gross"
+msgid "Base-currency value"
+msgstr "Controvalore in valuta base"
+
+msgctxt "payments.field.realized_fx"
+msgid "Realized FX"
+msgstr "Differenza cambio realizzata"
+
+msgctxt "payments.field.fx_before"
+msgid "Before correction"
+msgstr "Prima della rettifica"
+
+msgctxt "payments.field.fx_after"
+msgid "After correction"
+msgstr "Dopo la rettifica"
+
+msgctxt "payments.field.invoice"
+msgid "Invoice"
+msgstr "Fattura"
+
+msgctxt "payments.field.allocated"
+msgid "Allocated amount"
+msgstr "Importo allocato"
+
+msgctxt "payments.field.allocated_on"
+msgid "Allocation date"
+msgstr "Data di allocazione"
+
+msgctxt "payments.field.allocation_reversed"
+msgid "Allocation reversed"
+msgstr "Allocazione stornata"
+
+msgctxt "payments.field.historical_base"
+msgid "Historical base value"
+msgstr "Controvalore storico"
+
+msgctxt "payments.field.settlement_base"
+msgid "Gross settlement base value"
+msgstr "Controvalore lordo del regolamento"
+
+msgctxt "payments.field.implied_rate"
+msgid "Implied cross rate"
+msgstr "Tasso incrociato implicito"
+
+msgctxt "payments.field.reversed_on"
+msgid "Reversal date"
+msgstr "Data di storno"
+
+msgctxt "payments.field.reason"
+msgid "Reason"
+msgstr "Motivo"
+
+msgctxt "payments.field.excluded_from"
+msgid "Excluded from cash totals from"
+msgstr "Escluso dai totali di cassa dal"
+
+msgctxt "payments.amounts.gross"
+msgid "Gross amount"
+msgstr "Importo lordo"
+
+msgctxt "payments.amounts.net_only"
+msgid "Only the net amount is known"
+msgstr "È noto solo l'importo netto"
+
+msgctxt "payments.net_only.notice"
+msgid "Gross amount and fee are not available. Only the net amount was recorded."
+msgstr "Importo lordo e commissione non disponibili. È stato registrato solo l'importo netto."
+
+msgctxt "payments.rate.hint"
+msgid "Enter a rate only if the currency is not the base currency."
+msgstr "Inserisci un cambio solo se la valuta non è la valuta base."
+
+msgctxt "payments.money"
+msgid "Amounts"
+msgstr "Importi"
+
+msgctxt "payments.exchange"
+msgid "Exchange"
+msgstr "Cambio"
+
+msgctxt "payments.allocations"
+msgid "Invoice allocations"
+msgstr "Allocazioni alle fatture"
+
+msgctxt "payments.allocations.none"
+msgid "No allocations. The full amount is unallocated."
+msgstr "Nessuna allocazione. L'intero importo è non allocato."
+
+msgctxt "payments.value.none"
+msgid "None recorded"
+msgstr "Nessuno registrato"
+
+msgctxt "payments.status.recorded"
+msgid "Recorded"
+msgstr "Registrato"
+
+msgctxt "payments.status.reversed"
+msgid "Reversed"
+msgstr "Stornato"
+
+msgctxt "payments.flag.legacy_record"
+msgid "Legacy record"
+msgstr "Da versione precedente"
+
+msgctxt "payments.flag.missing_rate"
+msgid "Exchange rate missing"
+msgstr "Cambio mancante"
+
+msgctxt "payments.flag.incomplete_movement"
+msgid "Incomplete: net only"
+msgstr "Incompleto: solo netto"
+
+msgctxt "payments.flag.unknown_code"
+msgid "Needs review"
+msgstr "Da verificare"
+
+msgctxt "payments.flag.other"
+msgid "Needs review"
+msgstr "Da verificare"
+
+msgctxt "payments.rate_source.entered"
+msgid "Entered"
+msgstr "Inserito"
+
+msgctxt "payments.rate_source.catalogue"
+msgid "From the rate list"
+msgstr "Dal listino cambi"
+
+msgctxt "payments.field.policy"
+msgid "Calculation policy"
+msgstr "Criterio di calcolo"
+
+msgctxt "payments.allocate"
+msgid "Allocate to invoices"
+msgstr "Alloca alle fatture"
+
+msgctxt "payments.allocate.title"
+msgid "Allocate payment"
+msgstr "Alloca il pagamento"
+
+msgctxt "payments.allocate.review"
+msgid "Review allocation"
+msgstr "Verifica allocazione"
+
+msgctxt "payments.allocate.confirm"
+msgid "Confirm and allocate"
+msgstr "Conferma e alloca"
+
+msgctxt "payments.allocation.add"
+msgid "Add an invoice to settle"
+msgstr "Aggiungi una fattura da saldare"
+
+msgctxt "payments.allocation.choose"
+msgid "Choose invoice"
+msgstr "Scegli la fattura"
+
+msgctxt "payments.allocation.remove"
+msgid "Remove allocation"
+msgstr "Rimuovi l'allocazione"
+
+msgctxt "payments.allocation.reverse"
+msgid "Reverse allocation"
+msgstr "Storna l'allocazione"
+
+msgctxt "payments.allocation.reversal.title"
+msgid "Reverse allocation"
+msgstr "Storna l'allocazione"
+
+msgctxt "payments.allocation.reversal.consequence"
+msgid "The allocation stays in the history. A linked reversal and any adjustments to later allocations are added."
+msgstr "L'allocazione resta nello storico. Vengono aggiunti uno storno collegato e le eventuali rettifiche alle allocazioni successive."
+
+msgctxt "payments.allocation.reversal.review"
+msgid "Review allocation reversal"
+msgstr "Verifica lo storno dell'allocazione"
+
+msgctxt "payments.allocation.reversal.confirm"
+msgid "Confirm allocation reversal"
+msgstr "Conferma lo storno dell'allocazione"
+
+msgctxt "payments.field.allocation_amount"
+msgid "Amount off the invoice"
+msgstr "Importo a saldo della fattura"
+
+msgctxt "payments.field.allocation_cash"
+msgid "Amount from the payment"
+msgstr "Importo dal pagamento"
+
+msgctxt "payments.field.allocation_on"
+msgid "Allocation date"
+msgstr "Data di allocazione"
+
+msgctxt "payments.field.fee_amount"
+msgid "Fee amount"
+msgstr "Importo della commissione"
+
+msgctxt "payments.field.fee_currency"
+msgid "Fee currency"
+msgstr "Valuta della commissione"
+
+msgctxt "payments.field.fee_on"
+msgid "Fee date"
+msgstr "Data della commissione"
+
+msgctxt "payments.field.fee_rate"
+msgid "Fee exchange rate"
+msgstr "Cambio della commissione"
+
+msgctxt "payments.field.fee_rate_on"
+msgid "Fee rate date"
+msgstr "Data del cambio della commissione"
+
+msgctxt "payments.field.fee_rate_used"
+msgid "Fee exchange rate"
+msgstr "Cambio della commissione"
+
+msgctxt "payments.fee.hint"
+msgid "Leave the amount empty if there is no fee. An empty currency or date is that of the payment."
+msgstr "Lascia vuoto l'importo se non c'è commissione. Valuta o data vuote sono quelle del pagamento."
+
+msgctxt "payments.field.cash_part"
+msgid "From the payment"
+msgstr "Dal pagamento"
+
+msgctxt "payments.field.outstanding_before"
+msgid "Outstanding before"
+msgstr "Residuo prima"
+
+msgctxt "payments.field.outstanding_after"
+msgid "Outstanding after"
+msgstr "Residuo dopo"
+
+msgctxt "payments.field.paid_before"
+msgid "Paid before"
+msgstr "Pagato prima"
+
+msgctxt "payments.field.paid_after"
+msgid "Paid after"
+msgstr "Pagato dopo"
+
+msgctxt "payments.field.unallocated_before"
+msgid "Unallocated before"
+msgstr "Non allocato prima"
+
+msgctxt "payments.field.unallocated_after"
+msgid "Unallocated after"
+msgstr "Non allocato dopo"
+
+msgctxt "payments.field.base_adjustment"
+msgid "Base value adjustment"
+msgstr "Rettifica del controvalore"
+
+msgctxt "payments.field.fx_adjustment"
+msgid "Exchange difference adjustment"
+msgstr "Rettifica della differenza cambio"
