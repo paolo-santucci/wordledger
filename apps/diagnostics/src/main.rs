@@ -386,7 +386,14 @@ mod tests {
         r#""service_group":"0","service":"0","unit":"0","unit_ratio":"0","price":"0","#,
         r#""special_status":"0","project":"0","quote":"0","quote_item":"0","#,
         r#""job_special_status":"0","project_special_status":"0","job_membership_change":"0","#,
-        r#""idempotency_record":"0"}"#
+        r#""idempotency_record":"0","#,
+        r#""fin_bank_fee":"0","fin_batch_item":"0","fin_batch_run":"0","fin_cash_reversal":"0","#,
+        r#""fin_component":"0","fin_credit_note":"0","fin_credit_note_line":"0","#,
+        r#""fin_document_number":"0","fin_exchange_rate":"0","fin_invoice":"0","#,
+        r#""fin_invoice_line":"0","fin_job_billing":"0","fin_numbering_counter":"0","#,
+        r#""fin_numbering_sequence":"0","fin_payment":"0","fin_rate_snapshot":"0","#,
+        r#""fin_refund":"0","fin_reversal":"0","fin_settlement":"0","#,
+        r#""fin_settlement_leg":"0","fin_share_adjustment":"0"}"#
     );
 
     #[test]
@@ -394,14 +401,14 @@ mod tests {
         let report = FixtureReport {
             size: FixtureSize::Small,
             seed: u64::MAX,
-            schema_version: 4,
+            schema_version: 5,
             lineage_id: RecordId::from_bytes([1; 16]),
             counts: counts(),
             unknown_values: 3,
             manifest_sha256: "ab".to_owned(),
         };
         let expected = [
-            r#"{"size":"small","seed":"18446744073709551615","schema_version":"4","#,
+            r#"{"size":"small","seed":"18446744073709551615","schema_version":"5","#,
             r#""lineage_id":"01010101010101010101010101010101","counts":"#,
             COUNTS_JSON,
             r#","unknown_values":"3","manifest_sha256":"ab"}"#,
@@ -437,12 +444,12 @@ mod tests {
     #[test]
     fn dataset_info_keys_are_in_declared_order() {
         let info = DatasetInfo {
-            schema_version: 4,
+            schema_version: 5,
             synthetic: true,
             counts: counts(),
         };
         let expected = [
-            r#"{"schema_version":"4","synthetic":true,"counts":"#,
+            r#"{"schema_version":"5","synthetic":true,"counts":"#,
             COUNTS_JSON,
             "}",
         ];

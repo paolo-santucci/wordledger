@@ -3,20 +3,17 @@
 
 use rusqlite::Connection;
 use serde::Serialize;
-use wl_application::OLDEST_ARCHIVE_SCHEMA;
 use wl_backend_api::Result;
 
 use crate::error::sql;
 
 mod core;
 mod crm;
+mod finance;
 mod pricing;
 mod quotes;
 mod snapshot;
 mod work;
-
-/// The schema that adds the business tables.
-const BUSINESS_SCHEMA: u32 = 4;
 
 #[derive(Debug, Clone, Copy, Serialize)]
 pub(crate) struct Meaning {
@@ -66,7 +63,9 @@ pub(crate) fn tables_at(schema: u32) -> impl Iterator<Item = &'static Table> {
     tables.iter().filter(move |table| table.since <= schema)
 }
 
+/// `since` is the first schema that has the table.
 const fn table(
+    since: u32,
     name: &'static str,
     it: &'static str,
     en: &'static str,
@@ -74,13 +73,15 @@ const fn table(
 ) -> Table {
     Table {
         name,
-        since: OLDEST_ARCHIVE_SCHEMA,
+        since,
         meaning: Meaning { it, en },
         columns,
     }
 }
 
+/// `since` is the first schema that has the column.
 const fn column(
+    since: u32,
     name: &'static str,
     unit: Option<&'static str>,
     it: &'static str,
@@ -88,36 +89,14 @@ const fn column(
 ) -> Column {
     Column {
         name,
-        since: OLDEST_ARCHIVE_SCHEMA,
+        since,
         unit,
         meaning: Meaning { it, en },
     }
 }
 
-const fn table4(
-    name: &'static str,
-    it: &'static str,
-    en: &'static str,
-    columns: &'static [Column],
-) -> Table {
-    let mut added = table(name, it, en, columns);
-    added.since = BUSINESS_SCHEMA;
-    added
-}
-
-const fn column4(
-    name: &'static str,
-    unit: Option<&'static str>,
-    it: &'static str,
-    en: &'static str,
-) -> Column {
-    let mut added = column(name, unit, it, en);
-    added.since = BUSINESS_SCHEMA;
-    added
-}
-
 /// In name order, each with its columns in schema order.
-const TABLES: [Table; 31] = [
+const TABLES: [Table; 52] = [
     core::ALLOCATION,
     core::AUDIT_EVENT,
     core::BUSINESS_SETTING,
@@ -130,6 +109,27 @@ const TABLES: [Table; 31] = [
     core::DATASET_INFO,
     core::DEMO,
     core::FILE,
+    finance::FIN_BANK_FEE,
+    finance::FIN_BATCH_ITEM,
+    finance::FIN_BATCH_RUN,
+    finance::FIN_CASH_REVERSAL,
+    finance::FIN_COMPONENT,
+    finance::FIN_CREDIT_NOTE,
+    finance::FIN_CREDIT_NOTE_LINE,
+    finance::FIN_DOCUMENT_NUMBER,
+    finance::FIN_EXCHANGE_RATE,
+    finance::FIN_INVOICE,
+    finance::FIN_INVOICE_LINE,
+    finance::FIN_JOB_BILLING,
+    finance::FIN_NUMBERING_COUNTER,
+    finance::FIN_NUMBERING_SEQUENCE,
+    finance::FIN_PAYMENT,
+    finance::FIN_RATE_SNAPSHOT,
+    finance::FIN_REFUND,
+    finance::FIN_REVERSAL,
+    finance::FIN_SETTLEMENT,
+    finance::FIN_SETTLEMENT_LEG,
+    finance::FIN_SHARE_ADJUSTMENT,
     core::IDEMPOTENCY_RECORD,
     core::INVOICE,
     core::INVOICE_LINE,

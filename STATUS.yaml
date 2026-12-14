@@ -1,7 +1,7 @@
 schema-version: 2
-last-updated: "2026-12-12T21:11:00Z"
+last-updated: "2026-12-14T03:23:00Z"
 active-plan: null
-last-plan: docs/plans/archive/sp-20261212-wordlegger-m3-business-workflows-plan.md
+last-plan: docs/plans/archive/sp-20261213-wordlegger-m4-financial-lifecycle-plan.md
 
 short-plan:
   feature: null
@@ -64,49 +64,45 @@ long-plan:
 pending-consolidation: []
 
 recently-completed:
+  - date: 2026-12-14
+    summary: "M4 financial lifecycle built (31 waves), plan archived, committed and pushed; local gate run, no CI yet"
+  - date: 2026-12-13
+    summary: "M2 and M3 merged to main (PRs 3, 4, 5) with a public README; container workflow limited to container changes"
+  - date: 2026-12-13
+    summary: "WordLegger licensed under AGPL-3.0-or-later"
   - date: 2026-12-12
-    summary: "M3 CRM, pricing, workflow modes, projects, quotes and jobs across backend, CLI and GUI; final local gate passed, not pushed"
+    summary: "M3 CRM, pricing, workflow modes, projects, quotes and jobs across backend, CLI and GUI"
   - date: 2026-12-12
-    summary: M2 backup, restore and recovery, CI green on Linux, Windows and container (draft PR 3, unmerged)
-  - date: 2026-12-12
-    summary: M2 deterministic fixtures and diagnostics CLI
-  - date: 2026-12-12
-    summary: M2 exact money, migrations, profile layout and locking
-  - date: 2026-12-12
-    summary: M1 traceability and MVP planning baseline committed; Lavapipe probe fixed
+    summary: "M2 persistence, exact money, fixtures, diagnostics, backup, restore and recovery"
 
 in-progress:
   - title: MVP long-plan for spec v0.18
-    state: M3 is committed locally on claude/m3-business-workflows, stacked on unmerged M2 (draft PR 3).
-    touched: [docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/traceability/]
-    next-step: Owner reviews PR 3, then pushes and reviews M3.
+    state: M4 is committed and pushed on claude/m4-financial-lifecycle, with no pull request yet. An unrelated CONTAINER.md edit stays uncommitted in the tree.
+    touched: [docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/plans/archive/sp-20261213-wordlegger-m4-financial-lifecycle-plan.md]
+    next-step: Open the M4 pull request when the owner asks, then check CI.
     blocker: null
 
 next-steps:
-  - "Confirm the M3 assumed decisions (spec section 8, OQ-22 to OQ-40), including the CLI exit code change for DATASET_NOT_INITIALIZED (4 to 1)."
-  - "Decide whether the GUI may depend on wl-design-system; until then it repeats dimensions and uses egui default colours."
-  - Try the M3 views in a real window, including screen reader, 200% text scale and keyboard scrolling.
-  - "Decide M2 open points: restore over a damaged database vs canon V139/OD-11; no passphrase mode; V126 relaxation without a destination; revision epoch reset; path policy for --archive/--identity."
+  - "Confirm the M4 assumed decisions (M4 spec section 8), above all numbering format, no withholding tax, drafts reserving jobs, and net-only receipts leaving a residual."
+  - "Decide whether the 2 s batch preview budget covers the GUI screen (3.70 s for 500 jobs; backend alone 79 ms)."
+  - "Choose one Italian term for job (Commessa, Incarico, Lavoro are all in use)."
+  - "Verify M4 recovery where age or rage and a sqlite3 with sqlite_dbpage exist; consider adding age to container/Containerfile."
+  - Try the M3 and M4 views in a real window, including screen reader, contrast, 200% text scale and keyboard.
+  - "Assign the business expense register to a milestone (M4 spec OQ-20)."
+  - "Confirm the M3 assumed decisions (M3 spec OQ-22 to OQ-40)."
   - "Add MCP business tools; the MCP server still offers only the demo operations."
-  - "Decide canon V12 (disable New project in Independent mode) and price.resolve on an unknown service (currently no error)."
-  - Re-run M2 traceability rows against the committed tree and promote those CI now proves.
-  - Decide the source licence before M6 packaging.
+  - Re-run M4 traceability rows against the committed tree and promote those CI proves.
   - Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7.
-  - Bundle the Visual C++ x64 runtime prerequisite before distribution.
 
 known-issues:
+  - severity: warning
+    description: "M4 is unverified on Windows, Flatpak and CI; encrypted recovery and sqlite3 .recover were not exercised (tools missing)."
+    impact: high
+    workaround: "Local tests need WL_ALLOW_MISSING_AGE=1."
   - severity: warning
     description: A policy writer killed mid-write can leave a hot journal; the running GUI then gets AccessDenied for the policy until it restarts or reopens the profile.
     impact: medium
     workaround: Restart the GUI.
-  - severity: warning
-    description: "M3 passed Linux and Windows CI and cross-OS restore; Flatpak, a real GUI window and screen readers are unverified."
-    impact: medium
-    workaround: null
-  - severity: warning
-    description: Ubuntu 24.04 sqlite3 cannot run .recover; manual recovery of a damaged database needs the official sqlite.org tools.
-    impact: medium
-    workaround: The recovery guides point to the official tools; CI pins them.
   - severity: warning
     description: "M2 limits: no free-space check before restore extraction, unplugged destinations not cleaned, read-only quick_check misses CHECK violations in the live store."
     impact: low

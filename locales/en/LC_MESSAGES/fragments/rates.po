@@ -1,0 +1,106 @@
+# Messages of the rates fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "rates.title"
+msgid "Exchange rates"
+msgstr "Exchange rates"
+
+msgctxt "rates.direction"
+msgid "A rate is how many units of the base currency one unit of another currency is worth. It suggests and values; it never changes a posted record."
+msgstr "A rate is how many units of the base currency one unit of another currency is worth. It suggests and values; it never changes a posted record."
+
+msgctxt "rates.new"
+msgid "New rate"
+msgstr "New rate"
+
+msgctxt "rates.supersede"
+msgid "Replace rate"
+msgstr "Replace rate"
+
+msgctxt "rates.supersede_reason"
+msgid "Select a current rate to replace it."
+msgstr "Select a current rate to replace it."
+
+msgctxt "rates.new_title"
+msgid "New exchange rate"
+msgstr "New exchange rate"
+
+msgctxt "rates.supersede_title"
+msgid "Replace exchange rate"
+msgstr "Replace exchange rate"
+
+msgctxt "rates.filter.currency"
+msgid "Currency filter"
+msgstr "Currency filter"
+
+msgctxt "rates.filter.apply"
+msgid "Apply filter"
+msgstr "Apply filter"
+
+msgctxt "rates.column.source"
+msgid "Source currency"
+msgstr "Source currency"
+
+msgctxt "rates.column.target"
+msgid "Target currency"
+msgstr "Target currency"
+
+msgctxt "rates.column.rate"
+msgid "Rate"
+msgstr "Rate"
+
+msgctxt "rates.column.date"
+msgid "Effective date"
+msgstr "Effective date"
+
+msgctxt "rates.column.status"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "rates.status.active"
+msgid "Current"
+msgstr "Current"
+
+msgctxt "rates.status.superseded"
+msgid "Replaced"
+msgstr "Replaced"
+
+msgctxt "rates.suffix"
+msgid "base currency units per 1"
+msgstr "base currency units per 1"
+
+msgctxt "rates.plan"
+msgid "Check rate"
+msgstr "Check rate"
+
+msgctxt "rates.save"
+msgid "Save rate"
+msgstr "Save rate"
+
+msgctxt "rates.preview.title"
+msgid "Effect of saving"
+msgstr "Effect of saving"
+
+msgctxt "rates.preview.rate"
+msgid "Direction"
+msgstr "Direction"
+
+msgctxt "rates.preview.replaces"
+msgid "Replaces"
+msgstr "Replaces"
+
+msgctxt "rates.preview.history"
+msgid "Posted documents and payments keep their own rate."
+msgstr "Posted documents and payments keep their own rate."

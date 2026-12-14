@@ -150,3 +150,11 @@ msgstr "Indipendente"
 msgctxt "shell.mode.independent_effect"
 msgid "New projects are not created and new jobs are independent."
 msgstr "Non si creano nuovi progetti e i nuovi incarichi sono indipendenti."
+
+msgctxt "shell.value.gain"
+msgid "gain"
+msgstr "utile"
+
+msgctxt "shell.value.loss"
+msgid "loss"
+msgstr "perdita"

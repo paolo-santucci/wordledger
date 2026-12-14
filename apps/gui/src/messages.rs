@@ -44,6 +44,22 @@ impl Failure {
     }
 }
 
+/// The words of a stable code of a batch item: why it was excluded, or which
+/// rule refused it. A code without words is shown as it is.
+pub fn reason_text(code: &str, refused: bool, texts: &'static Catalog) -> String {
+    let lower = code.to_ascii_lowercase();
+    let mut prefixes = ["invoices.exclusion.", "rule."];
+    if refused {
+        prefixes.reverse();
+    }
+    let found = prefixes.iter().find_map(|prefix| {
+        let context = format!("{prefix}{lower}");
+        let text = texts.tr(&context);
+        (text != context).then(|| text.to_owned())
+    });
+    found.unwrap_or_else(|| code.to_owned())
+}
+
 fn archive_context(reason: ArchiveRejection) -> &'static str {
     use ArchiveRejection as A;
     match reason {
@@ -106,6 +122,9 @@ fn field_reason_context(reason: FieldReason) -> &'static str {
         F::DateOrder => "field_reason.date_order",
         F::Duplicate => "field_reason.duplicate",
         F::UnknownCode => "field_reason.unknown_code",
+        F::Negative => "field_reason.negative",
+        F::NotPositive => "field_reason.not_positive",
+        F::PercentNotAllowed => "field_reason.percent_not_allowed",
     }
 }
 
@@ -134,6 +153,48 @@ fn rule_context(violation: RuleViolation) -> &'static str {
         R::InvalidTransition => "rule.invalid_transition",
         R::RecordCancelled => "rule.record_cancelled",
         R::FinancialRestatementRequired => "rule.financial_restatement_required",
+        R::JobNotCompleted => "rule.job_not_completed",
+        R::JobAlreadyBilled => "rule.job_already_billed",
+        R::JobBilled => "rule.job_billed",
+        R::JobLegacyBilled => "rule.job_legacy_billed",
+        R::JobHasNoAmount => "rule.job_has_no_amount",
+        R::NotADraft => "rule.not_a_draft",
+        R::DraftEmpty => "rule.draft_empty",
+        R::TotalNotPositive => "rule.total_not_positive",
+        R::NegativeNet => "rule.negative_net",
+        R::NegativeTaxBasis => "rule.negative_tax_basis",
+        R::DueBeforeIssue => "rule.due_before_issue",
+        R::RateRequired => "rule.rate_required",
+        R::RateNotAllowed => "rule.rate_not_allowed",
+        R::DocumentNotIssued => "rule.document_not_issued",
+        R::DocumentVoid => "rule.document_void",
+        R::VoidBlocked => "rule.void_blocked",
+        R::NotVoided => "rule.not_voided",
+        R::LegacyReadOnly => "rule.legacy_read_only",
+        R::CreditExceedsInvoice => "rule.credit_exceeds_invoice",
+        R::CreditExceedsRefundable => "rule.credit_exceeds_refundable",
+        R::CreditLineExceeded => "rule.credit_line_exceeded",
+        R::CreditVoidOrder => "rule.credit_void_order",
+        R::CreditNothingLeft => "rule.credit_nothing_left",
+        R::NumberCollision => "rule.number_collision",
+        R::SequenceOverlap => "rule.sequence_overlap",
+        R::SequenceFormat => "rule.sequence_format",
+        R::NextValueUsed => "rule.next_value_used",
+        R::NumberingNotConfigured => "rule.numbering_not_configured",
+        R::BaseCurrencyLocked => "rule.base_currency_locked",
+        R::OverAllocatedDocument => "rule.over_allocated_document",
+        R::OverAllocatedCash => "rule.over_allocated_cash",
+        R::AllocationBeforePosting => "rule.allocation_before_posting",
+        R::AmountsRequired => "rule.amounts_required",
+        R::SameCurrencyAmountsDiffer => "rule.same_currency_amounts_differ",
+        R::AlreadyReversed => "rule.already_reversed",
+        R::ReversalBeforePosting => "rule.reversal_before_posting",
+        R::ActiveAllocations => "rule.active_allocations",
+        R::CreditDependsOnPayment => "rule.credit_depends_on_payment",
+        R::RefundExceedsCredit => "rule.refund_exceeds_credit",
+        R::NetOnlyNotAllowed => "rule.net_only_not_allowed",
+        R::BatchTooLarge => "rule.batch_too_large",
+        R::BatchEmpty => "rule.batch_empty",
     }
 }
 
@@ -334,6 +395,9 @@ mod tests {
             F::DateOrder,
             F::Duplicate,
             F::UnknownCode,
+            F::Negative,
+            F::NotPositive,
+            F::PercentNotAllowed,
         ];
         assert_distinct_bilingual_details(&reasons.map(|reason| {
             BackendError::Validation(FieldError {
@@ -369,6 +433,48 @@ mod tests {
             R::InvalidTransition,
             R::RecordCancelled,
             R::FinancialRestatementRequired,
+            R::JobNotCompleted,
+            R::JobAlreadyBilled,
+            R::JobBilled,
+            R::JobLegacyBilled,
+            R::JobHasNoAmount,
+            R::NotADraft,
+            R::DraftEmpty,
+            R::TotalNotPositive,
+            R::NegativeNet,
+            R::NegativeTaxBasis,
+            R::DueBeforeIssue,
+            R::RateRequired,
+            R::RateNotAllowed,
+            R::DocumentNotIssued,
+            R::DocumentVoid,
+            R::VoidBlocked,
+            R::NotVoided,
+            R::LegacyReadOnly,
+            R::CreditExceedsInvoice,
+            R::CreditExceedsRefundable,
+            R::CreditLineExceeded,
+            R::CreditVoidOrder,
+            R::CreditNothingLeft,
+            R::NumberCollision,
+            R::SequenceOverlap,
+            R::SequenceFormat,
+            R::NextValueUsed,
+            R::NumberingNotConfigured,
+            R::BaseCurrencyLocked,
+            R::OverAllocatedDocument,
+            R::OverAllocatedCash,
+            R::AllocationBeforePosting,
+            R::AmountsRequired,
+            R::SameCurrencyAmountsDiffer,
+            R::AlreadyReversed,
+            R::ReversalBeforePosting,
+            R::ActiveAllocations,
+            R::CreditDependsOnPayment,
+            R::RefundExceedsCredit,
+            R::NetOnlyNotAllowed,
+            R::BatchTooLarge,
+            R::BatchEmpty,
         ];
         assert_distinct_bilingual_details(&violations.map(BackendError::Rule));
     }

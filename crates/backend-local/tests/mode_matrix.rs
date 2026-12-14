@@ -39,6 +39,14 @@ fn exposure(op: OperationId, interface: ExternalInterface) -> Exposure {
     }
 }
 
+/// Every operation. Setting the base currency comes first: the first posted
+/// record locks it.
+fn operations() -> impl Iterator<Item = OperationId> {
+    let first = OperationId::SettingsSetBaseCurrency;
+    let others = OperationId::ALL.iter().copied();
+    std::iter::once(first).chain(others.filter(move |op| *op != first))
+}
+
 fn caller(interface: ExternalInterface) -> LocalBackend {
     let composed = match interface {
         ExternalInterface::Cli => LocalBackend::cli(),
@@ -96,7 +104,7 @@ fn refused(
 fn every_operation_has_a_success_and_a_refusal() {
     isolated("every_operation_has_a_success_and_a_refusal", |profile| {
         let world = World::new(&profile.gui);
-        for &op in OperationId::ALL {
+        for op in operations() {
             let sample = sample(op, &world);
             let code = op.code();
             // The owner is allowed everything although both interfaces are Disabled.
@@ -110,7 +118,13 @@ fn every_operation_has_a_success_and_a_refusal() {
                 // Nothing in the request can be wrong; the mode matrix refuses these.
                 Refusal::AccessOnly => assert!(matches!(
                     op,
-                    OperationId::SessionCheck | OperationId::DemoRead | OperationId::WorkflowGet
+                    OperationId::SessionCheck
+                        | OperationId::DemoRead
+                        | OperationId::WorkflowGet
+                        | OperationId::FinanceToday
+                        | OperationId::FxRateSuggest
+                        | OperationId::NumberingList
+                        | OperationId::SettingsGetBaseCurrency
                 )),
                 Refusal::Request(Call::External(run), expected) => {
                     refused(profile, expected, code, || run(&profile.gui));
@@ -135,7 +149,7 @@ fn every_mode_pair_follows_the_exposure_of_the_callers_own_mode() {
                     profile.set_mode(ExternalInterface::Cli, cli_mode);
                     profile.set_mode(ExternalInterface::Mcp, mcp_mode);
                     for (interface, mode) in INTERFACES.into_iter().zip([cli_mode, mcp_mode]) {
-                        for &op in OperationId::ALL {
+                        for op in operations() {
                             let case = format!(
                                 "{} as {interface:?} in CLI {cli_mode:?}, MCP {mcp_mode:?}",
                                 op.code()

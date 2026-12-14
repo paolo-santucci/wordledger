@@ -13,6 +13,7 @@ mod crm_ports;
 mod dataset;
 mod dataset_ports;
 mod demo;
+pub mod finance;
 pub mod health;
 mod idempotency_ports;
 mod ports;
@@ -58,6 +59,18 @@ pub use dataset_ports::{
     StagedRestoreState,
 };
 pub use demo::DemoService;
+pub use finance::{
+    BatchTx, CashKind, CashRef, CashTx, CreditIssueStamp, CreditTx, CreditVoidStamp, CsvRenderer,
+    DifferencePosition, FinanceReportTx, InvoiceTx, IssueStamp, LedgerRef, LedgerTx,
+    LegacyFinanceTx, LegacyOwner, LocalCalendar, NumberingTx, RateTx, StoredBatch, StoredBatchItem,
+    StoredBatchRun, StoredCash, StoredCashReversal, StoredClientFacts, StoredComponent,
+    StoredCounter, StoredCreditLine, StoredCreditNote, StoredCreditSplit, StoredDocument,
+    StoredDocumentNumber, StoredFee, StoredInvoice, StoredInvoiceLine, StoredJobBilling,
+    StoredLedger, StoredLedgerLeg, StoredLeg, StoredLegacyAllocation, StoredLegacyInvoice,
+    StoredLegacyLine, StoredLegacyPayment, StoredNumberRef, StoredPosting, StoredRate,
+    StoredRateSnapshot, StoredReversal, StoredSequence, StoredSettlement, StoredSettlementRow,
+    StoredShareAdjustment, StoredVoid, VoidStamp,
+};
 pub use idempotency_ports::{IdempotencyTx, StoredIdempotency};
 pub use ports::{
     AccessGate, BusinessStore, BusinessTx, CodeSeries, Fingerprinter, Grant, HeldLock, LockKind,

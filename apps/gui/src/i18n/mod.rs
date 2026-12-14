@@ -10,8 +10,22 @@ use std::{collections::HashMap, sync::LazyLock};
 use wl_backend_api::Language;
 
 /// The features that own a fragment, so that each edits only its own files.
-const FEATURES: [&str; 8] = [
-    "shell", "clients", "catalog", "prices", "projects", "jobs", "quotes", "settings",
+const FEATURES: [&str; 15] = [
+    "shell",
+    "clients",
+    "catalog",
+    "prices",
+    "projects",
+    "jobs",
+    "quotes",
+    "settings",
+    "invoices",
+    "credit_notes",
+    "payments",
+    "refunds",
+    "batch",
+    "accounts",
+    "rates",
 ];
 
 /// The shared catalog, then the fragment of each of [`FEATURES`] in that order.
@@ -25,6 +39,13 @@ const ITALIAN: [&str; 1 + FEATURES.len()] = [
     include_str!("../../../../locales/it/LC_MESSAGES/fragments/jobs.po"),
     include_str!("../../../../locales/it/LC_MESSAGES/fragments/quotes.po"),
     include_str!("../../../../locales/it/LC_MESSAGES/fragments/settings.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/invoices.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/credit_notes.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/payments.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/refunds.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/batch.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/accounts.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/rates.po"),
 ];
 const ENGLISH: [&str; 1 + FEATURES.len()] = [
     include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po"),
@@ -36,6 +57,13 @@ const ENGLISH: [&str; 1 + FEATURES.len()] = [
     include_str!("../../../../locales/en/LC_MESSAGES/fragments/jobs.po"),
     include_str!("../../../../locales/en/LC_MESSAGES/fragments/quotes.po"),
     include_str!("../../../../locales/en/LC_MESSAGES/fragments/settings.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/invoices.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/credit_notes.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/payments.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/refunds.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/batch.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/accounts.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/rates.po"),
 ];
 
 pub struct Catalog {

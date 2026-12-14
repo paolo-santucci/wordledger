@@ -19,6 +19,7 @@ EXTERNAL = {
 # A literal copy of the spec list, so that dropping a ban from the check fails here.
 OWNER_ONLY_NAMES = (
     "GuiBackend", "PolicyAdmin", "BusinessSettingsAdmin", "set_policy", "UserConfirmed",
+    "FinanceSettingsAdmin", "save_export",
 )
 INLINE_TEST_MODULE = """
 pub const TEXT: &str = "}";
@@ -263,6 +264,17 @@ class SourceRules(unittest.TestCase):
         self.write("apps/gui/src/main.rs", "use wl_backend_local::GuiBackend;\n")
         self.assert_clean()
 
+    def test_save_export_call_in_an_external_adapter_fails(self):
+        self.write("apps/cli/src/main.rs", "fn run() {\n    backend.save_export(&r, path);\n}\n")
+        self.assert_single_error("apps/cli/src/main.rs:2", "save_export")
+
+    def test_finance_settings_in_the_gui_passes(self):
+        self.write(
+            "apps/gui/src/main.rs",
+            "use wl_backend_api::FinanceSettingsAdmin;\nfn run() { backend.save_export(&r, p); }\n",
+        )
+        self.assert_clean()
+
     def test_owner_only_name_in_comments_literals_or_longer_names_passes(self):
         self.write(
             "apps/cli/src/main.rs",
@@ -302,6 +314,11 @@ class SourceRules(unittest.TestCase):
     def test_missing_package_list_fails(self):
         (self.root / architecture.PACKAGE_LISTS[0]).unlink()
         self.assert_single_error(architecture.PACKAGE_LISTS[0], "missing")
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_current_sources_pass(self):
+        self.assertEqual(architecture.check_sources(architecture.ROOT), [])
 
 
 if __name__ == "__main__":

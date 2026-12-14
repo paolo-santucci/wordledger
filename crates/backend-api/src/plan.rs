@@ -3,7 +3,11 @@
 use serde::{Deserialize, Serialize};
 use wl_domain::RecordId;
 
-use crate::{BackendError, OperationId, RequestProblem, Result, UserConfirmed};
+use crate::{
+    BackendError, CashPreview, CashReversalPreview, CreditIssuePreview, InvoiceBatchPreview,
+    IssuePreview, OperationId, PaymentBatchPreview, RatePreview, RecordRef, RequestProblem, Result,
+    SettlementPreview, UserConfirmed, VoidPreview,
+};
 
 const MAX_KEY_BYTES: usize = 64;
 const TOKEN_DIGITS: usize = 64;
@@ -60,12 +64,41 @@ pub enum Outcome<T> {
     Applied(T),
 }
 
+/// The exact figures a confirmation of a financial operation is bound to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FinancialPreview {
+    InvoiceIssue(Box<IssuePreview>),
+    InvoiceVoid(VoidPreview),
+    CreditIssue(Box<CreditIssuePreview>),
+    CreditVoid(VoidPreview),
+    /// A recorded payment or refund with its allocations.
+    Cash(Box<CashPreview>),
+    /// An allocation, adjustment or reversal.
+    Settlement(SettlementPreview),
+    CashReversal(CashReversalPreview),
+    Rate(RatePreview),
+    InvoiceBatch(InvoiceBatchPreview),
+    PaymentBatch(PaymentBatchPreview),
+}
+
+/// The legal number a document would get. It is shown and never reserved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ProvisionalNumber {
+    pub document: RecordRef,
+    pub number: String,
+}
+
 /// What a confirmed operation would change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Plan {
     pub operation: OperationId,
     pub affected: Vec<PlannedRecord>,
     pub consequences: Vec<Consequence>,
+    /// The typed figures of a financial operation, bound into the token.
+    pub financial: Option<Box<FinancialPreview>>,
+    /// The legal numbers the documents would get. Not bound into the token.
+    pub provisional: Vec<ProvisionalNumber>,
     pub token: PlanToken,
 }
 
@@ -93,6 +126,17 @@ pub enum ConsequenceCode {
     ValueChanged,
     /// Open items keep their snapshots unchanged.
     OpenItemsReferencing,
+    NumberAllocated,
+    DocumentIssued,
+    DocumentVoided,
+    JobsReserved,
+    JobsReleased,
+    BalanceChanged,
+    SharesAdjusted,
+    DraftsCreated,
+    MovementRecorded,
+    MovementReversed,
+    RateSuperseded,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -111,6 +155,16 @@ pub enum RecordKind {
     Job,
     Quote,
     QuoteItem,
+    Invoice,
+    CreditNote,
+    Payment,
+    Refund,
+    Settlement,
+    ExchangeRate,
+    NumberingSequence,
+    Batch,
+    LegacyInvoice,
+    LegacyPayment,
 }
 
 impl RecordKind {
@@ -130,6 +184,16 @@ impl RecordKind {
             Self::Job => "job",
             Self::Quote => "quote",
             Self::QuoteItem => "quote_item",
+            Self::Invoice => "invoice",
+            Self::CreditNote => "credit_note",
+            Self::Payment => "payment",
+            Self::Refund => "refund",
+            Self::Settlement => "settlement",
+            Self::ExchangeRate => "exchange_rate",
+            Self::NumberingSequence => "numbering_sequence",
+            Self::Batch => "batch",
+            Self::LegacyInvoice => "legacy_invoice",
+            Self::LegacyPayment => "legacy_payment",
         }
     }
 }

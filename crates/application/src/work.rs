@@ -6,9 +6,9 @@
 
 use wl_backend_api::{
     Amount, BackendError, Coded, Consequence, ConsequenceCode, Execution, FieldError, FieldId,
-    FieldReason, Fields, IdempotencyKey, JobId, JobOrigin, JobPatch, JobQuery, JobRow, JobView,
-    Membership, NewJob, OperationId, Outcome, Page, PageRequest, Patch, PlannedRecord, PricingView,
-    ProjectId, RecordKind, Result, RuleViolation, ServiceGroupId, WorkStatus,
+    FieldReason, Fields, IdempotencyKey, JobBilling, JobId, JobOrigin, JobPatch, JobQuery, JobRow,
+    JobView, Membership, NewJob, OperationId, Outcome, Page, PageRequest, Patch, PlannedRecord,
+    PricingView, ProjectId, RecordKind, Result, RuleViolation, ServiceGroupId, WorkStatus,
 };
 use wl_domain::{
     CivilDateTime, CodeSet, Currency, CurrencyTable, JobStatus, Money, PriceSource, PricingMode,
@@ -23,9 +23,9 @@ use crate::work_rules::{
     check_new_job, check_new_work_client, check_reassign, check_same_client, workflow_mode,
 };
 use crate::{
-    AccessGate, AuditSubject, BusinessStore, BusinessTx, CodeSeries, Fingerprinter, PartyRef,
-    PricingTx, ProfileLock, ReferenceTx, SettingsTx, StatusOwner, StoredJob, StoredJobPricing,
-    StoredMembershipChange, StoredPricing, WorkTx, pricing,
+    AccessGate, AuditSubject, BusinessStore, BusinessTx, CodeSeries, Fingerprinter, InvoiceTx,
+    LegacyFinanceTx, PartyRef, PricingTx, ProfileLock, ReferenceTx, SettingsTx, StatusOwner,
+    StoredJob, StoredJobPricing, StoredMembershipChange, StoredPricing, WorkTx, pricing,
 };
 
 const LINE_CHARS: usize = 512;
@@ -61,7 +61,10 @@ pub fn list_jobs<S: BusinessStore>(
         let epoch = tx.epoch()?;
         let rows = found
             .into_iter()
-            .map(|job| job_row(job, epoch))
+            .map(|job| {
+                let billing = billing_of(tx, job.id)?;
+                job_row(job, epoch, billing)
+            })
             .collect::<Result<_>>()?;
         Ok(Page { rows, next })
     })
@@ -100,6 +103,11 @@ pub fn update_job<S: BusinessStore>(
 ) -> Result<JobView> {
     run.write(OperationId::JobUpdate, &patch.fields(), |tx, _| {
         let mut job = changeable_job(tx, id, revision)?;
+        // The client and currency of a job are fixed, so pricing is the only
+        // billed fact a patch can name (FR-09).
+        if patch.pricing.is_some() {
+            require_unbilled(tx, id)?;
+        }
         apply_details(&mut job, patch)?;
         apply_references(tx, &mut job, patch)?;
         if let Some(requested) = &patch.pricing {
@@ -142,6 +150,7 @@ pub fn reopen_job<S: BusinessStore>(
 ) -> Result<JobView> {
     run.write(OperationId::JobReopen, &[], |tx, _| {
         let mut job = changeable_job(tx, id, revision)?;
+        require_unbilled(tx, id)?;
         require_status(&job, JobStatus::Delivered)?;
         job.status = JobStatus::Open.code().to_owned();
         job.completed_at = None;
@@ -194,8 +203,7 @@ pub fn cancel_job<S: BusinessStore>(
         execution,
         &(id, revision),
         |tx, _| {
-            let job = current_job(tx, id, revision)?;
-            require_cancellable(&job)?;
+            let job = cancellable_job(tx, id, revision)?;
             Ok(PlanBody {
                 affected: vec![PlannedRecord {
                     kind: RecordKind::Job,
@@ -207,11 +215,12 @@ pub fn cancel_job<S: BusinessStore>(
                     code: ConsequenceCode::RecordCancelled,
                     count: 1,
                 }],
+                financial: None,
+                provisional: Vec::new(),
             })
         },
         |tx, ctx| {
-            let mut job = current_job(tx, id, revision)?;
-            require_cancellable(&job)?;
+            let mut job = cancellable_job(tx, id, revision)?;
             job.status = JobStatus::Cancelled.code().to_owned();
             job.cancelled_at = Some(ctx.now);
             save_job(tx, job)
@@ -257,7 +266,15 @@ impl Audited for Reassigned {
 }
 
 fn insert_job(
-    tx: &mut (impl WorkTx + BusinessTx + PricingTx + ReferenceTx + SettingsTx),
+    tx: &mut (
+             impl WorkTx
+             + BusinessTx
+             + PricingTx
+             + ReferenceTx
+             + SettingsTx
+             + InvoiceTx
+             + LegacyFinanceTx
+         ),
     ctx: &Ctx,
     request: &NewJob,
 ) -> Result<JobView> {
@@ -475,12 +492,13 @@ fn apply<T: Clone>(change: &Patch<T>, target: &mut Option<T>) {
 
 /// The job `id`, if it may take the membership `to`.
 fn reassignable_job(
-    tx: &mut (impl WorkTx + BusinessTx + ReferenceTx + SettingsTx),
+    tx: &mut (impl WorkTx + BusinessTx + ReferenceTx + SettingsTx + InvoiceTx + LegacyFinanceTx),
     id: JobId,
     revision: i64,
     to: Membership,
 ) -> Result<StoredJob> {
     let job = changeable_job(tx, id, revision)?;
+    require_unbilled(tx, id)?;
     check_reassign(workflow_mode(&tx.business_settings()?)?, &to)?;
     let target = target_project(to);
     require_transition(job.project != target)?;
@@ -524,10 +542,53 @@ fn require_not_cancelled(job: &StoredJob) -> Result<()> {
     Ok(())
 }
 
-/// A completed job is reopened before it can be cancelled (OQ-34).
-fn require_cancellable(job: &StoredJob) -> Result<()> {
-    require_not_cancelled(job)?;
-    require_status(job, JobStatus::Open)
+/// The job `id`, if it may be cancelled. A completed job is reopened first
+/// (OQ-34), and a billed one is refused as billed rather than as completed.
+fn cancellable_job(
+    tx: &mut (impl WorkTx + BusinessTx + InvoiceTx + LegacyFinanceTx),
+    id: JobId,
+    revision: i64,
+) -> Result<StoredJob> {
+    let job = changeable_job(tx, id, revision)?;
+    require_unbilled(tx, id)?;
+    require_status(&job, JobStatus::Open)?;
+    Ok(job)
+}
+
+/// Refuses a job that a document, of this or of an earlier schema, bills.
+fn require_unbilled(tx: &mut (impl InvoiceTx + LegacyFinanceTx), id: JobId) -> Result<()> {
+    if tx.job_billing(id)?.is_some() || !tx.legacy_billing(id)?.is_empty() {
+        return Err(BackendError::Rule(RuleViolation::JobBilled));
+    }
+    Ok(())
+}
+
+/// The document that bills the job `id`, if any.
+fn billing_of(tx: &mut (impl InvoiceTx + LegacyFinanceTx), id: JobId) -> Result<JobBilling> {
+    if let Some(billing) = tx.job_billing(id)? {
+        let invoice = billing.invoice;
+        let posting = tx
+            .invoice(invoice)?
+            .ok_or(BackendError::DatasetDamaged)?
+            .posting;
+        return Ok(match posting {
+            None => JobBilling::Draft { invoice },
+            Some(posting) => JobBilling::Issued {
+                invoice,
+                number: posting.number.text,
+            },
+        });
+    }
+    let Some(invoice) = tx.legacy_billing(id)?.into_iter().next() else {
+        return Ok(JobBilling::Unbilled);
+    };
+    let legacy = tx
+        .legacy_invoice(invoice)?
+        .ok_or(BackendError::DatasetDamaged)?;
+    Ok(JobBilling::Legacy {
+        invoice,
+        code: legacy.code.as_str().to_owned(),
+    })
 }
 
 /// A status this version does not know is never written over.
@@ -545,7 +606,10 @@ fn require_transition(allowed: bool) -> Result<()> {
 }
 
 /// Writes a changed job under its next revision.
-fn save_job(tx: &mut (impl WorkTx + BusinessTx), mut job: StoredJob) -> Result<JobView> {
+fn save_job(
+    tx: &mut (impl WorkTx + BusinessTx + InvoiceTx + LegacyFinanceTx),
+    mut job: StoredJob,
+) -> Result<JobView> {
     job.revision = job
         .revision
         .checked_add(1)
@@ -555,14 +619,22 @@ fn save_job(tx: &mut (impl WorkTx + BusinessTx), mut job: StoredJob) -> Result<J
     job_view(tx, job, epoch)
 }
 
-fn read_view(tx: &mut (impl WorkTx + BusinessTx), id: JobId) -> Result<JobView> {
+fn read_view(
+    tx: &mut (impl WorkTx + BusinessTx + InvoiceTx + LegacyFinanceTx),
+    id: JobId,
+) -> Result<JobView> {
     let job = tx.job(id)?.ok_or(BackendError::NotFound)?;
     let epoch = tx.epoch()?;
     job_view(tx, job, epoch)
 }
 
-fn job_view(tx: &mut impl WorkTx, job: StoredJob, epoch: u32) -> Result<JobView> {
+fn job_view(
+    tx: &mut (impl WorkTx + InvoiceTx + LegacyFinanceTx),
+    job: StoredJob,
+    epoch: u32,
+) -> Result<JobView> {
     Ok(JobView {
+        billing: billing_of(tx, job.id)?,
         pricing: pricing_view(&job.currency, &job.pricing)?,
         status: status_view(&job.status),
         special_statuses: tx.special_statuses_of(StatusOwner::Job(job.id))?,
@@ -591,7 +663,7 @@ fn job_view(tx: &mut impl WorkTx, job: StoredJob, epoch: u32) -> Result<JobView>
     })
 }
 
-fn job_row(job: StoredJob, epoch: u32) -> Result<JobRow> {
+fn job_row(job: StoredJob, epoch: u32, billing: JobBilling) -> Result<JobRow> {
     let amount_minor = match &job.pricing {
         StoredJobPricing::Legacy { amount_minor, .. } => *amount_minor,
         StoredJobPricing::Snapshot(snapshot) => snapshot.amount_minor,
@@ -606,6 +678,7 @@ fn job_row(job: StoredJob, epoch: u32) -> Result<JobRow> {
         client: job.client,
         project: job.project,
         deadline_at: job.deadline_at,
+        billing,
     })
 }
 

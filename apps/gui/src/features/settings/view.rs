@@ -34,12 +34,21 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         ui.heading(texts.tr("settings.title"));
+        // The numbering editor takes the page, as a record editor does.
+        if self.numbering.editor.is_some() {
+            return self.numbering.show(ui, cx);
+        }
         let mut intent = if self.edit.open.is_some() {
             scrolled(ui, "status-editor", |ui| editor(ui, self, texts))
         } else if self.review.is_some() {
             scrolled(ui, "mode-review", |ui| review(ui, self, texts))
         } else {
-            overview(ui, self, texts)
+            let intent = overview(ui, self, texts);
+            ui.add_space(SECTION_GAP);
+            self.base_currency.show(ui, cx);
+            ui.add_space(SECTION_GAP);
+            self.numbering.show(ui, cx);
+            intent
         };
         let confirmed = self
             .edit
@@ -56,14 +65,29 @@ impl Feature for Model {
     }
 
     fn is_dirty(&self) -> bool {
-        self.edit.is_dirty() || self.review.as_ref().is_some_and(ModeReview::is_dirty)
+        self.edit.is_dirty()
+            || self.review.as_ref().is_some_and(ModeReview::is_dirty)
+            || self.numbering.is_dirty()
+            || self.base_currency.is_dirty()
     }
 
     fn is_saving(&self) -> bool {
-        self.edit.is_saving() || self.review.as_ref().is_some_and(ModeReview::is_saving)
+        self.edit.is_saving()
+            || self.review.as_ref().is_some_and(ModeReview::is_saving)
+            || self.numbering.is_saving()
+            || self.base_currency.is_saving()
     }
 
     fn save(&mut self, cx: &mut Context) {
+        if self.numbering.editor.is_some() {
+            return self.numbering.save(cx);
+        }
+        // Only its confirmation changes the base currency, and only the
+        // overview shows it.
+        let overview = self.edit.open.is_none() && self.review.is_none();
+        if overview && self.base_currency.is_dirty() {
+            return self.base_currency.ask();
+        }
         let intent = if self.review.is_some() {
             Intent::ApplyMode
         } else {
@@ -75,11 +99,15 @@ impl Feature for Model {
     fn discard(&mut self) {
         self.edit.discard();
         self.review = None;
+        self.numbering.close();
+        self.base_currency.close();
     }
 
     fn close_editor(&mut self) {
         self.edit.close();
         self.review = None;
+        self.numbering.close();
+        self.base_currency.close();
     }
 }
 

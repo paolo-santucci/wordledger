@@ -1,0 +1,18 @@
+//! The invoices module: the list (V18), one invoice (V20), the draft editor
+//! (V19), the issue review (V63) and the void confirmation (V90).
+
+mod editor;
+mod form;
+#[cfg(test)]
+mod invoices_tests;
+pub mod model;
+mod operation;
+mod view;
+mod view_draft;
+mod view_record;
+mod view_review;
+pub mod worker;
+#[cfg(test)]
+mod write_tests;
+
+pub use model::Model;

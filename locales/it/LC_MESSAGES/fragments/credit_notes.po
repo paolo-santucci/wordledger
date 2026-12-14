@@ -1,0 +1,342 @@
+# Messages of the credit_notes fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-13 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "credit_notes.title"
+msgid "Credit notes"
+msgstr "Note di credito"
+
+msgctxt "credit_notes.open"
+msgid "Open credit note"
+msgstr "Apri nota di credito"
+
+msgctxt "credit_notes.back"
+msgid "Back to credit notes"
+msgstr "Torna alle note di credito"
+
+msgctxt "credit_notes.new"
+msgid "New credit note"
+msgstr "Nuova nota di credito"
+
+msgctxt "credit_notes.status.any"
+msgid "Any status"
+msgstr "Qualsiasi stato"
+
+msgctxt "credit_notes.status.draft"
+msgid "Draft"
+msgstr "Bozza"
+
+msgctxt "credit_notes.status.issued"
+msgid "Issued"
+msgstr "Emessa"
+
+msgctxt "credit_notes.status.void"
+msgid "Void"
+msgstr "Annullata"
+
+msgctxt "credit_notes.value.none"
+msgid "None"
+msgstr "Nessuno"
+
+msgctxt "credit_notes.value.not_numbered"
+msgid "Not numbered"
+msgstr "Senza numero"
+
+msgctxt "credit_notes.column.credit_note"
+msgid "Credit note"
+msgstr "Nota di credito"
+
+msgctxt "credit_notes.field.invoice"
+msgid "Original invoice"
+msgstr "Fattura originale"
+
+msgctxt "credit_notes.field.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "credit_notes.field.date"
+msgid "Date"
+msgstr "Data"
+
+msgctxt "credit_notes.field.total"
+msgid "Credit total"
+msgstr "Totale accredito"
+
+msgctxt "credit_notes.field.remaining"
+msgid "Remaining"
+msgstr "Residuo"
+
+msgctxt "credit_notes.field.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "credit_notes.field.number"
+msgid "Credit note number"
+msgstr "Numero nota di credito"
+
+msgctxt "credit_notes.field.number_provisional"
+msgid "Provisional number (assigned at issue)"
+msgstr "Numero provvisorio (assegnato all'emissione)"
+
+msgctxt "credit_notes.field.code"
+msgid "Internal code"
+msgstr "Codice interno"
+
+msgctxt "credit_notes.field.issue_on"
+msgid "Issue date"
+msgstr "Data di emissione"
+
+msgctxt "credit_notes.field.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "credit_notes.field.invoice_total"
+msgid "Invoice total"
+msgstr "Totale fattura"
+
+msgctxt "credit_notes.field.tax_basis"
+msgid "Tax basis"
+msgstr "Base fiscale"
+
+msgctxt "credit_notes.field.outstanding"
+msgid "Invoice outstanding"
+msgstr "Residuo della fattura"
+
+msgctxt "credit_notes.field.refundable_capacity"
+msgid "Refundable capacity of the invoice"
+msgstr "Capienza rimborsabile della fattura"
+
+msgctxt "credit_notes.field.line_total"
+msgid "Line amount"
+msgstr "Importo della riga"
+
+msgctxt "credit_notes.field.line_credited"
+msgid "Already credited"
+msgstr "Già accreditato"
+
+msgctxt "credit_notes.field.line_amount"
+msgid "Net credit for line {line}"
+msgstr "Accredito netto per la riga {line}"
+
+msgctxt "credit_notes.field.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "credit_notes.field.net"
+msgid "Net"
+msgstr "Imponibile netto"
+
+msgctxt "credit_notes.field.tax_total"
+msgid "Tax"
+msgstr "Imposta"
+
+msgctxt "credit_notes.field.credit_amount"
+msgid "Credit amount"
+msgstr "Importo accreditato"
+
+msgctxt "credit_notes.field.base_total"
+msgid "Value in base currency"
+msgstr "Valore in valuta base"
+
+msgctxt "credit_notes.field.reduction"
+msgid "Reduces unpaid balance"
+msgstr "Riduce il saldo da incassare"
+
+msgctxt "credit_notes.field.refundable"
+msgid "Refundable"
+msgstr "Rimborsabile"
+
+msgctxt "credit_notes.field.remaining_refundable"
+msgid "Remaining refundable"
+msgstr "Residuo rimborsabile"
+
+msgctxt "credit_notes.field.outstanding_after"
+msgid "Invoice outstanding after issue"
+msgstr "Residuo della fattura dopo l'emissione"
+
+msgctxt "credit_notes.field.rate"
+msgid "Historical rate"
+msgstr "Cambio storico"
+
+msgctxt "credit_notes.field.voided_on"
+msgid "Void date"
+msgstr "Data di annullamento"
+
+msgctxt "credit_notes.field.reason"
+msgid "Reason"
+msgstr "Motivo"
+
+msgctxt "credit_notes.field.turnover_removed"
+msgid "Credit reversed"
+msgstr "Accredito stornato"
+
+msgctxt "credit_notes.field.base_removed"
+msgid "Credit reversed in base currency"
+msgstr "Accredito stornato in valuta base"
+
+msgctxt "credit_notes.field.credit_side"
+msgid "Amount in credit currency"
+msgstr "Importo nella valuta del credito"
+
+msgctxt "credit_notes.field.refund_side"
+msgid "Amount in refund currency"
+msgstr "Importo nella valuta del rimborso"
+
+msgctxt "credit_notes.field.historical_base"
+msgid "Historical base value"
+msgstr "Controvalore storico"
+
+msgctxt "credit_notes.field.refund_base"
+msgid "Refund base value"
+msgstr "Controvalore del rimborso"
+
+msgctxt "credit_notes.field.implied_rate"
+msgid "Implied cross rate"
+msgstr "Tasso incrociato implicito"
+
+msgctxt "credit_notes.field.realized_fx"
+msgid "Realized exchange difference"
+msgstr "Differenza cambio realizzata"
+
+msgctxt "credit_notes.field.policy"
+msgid "Calculation policy"
+msgstr "Criterio di calcolo"
+
+msgctxt "credit_notes.draft.new_title"
+msgid "New credit note"
+msgstr "Nuova nota di credito"
+
+msgctxt "credit_notes.draft.edit_title"
+msgid "Edit draft"
+msgstr "Modifica bozza"
+
+msgctxt "credit_notes.draft.stored"
+msgid "Draft saved"
+msgstr "Bozza salvata"
+
+msgctxt "credit_notes.invoice.choose"
+msgid "Choose the invoice"
+msgstr "Scegli la fattura"
+
+msgctxt "credit_notes.scope.remainder"
+msgid "Everything not yet credited"
+msgstr "Tutto ciò che non è ancora accreditato"
+
+msgctxt "credit_notes.scope.lines"
+msgid "Amounts per invoice line"
+msgstr "Importi per riga di fattura"
+
+msgctxt "credit_notes.notes.kept"
+msgid "Leave empty to keep the stored notes."
+msgstr "Lascia vuoto per mantenere le note salvate."
+
+msgctxt "credit_notes.review"
+msgid "Review credit note"
+msgstr "Verifica nota di credito"
+
+msgctxt "credit_notes.discard"
+msgid "Discard draft"
+msgstr "Elimina bozza"
+
+msgctxt "credit_notes.discard.title"
+msgid "Discard this draft?"
+msgstr "Eliminare questa bozza?"
+
+msgctxt "credit_notes.discard.consequence"
+msgid "The draft is deleted. No number was assigned."
+msgstr "La bozza viene eliminata. Nessun numero è stato assegnato."
+
+msgctxt "credit_notes.discard.confirm"
+msgid "Discard"
+msgstr "Elimina"
+
+msgctxt "credit_notes.review.title"
+msgid "Review credit note"
+msgstr "Verifica nota di credito"
+
+msgctxt "credit_notes.review.plan"
+msgid "Show the effect"
+msgstr "Mostra l'effetto"
+
+msgctxt "credit_notes.review.effect"
+msgid "Effect of the issue"
+msgstr "Effetto dell'emissione"
+
+msgctxt "credit_notes.review.no_fx"
+msgid "No realized exchange difference on credit issue."
+msgstr "Nessuna differenza cambio realizzata all'emissione della nota di credito."
+
+msgctxt "credit_notes.review.immutable"
+msgid "After issue the credit note cannot be edited."
+msgstr "Dopo l'emissione la nota di credito non è modificabile."
+
+msgctxt "credit_notes.issue"
+msgid "Issue credit note"
+msgstr "Emetti nota di credito"
+
+msgctxt "credit_notes.void"
+msgid "Void credit note"
+msgstr "Annulla nota di credito"
+
+msgctxt "credit_notes.void.title"
+msgid "Void this credit note?"
+msgstr "Annullare questa nota di credito?"
+
+msgctxt "credit_notes.void.consequence"
+msgid "The invoice balance is restored. The number and the history are kept."
+msgstr "Il saldo della fattura viene ripristinato. Numero e storico restano."
+
+msgctxt "credit_notes.void.plan"
+msgid "Show the effect of the void"
+msgstr "Mostra l'effetto dell'annullamento"
+
+msgctxt "credit_notes.void.confirm"
+msgid "Confirm void"
+msgstr "Conferma annullamento"
+
+msgctxt "credit_notes.void.later"
+msgid "Void credit note {number} first."
+msgstr "Annulla prima la nota di credito {number}."
+
+msgctxt "credit_notes.void.blocked"
+msgid "A refund is allocated to this credit note: reverse the allocation first."
+msgstr "Un rimborso è allocato a questa nota di credito: storna prima l'allocazione."
+
+msgctxt "credit_notes.amounts"
+msgid "Amounts"
+msgstr "Importi"
+
+msgctxt "credit_notes.lines"
+msgid "Credited lines"
+msgstr "Righe accreditate"
+
+msgctxt "credit_notes.refunds"
+msgid "Refund allocations"
+msgstr "Allocazioni dei rimborsi"
+
+msgctxt "credit_notes.refunds.none"
+msgid "No refunds recorded against this credit note."
+msgstr "Nessun rimborso registrato per questa nota di credito."
+
+msgctxt "credit_notes.payment_fx"
+msgid "Payment FX on the original invoice"
+msgstr "Differenze cambio dei pagamenti sulla fattura originale"
+
+msgctxt "credit_notes.document.unavailable"
+msgid "The original document is not available."
+msgstr "Il documento originale non è disponibile."
+
+msgctxt "credit_notes.field.applied_rate"
+msgid "Applied rate"
+msgstr "Cambio applicato"

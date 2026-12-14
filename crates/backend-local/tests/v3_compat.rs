@@ -17,9 +17,12 @@ use wl_application::{
     BusinessStore, BusinessTx, DatasetFiles, DatasetLocation, InspectDepth, ProfileCatalog,
 };
 use wl_backend_api::{
-    AddDestination, BackendError, BackupAdmin, CancelToken, DatasetAdmin, DatasetState,
-    DestinationKind, OperationStage, PreOperationBackup, ProgressSink, RestoreAdmin, StageRestore,
-    UserConfirmed,
+    AddDestination, BackendError, BackupAdmin, CancelToken, CivilDate, CivilDateTime, CrmBackend,
+    DatasetAdmin, DatasetState, DestinationKind, DocumentKind, Execution, FinanceBackend,
+    FinanceFlag, FinanceSettingsAdmin, InvoiceDetail, InvoiceId, InvoiceQuery, IssueInvoice,
+    ItemPricing, NewClient, NewInvoiceDraft, NewJob, NumberingInput, OperationStage, Outcome,
+    PageRequest, PartyKind, PreOperationBackup, PricingMode, ProgressSink, RateChoice, ResetPeriod,
+    RestoreAdmin, RuleViolation, StageRestore, UserConfirmed, VoidDocument, WorkBackend,
 };
 use wl_backend_local::GuiBackend;
 use wl_domain::{ColumnTotals, DatasetSummary, RecordCounts};
@@ -285,14 +288,153 @@ fn m2_archive_restores_on_the_m2_build() {
         assert_eq!(restored.totals, staged.summary.totals);
         assert_eq!(restored.files, staged.summary.files);
         assert_eq!(restored.unknown_values, staged.summary.unknown_values);
-        // REG-9: the staged copy was migrated and verified at 4.
+        // REG-9: the staged copy was migrated and verified at 5.
         assert_eq!(
             profile.state(),
-            DatasetState::Ready { schema: 4 },
+            DatasetState::Ready { schema: 5 },
             "the restored copy"
         );
         assert_eq!(fs::read(&archive).unwrap(), original);
+        assert_legacy_invoices_are_read_only(&gui, &profile);
     });
+}
+
+/// An issued-invoice plan for a new client and job of the restored dataset.
+fn planned_issue(gui: &GuiBackend) -> impl Fn() -> Result<Outcome<InvoiceDetail>, BackendError> {
+    let client = NewClient {
+        kind: PartyKind::Client,
+        name: "Synthetic".into(),
+        company: None,
+        salutation: None,
+        address: None,
+        country: None,
+        website: None,
+        application_info: None,
+        vat_id: None,
+        tax_code: None,
+        categories: Vec::new(),
+        notes: None,
+        locale: None,
+        emails: Vec::new(),
+        phones: Vec::new(),
+        currency: None,
+        minimum_fee: None,
+        invoice_threshold: None,
+        invoice_period: None,
+        payment_terms_days: None,
+    };
+    let client = gui.create_client(&client, None).unwrap().id;
+    let job = NewJob {
+        client,
+        project: None,
+        contact: None,
+        name: "Synthetic job".into(),
+        client_reference: None,
+        po_number: None,
+        service_group: None,
+        service: None,
+        currency: Some("EUR".into()),
+        pricing: ItemPricing {
+            mode: PricingMode::Flat,
+            unit: None,
+            quantity: None,
+            conversion: None,
+            rate: RateChoice::Manual("100.00".into()),
+        },
+        assigned_at: None,
+        deadline_at: None,
+        work_notes: None,
+        instructions: None,
+        special_statuses: Vec::new(),
+    };
+    let job = gui.create_job(&job, None).unwrap();
+    let completed = CivilDateTime::parse("2025-12-15T09:00").unwrap();
+    gui.complete_job(job.id, job.revision, completed).unwrap();
+    let draft = NewInvoiceDraft {
+        client,
+        currency: "EUR".into(),
+        jobs: vec![job.id],
+        components: Vec::new(),
+        notes: None,
+        due_on: None,
+    };
+    let draft = gui.create_invoice_draft(&draft, None).unwrap();
+    let request = IssueInvoice {
+        issue_on: CivilDate::parse("2026-01-10").unwrap(),
+        due_on: None,
+        rate: None,
+    };
+    move || gui.issue_invoice(draft.id, draft.revision, &request, None, Execution::DryRun)
+}
+
+#[test]
+fn fr_fin_03_a_legacy_code_is_kept_and_no_new_number_collides_with_it() {
+    isolated(
+        "fr_fin_03_a_legacy_code_is_kept_and_no_new_number_collides_with_it",
+        || {
+            let archive = repository("tests/fixtures/archives/v3-plain.zip");
+            let profile = Profile(format!("v3-numbering-{}", std::process::id()));
+            let gui = GuiBackend::open_profile(&profile.0).unwrap();
+            let request = StageRestore {
+                archive,
+                identity: None,
+            };
+            let staged = gui
+                .stage_restore(request, &Quiet, &CancelToken::default())
+                .unwrap();
+            gui.activate_restore(staged.id, UserConfirmed::by_owner(), &Quiet)
+                .unwrap();
+            let legacy = || {
+                let database = profile.database();
+                sqlite3(&database, "SELECT code FROM invoice ORDER BY code;")
+            };
+            let codes = legacy();
+            assert_eq!(codes, ["IV-000001", "IV-000002"]);
+            let like_the_codes = NumberingInput {
+                kind: DocumentKind::Invoice,
+                client: None,
+                prefix: "IV-".into(),
+                suffix: String::new(),
+                min_digits: 6,
+                reset: ResetPeriod::Never,
+            };
+            let defined = gui.define_numbering(&like_the_codes).unwrap();
+            let issue = planned_issue(&gui);
+
+            let refused = issue().map(drop);
+
+            let collision = BackendError::Rule(RuleViolation::NumberCollision);
+            assert_eq!(refused, Err(collision));
+            assert_eq!(legacy(), codes);
+            let other = NumberingInput {
+                prefix: "WL-".into(),
+                ..like_the_codes
+            };
+            let (id, revision) = (defined.id.unwrap(), defined.revision.unwrap());
+            gui.update_numbering(id, revision, &other).unwrap();
+            assert!(issue().is_ok(), "another prefix is free");
+        },
+    );
+}
+
+/// FR-50: each schema-3 invoice is listed as a legacy record and refuses a void.
+fn assert_legacy_invoices_are_read_only(gui: &GuiBackend, profile: &Profile) {
+    let before = profile.summary();
+    let page = gui.list_invoices(&InvoiceQuery::default(), &PageRequest::default());
+    let rows = page.unwrap().rows;
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        assert!(row.flags.contains(&FinanceFlag::LegacyRecord), "{row:?}");
+        let void = VoidDocument {
+            voided_on: CivilDate::parse("2026-12-01").unwrap(),
+            reason: "Synthetic".to_owned(),
+        };
+        let id = InvoiceId(row.id.id);
+        let voided = gui.void_invoice(id, row.revision, &void, Execution::DryRun);
+        let read_only = BackendError::Rule(RuleViolation::LegacyReadOnly);
+        assert_eq!(voided.map(drop), Err(read_only));
+    }
+    assert_eq!(profile.summary(), before);
 }
 
 /// Every schema-3 column of every table, quoted by SQLite, in a stable order.
@@ -325,7 +467,9 @@ fn old_rows(database: &Path) -> Vec<String> {
         .map(|(table, columns)| {
             let filter = match *table {
                 "audit_event" => " WHERE seq <= 12",
-                "code_series" => " WHERE series NOT IN ('project','quote')",
+                "code_series" => {
+                    " WHERE series NOT IN ('project','quote','credit_note','refund','batch')"
+                }
                 "schema_migration" => " WHERE version <= 3",
                 _ => "",
             };
@@ -400,12 +544,12 @@ fn a_schema_3_store_is_archived_at_3_then_upgraded_keeping_every_row() {
 
             let report = upgrade().unwrap();
 
-            assert_eq!((report.from, report.to), (3, 4));
+            assert_eq!((report.from, report.to), (3, 5));
             assert!(matches!(
                 report.pre_operation,
                 PreOperationBackup::Archive(_)
             ));
-            assert_eq!(profile.state(), DatasetState::Ready { schema: 4 });
+            assert_eq!(profile.state(), DatasetState::Ready { schema: 5 });
             assert_eq!(old_rows(&profile.database()), before);
             assert_eq!(
                 sqlite3(

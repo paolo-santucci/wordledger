@@ -1,9 +1,9 @@
 //! The business contract composed over the local profile.
 //!
-//! A trait impl cannot be split, so every impl block is written here and each
-//! method calls the function of the same name in the module that owns it.
-//! Unimplemented operations admit the caller first, then report
-//! `Unsupported`.
+//! A trait impl cannot be split, so the impl blocks of CRM, pricing, work and
+//! quotes are written here and each method calls the function of the same name
+//! in the module that owns it. The finance traits are composed in `finance`
+//! and `finance_settings`.
 
 use std::sync::Arc;
 
@@ -23,13 +23,15 @@ use wl_backend_api::{
     UnitPatch, UnitRatioId, UnitRatioPatch, UnitRatioView, UnitView, WorkBackend, WorkflowMode,
     WorkflowView,
 };
-use wl_persistence::{Sha256Fingerprinter, SqliteBusinessStore};
+use wl_persistence::{Sha256Fingerprinter, SqliteBusinessStore, SqliteLocalCalendar};
 use wl_platform::RandomIdSource;
 
 use crate::{CallerGate, GuiBackend, LocalBackend, Locks, SharedClock};
 
 mod catalog;
 mod crm;
+mod finance;
+mod finance_settings;
 mod pricing;
 mod projects;
 mod quotes;
@@ -50,6 +52,7 @@ fn runner(backend: &LocalBackend, op: OperationId) -> Result<Runner> {
         backend.gate(),
         Sha256Fingerprinter,
         Box::new(SharedClock(Arc::clone(&backend.clock))),
+        Box::new(SqliteLocalCalendar),
         Box::new(RandomIdSource),
         backend.actor(),
     ))
@@ -559,12 +562,15 @@ impl BusinessSettingsAdmin for GuiBackend {
 
 #[cfg(test)]
 mod tests {
+    use wl_application::runner::PlanBody;
     use wl_backend_api::{
-        AccessMode, AppliesTo, BackendError, BusinessSettingsAdmin, CatalogQuery, ClientQuery,
-        ContactQuery, CrmBackend, Cursor, Execution, ExternalInterface, JobQuery, NewClient,
-        NewContact, NewService, NewServiceGroup, NewSpecialStatus, NewUnit, Outcome, Page,
-        PageRequest, PartyKind, PricingBackend, QuoteBackend, QuoteQuery, Result, ServiceQuery,
-        StatusColour, UnitKind, UserConfirmed, WorkBackend, WorkflowMode,
+        AccessMode, Amount, AppliesTo, BackendError, BusinessSettingsAdmin, CatalogQuery,
+        ClientQuery, ClientView, ContactQuery, CrmBackend, Cursor, Execution, ExternalInterface,
+        FinanceBackend, FinancialPreview, InvoiceQuery, JobQuery, NewClient, NewContact,
+        NewService, NewServiceGroup, NewSpecialStatus, NewUnit, OperationId, Outcome, Page,
+        PageRequest, PartyKind, Plan, PricingBackend, ProvisionalNumber, QuoteBackend, QuoteQuery,
+        RecordId, RecordKind, RecordRef, Result, ServiceQuery, StatusColour, UnitKind,
+        UserConfirmed, VoidPreview, WorkBackend, WorkflowMode,
     };
 
     use super::test_support::Profile;
@@ -581,7 +587,7 @@ mod tests {
 
     /// One read through each external trait, each checked by `expected`.
     fn every_external_trait(
-        backend: &(impl CrmBackend + PricingBackend + WorkBackend + QuoteBackend),
+        backend: &(impl CrmBackend + PricingBackend + WorkBackend + QuoteBackend + FinanceBackend),
         expected: fn(Result<()>) -> bool,
     ) {
         let page = PageRequest::default();
@@ -593,6 +599,8 @@ mod tests {
         assert!(expected(jobs.map(drop)), "jobs");
         let quotes = backend.list_quotes(&QuoteQuery::default(), &page);
         assert!(expected(quotes.map(drop)), "quotes");
+        let invoices = backend.list_invoices(&InvoiceQuery::default(), &page);
+        assert!(expected(invoices.map(drop)), "invoices");
     }
 
     #[test]
@@ -737,6 +745,68 @@ mod tests {
         }
     }
 
+    fn void_preview(amount: &str) -> FinancialPreview {
+        let money = Amount {
+            currency: "EUR".to_owned(),
+            amount: amount.to_owned(),
+        };
+        FinancialPreview::InvoiceVoid(VoidPreview {
+            released_jobs: Vec::new(),
+            turnover_removed: money.clone(),
+            base_removed: money,
+        })
+    }
+
+    fn provisional(number: &str) -> ProvisionalNumber {
+        ProvisionalNumber {
+            document: RecordRef {
+                kind: RecordKind::Invoice,
+                id: RecordId::from_bytes([1; 16]),
+                code: None,
+                number: None,
+            },
+            number: number.to_owned(),
+        }
+    }
+
+    /// The plan the composed runner shows for these figures.
+    fn shown(profile: &Profile, amount: &str, number: &str) -> Plan {
+        let runner = super::runner(profile.gui.local(), OperationId::InvoiceVoid).unwrap();
+        let outcome = runner.sensitive(
+            OperationId::InvoiceVoid,
+            &[],
+            Execution::DryRun,
+            &"payload",
+            |_, _| {
+                Ok(PlanBody {
+                    affected: Vec::new(),
+                    consequences: Vec::new(),
+                    financial: Some(void_preview(amount)),
+                    provisional: vec![provisional(number)],
+                })
+            },
+            |_, _| Err::<ClientView, _>(BackendError::Storage),
+        );
+        match outcome.unwrap() {
+            Outcome::Planned(plan) => plan,
+            Outcome::Applied(view) => panic!("applied {view:?}"),
+        }
+    }
+
+    /// SP-spec M4 AD-09: the typed amounts are bound into the token, the
+    /// provisional legal number is shown beside it.
+    #[test]
+    fn a_token_binds_the_financial_preview_and_not_the_provisional_number() {
+        let profile = Profile::new();
+
+        let first = shown(&profile, "10.00", "2027-0001");
+
+        assert_eq!(first.financial, Some(Box::new(void_preview("10.00"))));
+        assert_eq!(first.provisional, [provisional("2027-0001")]);
+        assert_eq!(shown(&profile, "10.00", "2027-0002").token, first.token);
+        assert_ne!(shown(&profile, "10.01", "2027-0001").token, first.token);
+    }
+
     #[test]
     fn disabled_caller_on_an_absent_profile_is_denied_and_creates_nothing() {
         let dir = tempfile::tempdir().unwrap();
@@ -752,6 +822,10 @@ mod tests {
         assert!(denied(pricing.list_units(&CatalogQuery::default(), &page)));
         assert!(denied(work.workflow()));
         assert!(denied(quotes.list_quotes(&QuoteQuery::default(), &page)));
+        let finance: &dyn FinanceBackend = &cli;
+        assert!(denied(
+            finance.list_invoices(&InvoiceQuery::default(), &page)
+        ));
         assert!(!root.exists());
     }
 }

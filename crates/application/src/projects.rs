@@ -161,6 +161,8 @@ pub fn cancel_project<S: BusinessStore>(
                     code: ConsequenceCode::RecordCancelled,
                     count: 1,
                 }],
+                financial: None,
+                provisional: Vec::new(),
             })
         },
         |tx, ctx| {

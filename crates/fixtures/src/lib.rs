@@ -8,9 +8,11 @@ mod attachments;
 mod billing;
 mod catalogue;
 mod crm;
+mod finance_totals;
 mod manifest;
 mod parties;
 mod rng;
+mod settlement;
 mod sizes;
 mod work;
 
@@ -36,10 +38,6 @@ pub fn generate(size: FixtureSize, seed: u64) -> Result<Fixture, DomainError> {
     let lineage_id = rng::lineage_id(seed, size);
     let clients = parties::clients(&plan, seed, &mut stamps)?;
     let mut jobs = parties::jobs(&plan, seed, &clients, &mut stamps)?;
-    let mut invoicing = billing::invoices(&plan, seed, &clients, &jobs, &mut stamps)?;
-    let settlement = billing::settle(&plan, seed, &mut invoicing.invoices, &mut stamps)?;
-    let (files, file_contents) = attachments::files(seed, &invoicing.invoices, &jobs, &mut stamps)?;
-    // Drawn after every older row, whose identifiers and times stay as they were.
     let mut business = BusinessRows::default();
     let catalogue = catalogue::catalogue(&mut business, &mut stamps)?;
     let contacts = crm::parties(&mut business, &clients, &mut stamps)?;
@@ -49,15 +47,19 @@ pub fn generate(size: FixtureSize, seed: u64) -> Result<Fixture, DomainError> {
         contacts,
     };
     work.generate(&mut business, &mut jobs, &mut stamps)?;
+    business.finance = billing::finance(&plan, &clients, &jobs, &business, &mut stamps)?;
+    let invoices = &business.finance.invoices;
+    let (files, file_contents) = attachments::files(seed, invoices, &jobs, &mut stamps)?;
+    // The legacy finance tables of earlier schemas receive no row.
     let batch = FixtureBatch {
         business,
         lineage_id,
         clients,
         jobs,
-        invoices: invoicing.invoices,
-        invoice_lines: invoicing.lines,
-        payments: settlement.payments,
-        allocations: settlement.allocations,
+        invoices: Vec::new(),
+        invoice_lines: Vec::new(),
+        payments: Vec::new(),
+        allocations: Vec::new(),
         files,
     };
     let manifest = FixtureManifest::describe(size, seed, &batch)?;

@@ -20,7 +20,7 @@ impl Fingerprinter for Sha256Fingerprinter {
 
 /// Sorted here rather than left to `serde_json`, whose map keeps insertion
 /// order as soon as any crate in the build asks for `preserve_order`.
-fn canonical(value: Value) -> Value {
+pub(crate) fn canonical(value: Value) -> Value {
     match value {
         Value::Array(items) => items.into_iter().map(canonical).collect(),
         Value::Object(map) => {

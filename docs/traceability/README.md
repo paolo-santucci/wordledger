@@ -29,6 +29,13 @@ Architecture and build:
 - LP spec section 1.1 says "CI-enforced dependency directions": confirm once CI has run the extended architecture check (FR-ARCH-03; EV-C1 and EV-C2 were addressed in M2). Confirm M7 for EV-C3 (VC++ runtime missing from the installer).
 - Correct `docs/PHASE-0-VALIDATION.md`: it describes an optional cargo-xwin CI job that does not exist (EV-I2, also a next step in `STATUS.yaml`) and says CI runs on every push (EV-I3).
 
+M4, to decide:
+
+- Give FR-FIN-03, FR-FIN-06 and FR-FIN-13 tests named for them, or extend the naming exemption: their rows cite no `rust:` test.
+- Tests named `fr_fin_NN` mix LP numbering with the FR numbering of the M4 spec.
+- NFR-01: the GUI batch invoice preview with 500 job names exceeds 2 s; the backend operation is within budget.
+- The canon matrix still has gaps marked to close in M4: the UI canon was not revised.
+
 Milestones chosen while building the matrices, to confirm:
 
 - NFR-04 is in no LP brief: M6.

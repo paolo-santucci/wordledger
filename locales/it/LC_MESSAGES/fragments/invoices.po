@@ -1,0 +1,522 @@
+# Messages of the invoices fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-13 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "invoices.title"
+msgid "Invoices"
+msgstr "Fatture"
+
+msgctxt "invoices.open"
+msgid "Open invoice"
+msgstr "Apri fattura"
+
+msgctxt "invoices.back"
+msgid "Back to invoices"
+msgstr "Torna alle fatture"
+
+msgctxt "invoices.column.invoice"
+msgid "Invoice"
+msgstr "Fattura"
+
+msgctxt "invoices.status.any"
+msgid "Any status"
+msgstr "Qualsiasi stato"
+
+msgctxt "invoices.status.draft"
+msgid "Draft"
+msgstr "Bozza"
+
+msgctxt "invoices.status.issued"
+msgid "Issued"
+msgstr "Emessa"
+
+msgctxt "invoices.status.void"
+msgid "Void"
+msgstr "Annullata"
+
+msgctxt "invoices.status.needs_review"
+msgid "Needs review: {code}"
+msgstr "Da verificare: {code}"
+
+msgctxt "invoices.filter.overdue"
+msgid "Overdue only"
+msgstr "Solo scadute"
+
+msgctxt "invoices.overdue"
+msgid "Overdue"
+msgstr "Scaduta"
+
+msgctxt "invoices.settlement.open"
+msgid "Open"
+msgstr "Aperta"
+
+msgctxt "invoices.settlement.partial"
+msgid "Partially settled"
+msgstr "Saldata in parte"
+
+msgctxt "invoices.settlement.settled"
+msgid "Settled"
+msgstr "Saldata"
+
+msgctxt "invoices.flag.legacy_record"
+msgid "Legacy record"
+msgstr "Da versione precedente"
+
+msgctxt "invoices.flag.missing_rate"
+msgid "Missing exchange rate"
+msgstr "Cambio mancante"
+
+msgctxt "invoices.flag.duplicate_billing"
+msgid "Job billed twice"
+msgstr "Lavoro fatturato due volte"
+
+msgctxt "invoices.flag.billed_while_cancelled"
+msgid "Billed job is cancelled"
+msgstr "Lavoro fatturato ma annullato"
+
+msgctxt "invoices.flag.legacy_paid_status"
+msgid "Marked paid before, without evidence"
+msgstr "Segnata come pagata in passato, senza prova"
+
+msgctxt "invoices.flag.incomplete_movement"
+msgid "Incomplete cash movement"
+msgstr "Movimento di cassa incompleto"
+
+msgctxt "invoices.flag.unknown_code"
+msgid "Unrecognized stored value"
+msgstr "Valore memorizzato non riconosciuto"
+
+msgctxt "invoices.legacy"
+msgid "Legacy record, read-only: shown as it was stored"
+msgstr "Da versione precedente, in sola lettura: mostrato come era stato memorizzato"
+
+msgctxt "invoices.lines"
+msgid "Lines"
+msgstr "Righe"
+
+msgctxt "invoices.totals"
+msgid "Totals"
+msgstr "Totali"
+
+msgctxt "invoices.balance"
+msgid "Balance"
+msgstr "Saldo"
+
+msgctxt "invoices.settlements"
+msgid "Settlements"
+msgstr "Regolamenti"
+
+msgctxt "invoices.value.none"
+msgid "None"
+msgstr "Nessuno"
+
+msgctxt "invoices.value.not_numbered"
+msgid "Not yet numbered"
+msgstr "Non ancora numerata"
+
+msgctxt "invoices.field.number"
+msgid "Invoice number"
+msgstr "Numero fattura"
+
+msgctxt "invoices.field.code"
+msgid "Code"
+msgstr "Codice"
+
+msgctxt "invoices.field.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "invoices.field.issue_on"
+msgid "Issue date"
+msgstr "Data di emissione"
+
+msgctxt "invoices.field.due_on"
+msgid "Due date"
+msgstr "Scadenza"
+
+msgctxt "invoices.field.status"
+msgid "Status"
+msgstr "Stato"
+
+msgctxt "invoices.field.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "invoices.field.lines_total"
+msgid "Lines total"
+msgstr "Totale righe"
+
+msgctxt "invoices.field.net"
+msgid "Net"
+msgstr "Imponibile netto"
+
+msgctxt "invoices.field.tax_total"
+msgid "Tax"
+msgstr "Imposta"
+
+msgctxt "invoices.field.total"
+msgid "Total"
+msgstr "Totale"
+
+msgctxt "invoices.field.base_total"
+msgid "Total in base currency"
+msgstr "Totale in valuta base"
+
+msgctxt "invoices.field.rate"
+msgid "Exchange rate"
+msgstr "Cambio"
+
+msgctxt "invoices.field.as_of"
+msgid "Balance as of"
+msgstr "Saldo al"
+
+msgctxt "invoices.field.paid"
+msgid "Paid"
+msgstr "Pagato"
+
+msgctxt "invoices.field.base_paid"
+msgid "Paid in base currency"
+msgstr "Pagato in valuta base"
+
+msgctxt "invoices.field.credited"
+msgid "Credited"
+msgstr "Accreditato"
+
+msgctxt "invoices.field.adjusted"
+msgid "Adjusted"
+msgstr "Rettificato"
+
+msgctxt "invoices.field.outstanding"
+msgid "Outstanding"
+msgstr "Residuo"
+
+msgctxt "invoices.field.refundable"
+msgid "Refundable credit"
+msgstr "Credito rimborsabile"
+
+msgctxt "invoices.field.base_remaining"
+msgid "Historical base remaining"
+msgstr "Residuo storico in valuta base"
+
+msgctxt "invoices.field.realized_fx"
+msgid "Realized exchange difference"
+msgstr "Differenza cambio realizzata"
+
+msgctxt "invoices.field.rounding_residual"
+msgid "Rounding residual"
+msgstr "Residuo di arrotondamento"
+
+msgctxt "invoices.field.reason"
+msgid "Reason"
+msgstr "Motivo"
+
+msgctxt "invoices.field.reversed"
+msgid "Reversed"
+msgstr "Stornato"
+
+msgctxt "invoices.field.credit_notes"
+msgid "Credit notes"
+msgstr "Note di credito"
+
+msgctxt "invoices.field.corrects"
+msgid "Corrects invoice"
+msgstr "Corregge la fattura"
+
+msgctxt "invoices.field.corrected_by"
+msgid "Corrected by"
+msgstr "Corretta da"
+
+msgctxt "invoices.field.voided_on"
+msgid "Voided on"
+msgstr "Annullata il"
+
+msgctxt "invoices.rate_source.entered"
+msgid "Entered"
+msgstr "Inserito"
+
+msgctxt "invoices.rate_source.catalogue"
+msgid "From the rate list"
+msgstr "Dal listino cambi"
+
+msgctxt "invoices.settlement_kind.payment_allocation"
+msgid "Payment allocation"
+msgstr "Allocazione di pagamento"
+
+msgctxt "invoices.settlement_kind.refund_allocation"
+msgid "Refund allocation"
+msgstr "Allocazione di rimborso"
+
+msgctxt "invoices.settlement_kind.credit_reduction"
+msgid "Credit note reduction"
+msgstr "Riduzione da nota di credito"
+
+msgctxt "invoices.settlement_kind.write_off"
+msgid "Write-off (non-cash)"
+msgstr "Stralcio (non monetario)"
+
+msgctxt "invoices.settlement_kind.rounding"
+msgid "Rounding adjustment (non-cash)"
+msgstr "Rettifica di arrotondamento (non monetaria)"
+
+msgctxt "invoices.settlement_kind.legacy_phantom"
+msgid "Legacy settlement"
+msgstr "Regolamento da versione precedente"
+
+msgctxt "invoices.new"
+msgid "New invoice"
+msgstr "Nuova fattura"
+
+msgctxt "invoices.edit"
+msgid "Edit draft"
+msgstr "Modifica bozza"
+
+msgctxt "invoices.discard"
+msgid "Discard draft"
+msgstr "Elimina bozza"
+
+msgctxt "invoices.discard.title"
+msgid "Discard this draft?"
+msgstr "Eliminare questa bozza?"
+
+msgctxt "invoices.discard.consequence"
+msgid "Its jobs can be billed again. No invoice number is used."
+msgstr "I suoi lavori tornano fatturabili. Nessun numero di fattura viene usato."
+
+msgctxt "invoices.discard.confirm"
+msgid "Discard the draft"
+msgstr "Elimina la bozza"
+
+msgctxt "invoices.review"
+msgid "Review and issue"
+msgstr "Verifica ed emetti"
+
+msgctxt "invoices.review.title"
+msgid "Review invoice"
+msgstr "Verifica fattura"
+
+msgctxt "invoices.review.plan"
+msgid "Show what will change"
+msgstr "Mostra cosa cambierà"
+
+msgctxt "invoices.review.will"
+msgid "What will be issued"
+msgstr "Cosa verrà emesso"
+
+msgctxt "invoices.review.immutable"
+msgid "An issued invoice cannot be changed. It can only be voided."
+msgstr "Una fattura emessa non si può modificare. Si può solo annullare."
+
+msgctxt "invoices.issue"
+msgid "Issue invoice"
+msgstr "Emetti fattura"
+
+msgctxt "invoices.due_on.default"
+msgid "Leave the due date empty to use the client’s payment terms."
+msgstr "Lascia vuota la scadenza per usare i termini di pagamento del cliente."
+
+msgctxt "invoices.rate.hint"
+msgid "Only for a currency other than the base currency: base units for one unit. An empty rate date means the issue date."
+msgstr "Solo per una valuta diversa da quella base: quante unità di valuta base vale un'unità. Se la data del cambio è vuota, vale la data di emissione."
+
+msgctxt "invoices.void"
+msgid "Void invoice"
+msgstr "Annulla fattura"
+
+msgctxt "invoices.void.title"
+msgid "Void this invoice?"
+msgstr "Annullare questa fattura?"
+
+msgctxt "invoices.void.consequence"
+msgid "The invoice stays in the history with its number, which is never used again. Its jobs can be billed again."
+msgstr "La fattura resta nello storico con il suo numero, che non sarà riutilizzato. I suoi lavori tornano fatturabili."
+
+msgctxt "invoices.void.plan"
+msgid "Show what will change"
+msgstr "Mostra cosa cambierà"
+
+msgctxt "invoices.void.confirm"
+msgid "Confirm the void"
+msgstr "Conferma annullamento"
+
+msgctxt "invoices.void.blocked"
+msgid "Void is not possible while these records settle the invoice."
+msgstr "Non è possibile annullare finché questi dati saldano la fattura."
+
+msgctxt "invoices.correct"
+msgid "Create a correction"
+msgstr "Crea una correzione"
+
+msgctxt "invoices.client.choose"
+msgid "Choose a client"
+msgstr "Scegli un cliente"
+
+msgctxt "invoices.jobs"
+msgid "Jobs"
+msgstr "Lavori"
+
+msgctxt "invoices.jobs.choose_client"
+msgid "Choose a client to see its jobs."
+msgstr "Scegli un cliente per vedere i suoi lavori."
+
+msgctxt "invoices.excluded_jobs"
+msgid "Jobs not taken over"
+msgstr "Lavori non ripresi"
+
+msgctxt "invoices.components"
+msgid "Discounts, taxes and expenses"
+msgstr "Sconti, imposte e spese"
+
+msgctxt "invoices.component.add"
+msgid "Add a component"
+msgstr "Aggiungi una voce"
+
+msgctxt "invoices.component.remove"
+msgid "Remove component {position}"
+msgstr "Rimuovi la voce {position}"
+
+msgctxt "invoices.component.kind"
+msgid "Type"
+msgstr "Tipo"
+
+msgctxt "invoices.component.label"
+msgid "Label"
+msgstr "Etichetta"
+
+msgctxt "invoices.component.value"
+msgid "Value"
+msgstr "Valore"
+
+msgctxt "invoices.component.percent"
+msgid "Percentage"
+msgstr "Percentuale"
+
+msgctxt "invoices.component.taxable"
+msgid "Taxable"
+msgstr "Imponibile"
+
+msgctxt "invoices.component.discount"
+msgid "Discount"
+msgstr "Sconto"
+
+msgctxt "invoices.component.markup"
+msgid "Markup"
+msgstr "Maggiorazione"
+
+msgctxt "invoices.component.adjustment"
+msgid "Adjustment"
+msgstr "Rettifica"
+
+msgctxt "invoices.component.expense"
+msgid "Expense"
+msgstr "Spesa"
+
+msgctxt "invoices.component.tax"
+msgid "Tax"
+msgstr "Imposta"
+
+msgctxt "invoices.draft.saved"
+msgid "Draft saved. Totals are shown on the draft."
+msgstr "Bozza salvata. I totali sono mostrati nella bozza."
+
+msgctxt "invoices.notes.keep"
+msgid "Leave the note empty to keep the stored one."
+msgstr "Lascia vuote le note per mantenere quelle salvate."
+
+msgctxt "invoices.error.negative_net_components"
+msgid "Check the components that lower the net: {names}"
+msgstr "Controlla le voci che riducono l'imponibile: {names}"
+
+msgctxt "invoices.exclusion.job_not_completed"
+msgid "Job is not completed"
+msgstr "Lavoro non completato"
+
+msgctxt "invoices.exclusion.record_cancelled"
+msgid "Job is cancelled"
+msgstr "Lavoro annullato"
+
+msgctxt "invoices.exclusion.job_already_billed"
+msgid "Already on an invoice"
+msgstr "Già in una fattura"
+
+msgctxt "invoices.exclusion.job_legacy_billed"
+msgid "Billed on an earlier record"
+msgstr "Fatturato in una versione precedente"
+
+msgctxt "invoices.exclusion.unknown_currency"
+msgid "Unrecognized currency"
+msgstr "Valuta non riconosciuta"
+
+msgctxt "invoices.exclusion.job_has_no_amount"
+msgid "No agreed amount"
+msgstr "Nessun importo concordato"
+
+msgctxt "invoices.exclusion.client_mismatch"
+msgid "Belongs to another client"
+msgstr "Appartiene a un altro cliente"
+
+msgctxt "invoices.exclusion.currency_mismatch"
+msgid "Priced in another currency"
+msgstr "Prezzato in un'altra valuta"
+
+msgctxt "invoices.exclusion.amount_required"
+msgid "An amount is required"
+msgstr "Serve un importo"
+
+msgctxt "invoices.field.number_provisional"
+msgid "Invoice number (provisional)"
+msgstr "Numero fattura (provvisorio)"
+
+msgctxt "invoices.field.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "invoices.field.rate_on"
+msgid "Rate date"
+msgstr "Data del cambio"
+
+msgctxt "invoices.field.blockers"
+msgid "Blocking records"
+msgstr "Dati che bloccano"
+
+msgctxt "invoices.field.turnover_removed"
+msgid "Turnover removed"
+msgstr "Fatturato rimosso"
+
+msgctxt "invoices.field.base_removed"
+msgid "Turnover removed in base currency"
+msgstr "Fatturato rimosso in valuta base"
+
+msgctxt "invoices.consequence.issued"
+msgid "Invoices issued: {count}"
+msgstr "Fatture emesse: {count}"
+
+msgctxt "invoices.consequence.voided"
+msgid "Invoices voided: {count}"
+msgstr "Fatture annullate: {count}"
+
+msgctxt "invoices.consequence.number"
+msgid "Invoice numbers assigned: {count}"
+msgstr "Numeri di fattura assegnati: {count}"
+
+msgctxt "invoices.consequence.jobs_released"
+msgid "Jobs released: {count}"
+msgstr "Lavori liberati: {count}"
+
+msgctxt "invoices.warning.backdated"
+msgid "The issue date is earlier than that of the last numbered invoice."
+msgstr "La data di emissione precede quella dell'ultima fattura numerata."
+
+msgctxt "invoices.warning.rate_date"
+msgid "The rate date is after the issue date."
+msgstr "La data del cambio è successiva alla data di emissione."

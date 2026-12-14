@@ -1,6 +1,6 @@
 use crate::{
-    CivilDate, FileRow, FixtureBatch, FixtureSize, HumanCode, JobRow, KnownValueProbe, PaymentRow,
-    ProbeEntity, ProbeField, Quantity, RecordId, UtcTimestamp,
+    CivilDate, FileRow, FinInvoiceRow, FinanceRows, FixtureBatch, FixtureSize, HumanCode, JobRow,
+    KnownValueProbe, PaymentRow, ProbeEntity, ProbeField, Quantity, RecordId, UtcTimestamp,
 };
 
 fn id(byte: u8) -> RecordId {
@@ -57,6 +57,34 @@ fn numbers_in_rows_are_rejected_unless_canonical_strings() {
         let json = JOB_JSON.replace(r#""amount_minor":"9223372036854775807""#, bad);
         assert!(serde_json::from_str::<JobRow>(&json).is_err(), "{bad}");
     }
+}
+
+#[test]
+fn finance_rows_round_trip_and_keep_a_draft_apart_from_a_posted_document() {
+    let draft = FinInvoiceRow {
+        id: id(4),
+        code: HumanCode::new("IV", 1).expect("code"),
+        client_id: id(2),
+        currency: "EUR".to_owned(),
+        corrects_invoice_id: None,
+        notes: None,
+        entered_due_on: None,
+        ledger_seq: 0,
+        credit_seq: 0,
+        created_at: UtcTimestamp::from_unix_millis(0).expect("time"),
+        issue: None,
+    };
+    let rows = FinanceRows {
+        invoices: vec![draft],
+        ..FinanceRows::default()
+    };
+    let json = serde_json::to_string(&rows).expect("serialize");
+    assert!(
+        json.contains(r#""ledger_seq":"0","credit_seq":"0""#),
+        "{json}"
+    );
+    assert!(json.contains(r#""issue":null"#), "{json}");
+    assert_eq!(serde_json::from_str::<FinanceRows>(&json).ok(), Some(rows));
 }
 
 #[test]

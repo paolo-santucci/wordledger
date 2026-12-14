@@ -107,6 +107,13 @@ class SyntheticSources(unittest.TestCase):
             patcher = mock.patch.object(checker, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        # Synthetic rows do not depend on which milestones the repository has closed.
+        self.close_milestones()
+
+    def close_milestones(self, *milestones):
+        patcher = mock.patch.object(contract, "CLOSED_MILESTONES", frozenset(milestones))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def requirement_errors(self, ident, **overrides):
         rows = requirement_rows()
@@ -230,7 +237,8 @@ class RequirementRuleTests(SyntheticSources):
 
 class TestReferenceTests(SyntheticSources):
     def reference_errors(self, reference):
-        return self.requirement_errors("NFR-07", **{"Test reference": reference})
+        # An M2 row: M4 rows additionally restrict rust test names.
+        return self.requirement_errors("FR-DEMO-01", **{"Test reference": reference})
 
     def test_unknown_rust_ref_rejected(self):
         self.assert_reported(self.reference_errors("rust:no_such_test"), "rust:no_such_test")
@@ -293,6 +301,78 @@ class ScopeAndMilestoneTests(SyntheticSources):
         self.assert_reported(errors, "FR-ARCH-03", "Phase 0")
 
 
+class ClosedMilestoneTests(SyntheticSources):
+    def test_planned_row_of_a_closed_milestone_rejected(self):
+        self.close_milestones("M3")
+        errors = self.requirement_errors("NFR-04")
+        self.assert_reported(errors, "NFR-04", "PLANNED", "closed milestone M3")
+
+    def test_planned_row_with_one_closed_milestone_rejected(self):
+        self.close_milestones("M1")
+        errors = self.requirement_errors("NFR-07")
+        self.assert_reported(errors, "NFR-07", "closed milestone M1")
+
+    def test_planned_row_of_an_open_milestone_passes(self):
+        self.close_milestones("M2")
+        self.assertEqual(self.requirement_errors("NFR-04"), [])
+
+    def test_evidenced_row_of_a_closed_milestone_passes(self):
+        self.close_milestones("M2")
+        self.assertEqual(self.requirement_errors("FR-DEMO-01"), [])
+
+
+class NamedReferenceTests(unittest.TestCase):
+    def errors_for(self, ident, name, milestone="M4"):
+        """Check a one-row matrix whose only reference is an existing test `name`."""
+        kind = ident.split("-")[0]
+        group = kind if kind in ("FR", "NFR") else "ACCEPTANCE_T"
+        expected = {**dict.fromkeys(EXPECTED, frozenset()), group: frozenset({ident})}
+        source = "LP" if group in ("FR", "NFR") else "v0.18"
+        row = requirement(
+            source, "MVP", milestone, Status="PARTIAL", Result="not in any LP brief",
+            **{"Test reference": f"rust:{name}"})
+        with mock.patch.object(checker, "expected_requirement_ids", return_value=expected), \
+                mock.patch.object(checker, "lp_brief_milestones", return_value={}):
+            return checker.check_requirement_matrix(
+                requirement_matrix({ident: row}), frozenset({name}))
+
+    def test_m4_reference_without_the_id_rejected(self):
+        errors = self.errors_for("FR-FIN-01", "foo")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("rust:foo needs FR-FIN-01 in the test name", errors[0])
+
+    def test_m4_reference_carrying_the_id_passes(self):
+        for ident, name in (
+            ("FR-FIN-01", "fr_fin_01_foo"),
+            ("FR-FIN-01", "business::finance::tests::fr_fin_01_foo"),
+            ("FIN-FX-T07", "fr_fin_09_fin_fx_t07_residuals_sum"),
+            ("FIN-T04B", "fr_fin_06_fin_t04b"),
+            ("NFR-01", "nfr01_m4_reports_stay_bounded"),
+        ):
+            with self.subTest(ident=ident, name=name):
+                self.assertEqual(self.errors_for(ident, name), [])
+
+    def test_a_longer_or_partial_id_does_not_count(self):
+        for ident, name in (
+            ("FR-FIN-01", "fr_fin_010_foo"),
+            ("FIN-T04", "fr_fin_06_fin_t04b"),
+            ("FIN-T01", "fr_fin_06_fin_fx_t01"),
+            ("FR-FIN-01", "fr_fin_01::foo"),
+        ):
+            with self.subTest(ident=ident, name=name):
+                errors = self.errors_for(ident, name)
+                self.assertTrue(any("in the test name" in e for e in errors), errors)
+
+    def test_rows_outside_m4_are_not_restricted(self):
+        self.assertEqual(self.errors_for("FR-FIN-01", "foo", milestone="M5"), [])
+
+    def test_reference_cited_before_m4_is_kept_for_its_own_row_only(self):
+        name = "concurrent_allocations_yield_distinct_codes"
+        self.assertEqual(self.errors_for("FR-DOM-04", name, milestone="M2; M4"), [])
+        errors = self.errors_for("FR-FIN-03", name)
+        self.assertTrue(any("in the test name" in e for e in errors), errors)
+
+
 class CanonTests(SyntheticSources):
     def test_canon_missing_fr_reported(self):
         text = canon_matrix([coverage(**{"LP FR": "FR-ARCH-03"})])
@@ -346,6 +426,18 @@ class ValidMatrixTests(SyntheticSources):
 
     def test_valid_minimal_canon_matrix_passes(self):
         self.assertEqual(checker.check_canon_matrix(canon_matrix()), [])
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_delivered_milestones_are_closed(self):
+        self.assertEqual(contract.CLOSED_MILESTONES, frozenset({"M1", "M2", "M3", "M4"}))
+
+    def test_current_matrices_pass(self):
+        # The cargo test list is left to the command-line run of the checker.
+        errors = checker.check_requirement_matrix(
+            checker.read_source(contract.REQUIREMENT_MATRIX), None)
+        errors += checker.check_canon_matrix(checker.read_source(contract.CANON_MATRIX))
+        self.assertEqual(errors, [])
 
 
 class MainTests(unittest.TestCase):

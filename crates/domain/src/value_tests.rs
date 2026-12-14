@@ -135,13 +135,21 @@ fn summary() -> DatasetSummary {
     summary
 }
 
-/// The counters schema 4 adds, as a dataset without any of those rows writes them.
+/// The counters schemas 4 and 5 add, as a dataset without any of those rows writes
+/// them.
 const NEW_COUNTS_JSON: &str = concat!(
     r#","contact":"0","party_channel":"0","client_category":"0","client_history":"0","#,
     r#""service_group":"0","service":"0","unit":"0","unit_ratio":"0","price":"0","#,
     r#""special_status":"0","project":"0","quote":"0","quote_item":"0","#,
     r#""job_special_status":"0","project_special_status":"0","job_membership_change":"0","#,
-    r#""idempotency_record":"0""#,
+    r#""idempotency_record":"0","#,
+    r#""fin_bank_fee":"0","fin_batch_item":"0","fin_batch_run":"0","fin_cash_reversal":"0","#,
+    r#""fin_component":"0","fin_credit_note":"0","fin_credit_note_line":"0","#,
+    r#""fin_document_number":"0","fin_exchange_rate":"0","fin_invoice":"0","#,
+    r#""fin_invoice_line":"0","fin_job_billing":"0","fin_numbering_counter":"0","#,
+    r#""fin_numbering_sequence":"0","fin_payment":"0","fin_rate_snapshot":"0","fin_refund":"0","#,
+    r#""fin_reversal":"0","fin_settlement":"0","fin_settlement_leg":"0","#,
+    r#""fin_share_adjustment":"0""#,
 );
 
 const SUMMARY_JSON: &str = concat!(
@@ -171,12 +179,15 @@ fn dataset_summary_serializes_integers_as_strings_in_manifest_order() {
 }
 
 /// REG-2: `SUMMARY_JSON` is what a schema-3 manifest holds.
+/// A schema-4 manifest likewise has no `fin_*` counter.
 #[test]
 fn a_schema_3_summary_decodes_its_missing_counters_to_zero() {
     let decoded: DatasetSummary = serde_json::from_str(SUMMARY_JSON).expect("decodes");
     assert_eq!(decoded, summary());
     assert_eq!(decoded.counts.contact, 0);
     assert_eq!(decoded.counts.idempotency_record, 0);
+    assert_eq!(decoded.counts.fin_invoice, 0);
+    assert_eq!(decoded.counts.fin_share_adjustment, 0);
 }
 
 #[test]

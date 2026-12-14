@@ -9,7 +9,14 @@ use crate::{
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Value};
 use sha2::{Digest, Sha256};
 use wl_application::{AuditAction, AuditActor, AuditEntry, CodeSeries};
-use wl_backend_api::{BackendError, Result};
+use wl_backend_api::{
+    BackendError, ExclusionReason, FieldError, FieldId, FieldReason, Result, RuleViolation,
+};
+use wl_domain::finance::codes::{
+    BatchItemStatus, BatchKind, BatchStatus, Completeness, ComponentKind, CreditScopeKind,
+    DifferenceKind, DocumentKind, DocumentStatus, LegRole, NumberOrigin, RateDirection, RateSource,
+    ResetPeriod, ReversalCause, SettlementKind,
+};
 use wl_domain::{
     ChannelKind, CodeSet, ColumnTotals, CurrencyTable, DatasetSummary, FeeKind, FileSummary,
     HistoryKind, HumanCode, InvoicePeriod, InvoiceStatus, JobStatus, KnownValueProbe,
@@ -18,7 +25,7 @@ use wl_domain::{
 };
 
 /// Each money column with the currency of every one of its values.
-const TOTALS: [(&str, &str); 14] = [
+const TOTALS: [(&str, &str); 46] = [
     (
         "client.minimum_fee_minor",
         "SELECT default_currency, minimum_fee_minor FROM client WHERE minimum_fee_minor IS NOT NULL",
@@ -75,13 +82,141 @@ const TOTALS: [(&str, &str); 14] = [
         "SELECT i.base_currency, a.base_amount_minor FROM allocation a
             JOIN invoice i ON i.id=a.invoice_id",
     ),
+    (
+        "fin_invoice.lines_total_minor",
+        "SELECT currency, lines_total_minor FROM fin_invoice WHERE lines_total_minor IS NOT NULL",
+    ),
+    (
+        "fin_invoice.net_minor",
+        "SELECT currency, net_minor FROM fin_invoice WHERE net_minor IS NOT NULL",
+    ),
+    (
+        "fin_invoice.tax_basis_minor",
+        "SELECT currency, tax_basis_minor FROM fin_invoice WHERE tax_basis_minor IS NOT NULL",
+    ),
+    (
+        "fin_invoice.tax_total_minor",
+        "SELECT currency, tax_total_minor FROM fin_invoice WHERE tax_total_minor IS NOT NULL",
+    ),
+    (
+        "fin_invoice.total_minor",
+        "SELECT currency, total_minor FROM fin_invoice WHERE total_minor IS NOT NULL",
+    ),
+    (
+        "fin_invoice.base_total_minor",
+        "SELECT base_currency, base_total_minor FROM fin_invoice WHERE base_total_minor IS NOT NULL",
+    ),
+    (
+        "fin_invoice_line.amount_minor",
+        "SELECT i.currency, l.amount_minor FROM fin_invoice_line l JOIN fin_invoice i ON i.id=l.invoice_id WHERE l.amount_minor IS NOT NULL",
+    ),
+    (
+        "fin_component.fixed_minor",
+        "SELECT coalesce(i.currency, n.currency), c.fixed_minor FROM fin_component c LEFT JOIN fin_invoice i ON i.id=c.invoice_id LEFT JOIN fin_credit_note n ON n.id=c.credit_note_id WHERE c.fixed_minor IS NOT NULL",
+    ),
+    (
+        "fin_component.basis_minor",
+        "SELECT coalesce(i.currency, n.currency), c.basis_minor FROM fin_component c LEFT JOIN fin_invoice i ON i.id=c.invoice_id LEFT JOIN fin_credit_note n ON n.id=c.credit_note_id WHERE c.basis_minor IS NOT NULL",
+    ),
+    (
+        "fin_component.amount_minor",
+        "SELECT coalesce(i.currency, n.currency), c.amount_minor FROM fin_component c LEFT JOIN fin_invoice i ON i.id=c.invoice_id LEFT JOIN fin_credit_note n ON n.id=c.credit_note_id WHERE c.amount_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.lines_total_minor",
+        "SELECT currency, lines_total_minor FROM fin_credit_note WHERE lines_total_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.net_minor",
+        "SELECT currency, net_minor FROM fin_credit_note WHERE net_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.tax_basis_minor",
+        "SELECT currency, tax_basis_minor FROM fin_credit_note WHERE tax_basis_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.tax_total_minor",
+        "SELECT currency, tax_total_minor FROM fin_credit_note WHERE tax_total_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.total_minor",
+        "SELECT currency, total_minor FROM fin_credit_note WHERE total_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.reduction_minor",
+        "SELECT currency, reduction_minor FROM fin_credit_note WHERE reduction_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.refundable_minor",
+        "SELECT currency, refundable_minor FROM fin_credit_note WHERE refundable_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note.base_total_minor",
+        "SELECT base_currency, base_total_minor FROM fin_credit_note WHERE base_total_minor IS NOT NULL",
+    ),
+    (
+        "fin_credit_note_line.amount_minor",
+        "SELECT n.currency, l.amount_minor FROM fin_credit_note_line l JOIN fin_credit_note n ON n.id=l.credit_note_id WHERE l.amount_minor IS NOT NULL",
+    ),
+    (
+        "fin_payment.gross_minor",
+        "SELECT currency, gross_minor FROM fin_payment WHERE gross_minor IS NOT NULL",
+    ),
+    (
+        "fin_payment.observed_net_minor",
+        "SELECT currency, observed_net_minor FROM fin_payment WHERE observed_net_minor IS NOT NULL",
+    ),
+    (
+        "fin_payment.base_gross_minor",
+        "SELECT base_currency, base_gross_minor FROM fin_payment WHERE base_gross_minor IS NOT NULL",
+    ),
+    (
+        "fin_refund.gross_minor",
+        "SELECT currency, gross_minor FROM fin_refund WHERE gross_minor IS NOT NULL",
+    ),
+    (
+        "fin_refund.observed_net_minor",
+        "SELECT currency, observed_net_minor FROM fin_refund WHERE observed_net_minor IS NOT NULL",
+    ),
+    (
+        "fin_refund.base_gross_minor",
+        "SELECT base_currency, base_gross_minor FROM fin_refund WHERE base_gross_minor IS NOT NULL",
+    ),
+    (
+        "fin_bank_fee.amount_minor",
+        "SELECT currency, amount_minor FROM fin_bank_fee WHERE amount_minor IS NOT NULL",
+    ),
+    (
+        "fin_bank_fee.base_minor",
+        "SELECT base_currency, base_minor FROM fin_bank_fee WHERE base_minor IS NOT NULL",
+    ),
+    (
+        "fin_settlement.difference_minor",
+        "SELECT base_currency, difference_minor FROM fin_settlement WHERE difference_minor IS NOT NULL",
+    ),
+    (
+        "fin_settlement_leg.amount_minor",
+        "SELECT currency, amount_minor FROM fin_settlement_leg WHERE amount_minor IS NOT NULL",
+    ),
+    (
+        "fin_settlement_leg.base_minor",
+        "SELECT s.base_currency, l.base_minor FROM fin_settlement_leg l JOIN fin_settlement s ON s.id=l.settlement_id WHERE l.base_minor IS NOT NULL",
+    ),
+    (
+        "fin_share_adjustment.base_delta_minor",
+        "SELECT s.base_currency, a.base_delta_minor FROM fin_share_adjustment a JOIN fin_settlement_leg l ON l.id=a.leg_id JOIN fin_settlement s ON s.id=l.settlement_id WHERE a.base_delta_minor IS NOT NULL",
+    ),
+    (
+        "fin_share_adjustment.difference_delta_minor",
+        "SELECT s.base_currency, a.difference_delta_minor FROM fin_share_adjustment a JOIN fin_settlement_leg l ON l.id=a.leg_id JOIN fin_settlement s ON s.id=l.settlement_id WHERE a.difference_delta_minor IS NOT NULL",
+    ),
 ];
 
 /// Whether this version recognises a stored code.
 type IsKnown = fn(&str) -> bool;
 
 /// Every column holding a code this version may not recognise, with its test.
-const CODED: [(&str, IsKnown); 33] = [
+const CODED: [(&str, IsKnown); 73] = [
     ("business_setting.default_currency", is_currency),
     ("business_setting.workflow_mode", is_code::<WorkflowMode>),
     ("client.default_currency", is_currency),
@@ -115,6 +250,52 @@ const CODED: [(&str, IsKnown); 33] = [
     ("payment.currency", is_currency),
     ("payment.fee_kind", is_code::<FeeKind>),
     ("allocation.currency", is_currency),
+    ("fin_exchange_rate.currency", is_currency),
+    ("fin_exchange_rate.base_currency", is_currency),
+    ("fin_rate_snapshot.currency", is_currency),
+    ("fin_rate_snapshot.base_currency", is_currency),
+    ("fin_rate_snapshot.direction", is_code::<RateDirection>),
+    ("fin_rate_snapshot.source", is_code::<RateSource>),
+    (
+        "fin_numbering_sequence.document_kind",
+        is_code::<DocumentKind>,
+    ),
+    (
+        "fin_numbering_sequence.reset_period",
+        is_code::<ResetPeriod>,
+    ),
+    ("fin_document_number.document_kind", is_code::<DocumentKind>),
+    ("fin_document_number.origin", is_code::<NumberOrigin>),
+    ("fin_invoice.status", is_code::<DocumentStatus>),
+    ("fin_invoice.currency", is_currency),
+    ("fin_invoice.base_currency", is_currency),
+    ("fin_invoice_line.pricing_mode", is_code::<PricingMode>),
+    ("fin_invoice_line.unit_kind", is_code::<UnitKind>),
+    ("fin_invoice_line.price_source", is_code::<PriceSource>),
+    ("fin_credit_note.status", is_code::<DocumentStatus>),
+    ("fin_credit_note.scope", is_code::<CreditScopeKind>),
+    ("fin_credit_note.currency", is_currency),
+    ("fin_credit_note.base_currency", is_currency),
+    ("fin_component.kind", is_code::<ComponentKind>),
+    ("fin_payment.currency", is_currency),
+    ("fin_payment.base_currency", is_currency),
+    ("fin_payment.completeness", is_code::<Completeness>),
+    ("fin_refund.currency", is_currency),
+    ("fin_refund.base_currency", is_currency),
+    ("fin_refund.completeness", is_code::<Completeness>),
+    ("fin_bank_fee.currency", is_currency),
+    ("fin_bank_fee.base_currency", is_currency),
+    ("fin_settlement.kind", is_code::<SettlementKind>),
+    ("fin_settlement.base_currency", is_currency),
+    ("fin_settlement.difference_kind", is_code::<DifferenceKind>),
+    ("fin_settlement_leg.role", is_code::<LegRole>),
+    ("fin_settlement_leg.currency", is_currency),
+    ("fin_reversal.cause", is_code::<ReversalCause>),
+    ("fin_batch_run.kind", is_code::<BatchKind>),
+    ("fin_batch_run.actor", is_audit_actor),
+    ("fin_batch_run.status", is_code::<BatchStatus>),
+    ("fin_batch_item.status", is_code::<BatchItemStatus>),
+    ("fin_batch_item.outcome_code", is_outcome_code),
 ];
 
 pub(crate) fn allocate_code(
@@ -206,6 +387,27 @@ fn counts(database: &Connection, schema: u32) -> Result<RecordCounts> {
         project_special_status: count("project_special_status")?,
         job_membership_change: count("job_membership_change")?,
         idempotency_record: count("idempotency_record")?,
+        fin_bank_fee: count("fin_bank_fee")?,
+        fin_batch_item: count("fin_batch_item")?,
+        fin_batch_run: count("fin_batch_run")?,
+        fin_cash_reversal: count("fin_cash_reversal")?,
+        fin_component: count("fin_component")?,
+        fin_credit_note: count("fin_credit_note")?,
+        fin_credit_note_line: count("fin_credit_note_line")?,
+        fin_document_number: count("fin_document_number")?,
+        fin_exchange_rate: count("fin_exchange_rate")?,
+        fin_invoice: count("fin_invoice")?,
+        fin_invoice_line: count("fin_invoice_line")?,
+        fin_job_billing: count("fin_job_billing")?,
+        fin_numbering_counter: count("fin_numbering_counter")?,
+        fin_numbering_sequence: count("fin_numbering_sequence")?,
+        fin_payment: count("fin_payment")?,
+        fin_rate_snapshot: count("fin_rate_snapshot")?,
+        fin_refund: count("fin_refund")?,
+        fin_reversal: count("fin_reversal")?,
+        fin_settlement: count("fin_settlement")?,
+        fin_settlement_leg: count("fin_settlement_leg")?,
+        fin_share_adjustment: count("fin_share_adjustment")?,
     })
 }
 
@@ -269,6 +471,137 @@ fn is_currency(raw: &str) -> bool {
 fn is_code<T: CodeSet>(raw: &str) -> bool {
     T::parse_code(raw).is_some()
 }
+
+fn is_audit_actor(raw: &str) -> bool {
+    use AuditActor as A;
+    [A::Gui, A::Cli, A::Mcp, A::Diagnostics, A::System]
+        .into_iter()
+        .any(|actor| actor.code() == raw)
+}
+
+/// Why a batch item was left out or refused: the stable reason code of the
+/// refusal, or its code when it has no reason.
+fn is_outcome_code(raw: &str) -> bool {
+    use BackendError as B;
+    use ExclusionReason as E;
+    let excluded = [
+        E::NotCompleted,
+        E::Cancelled,
+        E::AlreadyBilled,
+        E::LegacyBilled,
+        E::UnknownCurrency,
+        E::NoAmount,
+        E::ClientMismatch,
+        E::CurrencyMismatch,
+        E::AmountRequired,
+    ];
+    let failed = [
+        B::Conflict,
+        B::InvalidValue,
+        B::Storage,
+        B::Busy,
+        B::NeedsReview,
+        B::ArithmeticOverflow,
+        B::UnknownCurrency,
+        B::CurrencyMismatch,
+        B::AccessDenied,
+        B::NotFound,
+        B::PlanStale,
+    ];
+    excluded.into_iter().any(|reason| reason.code() == raw)
+        || failed.into_iter().any(|error| error.code() == raw)
+        || RULES
+            .into_iter()
+            .any(|rule| B::Rule(rule).reason_code() == Some(raw))
+        || FIELD_REASONS.into_iter().any(|reason| {
+            let error = FieldError {
+                field: FieldId::InvoiceComponents,
+                reason,
+            };
+            B::Validation(error).reason_code() == Some(raw)
+        })
+}
+
+const FIELD_REASONS: [FieldReason; 11] = [
+    FieldReason::Required,
+    FieldReason::TooLong,
+    FieldReason::Malformed,
+    FieldReason::OutOfRange,
+    FieldReason::ExcessScale,
+    FieldReason::DateOrder,
+    FieldReason::Duplicate,
+    FieldReason::UnknownCode,
+    FieldReason::Negative,
+    FieldReason::NotPositive,
+    FieldReason::PercentNotAllowed,
+];
+
+const RULES: [RuleViolation; 64] = [
+    RuleViolation::ArchivedReference,
+    RuleViolation::ProspectNotAllowed,
+    RuleViolation::NotAProspect,
+    RuleViolation::ClientMismatch,
+    RuleViolation::ModeForbidsProject,
+    RuleViolation::ModeForbidsProjectJob,
+    RuleViolation::ModeRequiresProject,
+    RuleViolation::ModeForbidsDetach,
+    RuleViolation::QuoteNotEditable,
+    RuleViolation::QuoteNotAccepted,
+    RuleViolation::QuoteAlreadyConverted,
+    RuleViolation::QuoteEmpty,
+    RuleViolation::NoPrice,
+    RuleViolation::UnitMismatch,
+    RuleViolation::DuplicateActivePrice,
+    RuleViolation::DuplicateActiveRatio,
+    RuleViolation::DuplicateName,
+    RuleViolation::PrimaryChannelRequired,
+    RuleViolation::HierarchyCycle,
+    RuleViolation::InvalidTransition,
+    RuleViolation::RecordCancelled,
+    RuleViolation::FinancialRestatementRequired,
+    RuleViolation::JobNotCompleted,
+    RuleViolation::JobAlreadyBilled,
+    RuleViolation::JobBilled,
+    RuleViolation::JobLegacyBilled,
+    RuleViolation::JobHasNoAmount,
+    RuleViolation::NotADraft,
+    RuleViolation::DraftEmpty,
+    RuleViolation::TotalNotPositive,
+    RuleViolation::NegativeNet,
+    RuleViolation::NegativeTaxBasis,
+    RuleViolation::DueBeforeIssue,
+    RuleViolation::RateRequired,
+    RuleViolation::RateNotAllowed,
+    RuleViolation::DocumentNotIssued,
+    RuleViolation::DocumentVoid,
+    RuleViolation::VoidBlocked,
+    RuleViolation::NotVoided,
+    RuleViolation::LegacyReadOnly,
+    RuleViolation::CreditExceedsInvoice,
+    RuleViolation::CreditExceedsRefundable,
+    RuleViolation::CreditLineExceeded,
+    RuleViolation::CreditVoidOrder,
+    RuleViolation::CreditNothingLeft,
+    RuleViolation::NumberCollision,
+    RuleViolation::SequenceOverlap,
+    RuleViolation::SequenceFormat,
+    RuleViolation::NextValueUsed,
+    RuleViolation::NumberingNotConfigured,
+    RuleViolation::BaseCurrencyLocked,
+    RuleViolation::OverAllocatedDocument,
+    RuleViolation::OverAllocatedCash,
+    RuleViolation::AllocationBeforePosting,
+    RuleViolation::AmountsRequired,
+    RuleViolation::SameCurrencyAmountsDiffer,
+    RuleViolation::AlreadyReversed,
+    RuleViolation::ReversalBeforePosting,
+    RuleViolation::ActiveAllocations,
+    RuleViolation::CreditDependsOnPayment,
+    RuleViolation::RefundExceedsCredit,
+    RuleViolation::NetOnlyNotAllowed,
+    RuleViolation::BatchTooLarge,
+    RuleViolation::BatchEmpty,
+];
 
 fn is_locale(raw: &str) -> bool {
     matches!(raw, "it" | "en")
@@ -351,5 +684,29 @@ pub(crate) fn known_value(
         Some(Value::Text(text)) => Ok(Some(text)),
         Some(Value::Integer(number)) => Ok(Some(number.to_string())),
         Some(Value::Real(_) | Value::Blob(_)) => Err(BackendError::DatasetDamaged),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_batch_item_outcome_is_an_exclusion_or_a_refusal_code() {
+        for known in [
+            ExclusionReason::AmountRequired.code(),
+            ExclusionReason::Cancelled.code(),
+            BackendError::Rule(RuleViolation::OverAllocatedCash)
+                .reason_code()
+                .unwrap(),
+            BackendError::PlanStale.code(),
+        ] {
+            assert!(is_outcome_code(known), "{known}");
+        }
+        for unknown in ["", "RULE_VIOLATION_X", "over_allocated_cash"] {
+            assert!(!is_outcome_code(unknown), "{unknown}");
+        }
+        assert!(is_audit_actor("cli"));
+        assert!(!is_audit_actor("web"));
     }
 }

@@ -16,7 +16,11 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use wl_backend_api::{AccessMode, DatasetAdmin, ExternalInterface, PolicyAdmin, UserConfirmed};
+use wl_backend_api::{
+    AccessMode, CivilDateTime, CrmBackend, DatasetAdmin, ExternalInterface, FinanceBackend,
+    InvoiceDetail, ItemPricing, NewClient, NewInvoiceDraft, NewJob, PartyKind, PolicyAdmin,
+    PricingMode, RateChoice, UserConfirmed, WorkBackend,
+};
 use wl_backend_local::GuiBackend;
 use wl_platform::{DEVELOPMENT_PROFILE_ENV, development_profile_dir};
 
@@ -572,4 +576,111 @@ fn a_busy_or_damaged_dataset_keeps_the_session_until_it_is_disabled() {
 
     session.set_mode(AccessMode::Disabled);
     session.expect_terminated();
+}
+
+/// A draft invoice for one completed job, made by the owner: the record a
+/// definitive finance call would act on.
+fn draft_invoice(profile: &Profile) -> InvoiceDetail {
+    let gui = GuiBackend::open_profile(&profile.name).unwrap();
+    let client = NewClient {
+        kind: PartyKind::Client,
+        name: "Synthetic".into(),
+        company: None,
+        salutation: None,
+        address: None,
+        country: None,
+        website: None,
+        application_info: None,
+        vat_id: None,
+        tax_code: None,
+        categories: Vec::new(),
+        notes: None,
+        locale: None,
+        emails: Vec::new(),
+        phones: Vec::new(),
+        currency: None,
+        minimum_fee: None,
+        invoice_threshold: None,
+        invoice_period: None,
+        payment_terms_days: None,
+    };
+    let client = gui.create_client(&client, None).unwrap().id;
+    let job = NewJob {
+        client,
+        project: None,
+        contact: None,
+        name: "Synthetic job".into(),
+        client_reference: None,
+        po_number: None,
+        service_group: None,
+        service: None,
+        currency: None,
+        pricing: ItemPricing {
+            mode: PricingMode::Flat,
+            unit: None,
+            quantity: None,
+            conversion: None,
+            rate: RateChoice::Manual("12.50".into()),
+        },
+        assigned_at: None,
+        deadline_at: None,
+        work_notes: None,
+        instructions: None,
+        special_statuses: Vec::new(),
+    };
+    let job = gui.create_job(&job, None).unwrap();
+    let completed = CivilDateTime::parse("2001-02-03T04:05").unwrap();
+    gui.complete_job(job.id, job.revision, completed).unwrap();
+    let draft = NewInvoiceDraft {
+        client,
+        currency: "EUR".into(),
+        jobs: vec![job.id],
+        components: Vec::new(),
+        notes: None,
+        due_on: None,
+    };
+    gui.create_invoice_draft(&draft, None).unwrap()
+}
+
+/// FR-49, NFR-06, EC-43: Read & write gives MCP no way to a finance operation.
+#[test]
+fn no_finance_tool_is_listed_and_a_definitive_call_changes_nothing() {
+    let profile = Profile::new(AccessMode::ReadWrite);
+    let draft = draft_invoice(&profile);
+    let root = profile.path.clone();
+    let before = data_files(&root);
+    let mut session = Session::start(profile);
+
+    assert_eq!(session.tools(), ["read_demo", "increment_demo"]);
+    let target = json!({ "id": draft.id, "expected_revision": draft.revision });
+    for name in [
+        "issue_invoice",
+        "invoice.issue",
+        "void_invoice",
+        "record_payment",
+        "record_refund",
+        "allocate_payment",
+        "record_adjustment",
+    ] {
+        let response = session.request(
+            "tools/call",
+            json!({ "name": name, "arguments": target.clone() }),
+        );
+        assert_eq!(
+            response["error"]["message"],
+            json!("UNKNOWN_TOOL"),
+            "{name}"
+        );
+    }
+    let generic = session.request(
+        "tools/call",
+        json!({
+            "name": "increment_demo",
+            "arguments": { "expected_revision": 0, "operation": "invoice.issue" }
+        }),
+    );
+    assert_eq!(generic["error"]["message"], json!("UNKNOWN_ARGUMENT"));
+    // Read before the session, which owns the profile, removes it.
+    assert_eq!(data_files(&root), before);
+    session.shutdown();
 }

@@ -148,7 +148,7 @@ fn a_version_1_store_requires_an_upgrade() {
 fn a_new_store_is_ready() {
     let profile = Profile::new();
     let location = profile.current();
-    assert_state(&location, DatasetState::Ready { schema: 4 });
+    assert_state(&location, DatasetState::Ready { schema: 5 });
 }
 
 #[test]
@@ -214,8 +214,8 @@ fn a_store_outside_wal_is_damaged() {
 fn a_newer_schema_is_too_new() {
     let profile = Profile::new();
     let location = profile.current();
-    execute(&location, "PRAGMA user_version=5");
-    assert_state(&location, DatasetState::TooNew { found: 5 });
+    execute(&location, "PRAGMA user_version=6");
+    assert_state(&location, DatasetState::TooNew { found: 6 });
 }
 
 #[test]
@@ -261,7 +261,7 @@ fn integrity_and_fingerprint_are_checked_only_at_startup() {
         let before = fs::read(location.database()).unwrap();
         assert_eq!(
             inspect(&location, InspectDepth::Ordinary),
-            DatasetState::Ready { schema: 4 }
+            DatasetState::Ready { schema: 5 }
         );
         assert_eq!(
             inspect(&location, InspectDepth::Startup),
@@ -361,7 +361,7 @@ fn a_snapshot_holds_rows_still_only_in_the_wal() {
 
     assert_eq!(fs::read(location.database()).unwrap(), main);
     assert_eq!(SqliteDatasetFiles.verify_snapshot(&target).unwrap(), taken);
-    assert_eq!(taken.schema_version, 4);
+    assert_eq!(taken.schema_version, 5);
     assert_eq!(taken.audit_seq.map(|seq| seq.0), Some(1));
     assert_eq!(taken.sha256.len(), 64);
     assert_eq!(demo_value(&target), 41);

@@ -73,6 +73,7 @@ fn identity(c: &Connection) -> (i64, i64, Vec<String>) {
 }
 
 const V3_ROWS: &str = include_str!("../../../tests/fixtures/schema/v3-rows.sql");
+const V4_ROWS: &str = include_str!("../../../tests/fixtures/schema/v4-rows.sql");
 
 fn v3_store() -> (tempfile::TempDir, DatasetLocation) {
     let directory = tempfile::tempdir().unwrap();
@@ -94,8 +95,8 @@ fn chain_with(step: usize, sql: String) -> [Migration; SUPPORTED_SCHEMA as usize
 #[test]
 fn chain_is_contiguous_and_starts_with_the_m1_schema() {
     let versions: Vec<u32> = CHAIN.iter().map(|step| step.version).collect();
-    assert_eq!(versions, [1, 2, 3, 4]);
-    assert_eq!(SUPPORTED_SCHEMA, 4);
+    assert_eq!(versions, [1, 2, 3, 4, 5]);
+    assert_eq!(SUPPORTED_SCHEMA, 5);
     assert!(M1.starts_with(CHAIN[0].sql));
 }
 
@@ -114,10 +115,10 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
     let outcome = SqliteDatasetFiles
         .migrate(&location, upgrade_audit())
         .unwrap();
-    assert_eq!(outcome, MigrationOutcome { from: 1, to: 4 });
+    assert_eq!(outcome, MigrationOutcome { from: 1, to: 5 });
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 4);
+    assert_eq!(number(&c, "PRAGMA user_version"), 5);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(
         rows(
@@ -128,7 +129,8 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
             "1 NULL".to_string(),
             format!("2 {NOW}"),
             format!("3 {NOW}"),
-            format!("4 {NOW}")
+            format!("4 {NOW}"),
+            format!("5 {NOW}")
         ]
     );
     assert_eq!(
@@ -163,7 +165,7 @@ fn create_builds_a_fresh_current_schema() {
     SqliteDatasetFiles.create(&location, new_info()).unwrap();
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 4);
+    assert_eq!(number(&c, "PRAGMA user_version"), 5);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(rows(&c, "PRAGMA journal_mode"), ["wal"]);
     assert_eq!(
@@ -171,7 +173,7 @@ fn create_builds_a_fresh_current_schema() {
             &c,
             "SELECT count(*) FROM schema_migration WHERE applied_at IS NOT NULL"
         ),
-        4
+        5
     );
     assert_eq!(
         rows(
@@ -266,8 +268,85 @@ fn a_kill_before_commit_leaves_a_schema_3_store_that_can_be_upgraded() {
 
         assert_eq!(identity(&raw(&location)), before, "{point}");
         let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
-        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 4 }), "{point}");
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 5 }), "{point}");
     }
+}
+
+fn v4_store() -> (tempfile::TempDir, DatasetLocation) {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    let c = raw(&location);
+    for step in &CHAIN[..4] {
+        c.execute_batch(step.sql).unwrap();
+    }
+    c.execute_batch(V4_ROWS).unwrap();
+    (directory, location)
+}
+
+#[test]
+fn a_kill_during_migration_5_leaves_a_schema_4_store_that_can_be_upgraded() {
+    for point in ["after-step-5", "before-commit"] {
+        let (directory, location) = v4_store();
+        let before = identity(&raw(&location));
+
+        kill_migration_at(point, directory.path());
+
+        assert_eq!(identity(&raw(&location)), before, "{point}");
+        let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 4, to: 5 }), "{point}");
+    }
+}
+
+#[test]
+fn a_failure_inside_migration_5_leaves_version_4() {
+    let (_directory, location) = v4_store();
+    let before = identity(&raw(&location));
+    let halfway = CHAIN[4].sql.find("CREATE TABLE fin_payment").unwrap();
+    let chain = chain_with(
+        5,
+        format!(
+            "{}INSERT INTO missing VALUES (1);",
+            &CHAIN[4].sql[..halfway]
+        ),
+    );
+
+    assert_eq!(
+        migrate_chain(&location, &chain, upgrade_audit()),
+        Err(BackendError::Storage)
+    );
+
+    assert_eq!(identity(&raw(&location)), before);
+    assert_eq!(identity(&raw(&location)).0, 4);
+}
+
+/// A trigger refusal is a storage failure that says nothing about the row.
+#[test]
+fn a_trigger_refusal_maps_to_storage_unavailable_without_row_values() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    SqliteDatasetFiles.create(&location, new_info()).unwrap();
+    let c = raw(&location);
+    c.execute_batch(
+        "INSERT INTO fin_rate_snapshot(id, currency, base_currency, rate, direction, rate_on,
+            source, created_at) VALUES (printf('%032d', 1), 'USD', 'EUR', '7.25',
+            'base_per_unit', '2027-03-01', 'entered', 'secret')",
+    )
+    .unwrap();
+
+    let refused = c.execute("DELETE FROM fin_rate_snapshot", []).unwrap_err();
+
+    let cause = PersistenceError::from(refused);
+    let diagnostic = cause.to_string();
+    assert_eq!(
+        diagnostic,
+        format!(
+            "kind=Unclassified sqlite={}",
+            ffi::SQLITE_CONSTRAINT_TRIGGER
+        )
+    );
+    let error = BackendError::from(cause);
+    assert_eq!(error, BackendError::Storage);
+    assert_eq!(error.to_string(), "STORAGE_UNAVAILABLE");
 }
 
 #[test]
@@ -322,7 +401,7 @@ fn a_failed_creation_leaves_no_file() {
 #[test]
 fn migrate_refuses_stores_it_must_not_touch() {
     let cases = [
-        ("PRAGMA user_version=5", BackendError::SchemaTooNew),
+        ("PRAGMA user_version=6", BackendError::SchemaTooNew),
         ("PRAGMA user_version=0", BackendError::DatasetForeign),
         ("PRAGMA application_id=99", BackendError::DatasetForeign),
     ];

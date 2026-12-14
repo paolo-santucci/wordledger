@@ -1,0 +1,402 @@
+# Messages of the payments fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "payments.title"
+msgid "Payments"
+msgstr "Payments"
+
+msgctxt "payments.open"
+msgid "Open details"
+msgstr "Open details"
+
+msgctxt "payments.back"
+msgid "Back to payments"
+msgstr "Back to payments"
+
+msgctxt "payments.record"
+msgid "Record payment"
+msgstr "Record payment"
+
+msgctxt "payments.record.title"
+msgid "Record payment"
+msgstr "Record payment"
+
+msgctxt "payments.record.confirm"
+msgid "Confirm and record"
+msgstr "Confirm and record"
+
+msgctxt "payments.review"
+msgid "Review payment"
+msgstr "Review payment"
+
+msgctxt "payments.review.title"
+msgid "Review payment"
+msgstr "Review payment"
+
+msgctxt "payments.review.edit"
+msgid "Change entries"
+msgstr "Change entries"
+
+msgctxt "payments.review.immutable"
+msgid "A recorded payment cannot be edited. An error is corrected by a reversal."
+msgstr "A recorded payment cannot be edited. An error is corrected by a reversal."
+
+msgctxt "payments.reverse"
+msgid "Reverse payment"
+msgstr "Reverse payment"
+
+msgctxt "payments.reversal"
+msgid "Reversal"
+msgstr "Reversal"
+
+msgctxt "payments.reversal.title"
+msgid "Reverse a payment"
+msgstr "Reverse a payment"
+
+msgctxt "payments.reversal.consequence"
+msgid "The payment stays visible with its code and leaves the cash totals from the reversal date."
+msgstr "The payment stays visible with its code and leaves the cash totals from the reversal date."
+
+msgctxt "payments.reversal.review"
+msgid "Review reversal"
+msgstr "Review reversal"
+
+msgctxt "payments.reversal.confirm"
+msgid "Confirm reversal"
+msgstr "Confirm reversal"
+
+msgctxt "payments.client.choose"
+msgid "Choose client"
+msgstr "Choose client"
+
+msgctxt "payments.column.payment"
+msgid "Payment"
+msgstr "Payment"
+
+msgctxt "payments.field.code"
+msgid "Payment code"
+msgstr "Payment code"
+
+msgctxt "payments.field.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "payments.field.date"
+msgid "Received date"
+msgstr "Received date"
+
+msgctxt "payments.field.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "payments.field.amount"
+msgid "Amount received"
+msgstr "Amount received"
+
+msgctxt "payments.field.method"
+msgid "Method"
+msgstr "Method"
+
+msgctxt "payments.field.reference"
+msgid "Reference"
+msgstr "Reference"
+
+msgctxt "payments.field.notes"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "payments.field.status"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "payments.field.gross"
+msgid "Gross received"
+msgstr "Gross received"
+
+msgctxt "payments.field.fee"
+msgid "Bank fee"
+msgstr "Bank fee"
+
+msgctxt "payments.field.net"
+msgid "Net received"
+msgstr "Net received"
+
+msgctxt "payments.field.unallocated"
+msgid "Unallocated"
+msgstr "Unallocated"
+
+msgctxt "payments.field.rate"
+msgid "Payment rate"
+msgstr "Payment rate"
+
+msgctxt "payments.field.rate_on"
+msgid "Rate date"
+msgstr "Rate date"
+
+msgctxt "payments.field.base_gross"
+msgid "Base-currency value"
+msgstr "Base-currency value"
+
+msgctxt "payments.field.realized_fx"
+msgid "Realized FX"
+msgstr "Realized FX"
+
+msgctxt "payments.field.fx_before"
+msgid "Before correction"
+msgstr "Before correction"
+
+msgctxt "payments.field.fx_after"
+msgid "After correction"
+msgstr "After correction"
+
+msgctxt "payments.field.invoice"
+msgid "Invoice"
+msgstr "Invoice"
+
+msgctxt "payments.field.allocated"
+msgid "Allocated amount"
+msgstr "Allocated amount"
+
+msgctxt "payments.field.allocated_on"
+msgid "Allocation date"
+msgstr "Allocation date"
+
+msgctxt "payments.field.allocation_reversed"
+msgid "Allocation reversed"
+msgstr "Allocation reversed"
+
+msgctxt "payments.field.historical_base"
+msgid "Historical base value"
+msgstr "Historical base value"
+
+msgctxt "payments.field.settlement_base"
+msgid "Gross settlement base value"
+msgstr "Gross settlement base value"
+
+msgctxt "payments.field.implied_rate"
+msgid "Implied cross rate"
+msgstr "Implied cross rate"
+
+msgctxt "payments.field.reversed_on"
+msgid "Reversal date"
+msgstr "Reversal date"
+
+msgctxt "payments.field.reason"
+msgid "Reason"
+msgstr "Reason"
+
+msgctxt "payments.field.excluded_from"
+msgid "Excluded from cash totals from"
+msgstr "Excluded from cash totals from"
+
+msgctxt "payments.amounts.gross"
+msgid "Gross amount"
+msgstr "Gross amount"
+
+msgctxt "payments.amounts.net_only"
+msgid "Only the net amount is known"
+msgstr "Only the net amount is known"
+
+msgctxt "payments.net_only.notice"
+msgid "Gross amount and fee are not available. Only the net amount was recorded."
+msgstr "Gross amount and fee are not available. Only the net amount was recorded."
+
+msgctxt "payments.rate.hint"
+msgid "Enter a rate only if the currency is not the base currency."
+msgstr "Enter a rate only if the currency is not the base currency."
+
+msgctxt "payments.money"
+msgid "Amounts"
+msgstr "Amounts"
+
+msgctxt "payments.exchange"
+msgid "Exchange"
+msgstr "Exchange"
+
+msgctxt "payments.allocations"
+msgid "Invoice allocations"
+msgstr "Invoice allocations"
+
+msgctxt "payments.allocations.none"
+msgid "No allocations. The full amount is unallocated."
+msgstr "No allocations. The full amount is unallocated."
+
+msgctxt "payments.value.none"
+msgid "None recorded"
+msgstr "None recorded"
+
+msgctxt "payments.status.recorded"
+msgid "Recorded"
+msgstr "Recorded"
+
+msgctxt "payments.status.reversed"
+msgid "Reversed"
+msgstr "Reversed"
+
+msgctxt "payments.flag.legacy_record"
+msgid "Legacy record"
+msgstr "Legacy record"
+
+msgctxt "payments.flag.missing_rate"
+msgid "Exchange rate missing"
+msgstr "Exchange rate missing"
+
+msgctxt "payments.flag.incomplete_movement"
+msgid "Incomplete: net only"
+msgstr "Incomplete: net only"
+
+msgctxt "payments.flag.unknown_code"
+msgid "Needs review"
+msgstr "Needs review"
+
+msgctxt "payments.flag.other"
+msgid "Needs review"
+msgstr "Needs review"
+
+msgctxt "payments.rate_source.entered"
+msgid "Entered"
+msgstr "Entered"
+
+msgctxt "payments.rate_source.catalogue"
+msgid "From the rate list"
+msgstr "From the rate list"
+
+msgctxt "payments.field.policy"
+msgid "Calculation policy"
+msgstr "Calculation policy"
+
+msgctxt "payments.allocate"
+msgid "Allocate to invoices"
+msgstr "Allocate to invoices"
+
+msgctxt "payments.allocate.title"
+msgid "Allocate payment"
+msgstr "Allocate payment"
+
+msgctxt "payments.allocate.review"
+msgid "Review allocation"
+msgstr "Review allocation"
+
+msgctxt "payments.allocate.confirm"
+msgid "Confirm and allocate"
+msgstr "Confirm and allocate"
+
+msgctxt "payments.allocation.add"
+msgid "Add an invoice to settle"
+msgstr "Add an invoice to settle"
+
+msgctxt "payments.allocation.choose"
+msgid "Choose invoice"
+msgstr "Choose invoice"
+
+msgctxt "payments.allocation.remove"
+msgid "Remove allocation"
+msgstr "Remove allocation"
+
+msgctxt "payments.allocation.reverse"
+msgid "Reverse allocation"
+msgstr "Reverse allocation"
+
+msgctxt "payments.allocation.reversal.title"
+msgid "Reverse allocation"
+msgstr "Reverse allocation"
+
+msgctxt "payments.allocation.reversal.consequence"
+msgid "The allocation stays in the history. A linked reversal and any adjustments to later allocations are added."
+msgstr "The allocation stays in the history. A linked reversal and any adjustments to later allocations are added."
+
+msgctxt "payments.allocation.reversal.review"
+msgid "Review allocation reversal"
+msgstr "Review allocation reversal"
+
+msgctxt "payments.allocation.reversal.confirm"
+msgid "Confirm allocation reversal"
+msgstr "Confirm allocation reversal"
+
+msgctxt "payments.field.allocation_amount"
+msgid "Amount off the invoice"
+msgstr "Amount off the invoice"
+
+msgctxt "payments.field.allocation_cash"
+msgid "Amount from the payment"
+msgstr "Amount from the payment"
+
+msgctxt "payments.field.allocation_on"
+msgid "Allocation date"
+msgstr "Allocation date"
+
+msgctxt "payments.field.fee_amount"
+msgid "Fee amount"
+msgstr "Fee amount"
+
+msgctxt "payments.field.fee_currency"
+msgid "Fee currency"
+msgstr "Fee currency"
+
+msgctxt "payments.field.fee_on"
+msgid "Fee date"
+msgstr "Fee date"
+
+msgctxt "payments.field.fee_rate"
+msgid "Fee exchange rate"
+msgstr "Fee exchange rate"
+
+msgctxt "payments.field.fee_rate_on"
+msgid "Fee rate date"
+msgstr "Fee rate date"
+
+msgctxt "payments.field.fee_rate_used"
+msgid "Fee exchange rate"
+msgstr "Fee exchange rate"
+
+msgctxt "payments.fee.hint"
+msgid "Leave the amount empty if there is no fee. An empty currency or date is that of the payment."
+msgstr "Leave the amount empty if there is no fee. An empty currency or date is that of the payment."
+
+msgctxt "payments.field.cash_part"
+msgid "From the payment"
+msgstr "From the payment"
+
+msgctxt "payments.field.outstanding_before"
+msgid "Outstanding before"
+msgstr "Outstanding before"
+
+msgctxt "payments.field.outstanding_after"
+msgid "Outstanding after"
+msgstr "Outstanding after"
+
+msgctxt "payments.field.paid_before"
+msgid "Paid before"
+msgstr "Paid before"
+
+msgctxt "payments.field.paid_after"
+msgid "Paid after"
+msgstr "Paid after"
+
+msgctxt "payments.field.unallocated_before"
+msgid "Unallocated before"
+msgstr "Unallocated before"
+
+msgctxt "payments.field.unallocated_after"
+msgid "Unallocated after"
+msgstr "Unallocated after"
+
+msgctxt "payments.field.base_adjustment"
+msgid "Base value adjustment"
+msgstr "Base value adjustment"
+
+msgctxt "payments.field.fx_adjustment"
+msgid "Exchange difference adjustment"
+msgstr "Exchange difference adjustment"

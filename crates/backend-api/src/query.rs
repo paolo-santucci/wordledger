@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 use wl_domain::{PartyKind, QuoteStatus, WorkStatus};
 
-use crate::{BackendError, ClientId, ProjectId, RequestProblem, Result, ServiceGroupId, ServiceId};
+use crate::{
+    BackendError, ClientId, DocumentStatus, ProjectId, RequestProblem, Result, ServiceGroupId,
+    ServiceId,
+};
 
 pub const DEFAULT_PAGE_SIZE: u16 = 100;
 pub const MAX_PAGE_SIZE: u16 = 500;
@@ -143,4 +146,32 @@ pub struct JobQuery {
 pub struct QuoteQuery {
     pub client: Option<ClientId>,
     pub status: Option<QuoteStatus>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct InvoiceQuery {
+    pub client: Option<ClientId>,
+    pub status: Option<DocumentStatus>,
+    pub overdue_only: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct CreditNoteQuery {
+    pub client: Option<ClientId>,
+    pub status: Option<DocumentStatus>,
+}
+
+/// Filter of the payment and the refund list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct CashQuery {
+    pub client: Option<ClientId>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct RateQuery {
+    pub currency: Option<String>,
 }

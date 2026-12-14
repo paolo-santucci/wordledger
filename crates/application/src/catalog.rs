@@ -404,6 +404,8 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> Catalog<
             Ok(PlanBody {
                 affected: Vec::new(),
                 consequences: vec![once(ConsequenceCode::RecordCreated)],
+                financial: None,
+                provisional: Vec::new(),
             })
         };
         let apply = |tx: &mut S::Tx<'_>, ctx: &Ctx| {
@@ -462,6 +464,8 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> Catalog<
                     revision: rev,
                 }],
                 consequences,
+                financial: None,
+                provisional: Vec::new(),
             })
         };
         let apply = |tx: &mut S::Tx<'_>, ctx: &Ctx| {

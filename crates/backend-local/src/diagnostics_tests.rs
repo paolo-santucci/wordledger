@@ -89,6 +89,27 @@ fn business_rows(counts: RecordCounts) -> u64 {
         + counts.payment
         + counts.allocation
         + counts.file
+        + counts.fin_bank_fee
+        + counts.fin_batch_item
+        + counts.fin_batch_run
+        + counts.fin_cash_reversal
+        + counts.fin_component
+        + counts.fin_credit_note
+        + counts.fin_credit_note_line
+        + counts.fin_document_number
+        + counts.fin_exchange_rate
+        + counts.fin_invoice
+        + counts.fin_invoice_line
+        + counts.fin_job_billing
+        + counts.fin_numbering_counter
+        + counts.fin_numbering_sequence
+        + counts.fin_payment
+        + counts.fin_rate_snapshot
+        + counts.fin_refund
+        + counts.fin_reversal
+        + counts.fin_settlement
+        + counts.fin_settlement_leg
+        + counts.fin_share_adjustment
 }
 
 fn assert_matches_fixture(report: &FixtureReport, fixture: &Fixture) {
@@ -107,7 +128,11 @@ fn seed_then_check(size: FixtureSize) {
     let report = backend.seed(size, SEED).unwrap();
 
     assert_matches_fixture(&report, &fixture);
-    assert_eq!(report.schema_version, 4);
+    assert_eq!(report.schema_version, wl_persistence::SUPPORTED_SCHEMA);
+    assert_eq!(
+        fixture.manifest.schema_version,
+        wl_persistence::SUPPORTED_SCHEMA
+    );
     let manifest = fs::read(dataset(root.path()).join("fixture-manifest.json")).unwrap();
     assert_eq!(manifest, fixture.manifest.to_bytes().unwrap());
     assert_eq!(
@@ -140,8 +165,8 @@ fn each_database_mutation_names_its_oracle() {
     let cases: [(Mutation, &[&str]); 4] = [
         (|f| f.batch.jobs[1].amount_minor += 1, &["totals"]),
         (
-            |f| drop(f.batch.allocations.pop()),
-            &["count.allocation", "totals"],
+            |f| drop(f.batch.business.finance.bank_fees.pop()),
+            &["count.fin_bank_fee", "totals"],
         ),
         (
             |f| f.batch.jobs[1].status = "LEGACY_OTHER".into(),

@@ -180,3 +180,167 @@ msgstr ""
 msgctxt "settings.value.unrecognised"
 msgid "Unrecognised value"
 msgstr ""
+
+msgctxt "settings.base.title"
+msgid "Base currency"
+msgstr ""
+
+msgctxt "settings.base.current"
+msgid "Current base currency"
+msgstr ""
+
+msgctxt "settings.base.new"
+msgid "New base currency"
+msgstr ""
+
+msgctxt "settings.base.change"
+msgid "Change base currency"
+msgstr ""
+
+msgctxt "settings.base.rule"
+msgid "It can be changed only before any document or payment is posted."
+msgstr ""
+
+msgctxt "settings.base.confirm_title"
+msgid "Confirm base currency"
+msgstr ""
+
+msgctxt "settings.base.confirm_body"
+msgid "Amounts and reports will use {currency}."
+msgstr ""
+
+msgctxt "settings.base.confirm_accept"
+msgid "Use this currency"
+msgstr ""
+
+msgctxt "settings.base.changed_elsewhere"
+msgid "The settings changed elsewhere. Check the current value and try again."
+msgstr ""
+
+msgctxt "settings.numbering.title"
+msgid "Document numbering"
+msgstr ""
+
+msgctxt "settings.numbering.new"
+msgid "New sequence"
+msgstr ""
+
+msgctxt "settings.numbering.edit"
+msgid "Edit format"
+msgstr ""
+
+msgctxt "settings.numbering.set_next"
+msgid "Set next value"
+msgstr ""
+
+msgctxt "settings.numbering.archive"
+msgid "Archive sequence"
+msgstr ""
+
+msgctxt "settings.numbering.save"
+msgid "Save sequence"
+msgstr ""
+
+msgctxt "settings.numbering.archive_title"
+msgid "Archive this sequence?"
+msgstr ""
+
+msgctxt "settings.numbering.archive_body"
+msgid "Numbers already issued stay. Without another sequence of this kind, issuing is refused."
+msgstr ""
+
+msgctxt "settings.numbering.archive_accept"
+msgid "Archive it"
+msgstr ""
+
+msgctxt "settings.numbering.choose_client"
+msgid "Choose client"
+msgstr ""
+
+msgctxt "settings.numbering.all_clients"
+msgid "All clients"
+msgstr ""
+
+msgctxt "settings.numbering.kind.invoice"
+msgid "Invoice"
+msgstr ""
+
+msgctxt "settings.numbering.kind.credit_note"
+msgid "Credit note"
+msgstr ""
+
+msgctxt "settings.numbering.reset.never"
+msgid "Never"
+msgstr ""
+
+msgctxt "settings.numbering.reset.yearly"
+msgid "Yearly"
+msgstr ""
+
+msgctxt "settings.numbering.reset.monthly"
+msgid "Monthly"
+msgstr ""
+
+msgctxt "settings.numbering.period.all"
+msgid "All periods"
+msgstr ""
+
+msgctxt "settings.numbering.state.not_created"
+msgid "Not yet created"
+msgstr ""
+
+msgctxt "settings.numbering.state.active"
+msgid "Active"
+msgstr ""
+
+msgctxt "settings.numbering.state.archived"
+msgid "Archived"
+msgstr ""
+
+msgctxt "settings.numbering.column.document"
+msgid "Document"
+msgstr ""
+
+msgctxt "settings.numbering.column.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "settings.numbering.column.example"
+msgid "Next number"
+msgstr ""
+
+msgctxt "settings.numbering.column.reset"
+msgid "Restarts"
+msgstr ""
+
+msgctxt "settings.numbering.column.period"
+msgid "Current period"
+msgstr ""
+
+msgctxt "settings.numbering.column.next_value"
+msgid "Next value"
+msgstr ""
+
+msgctxt "settings.numbering.column.last"
+msgid "Last number"
+msgstr ""
+
+msgctxt "settings.numbering.column.status"
+msgid "Status"
+msgstr ""
+
+msgctxt "settings.numbering.field.prefix"
+msgid "Prefix"
+msgstr ""
+
+msgctxt "settings.numbering.field.suffix"
+msgid "Suffix"
+msgstr ""
+
+msgctxt "settings.numbering.field.digits"
+msgid "Minimum digits"
+msgstr ""
+
+msgctxt "settings.numbering.field.next_value"
+msgid "New next value"
+msgstr ""

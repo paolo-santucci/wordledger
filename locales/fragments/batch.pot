@@ -1,0 +1,266 @@
+# Messages of the batch fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "batch.title"
+msgid "Batch operations"
+msgstr ""
+
+msgctxt "batch.tab.invoices"
+msgid "Batch invoicing"
+msgstr ""
+
+msgctxt "batch.tab.payments"
+msgid "Batch payments"
+msgstr ""
+
+msgctxt "batch.step.selection"
+msgid "Selection"
+msgstr ""
+
+msgctxt "batch.step.preview"
+msgid "Preview"
+msgstr ""
+
+msgctxt "batch.step.commit"
+msgid "Confirm"
+msgstr ""
+
+msgctxt "batch.step.report"
+msgid "Report"
+msgstr ""
+
+msgctxt "batch.selection.help"
+msgid "Choose clients, projects or jobs. Nothing is created until you confirm."
+msgstr ""
+
+msgctxt "batch.selection.empty"
+msgid "Nothing selected yet."
+msgstr ""
+
+msgctxt "batch.add.client"
+msgid "Add client"
+msgstr ""
+
+msgctxt "batch.add.project"
+msgid "Add project"
+msgstr ""
+
+msgctxt "batch.add.job"
+msgid "Add job"
+msgstr ""
+
+msgctxt "batch.add.invoice"
+msgid "Add invoice to collect"
+msgstr ""
+
+msgctxt "batch.add.payment"
+msgid "Add recorded payment to allocate"
+msgstr ""
+
+msgctxt "batch.remove"
+msgid "Remove {name}"
+msgstr ""
+
+msgctxt "batch.preview"
+msgid "Preview"
+msgstr ""
+
+msgctxt "batch.review"
+msgid "Review batch"
+msgstr ""
+
+msgctxt "batch.invoices.confirm"
+msgid "Create drafts"
+msgstr ""
+
+msgctxt "batch.payments.confirm"
+msgid "Record payments"
+msgstr ""
+
+msgctxt "batch.nothing_included"
+msgid "Nothing can be committed: every item is excluded or would be refused."
+msgstr ""
+
+msgctxt "batch.unfinished"
+msgid "The outcome is unknown: some items may have been applied. Retry sends the same batch again and applies no item twice."
+msgstr ""
+
+msgctxt "batch.retry"
+msgid "Retry this batch"
+msgstr ""
+
+msgctxt "batch.start_over"
+msgid "Start over (check the records first)"
+msgstr ""
+
+msgctxt "batch.payments.help"
+msgid "Type every amount actually received. An item without a received amount is left out."
+msgstr ""
+
+msgctxt "batch.item"
+msgid "Item {n}"
+msgstr ""
+
+msgctxt "batch.item.existing"
+msgid "Payment {payment}, unallocated {amount}"
+msgstr ""
+
+msgctxt "batch.item.remove"
+msgid "Remove item {n}"
+msgstr ""
+
+msgctxt "batch.field.date"
+msgid "Received on"
+msgstr ""
+
+msgctxt "batch.field.received"
+msgid "Received amount (item {n})"
+msgstr ""
+
+msgctxt "batch.field.currency"
+msgid "Received currency (item {n})"
+msgstr ""
+
+msgctxt "batch.field.rate"
+msgid "Exchange rate to base (item {n})"
+msgstr ""
+
+msgctxt "batch.field.allocated"
+msgid "Amount settled on the invoice (item {n})"
+msgstr ""
+
+msgctxt "batch.field.allocated_cash"
+msgid "Amount of the payment used (item {n})"
+msgstr ""
+
+msgctxt "batch.column.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "batch.column.project"
+msgid "Project"
+msgstr ""
+
+msgctxt "batch.column.job"
+msgid "Job"
+msgstr ""
+
+msgctxt "batch.column.jobs"
+msgid "Jobs"
+msgstr ""
+
+msgctxt "batch.column.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "batch.column.eligible"
+msgid "Eligible jobs"
+msgstr ""
+
+msgctxt "batch.column.total"
+msgid "Estimated total"
+msgstr ""
+
+msgctxt "batch.column.reason"
+msgid "Reason"
+msgstr ""
+
+msgctxt "batch.column.invoice"
+msgid "Invoice"
+msgstr ""
+
+msgctxt "batch.column.received"
+msgid "Received amount"
+msgstr ""
+
+msgctxt "batch.column.allocation"
+msgid "Allocation"
+msgstr ""
+
+msgctxt "batch.column.remaining"
+msgid "Remaining"
+msgstr ""
+
+msgctxt "batch.column.eligibility"
+msgid "Eligibility"
+msgstr ""
+
+msgctxt "batch.column.item"
+msgid "Item"
+msgstr ""
+
+msgctxt "batch.column.status"
+msgid "Status"
+msgstr ""
+
+msgctxt "batch.column.result"
+msgid "Records"
+msgstr ""
+
+msgctxt "batch.eligibility.included"
+msgid "Included"
+msgstr ""
+
+msgctxt "batch.eligibility.refused"
+msgid "Would be refused: it will be reported as failed"
+msgstr ""
+
+msgctxt "batch.reports"
+msgid "Reports of this session"
+msgstr ""
+
+msgctxt "batch.report.open"
+msgid "Open report {code}"
+msgstr ""
+
+msgctxt "batch.report.close"
+msgid "Close report"
+msgstr ""
+
+msgctxt "batch.report.title"
+msgid "Report of batch {code}"
+msgstr ""
+
+msgctxt "batch.report.unfinished"
+msgid "The batch is not finished: some items are still pending."
+msgstr ""
+
+msgctxt "batch.status.pending"
+msgid "Pending"
+msgstr ""
+
+msgctxt "batch.status.applied"
+msgid "Applied"
+msgstr ""
+
+msgctxt "batch.status.failed"
+msgid "Failed"
+msgstr ""
+
+msgctxt "batch.status.excluded"
+msgid "Excluded"
+msgstr ""
+
+msgctxt "batch.preview.drafts"
+msgid "{n} draft to create"
+msgid_plural "{n} drafts to create"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "batch.preview.excluded"
+msgid "{n} job excluded"
+msgid_plural "{n} jobs excluded"
+msgstr[0] ""
+msgstr[1] ""

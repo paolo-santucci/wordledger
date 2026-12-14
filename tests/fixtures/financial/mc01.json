@@ -1,0 +1,85 @@
+{
+  "_format": [
+    "Hand-written oracle for the MC-01 script of SP 4.3 and FR-07. Never regenerate or recompute these values with code.",
+    "Run inputs.steps in order; expected is keyed by step id and then holds the end state reads.",
+    "Amounts and rates are decimal strings at the currency scale. JSON integers appear only for terms and counts.",
+    "Base currency is EUR. Rates are base units per one document unit. FX is signed: gains positive, losses negative."
+  ],
+  "MC-01": {
+    "source": ["SP 4.3", "SP 7.3 FR-07, FR-43, FR-44", "SP ALG-2, ALG-3, ALG-5 to ALG-11"],
+    "note": "Fixture choice: all synthetic names, dates, amounts and rates, except the USD 0.92 issue rate (SP 4.3), lines 600 and 400 with 10 percent discount and 22 percent tax (SP 7.3 FR-31), 1000 words at 0.085 (SP 7.3 FR-02) and 60-day terms from 2027-01-10 (SP 7.3 FR-06).",
+    "inputs": {
+      "base_currency": "EUR",
+      "client": {"name": "Synthetic Client", "currency": "USD", "payment_terms_days": 60},
+      "quote": {"currency": "USD", "jobs": [
+        {"ref": "J1", "amount": "600.00"},
+        {"ref": "J2", "amount": "400.00"},
+        {"ref": "J3", "quantity": "1000", "unit": "word", "rate": "0.085", "amount": "85.00"},
+        {"ref": "J4", "amount": "415.00"}
+      ]},
+      "steps": [
+        {"id": "accept", "op": "quote_accept_convert_complete", "jobs": ["J1", "J2", "J3", "J4"]},
+        {"id": "issue_a", "op": "invoice_issue", "ref": "A", "jobs": ["J1", "J2"], "components": [{"kind": "discount", "label": "Discount", "percent": "10"}, {"kind": "tax", "label": "VAT", "percent": "22"}], "issue_on": "2027-01-10", "rate": "0.92"},
+        {"id": "issue_b", "op": "invoice_issue", "ref": "B", "jobs": ["J3", "J4"], "components": [], "issue_on": "2027-01-12", "rate": "0.92"},
+        {"id": "pay_1", "op": "payment_record_allocate", "ref": "P1", "date": "2027-02-01", "currency": "USD", "gross": "1000.00", "rate": "0.95", "fee": {"currency": "USD", "amount": "5.00", "rate": "0.95"}, "allocations": [{"invoice": "A", "amount": "800.00"}, {"invoice": "B", "amount": "200.00"}]},
+        {"id": "pay_2", "op": "payment_record_allocate", "ref": "P2", "date": "2027-02-15", "currency": "USD", "gross": "200.00", "rate": "0.90", "allocations": [{"invoice": "A", "amount": "200.00"}]},
+        {"id": "credit", "op": "credit_note_issue", "ref": "CN", "invoice": "A", "lines": [{"ref": "J1", "amount": "200.00"}], "issue_on": "2027-02-20"},
+        {"id": "refund", "op": "refund_record_allocate", "ref": "R1", "date": "2027-02-25", "currency": "USD", "gross": "100.00", "rate": "0.90", "allocations": [{"credit_note": "CN", "amount": "100.00"}]},
+        {"id": "reverse_b", "op": "settlement_reverse", "payment": "P1", "invoice": "B", "from": "2027-02-01", "date": "2027-03-01", "reason": "Synthetic correction"},
+        {"id": "void_b", "op": "invoice_void", "invoice": "B", "date": "2027-03-02", "reason": "Synthetic correction"},
+        {"id": "correct_b", "op": "invoice_correct_issue", "ref": "C", "invoice": "B", "jobs": ["J3", "J4"], "issue_on": "2027-03-03", "rate": "0.92"},
+        {"id": "allocate_c", "op": "payment_allocate", "payment": "P1", "invoice": "C", "amount": "200.00"},
+        {"id": "valuation_rate", "op": "rate_add", "currency": "USD", "rate": "0.98", "date": "2027-03-31"}
+      ],
+      "reads": {"as_of": "2027-03-31", "from": "2027-01-01", "to": "2027-03-31"}
+    },
+    "expected": {
+      "accept": {"eligible_jobs": {"jobs": ["J1", "J2", "J3", "J4"]}},
+      "issue_a": {"number": "2027-0001", "lines_total": "1000.00", "discount": "-100.00", "net": "900.00", "tax_total": "198.00", "total": "1098.00", "base_total": "1010.16", "due_on": "2027-03-11"},
+      "issue_b": {"number": "2027-0002", "lines_total": "500.00", "total": "500.00", "base_total": "460.00", "due_on": "2027-03-13"},
+      "pay_1": {
+        "base_gross": "950.00", "fee": "5.00", "fee_base": "4.75", "net": "995.00", "unallocated": "0.00",
+        "A": {"invoice_share": "736.00", "payment_share": "760.00", "realized_fx": "24.00", "outstanding": "298.00", "historical_base_remaining": "274.16"},
+        "B": {"invoice_share": "184.00", "payment_share": "190.00", "realized_fx": "6.00", "outstanding": "300.00", "historical_base_remaining": "276.00"}
+      },
+      "pay_2": {"base_gross": "180.00", "unallocated": "0.00", "A": {"invoice_share": "184.00", "payment_share": "180.00", "realized_fx": "-4.00", "outstanding": "98.00", "historical_base_remaining": "90.16"}},
+      "credit": {
+        "number": "NC-2027-0001", "net": "180.00", "tax_total": "39.60", "total": "219.60", "base_total": "202.03",
+        "reduction": "98.00", "refundable": "121.60", "reduction_invoice_share": "90.16", "reduction_credit_share": "90.16", "rounding_residual": "0.00", "unrefunded": "121.60",
+        "A": {"outstanding": "0.00", "historical_base_remaining": "0.00", "settlement": "settled", "paid": "1000.00", "credited_reduction": "98.00", "refundable_credit": "121.60"}
+      },
+      "refund": {"base_gross": "90.00", "credit_share": "92.00", "realized_fx": "2.00", "unrefunded": "21.60", "credit_base_remaining": "19.87"},
+      "reverse_b": {"invoice_delta": "-184.00", "payment_delta": "-190.00", "fx_delta": "-6.00", "unallocated": "200.00", "B": {"outstanding": "500.00", "historical_base_remaining": "460.00", "settlement": "open"}},
+      "void_b": {"status": "void", "retained_number": "2027-0002", "released_jobs": ["J3", "J4"], "turnover_removed": "500.00", "base_removed": "460.00"},
+      "correct_b": {"number": "2027-0003", "total": "500.00", "base_total": "460.00", "due_on": "2027-05-02"},
+      "allocate_c": {"effective_on": "2027-03-03", "invoice_share": "184.00", "payment_share": "190.00", "realized_fx": "6.00", "unallocated": "0.00", "C": {"outstanding": "300.00", "historical_base_remaining": "276.00", "settlement": "partially_settled"}},
+      "account": {"currency": "USD", "open_receivable": "300.00", "base_open_receivable": "276.00", "overdue": "0.00", "unallocated_cash": "0.00", "unrefunded_credit": "21.60", "base_unrefunded_credit": "19.87", "complete": true},
+      "summary": {
+        "net_turnover": {"currency": "USD", "amount": "1378.40", "base": "1268.13"},
+        "gross_receipts": {"currency": "USD", "amount": "1200.00", "base": "1130.00"},
+        "net_receipts": {"currency": "USD", "amount": "1195.00", "base": "1125.25"},
+        "refunds": {"currency": "USD", "amount": "100.00", "base": "90.00"},
+        "bank_fees": {"currency": "USD", "amount": "5.00", "base": "4.75"},
+        "non_cash_adjustments": {"base": "0.00"},
+        "realized_gains": "38.00",
+        "realized_losses": "-10.00",
+        "realized_net": "28.00",
+        "credit_rounding_residual": "0.00",
+        "complete": true
+      },
+      "realized_fx_rows": [
+        {"ref": "pay_1", "document": "A", "amount": "24.00"},
+        {"ref": "pay_1", "document": "B", "amount": "6.00"},
+        {"ref": "pay_2", "document": "A", "amount": "-4.00"},
+        {"ref": "refund", "document": "CN", "amount": "2.00"},
+        {"ref": "reverse_b", "document": "B", "amount": "-6.00"},
+        {"ref": "allocate_c", "document": "C", "amount": "6.00"}
+      ],
+      "valuation": {
+        "receivable": {"document": "C", "native_exposure": "300.00", "historical_base": "276.00", "current_base": "294.00", "potential": "18.00"},
+        "refundable_credit": {"document": "CN", "native_exposure": "21.60", "historical_base": "19.87", "current_base": "21.17", "potential": "-1.30"},
+        "total_potential": "16.70", "valued": 2, "unavailable_count": 0, "complete": true
+      }
+    }
+  }
+}

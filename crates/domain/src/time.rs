@@ -130,6 +130,24 @@ impl CivilDate {
         self.day
     }
 
+    /// `None` when the result would leave the years 0000 to 9999.
+    pub fn checked_add_days(self, days: i64) -> Option<Self> {
+        let first = Self {
+            year: 0,
+            month: 1,
+            day: 1,
+        };
+        let last = Self {
+            year: 9999,
+            month: 12,
+            day: 31,
+        };
+        self.days_since_epoch()
+            .checked_add(days)
+            .filter(|day| (first.days_since_epoch()..=last.days_since_epoch()).contains(day))
+            .map(Self::from_days_since_epoch)
+    }
+
     /// ISO 8601 week-based year and week number.
     pub fn iso_week(self) -> (i32, u8) {
         let days = self.days_since_epoch();

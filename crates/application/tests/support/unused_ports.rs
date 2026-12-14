@@ -1,5 +1,438 @@
 //! The business ports of a fake transaction whose use cases never reach them.
 
+/// The financial ports alone, for a fake that implements the others itself.
+#[allow(unused_macros, reason = "the runner tests implement the billing ports")]
+macro_rules! unused_finance_ports {
+    ($tx:ty) => {
+        unused_ledger_ports!($tx);
+        unused_billing_ports!($tx);
+    };
+}
+
+/// The financial ports that no use case of the runner or of the jobs reaches.
+macro_rules! unused_ledger_ports {
+    ($tx:ty) => {
+        const _: () = {
+            use wl_application::query::Keyset;
+            use wl_application::{
+                CashKind, CashRef, CashTx, CreditIssueStamp, CreditTx, CreditVoidStamp,
+                DifferencePosition, FinanceReportTx, LedgerRef, LedgerTx, NumberingTx, RateTx,
+                StoredCash, StoredCashReversal, StoredCounter, StoredCreditLine, StoredCreditNote,
+                StoredDocument, StoredDocumentNumber, StoredFee, StoredLedger, StoredRate,
+                StoredRateSnapshot, StoredReversal, StoredSequence, StoredSettlement,
+                StoredSettlementRow, StoredShareAdjustment,
+            };
+            use wl_backend_api::{
+                CashQuery, ClientId, CreditNoteId, CreditNoteQuery, DocumentKind, ExchangeRateId,
+                InvoiceId, NumberingId, PaymentId, RateQuery, RecordId, RefundId, Result,
+                SettlementId,
+            };
+            use wl_domain::{CivilDate, UtcTimestamp};
+
+            impl CreditTx for $tx {
+                fn credit_note(&mut self, _: CreditNoteId) -> Result<Option<StoredCreditNote>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn credit_lines(&mut self, _: CreditNoteId) -> Result<Vec<StoredCreditLine>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn credits_of_invoice(&mut self, _: InvoiceId) -> Result<Vec<StoredCreditNote>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_credit_notes(
+                    &mut self,
+                    _: &CreditNoteQuery,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredCreditNote>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_credit_draft(&mut self, _: &StoredCreditNote) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn update_credit_header(&mut self, _: &StoredCreditNote) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn replace_credit_lines(
+                    &mut self,
+                    _: CreditNoteId,
+                    _: &[StoredCreditLine],
+                ) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn delete_credit_draft(&mut self, _: CreditNoteId) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn mark_credit_issued(&mut self, _: &CreditIssueStamp) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn mark_credit_void(&mut self, _: &CreditVoidStamp) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn bump_credit(&mut self, _: CreditNoteId, _: i64) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl CashTx for $tx {
+                fn payment(&mut self, _: PaymentId) -> Result<Option<StoredCash>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn refund(&mut self, _: RefundId) -> Result<Option<StoredCash>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_cash(
+                    &mut self,
+                    _: CashKind,
+                    _: &CashQuery,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredCash>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_payment(&mut self, _: &StoredCash) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_refund(&mut self, _: &StoredCash) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_fee(&mut self, _: &StoredFee) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn fee_of(&mut self, _: CashRef) -> Result<Option<StoredFee>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_cash_reversal(&mut self, _: &StoredCashReversal) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn cash_reversal_of(&mut self, _: CashRef) -> Result<Option<StoredCashReversal>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn bump_cash(&mut self, _: CashRef, _: i64) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl LedgerTx for $tx {
+                fn ledger(&mut self, _: LedgerRef) -> Result<Option<StoredLedger>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn settlement(&mut self, _: SettlementId) -> Result<Option<StoredSettlement>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn next_seq(&mut self, _: LedgerRef) -> Result<i64> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_settlement(&mut self, _: &StoredSettlement) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_reversal(&mut self, _: &StoredReversal) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_share_adjustments(&mut self, _: &[StoredShareAdjustment]) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl NumberingTx for $tx {
+                fn active_sequence(
+                    &mut self,
+                    _: DocumentKind,
+                    _: Option<ClientId>,
+                ) -> Result<Option<StoredSequence>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn sequences(&mut self) -> Result<Vec<StoredSequence>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_sequence(&mut self, _: &StoredSequence) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn update_sequence(&mut self, _: &StoredSequence) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn counter(&mut self, _: NumberingId, _: &str) -> Result<Option<StoredCounter>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn take_number(&mut self, _: NumberingId, _: &str) -> Result<u64> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn set_counter(&mut self, _: NumberingId, _: &str, _: u64) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn max_used(&mut self, _: NumberingId, _: &str) -> Result<Option<u64>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn number_taken(&mut self, _: DocumentKind, _: &str) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn code_exists(&mut self, _: &str) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_document_number(&mut self, _: &StoredDocumentNumber) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl RateTx for $tx {
+                fn insert_snapshot(&mut self, _: &StoredRateSnapshot) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn snapshot(&mut self, _: RecordId) -> Result<Option<StoredRateSnapshot>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn rate(&mut self, _: ExchangeRateId) -> Result<Option<StoredRate>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_rates(
+                    &mut self,
+                    _: &RateQuery,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredRate>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn latest_rate(
+                    &mut self,
+                    _: &str,
+                    _: &str,
+                    _: CivilDate,
+                ) -> Result<Option<StoredRate>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_rate(&mut self, _: &StoredRate) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn mark_superseded(
+                    &mut self,
+                    _: ExchangeRateId,
+                    _: ExchangeRateId,
+                    _: UtcTimestamp,
+                ) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl FinanceReportTx for $tx {
+                fn documents_in(
+                    &mut self,
+                    _: CivilDate,
+                    _: CivilDate,
+                    _: Option<ClientId>,
+                ) -> Result<Vec<StoredDocument>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn movements_in(
+                    &mut self,
+                    _: CivilDate,
+                    _: CivilDate,
+                    _: Option<ClientId>,
+                ) -> Result<Vec<StoredCash>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn settlement_rows_in(
+                    &mut self,
+                    _: CivilDate,
+                    _: CivilDate,
+                    _: Option<ClientId>,
+                ) -> Result<Vec<StoredSettlementRow>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn open_documents(
+                    &mut self,
+                    _: CivilDate,
+                    _: Option<ClientId>,
+                ) -> Result<Vec<StoredDocument>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn difference_positions(
+                    &mut self,
+                    _: &str,
+                    _: CivilDate,
+                    _: CivilDate,
+                    _: Option<ClientId>,
+                    _: Option<&DifferencePosition>,
+                    _: u16,
+                ) -> Result<Vec<DifferencePosition>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn difference_rows(
+                    &mut self,
+                    _: &DifferencePosition,
+                ) -> Result<Vec<StoredSettlementRow>> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+        };
+    };
+}
+
+/// The billing and batch ports, for a fake that does not implement them.
+#[allow(unused_macros, reason = "the runner tests implement the billing ports")]
+macro_rules! unused_billing_ports {
+    ($tx:ty) => {
+        const _: () = {
+            use wl_application::query::Keyset;
+            use wl_application::{
+                BatchTx, InvoiceTx, IssueStamp, LegacyFinanceTx, LegacyOwner, StoredBatch,
+                StoredBatchItem, StoredBatchRun, StoredComponent, StoredInvoice, StoredInvoiceLine,
+                StoredJob, StoredJobBilling, StoredLegacyAllocation, StoredLegacyInvoice,
+                StoredLegacyLine, StoredLegacyPayment, VoidStamp,
+            };
+            use wl_backend_api::{
+                BatchId, BillableQuery, ClientId, DocumentTarget, InvoiceId, InvoiceQuery, JobId,
+                LegacyInvoiceId, LegacyPaymentId, Result,
+            };
+            use wl_domain::UtcTimestamp;
+
+            impl InvoiceTx for $tx {
+                fn invoice(&mut self, _: InvoiceId) -> Result<Option<StoredInvoice>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn invoice_lines(&mut self, _: InvoiceId) -> Result<Vec<StoredInvoiceLine>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn components(&mut self, _: DocumentTarget) -> Result<Vec<StoredComponent>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_invoices(
+                    &mut self,
+                    _: &InvoiceQuery,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredInvoice>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_invoice_draft(&mut self, _: &StoredInvoice) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn replace_draft_lines(
+                    &mut self,
+                    _: InvoiceId,
+                    _: &[StoredInvoiceLine],
+                ) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn replace_components(
+                    &mut self,
+                    _: DocumentTarget,
+                    _: &[StoredComponent],
+                ) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn update_draft_header(&mut self, _: &StoredInvoice) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn delete_draft(&mut self, _: InvoiceId) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn mark_issued(&mut self, _: &IssueStamp) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn mark_void(&mut self, _: &VoidStamp) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn bump_invoice(&mut self, _: InvoiceId, _: i64) -> Result<bool> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn job_billing(&mut self, _: JobId) -> Result<Option<StoredJobBilling>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_job_billing(&mut self, _: &StoredJobBilling) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn delete_job_billing(&mut self, _: JobId) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn billable_candidates(
+                    &mut self,
+                    _: &BillableQuery,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredJob>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn open_billable_candidates(
+                    &mut self,
+                    _: &BillableQuery,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredJob>> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl BatchTx for $tx {
+                fn insert_run(&mut self, _: &StoredBatchRun) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn insert_items(&mut self, _: &[StoredBatchItem]) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn run(&mut self, _: BatchId) -> Result<Option<StoredBatch>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn pending_items(&mut self, _: BatchId) -> Result<Vec<StoredBatchItem>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn mark_item(&mut self, _: &StoredBatchItem) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn finish_run(&mut self, _: BatchId, _: UtcTimestamp) -> Result<()> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+            impl LegacyFinanceTx for $tx {
+                fn legacy_invoice(
+                    &mut self,
+                    _: LegacyInvoiceId,
+                ) -> Result<Option<StoredLegacyInvoice>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn legacy_lines(&mut self, _: LegacyInvoiceId) -> Result<Vec<StoredLegacyLine>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn legacy_allocations(
+                    &mut self,
+                    _: LegacyOwner,
+                ) -> Result<Vec<StoredLegacyAllocation>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn legacy_payment(
+                    &mut self,
+                    _: LegacyPaymentId,
+                ) -> Result<Option<StoredLegacyPayment>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_legacy_invoices(
+                    &mut self,
+                    _: Option<ClientId>,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredLegacyInvoice>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_legacy_payments(
+                    &mut self,
+                    _: Option<ClientId>,
+                    _: Option<&Keyset>,
+                    _: u16,
+                ) -> Result<Vec<StoredLegacyPayment>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn legacy_billing(&mut self, _: JobId) -> Result<Vec<LegacyInvoiceId>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn duplicate_billed_jobs(
+                    &mut self,
+                    _: Option<JobId>,
+                    _: u16,
+                ) -> Result<Vec<(JobId, Vec<LegacyInvoiceId>)>> {
+                    unreachable!("no use case under test reaches it")
+                }
+            }
+        };
+    };
+}
+
+#[allow(
+    unused_macros,
+    reason = "the runner tests expand only the ledger ports"
+)]
 macro_rules! unused_ports {
     ($tx:ty) => {
         const _: () = {
@@ -363,5 +796,6 @@ macro_rules! unused_ports {
                 }
             }
         };
+        unused_finance_ports!($tx);
     };
 }

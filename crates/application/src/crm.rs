@@ -166,6 +166,8 @@ pub fn archive_client<S: BusinessStore>(
                     code: ConsequenceCode::RecordArchived,
                     count: 1,
                 }],
+                financial: None,
+                provisional: Vec::new(),
             })
         },
         |tx, ctx| {

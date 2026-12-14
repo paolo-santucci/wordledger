@@ -19,6 +19,29 @@ use wl_persistence::{SqliteBusinessStore, SqliteDatasetFiles, SqliteProfileCatal
 
 const NAME: &str = "Zeta Sintetica àè 東京";
 const HUGE: i64 = i64::MAX - 7;
+const FINANCE_TABLES: [&str; 21] = [
+    "fin_bank_fee",
+    "fin_batch_item",
+    "fin_batch_run",
+    "fin_cash_reversal",
+    "fin_component",
+    "fin_credit_note",
+    "fin_credit_note_line",
+    "fin_document_number",
+    "fin_exchange_rate",
+    "fin_invoice",
+    "fin_invoice_line",
+    "fin_job_billing",
+    "fin_numbering_counter",
+    "fin_numbering_sequence",
+    "fin_payment",
+    "fin_rate_snapshot",
+    "fin_refund",
+    "fin_reversal",
+    "fin_settlement",
+    "fin_settlement_leg",
+    "fin_share_adjustment",
+];
 
 struct Profile {
     directory: tempfile::TempDir,
@@ -387,7 +410,7 @@ fn summary_is_exact_over_unknown_currencies_and_huge_values() {
     let summary = profile.store().read(|tx| tx.summary()).unwrap();
     let json = serde_json::to_value(&summary).unwrap();
 
-    let counts = serde_json::json!({
+    let mut counts = serde_json::json!({
         "client": "1", "job": "3", "invoice": "1", "invoice_line": "1",
         "payment": "1", "allocation": "1", "file": "2", "audit_event": "2",
         "contact": "0", "party_channel": "0", "client_category": "0", "client_history": "0",
@@ -396,6 +419,10 @@ fn summary_is_exact_over_unknown_currencies_and_huge_values() {
         "job_special_status": "0", "project_special_status": "0", "job_membership_change": "0",
         "idempotency_record": "0"
     });
+    // The finance tables of schema 5 hold nothing here.
+    for table in FINANCE_TABLES {
+        counts[table] = "0".into();
+    }
     assert_eq!(json["counts"], counts);
 
     let twice = (i128::from(HUGE) * 2).to_string();
@@ -494,7 +521,8 @@ fn core_tables_are_strict_and_reject_broken_references_only() {
     assert_eq!(
         count(
             &database,
-            "SELECT COUNT(*) FROM sqlite_schema WHERE type='trigger'"
+            "SELECT COUNT(*) FROM sqlite_schema WHERE type='trigger' AND tbl_name IN
+                ('client','job','invoice','invoice_line','payment','allocation','file','audit_event')"
         ),
         0
     );

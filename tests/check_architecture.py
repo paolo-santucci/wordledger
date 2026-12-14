@@ -74,7 +74,8 @@ SYSTEM_CLOCK = re.compile(r"\bSystemTime\s*::\s*now\b")
 DATABASE_CLOCK = re.compile(r"\bCURRENT_TIMESTAMP\b", re.IGNORECASE)
 FLOAT_TOKEN = re.compile(r"(?<![A-Za-z])f(?:32|64)(?![A-Za-z0-9_])")
 OWNER_ONLY_NAME = re.compile(
-    r"\b(?:GuiBackend|PolicyAdmin|BusinessSettingsAdmin|set_policy|UserConfirmed)\b"
+    r"\b(?:GuiBackend|PolicyAdmin|BusinessSettingsAdmin|FinanceSettingsAdmin"
+    r"|set_policy|save_export|UserConfirmed)\b"
 )
 RUST_LEXEME = re.compile(
     r"""(?P<comment>//[^\n]*)

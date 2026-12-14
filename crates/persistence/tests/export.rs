@@ -16,7 +16,7 @@ use wl_backend_api::{ArchiveRejection, BackendError, Result};
 use wl_domain::{RecordId, UtcTimestamp};
 use wl_persistence::{SUPPORTED_SCHEMA, SqliteDatasetFiles};
 
-const TABLES: [&str; 31] = [
+const TABLES: [&str; 52] = [
     "allocation",
     "audit_event",
     "business_setting",
@@ -29,6 +29,27 @@ const TABLES: [&str; 31] = [
     "dataset_info",
     "demo",
     "file",
+    "fin_bank_fee",
+    "fin_batch_item",
+    "fin_batch_run",
+    "fin_cash_reversal",
+    "fin_component",
+    "fin_credit_note",
+    "fin_credit_note_line",
+    "fin_document_number",
+    "fin_exchange_rate",
+    "fin_invoice",
+    "fin_invoice_line",
+    "fin_job_billing",
+    "fin_numbering_counter",
+    "fin_numbering_sequence",
+    "fin_payment",
+    "fin_rate_snapshot",
+    "fin_refund",
+    "fin_reversal",
+    "fin_settlement",
+    "fin_settlement_leg",
+    "fin_share_adjustment",
     "idempotency_record",
     "invoice",
     "invoice_line",
@@ -400,7 +421,7 @@ fn each_alteration_of_a_staged_database_has_its_rejection() {
     };
     let cases = [
         ("PRAGMA application_id = 7", ForeignDataset),
-        ("PRAGMA user_version = 5", SchemaTooNew),
+        ("PRAGMA user_version = 6", SchemaTooNew),
         ("PRAGMA user_version = 2", UnsupportedFormatVersion),
         ("PRAGMA journal_mode = DELETE", IntegrityFailed),
         (

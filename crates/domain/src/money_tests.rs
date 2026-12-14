@@ -287,3 +287,30 @@ fn money_serializes_as_strings_only() {
         assert!(serde_json::from_str::<Money>(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn money_zero_negation_and_sum_are_checked() {
+    let zero = Money::zero(currency("EUR"));
+    assert_eq!(zero, money("EUR", "0.00"));
+    assert_eq!(
+        money("EUR", "1.50").checked_neg(),
+        Ok(money("EUR", "-1.50"))
+    );
+    let min = Money::from_minor(currency("EUR"), i64::MIN);
+    assert_eq!(min.checked_neg(), Err(DomainError::Overflow));
+    let max = Money::from_minor(currency("EUR"), i64::MAX);
+    let sum = |values: &[Money]| Money::checked_sum(currency("EUR"), values.iter().copied());
+    assert_eq!(sum(&[]), Ok(zero));
+    assert_eq!(
+        sum(&[money("EUR", "1.00"), money("EUR", "-0.25")]),
+        Ok(money("EUR", "0.75"))
+    );
+    assert_eq!(
+        sum(&[max, money("EUR", "0.01")]),
+        Err(DomainError::Overflow)
+    );
+    assert_eq!(
+        sum(&[money("USD", "1.00")]),
+        Err(DomainError::CurrencyMismatch)
+    );
+}

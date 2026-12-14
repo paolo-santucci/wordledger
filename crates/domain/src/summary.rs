@@ -145,6 +145,49 @@ pub struct RecordCounts {
     pub job_membership_change: u64,
     #[serde(default, with = "decimal_string")]
     pub idempotency_record: u64,
+    /// The finance tables of schema 5, absent from any older manifest.
+    #[serde(default, with = "decimal_string")]
+    pub fin_bank_fee: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_batch_item: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_batch_run: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_cash_reversal: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_component: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_credit_note: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_credit_note_line: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_document_number: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_exchange_rate: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_invoice: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_invoice_line: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_job_billing: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_numbering_counter: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_numbering_sequence: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_payment: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_rate_snapshot: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_refund: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_reversal: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_settlement: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_settlement_leg: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fin_share_adjustment: u64,
 }
 
 /// Managed files: how many, their total size and a digest of their contents.

@@ -135,6 +135,208 @@ fn a_clean_form_is_left_without_a_question() {
 }
 
 #[test]
+fn a_stored_payment_drops_the_invoices_and_jobs_that_were_read() {
+    use crate::features::payments::worker::Reply;
+    use crate::worker::Event;
+    use wl_backend_api::{Page, PaymentId, RecordId};
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let mut tags = Tags::default();
+    let empty = || Page {
+        rows: Vec::new(),
+        next: None,
+    };
+    let features = &mut app.shell.features;
+    let tag = features.invoices.list.refresh(&mut tags, "invoices", false);
+    features.invoices.list.accept(tag, Ok(empty()));
+    let tag = features.jobs.list.refresh(&mut tags, "jobs", false);
+    features.jobs.list.accept(
+        tag,
+        Ok(Page {
+            rows: Vec::new(),
+            next: None,
+        }),
+    );
+    assert!(!features.invoices.list.needs_load() && !features.jobs.list.needs_load());
+
+    let stored = Reply::Saved(PaymentId(RecordId::from_bytes([4; 16])));
+    app.apply(Event::Payments(tags.next("payments_commit"), Ok(stored)));
+    assert!(app.shell.features.invoices.list.needs_load());
+    assert!(app.shell.features.jobs.list.needs_load());
+}
+
+#[test]
+fn credit_notes_refresh_with_the_invoices_and_payments_they_change() {
+    use crate::features::credit_notes::worker::Reply;
+    use crate::features::payments::worker::Reply as Paid;
+    use crate::worker::Event;
+    use wl_backend_api::{CreditNoteId, Page, PaymentId, RecordId};
+
+    fn empty<T>() -> Page<T> {
+        Page {
+            rows: Vec::new(),
+            next: None,
+        }
+    }
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let mut tags = Tags::default();
+    let features = &mut app.shell.features;
+    let tag = features.invoices.list.refresh(&mut tags, "invoices", false);
+    features.invoices.list.accept(tag, Ok(empty()));
+    let tag = features.payments.list.refresh(&mut tags, "payments", false);
+    features.payments.list.accept(tag, Ok(empty()));
+    let tag = features
+        .credit_notes
+        .list
+        .refresh(&mut tags, "notes", false);
+    features.credit_notes.list.accept(tag, Ok(empty()));
+
+    let written = Reply::Saved(CreditNoteId(RecordId::from_bytes([6; 16])), 1);
+    app.apply(Event::CreditNotes(
+        tags.next("credit_notes_commit"),
+        Ok(written),
+    ));
+    assert!(app.shell.features.invoices.list.needs_load());
+    assert!(app.shell.features.payments.list.needs_load());
+
+    let stored = Paid::Saved(PaymentId(RecordId::from_bytes([4; 16])));
+    app.apply(Event::Payments(tags.next("payments_commit"), Ok(stored)));
+    assert!(app.shell.features.credit_notes.list.needs_load());
+}
+
+#[test]
+fn a_stored_refund_drops_the_credit_notes_and_invoices_that_were_read() {
+    use crate::features::refunds::worker::Reply;
+    use crate::worker::Event;
+    use wl_backend_api::{Page, RecordId, RefundId};
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let mut tags = Tags::default();
+    let features = &mut app.shell.features;
+    let tag = features.invoices.list.refresh(&mut tags, "invoices", false);
+    features.invoices.list.accept(
+        tag,
+        Ok(Page {
+            rows: Vec::new(),
+            next: None,
+        }),
+    );
+    let tag = features
+        .credit_notes
+        .list
+        .refresh(&mut tags, "notes", false);
+    features.credit_notes.list.accept(
+        tag,
+        Ok(Page {
+            rows: Vec::new(),
+            next: None,
+        }),
+    );
+    assert!(!features.invoices.list.needs_load() && !features.credit_notes.list.needs_load());
+
+    let stored = Reply::Saved(RefundId(RecordId::from_bytes([4; 16])));
+    app.apply(Event::Refunds(tags.next("refunds_commit"), Ok(stored)));
+    assert!(app.shell.features.invoices.list.needs_load());
+    assert!(app.shell.features.credit_notes.list.needs_load());
+}
+
+#[test]
+fn a_stored_payment_drops_the_account_report_that_was_read() {
+    use crate::features::payments::worker::Reply as Paid;
+    use crate::messages::Failure;
+    use crate::worker::Event;
+    use wl_backend_api::{PaymentId, RecordId};
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let mut tags = Tags::default();
+    let features = &mut app.shell.features;
+    let tag = features
+        .accounts
+        .summary
+        .reply
+        .begin(&mut tags, "accounts_summary");
+    app.apply(Event::Accounts(tag, Err(Failure::BackendUnavailable)));
+    assert!(!app.shell.features.accounts.summary.reply.needs_load());
+
+    let stored = Paid::Saved(PaymentId(RecordId::from_bytes([4; 16])));
+    app.apply(Event::Payments(tags.next("payments_commit"), Ok(stored)));
+    assert!(app.shell.features.accounts.summary.reply.needs_load());
+}
+
+#[test]
+fn a_rate_or_base_currency_write_has_the_reports_read_again() {
+    use crate::features::rates::worker::Reply as Rate;
+    use crate::features::settings::base_currency::Reply as Base;
+    use crate::messages::Failure;
+    use crate::worker::{Event, Tags};
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let mut tags = Tags::default();
+    let writes = [
+        Event::Rates(tags.next("rates_write"), Ok(Rate::Saved)),
+        Event::BaseCurrency(tags.next("base_currency_write"), Ok(Base::Changed)),
+    ];
+    for write in writes {
+        let summary = &mut app.shell.features.accounts.summary.reply;
+        let tag = summary.begin(&mut tags, "accounts_summary");
+        app.apply(Event::Accounts(tag, Err(Failure::BackendUnavailable)));
+        assert!(!app.shell.features.accounts.summary.reply.needs_load());
+
+        app.apply(write);
+        assert!(app.shell.features.accounts.summary.reply.needs_load());
+    }
+}
+
+#[test]
+fn a_refund_asked_by_a_credit_note_opens_in_the_refunds_module() {
+    use crate::features::refunds::RefundStart;
+    use wl_backend_api::{
+        ClientId, CreditNoteRow, DocumentStatus, RecordId, RecordKind, RecordRef,
+    };
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let reference = |kind, n| RecordRef {
+        kind,
+        id: RecordId::from_bytes([n; 16]),
+        code: None,
+        number: None,
+    };
+    let client = ClientId(RecordId::from_bytes([1; 16]));
+    app.shell.features.credit_notes.refund_asked = Some(RefundStart {
+        client,
+        client_name: "Aster".to_owned(),
+        note: CreditNoteRow {
+            id: reference(RecordKind::CreditNote, 6),
+            invoice: reference(RecordKind::Invoice, 5),
+            client,
+            status: DocumentStatus::Issued,
+            issue_on: None,
+            total: None,
+            reduction: None,
+            refundable: None,
+            unrefunded: None,
+            revision: 1,
+        },
+    });
+    app.hand_over();
+    assert!(app.shell.features.refunds.recording.is_some());
+    assert!(app.shell.features.credit_notes.refund_asked.is_none());
+}
+
+#[test]
 fn discard_is_deliberate_and_enter_never_picks_it() {
     let mut screen = Screen::guarding(Leave::Retry);
     assert_eq!(screen.choose(1, egui::Key::Enter), None);
@@ -243,6 +445,71 @@ fn every_module_is_named_and_reached_by_tab_and_enter() {
     assert_eq!(chosen, Some(Leave::To(Route::Clients)));
 }
 
+const FINANCE: [Route; 7] = [
+    Route::Invoices,
+    Route::CreditNotes,
+    Route::Payments,
+    Route::Refunds,
+    Route::Batch,
+    Route::Accounts,
+    Route::Rates,
+];
+
+#[test]
+fn every_finance_module_is_reached_by_tab_and_enter() {
+    let none = egui::Modifiers::NONE;
+    for route in FINANCE {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut shell = Shell::default();
+        let position = Route::ALL.iter().position(|&listed| listed == route);
+        for _ in 0..=position.expect("a listed route") {
+            navigate(&ctx, &mut shell, 1440.0, Some((egui::Key::Tab, none)));
+        }
+        let chosen = navigate(&ctx, &mut shell, 1440.0, Some((egui::Key::Enter, none))).0;
+        assert_eq!(chosen, Some(Leave::To(route)));
+    }
+}
+
+#[test]
+fn every_finance_module_draws_its_own_translated_heading() {
+    for route in FINANCE {
+        for language in [Language::It, Language::En] {
+            let title = catalog(language).tr(route.title());
+            assert_ne!(title, route.title(), "{route:?} has no translation");
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let mut shell = Shell::default();
+            shell.arrive(Leave::To(route));
+            let mut commands = Vec::new();
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    assert_eq!(shell.feature(ui, language, &mut commands), None);
+                });
+            });
+            let update = output.platform_output.accesskit_update.expect("a tree");
+            assert!(
+                update
+                    .nodes
+                    .iter()
+                    .any(|(_, node)| node.value() == Some(title)),
+                "{route:?} shows no {title:?}"
+            );
+            // The built modules load their list; the stubs ask for nothing.
+            let loads = usize::from(matches!(
+                route,
+                Route::Invoices
+                    | Route::CreditNotes
+                    | Route::Payments
+                    | Route::Refunds
+                    | Route::Accounts
+                    | Route::Rates
+            ));
+            assert_eq!(commands.len(), loads, "{route:?}");
+        }
+    }
+}
+
 #[test]
 fn a_narrow_window_has_a_named_menu_that_opens_the_modules() {
     let ctx = egui::Context::default();
@@ -272,4 +539,53 @@ fn alt_left_goes_back_only_where_there_is_a_way_back() {
         Some(Leave::Back)
     );
     assert_eq!(shell.leave(Leave::Back), Some(Leave::Back));
+}
+
+#[test]
+fn every_posting_has_the_base_currency_lock_read_again() {
+    use crate::features::credit_notes::worker::Reply as Credit;
+    use crate::features::invoices::worker::Reply as Invoice;
+    use crate::features::payments::worker::Reply as Paid;
+    use crate::features::refunds::worker::Reply as Refund;
+    use crate::messages::Failure;
+    use crate::worker::Event;
+    use wl_backend_api::{BaseCurrencyView, CreditNoteId, PaymentId, RecordId, RefundId};
+
+    let (commands, _sent) = std::sync::mpsc::channel();
+    let (_events, received) = std::sync::mpsc::channel();
+    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+    let mut tags = Tags::default();
+    let id = RecordId::from_bytes([4; 16]);
+    let postings = [
+        Event::Invoices(tags.next("invoices_commit"), Ok(Invoice::Discarded)),
+        Event::CreditNotes(
+            tags.next("credit_notes_commit"),
+            Ok(Credit::Saved(CreditNoteId(id), 1)),
+        ),
+        Event::Payments(tags.next("payments_commit"), Ok(Paid::Saved(PaymentId(id)))),
+        Event::Refunds(tags.next("refunds_commit"), Ok(Refund::Saved(RefundId(id)))),
+        // A failed batch commit may have posted some of its items.
+        Event::Batch(tags.next("batch_commit"), Err(Failure::BackendUnavailable)),
+    ];
+    for posting in postings {
+        let current = &mut app.shell.features.settings.base_currency.current;
+        let tag = current.begin(&mut tags, "base_currency_read");
+        let open = BaseCurrencyView {
+            currency: "EUR".to_owned(),
+            locked: false,
+            revision: 1,
+        };
+        current.accept(tag, Ok(open));
+
+        app.apply(posting);
+
+        assert!(
+            app.shell
+                .features
+                .settings
+                .base_currency
+                .current
+                .needs_load()
+        );
+    }
 }

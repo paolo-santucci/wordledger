@@ -4,7 +4,7 @@ The programs in `apps/` share one Rust workspace and one lockfile. The GUI, CLI,
 
 | Executable | Responsibility |
 |---|---|
-| `wordlegger` | egui desktop UI: clients and prospects, service catalogue and prices, projects, quotes, jobs, workflow mode and special statuses; dataset creation and upgrade confirmation, damaged-dataset states, backup setup and status, restore review, external access preferences. |
+| `wordlegger` | egui desktop UI: clients and prospects, service catalogue and prices, projects, quotes, jobs, workflow mode and special statuses; invoices, credit notes, payments, refunds, batches, client accounts and financial reports, exchange rates, numbering and base currency; dataset creation and upgrade confirmation, damaged-dataset states, backup setup and status, restore review, external access preferences. |
 | `wordlegger-cli` | clap `entity action` commands, JSON, CSV or table result on stdout, structured error line on stderr and nonzero exit on failure. |
 | `wordlegger-mcp` | stdio MCP server for `read_demo` and `increment_demo` only; it offers no business tool yet. The policy is checked again on every invocation. |
 | `wordlegger-render-worker` | Compiles a fixed Typst smoke template and writes PDF bytes on stdout. Errors go to stderr. |
@@ -12,7 +12,7 @@ The programs in `apps/` share one Rust workspace and one lockfile. The GUI, CLI,
 
 ## Crate boundaries
 
-- `wl-domain`: item pricing, exact money, decimals, rounding and FX, time, identifiers, unknown stored values, capabilities and access modes.
+- `wl-domain`: item pricing, exact money, decimals, rounding and FX, financial arithmetic (`wl_domain::finance`), time, identifiers, unknown stored values, capabilities and access modes.
 - `wl-backend-api`: the adapter-facing traits, data types and the closed error set. No transport or database dependency.
 - `wl-application`: use cases and the ports they need. No database or connection type crosses a port.
 - `wl-persistence`: business and profile-registry SQL, migrations, inspection, snapshots, export, staged verification and copy-aside. `wl-authorization` owns policy SQL and the external operation guard. No other crate may depend on SQLite.
@@ -32,6 +32,9 @@ Defined in `wl-application`, implemented outside it, wired in `wl-backend-local`
 | Port | Implemented by | Covers |
 |---|---|---|
 | `BusinessStore`, `BusinessTx` | `wl-persistence` | one closure per transaction; records, codes, summary, audit |
+| `InvoiceTx`, `CreditTx`, `CashTx`, `LedgerTx`, `NumberingTx`, `RateTx`, `FinanceReportTx`, `BatchTx`, `LegacyFinanceTx` | `wl-persistence` | one port per financial aggregate, no default bodies, on the same transaction |
+| `LocalCalendar` | `wl-persistence` | the calendar date of an instant in the machine's time zone |
+| `CsvRenderer`, `ReportCodec`, `BatchCodec` | `wl-persistence` | report CSV and JSON, stored batch item requests |
 | `DatasetFiles` | `wl-persistence` | inspect, create, migrate, snapshot, export, verify, copy aside |
 | `ProfileCatalog` | `wl-persistence` | dataset registry, epoch, settings, destinations, runs, staged restores |
 | `ArchiveCodec`, `Publisher` | `wl-backup` | build, verify, encrypt, extract, publish, prune |
@@ -40,24 +43,24 @@ Defined in `wl-application`, implemented outside it, wired in `wl-backend-local`
 
 ## Contract
 
-`wl-backend-api` is the only surface the adapters use. Its version is `CONTRACT_VERSION` (1).
+`wl-backend-api` is the only surface the adapters use. Its version is `CONTRACT_VERSION` (2).
 
-- `BusinessBackend` is `Backend` (demo), `CrmBackend`, `PricingBackend`, `WorkBackend` and `QuoteBackend`. Administration traits (`PolicyAdmin`, `BusinessSettingsAdmin`, dataset, backup, restore, preference and fixture administration) are outside it.
+- `BusinessBackend` is `Backend` (demo), `CrmBackend`, `PricingBackend`, `WorkBackend`, `QuoteBackend` and `FinanceBackend`. Administration traits (`PolicyAdmin`, `BusinessSettingsAdmin`, `FinanceSettingsAdmin`, dataset, backup, restore, preference and fixture administration) are outside it.
 - Lists are keyset pages: 100 rows by default, 500 at most, with an opaque cursor of at most 512 bytes.
 - A revision is opaque to clients: the dataset activation epoch above the stored record counter, below 2^53.
 - Creates and quote conversion can take an idempotency key. A repeated key returns the first result without a second write or audit row; the same key with another payload is refused.
-- A confirmed operation runs as dry run (returns a plan, writes nothing) then confirm (the plan token binds it to the records and revisions shown). The owner confirms in the GUI instead.
-- `wl_backend_api::mock` implements the demo, clients and jobs and answers `Unsupported` for the rest. The conformance suite compares it with the local backend.
+- A confirmed operation runs as dry run (returns a plan, writes nothing) then confirm (the plan token binds it to the records and revisions shown). For the confirmed operations of earlier milestones and the price changes, the owner confirms in the GUI instead; the financial operations always take the token (see [Financial lifecycle](#financial-lifecycle)).
+- `wl_backend_api::mock` implements the demo, clients and jobs, returns scripted results for the finance traits and answers `Unsupported` for the rest. The conformance suite compares it with the local backend.
 
 ## Operation registry
 
 `crates/backend-api/src/registry.rs` is the closed list of operations (`OperationId`). Each entry has one capability class (read, export, write, draft, financial, destructive, maintenance, admin), an exposure for CLI and for MCP (hidden, read, write, confirm), the writable fields of each, a revision rule, whether it takes an idempotency key and whether it is audited (every non-read). Call sites name an operation and never choose a capability. MCP gets narrower client field lists without the financial fields. Workflow mode and special status changes are hidden from both external interfaces. The registry states what an external caller may do; which tools a server publishes is separate.
 
-The use-case runner in `wl-application` applies it: lock, access gate, transaction and audit around one operation. A write and its audit row, which holds identifiers only, commit together or not at all. A disabled external caller is refused before the profile is touched.
+The use-case runner in `wl-application` applies it: lock, access gate, transaction and audit around one operation. A write and its audit rows, which hold identifiers only, commit together or not at all. An operation writes one row for its primary record and one with detail `affected` for each further record it changes; taking a legal number writes its own `number.allocate` row. Reasons, amounts and names stay in the business tables. A disabled external caller is refused before the profile is touched.
 
 ## Data schema
 
-Schema 4 (`0004_business_core.sql`) is the current schema. It is additive over schema 3: no table is rebuilt and no existing value changes.
+Schema 5 (migration `0005_finance.sql`) is the current schema. Schema 4 (`0004_business_core.sql`) and schema 5 are additive: no table is rebuilt and no existing value changes. Migration 0005 creates the `fin_*` tables, indexes (one of them on the legacy `invoice_line`) and triggers, and three code series; it alters no table and backfills nothing.
 
 | Area | Tables |
 |---|---|
@@ -66,8 +69,42 @@ Schema 4 (`0004_business_core.sql`) is the current schema. It is additive over s
 | Work | `project`, `job` (extended), `job_membership_change`, `special_status`, `job_special_status`, `project_special_status` |
 | Quotes | `quote`, `quote_item` |
 | Settings and replay | `business_setting`, `idempotency_record` |
+| Rates and numbering | `fin_exchange_rate`, `fin_rate_snapshot`, `fin_numbering_sequence`, `fin_numbering_counter`, `fin_document_number` |
+| Invoices and credit notes | `fin_invoice`, `fin_invoice_line`, `fin_job_billing`, `fin_credit_note`, `fin_credit_note_line`, `fin_component` |
+| Cash | `fin_payment`, `fin_refund`, `fin_bank_fee`, `fin_cash_reversal` |
+| Ledgers | `fin_settlement`, `fin_settlement_leg`, `fin_reversal`, `fin_share_adjustment` |
+| Batches | `fin_batch_run`, `fin_batch_item` |
+| Legacy evidence, read-only | `invoice`, `invoice_line`, `payment`, `allocation` |
 
-Money is stored as minor units (`*_minor`), rates and quantities as canonical decimal text. Job and quote item rows copy the agreed rate, unit, conversion and price source, so later catalogue changes do not alter them. A job without `pricing_mode` is a schema-3 row and keeps its legacy price. Unknown stored codes are kept and shown as needing review. An archive made at schema 3 is verified as schema 3 and its staged copy is upgraded before activation.
+Money is stored as minor units (`*_minor`), rates and quantities as canonical decimal text. Job and quote item rows copy the agreed rate, unit, conversion and price source, so later catalogue changes do not alter them. A job without `pricing_mode` is a schema-3 row and keeps its legacy price. Unknown stored codes are kept and shown as needing review. An archive made at schema 3 or 4 is verified at its own schema and its staged copy is upgraded before activation.
+
+## Financial lifecycle
+
+The layers are the ones above: arithmetic only in `wl_domain::finance`, contract in `wl_backend_api::finance` (`FinanceBackend`, and `FinanceSettingsAdmin` for the GUI alone), use cases in `wl_application::finance`, SQL in `crates/persistence/src/repo/finance`, composition in `crates/backend-local/src/business/finance.rs` and `crates/backend-local/src/business/finance_settings.rs`. M4 adds no workspace crate and no external dependency. The CLI formats backend values, the GUI drives its screens from them, and MCP offers no finance tool.
+
+The decisions AD-01 to AD-17 of the M4 specification, as built:
+
+| Decision | As built |
+|---|---|
+| AD-01 legacy | M4 writes only `fin_*` records. The schema-3 finance tables are never written by an M4 operation; they are shown with flags and unavailable values where the stored row cannot tell, and the list of invoices includes them. The list of payments does not include legacy payments. |
+| AD-02 documents | `fin_invoice` and `fin_credit_note` store `draft`, `issued` or `void`. A draft has an internal code and no legal number, totals or rate; issue freezes client facts, lines, components, totals, base value and rate in one transaction. Settled, partly settled and overdue are derived. Triggers refuse changes to posted rows. |
+| AD-03 billing | A row of `fin_job_billing`, keyed by job, is the active billing; it is removed with the line, the discarded draft or the voided invoice. A job on a non-void legacy invoice counts as billed by derivation. Changing the price of a billed job, reopening it, cancelling it or reassigning it is refused with `JOB_BILLED`. |
+| AD-04 numbering | Legal numbers are separate from internal codes. The client's sequence is used, else the global one, else a built-in yearly default stored by the first issue that needs it. The number is taken inside the issuing transaction, so a dry run or a rollback consumes nothing. An archived global sequence is not replaced, and a number that collides with an existing number or code is refused. |
+| AD-05 calculation | One pure calculation serves drafts, previews and issue, with a credit-note variant built on it. Issued documents store every computed amount and are not recalculated. A read-only variant lets a draft that a changed minimum fee made invalid be opened; save and issue still refuse it. |
+| AD-06 ledger | Every settlement is one `fin_settlement` with one or two legs in `fin_settlement_leg`. Each invoice, credit note, payment or refund is a ledger that shares its base total cumulatively in leg order. The difference between two legs is realized FX for payment and refund allocations and a rounding residual for a credit-note reduction. A reversal appends a `fin_reversal` row and the conguaglio, `fin_share_adjustment` rows for the reversed legs and every later leg whose share changes. No posted row is updated. |
+| AD-07 credit notes | A credit note's base value is its share of the invoice base; it splits into a balance reduction and a refundable remainder. Only the latest issued credit note of an invoice can be voided, and not once it has been refunded. |
+| AD-08 rates | A posted record keeps an insert-only `fin_rate_snapshot` (base units per unit). The catalogue only suggests and values; superseding a catalogue rate changes no snapshot. |
+| AD-09 plans | A financial plan carries typed figures bound into its token, and provisional numbers that are not. Owner execution is refused for financial operations and for the invoice batch commit; the five `price.*` operations of M3 are the exception. |
+| AD-10 simulations | `invoice.calculate`, `settlement.simulate`, the batch previews and `finance.valuation` are read operations that use the posting code and write nothing. |
+| AD-11 batches | A confirmed batch stores the run and its items (at most 500) with the idempotency record, then applies each item in its own transaction. A refused item is marked failed with a reason code and the batch goes on; any other failure stops it and leaves the rest pending for a retry with the same key. Invoice batches only create drafts. A payment item settles one invoice and has no fee, method or reference; invoice batches take no components. |
+| AD-12 audit | As under [Operation registry](#operation-registry). |
+| AD-13 dates | Business dates are explicit in requests. Today, used for overdue and defaults, comes from `LocalCalendar`. |
+| AD-14 boundaries | As at the start of this section. `python3 tests/check_architecture.py` keeps `FinanceSettingsAdmin` and `save_export` out of the CLI and MCP. |
+| AD-15 synthetic data | Fixture generator version 3 produces M4 financial rows. Legacy behaviour is exercised by `tests/fixtures/schema/v4-rows.sql`. |
+| AD-16 base currency | It is the business setting `default_currency`. It is locked once an invoice or credit note has been issued, or any payment, refund, legacy invoice or legacy payment exists. Only the GUI reads the lock and changes the value. |
+| AD-17 reports | Totals are computed in Rust with checked arithmetic, not by SQL sums. An unknown value is unavailable, never zero, and aggregates say whether they are complete. The CLI prints exports to stdout; only the GUI saves a file, replacing the chosen destination through a temporary file. |
+
+The billable-jobs query repeats three eligibility conditions in SQL (delivered, not cancelled, not billed) to keep the first page fast. A change to the billing rules must change both.
 
 ## Profile layout
 
@@ -122,6 +159,7 @@ The database is ordinary, unencrypted SQLite, owner-only and intended for a loca
 
 ## Known limitations
 
+- A batch keeps the external guard until its last item, and a policy change waits about 3 s for that store: revoking access during a long batch can return busy instead of waiting. This follows from the code and has not been observed.
 - `sqlite3 .recover` needs the `sqlite_dbpage` table. The `sqlite3` of Ubuntu 24.04 lacks it; the recovery guides point to the official tools.
 - The running application inspects the live store read-only, and read-only `quick_check` did not report `CHECK` constraint violations. A staged restore is checked through a read-write connection, which does.
 - Creating a new dataset after damage restarts the revision epoch at 0, so an old revision could be accepted again. Open for the owner.
@@ -135,4 +173,4 @@ The database is ordinary, unencrypted SQLite, owner-only and intended for a loca
 
 The smoke request is versioned JSON with a synthetic label. The worker reads a bounded message and maps only the compiled template and supplied JSON into Typst's virtual file environment. Template and fonts are bundled; Typst resolves no filesystem path and downloads no package. A normal PDF is returned as binary stdout. Process separation is not an OS sandbox.
 
-PDF/A-2u, advanced editing, financial document issuance and durable document archival need dedicated implementation and acceptance tests.
+PDF/A-2u, advanced editing, rendering of financial documents and durable document archival need dedicated implementation and acceptance tests.

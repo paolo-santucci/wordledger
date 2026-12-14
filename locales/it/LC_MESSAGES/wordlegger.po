@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-13 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -218,8 +218,8 @@ msgid "The backup archive failed verification"
 msgstr "L'archivio di backup non ha superato la verifica"
 
 msgctxt "failure.destination_rejected"
-msgid "This backup destination cannot be used"
-msgstr "Destinazione di backup non utilizzabile"
+msgid "This destination cannot be used"
+msgstr "Destinazione non utilizzabile"
 
 msgctxt "failure.identity_location_rejected"
 msgid "This location cannot be used for the identity file"
@@ -1299,6 +1299,18 @@ msgctxt "field_reason.unknown_code"
 msgid "The value is not one of the known choices."
 msgstr "Il valore non è tra le scelte conosciute."
 
+msgctxt "field_reason.negative"
+msgid "The value cannot be negative."
+msgstr "Il valore non può essere negativo."
+
+msgctxt "field_reason.not_positive"
+msgid "The value must be greater than zero."
+msgstr "Il valore deve essere maggiore di zero."
+
+msgctxt "field_reason.percent_not_allowed"
+msgid "A percentage cannot be used here: enter a fixed amount."
+msgstr "Qui non si può usare una percentuale: inserisci un importo fisso."
+
 msgctxt "rule.archived_reference"
 msgid "An archived record cannot be used in new work."
 msgstr "Un record archiviato non può essere usato in un nuovo lavoro."
@@ -1386,6 +1398,174 @@ msgstr "Il record è annullato e non può essere modificato."
 msgctxt "rule.financial_restatement_required"
 msgid "When the currency changes, enter the minimum fee and the invoicing threshold again or clear them."
 msgstr "Quando cambia la valuta, inserisci di nuovo il compenso minimo e la soglia di fatturazione oppure cancellali."
+
+msgctxt "rule.job_not_completed"
+msgid "The job is not completed, so it cannot be billed yet."
+msgstr "Il lavoro non è completato, quindi non può ancora essere fatturato."
+
+msgctxt "rule.job_already_billed"
+msgid "The job is already on another invoice or draft."
+msgstr "Il lavoro è già in un'altra fattura o bozza."
+
+msgctxt "rule.job_billed"
+msgid "The job is billed, so its price, client, currency, project and status cannot change."
+msgstr "Il lavoro è fatturato, quindi non si possono cambiare prezzo, cliente, valuta, progetto e stato."
+
+msgctxt "rule.job_legacy_billed"
+msgid "The job is already on an invoice from an earlier version."
+msgstr "Il lavoro è già in una fattura creata con una versione precedente."
+
+msgctxt "rule.job_has_no_amount"
+msgid "The job has no amount to bill."
+msgstr "Il lavoro non ha un importo da fatturare."
+
+msgctxt "rule.not_a_draft"
+msgid "Only a draft can be changed, discarded or issued."
+msgstr "Solo una bozza può essere modificata, eliminata o emessa."
+
+msgctxt "rule.draft_empty"
+msgid "The document has no line."
+msgstr "Il documento non ha righe."
+
+msgctxt "rule.total_not_positive"
+msgid "The document total must be greater than zero."
+msgstr "Il totale del documento deve essere maggiore di zero."
+
+msgctxt "rule.negative_net"
+msgid "Discounts and adjustments cannot bring the net amount below zero."
+msgstr "Sconti e rettifiche non possono portare l'imponibile netto sotto zero."
+
+msgctxt "rule.negative_tax_basis"
+msgid "The amount subject to tax cannot be below zero."
+msgstr "La base imponibile non può essere inferiore a zero."
+
+msgctxt "rule.due_before_issue"
+msgid "The due date cannot be before the issue date."
+msgstr "La scadenza non può precedere la data di emissione."
+
+msgctxt "rule.rate_required"
+msgid "A document in a foreign currency needs an exchange rate."
+msgstr "Per un documento in valuta estera serve un tasso di cambio."
+
+msgctxt "rule.rate_not_allowed"
+msgid "An exchange rate cannot be given for the base currency."
+msgstr "Non si può indicare un tasso di cambio per la valuta base."
+
+msgctxt "rule.document_not_issued"
+msgid "The document has not been issued."
+msgstr "Il documento non è stato emesso."
+
+msgctxt "rule.document_void"
+msgid "The document is void."
+msgstr "Il documento è annullato."
+
+msgctxt "rule.void_blocked"
+msgid "Reverse the linked payments, credit notes, refunds or adjustments before voiding the document."
+msgstr "Prima di annullare il documento, storna i pagamenti, le note di credito, i rimborsi o le rettifiche collegati."
+
+msgctxt "rule.not_voided"
+msgid "Only a void invoice can be corrected."
+msgstr "Si può correggere solo una fattura annullata."
+
+msgctxt "rule.legacy_read_only"
+msgid "Records from an earlier version are read-only."
+msgstr "Le registrazioni di una versione precedente sono in sola lettura."
+
+msgctxt "rule.credit_exceeds_invoice"
+msgid "The credit is larger than what is left of the invoice."
+msgstr "Il credito supera quanto resta della fattura."
+
+msgctxt "rule.credit_exceeds_refundable"
+msgid "The credit is larger than what can be refunded."
+msgstr "Il credito supera quanto può essere rimborsato."
+
+msgctxt "rule.credit_line_exceeded"
+msgid "The credit is larger than what is left of the invoice line."
+msgstr "Il credito supera quanto resta della riga di fattura."
+
+msgctxt "rule.credit_void_order"
+msgid "Void the later credit notes of this invoice first."
+msgstr "Annulla prima le note di credito successive di questa fattura."
+
+msgctxt "rule.credit_nothing_left"
+msgid "Nothing is left to credit on this invoice."
+msgstr "Su questa fattura non resta nulla da accreditare."
+
+msgctxt "rule.number_collision"
+msgid "The next number is already used. Set a different next value or format."
+msgstr "Il prossimo numero è già in uso. Imposta un formato o un prossimo valore diverso."
+
+msgctxt "rule.sequence_overlap"
+msgid "This numbering would produce the same numbers as another one."
+msgstr "Questa numerazione produrrebbe gli stessi numeri di un'altra."
+
+msgctxt "rule.sequence_format"
+msgid "The number format is not valid for this reset period."
+msgstr "Il formato del numero non è valido per questo periodo di azzeramento."
+
+msgctxt "rule.next_value_used"
+msgid "The next value has already been used in this period."
+msgstr "Il prossimo valore è già stato usato in questo periodo."
+
+msgctxt "rule.numbering_not_configured"
+msgid "No numbering is active for this kind of document."
+msgstr "Nessuna numerazione è attiva per questo tipo di documento."
+
+msgctxt "rule.base_currency_locked"
+msgid "The base currency cannot change once documents or payments exist."
+msgstr "La valuta base non può cambiare quando esistono già documenti o pagamenti."
+
+msgctxt "rule.over_allocated_document"
+msgid "The allocation is larger than what is open on the document."
+msgstr "L'allocazione supera l'importo ancora aperto del documento."
+
+msgctxt "rule.over_allocated_cash"
+msgid "The allocation is larger than the unallocated amount of the payment or refund."
+msgstr "L'allocazione supera l'importo non ancora allocato del pagamento o del rimborso."
+
+msgctxt "rule.allocation_before_posting"
+msgid "The allocation date cannot be before the movement or the document."
+msgstr "La data di allocazione non può precedere il movimento o il documento."
+
+msgctxt "rule.amounts_required"
+msgid "Enter both the document amount and the amount in the payment currency."
+msgstr "Inserisci sia l'importo del documento sia l'importo nella valuta del pagamento."
+
+msgctxt "rule.same_currency_amounts_differ"
+msgid "In a single currency the two amounts must be equal."
+msgstr "Nella stessa valuta i due importi devono essere uguali."
+
+msgctxt "rule.already_reversed"
+msgid "This entry has already been reversed."
+msgstr "Questa registrazione è già stata stornata."
+
+msgctxt "rule.reversal_before_posting"
+msgid "The reversal date cannot be before the entry it reverses."
+msgstr "La data dello storno non può precedere la registrazione stornata."
+
+msgctxt "rule.active_allocations"
+msgid "Reverse the allocations first."
+msgstr "Storna prima le allocazioni."
+
+msgctxt "rule.credit_depends_on_payment"
+msgid "A credit note depends on this payment: reversing it would leave more refundable credit than cash received."
+msgstr "Una nota di credito dipende da questo pagamento: stornandolo il credito rimborsabile supererebbe l'incassato."
+
+msgctxt "rule.refund_exceeds_credit"
+msgid "The refund is larger than the credit still to be refunded."
+msgstr "Il rimborso supera il credito ancora da rimborsare."
+
+msgctxt "rule.net_only_not_allowed"
+msgid "With only the net amount known, a fee cannot be entered and each refund allocation needs a confirmed amount."
+msgstr "Se è noto solo l'importo netto non si può indicare una commissione e ogni allocazione di rimborso richiede un importo confermato."
+
+msgctxt "rule.batch_too_large"
+msgid "A batch can hold at most 500 items."
+msgstr "Un lotto può contenere al massimo 500 elementi."
+
+msgctxt "rule.batch_empty"
+msgid "The selection has no item to process."
+msgstr "La selezione non contiene elementi da elaborare."
 
 msgctxt "field.client.kind"
 msgid "Type"
@@ -1750,3 +1930,179 @@ msgstr "Si applica a"
 msgctxt "field.workflow.mode"
 msgid "Operating mode"
 msgstr "Modalità di lavoro"
+
+msgctxt "field.invoice.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.invoice.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.invoice.jobs"
+msgid "Jobs"
+msgstr "Lavori"
+
+msgctxt "field.invoice.components"
+msgid "Adjustments, expenses and taxes"
+msgstr "Rettifiche, spese e imposte"
+
+msgctxt "field.invoice.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "field.invoice.due_on"
+msgid "Due date"
+msgstr "Scadenza"
+
+msgctxt "field.invoice.issue_on"
+msgid "Issue date"
+msgstr "Data di emissione"
+
+msgctxt "field.invoice.rate"
+msgid "Exchange rate"
+msgstr "Tasso di cambio"
+
+msgctxt "field.credit_note.invoice"
+msgid "Invoice"
+msgstr "Fattura"
+
+msgctxt "field.credit_note.scope"
+msgid "What to credit"
+msgstr "Cosa accreditare"
+
+msgctxt "field.credit_note.lines"
+msgid "Lines"
+msgstr "Righe"
+
+msgctxt "field.credit_note.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "field.credit_note.issue_on"
+msgid "Issue date"
+msgstr "Data di emissione"
+
+msgctxt "field.document.voided_on"
+msgid "Void date"
+msgstr "Data di annullamento"
+
+msgctxt "field.document.void_reason"
+msgid "Reason for voiding"
+msgstr "Motivo dell'annullamento"
+
+msgctxt "field.cash.client"
+msgid "Client"
+msgstr "Cliente"
+
+msgctxt "field.cash.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.cash.date"
+msgid "Date"
+msgstr "Data"
+
+msgctxt "field.cash.amounts"
+msgid "Amount"
+msgstr "Importo"
+
+msgctxt "field.cash.rate"
+msgid "Exchange rate"
+msgstr "Tasso di cambio"
+
+msgctxt "field.cash.fee"
+msgid "Bank fee"
+msgstr "Commissione bancaria"
+
+msgctxt "field.cash.method"
+msgid "Method"
+msgstr "Metodo"
+
+msgctxt "field.cash.reference"
+msgid "Reference"
+msgstr "Riferimento"
+
+msgctxt "field.cash.notes"
+msgid "Notes"
+msgstr "Note"
+
+msgctxt "field.cash.allocations"
+msgid "Allocations"
+msgstr "Allocazioni"
+
+msgctxt "field.allocation.document"
+msgid "Document"
+msgstr "Documento"
+
+msgctxt "field.allocation.document_amount"
+msgid "Document amount"
+msgstr "Importo del documento"
+
+msgctxt "field.allocation.cash_amount"
+msgid "Amount in payment currency"
+msgstr "Importo nella valuta del pagamento"
+
+msgctxt "field.allocation.effective_on"
+msgid "Allocation date"
+msgstr "Data di allocazione"
+
+msgctxt "field.adjustment.invoice"
+msgid "Invoice"
+msgstr "Fattura"
+
+msgctxt "field.adjustment.kind"
+msgid "Adjustment type"
+msgstr "Tipo di rettifica"
+
+msgctxt "field.adjustment.amount"
+msgid "Amount"
+msgstr "Importo"
+
+msgctxt "field.adjustment.effective_on"
+msgid "Effective date"
+msgstr "Data di effetto"
+
+msgctxt "field.adjustment.reason"
+msgid "Reason"
+msgstr "Motivo"
+
+msgctxt "field.reversal.effective_on"
+msgid "Reversal date"
+msgstr "Data dello storno"
+
+msgctxt "field.reversal.reason"
+msgid "Reason for reversal"
+msgstr "Motivo dello storno"
+
+msgctxt "field.rate.currency"
+msgid "Currency"
+msgstr "Valuta"
+
+msgctxt "field.rate.rate"
+msgid "Exchange rate"
+msgstr "Tasso di cambio"
+
+msgctxt "field.rate.rate_on"
+msgid "Rate date"
+msgstr "Data del cambio"
+
+msgctxt "field.rate.note"
+msgid "Note"
+msgstr "Nota"
+
+msgctxt "field.batch.selection"
+msgid "Selection"
+msgstr "Selezione"
+
+msgctxt "field.batch.components"
+msgid "Adjustments, expenses and taxes"
+msgstr "Rettifiche, spese e imposte"
+
+msgctxt "field.batch.items"
+msgid "Items"
+msgstr "Elementi"
+
+msgctxt "field.summary.to"
+msgid "End date"
+msgstr "Data finale"
