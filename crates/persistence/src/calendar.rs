@@ -40,7 +40,8 @@ mod tests {
     const EXPECTED: &str = "WL_TEST_EXPECTED_DATE";
 
     /// The time zone belongs to the process, so each zone is asked in a child
-    /// run of this same test.
+    /// run of this same test. The zones use the POSIX form because the Windows C
+    /// runtime does not read names such as `Europe/Rome`.
     #[test]
     fn the_local_date_follows_the_time_zone_of_the_process() {
         if let Ok(expected) = std::env::var(EXPECTED) {
@@ -51,7 +52,7 @@ mod tests {
         }
         let (_, module) = module_path!().split_once("::").unwrap();
         let name = format!("{module}::the_local_date_follows_the_time_zone_of_the_process");
-        for (zone, expected) in [("Europe/Rome", "2027-01-11"), ("UTC", "2027-01-10")] {
+        for (zone, expected) in [("CET-1", "2027-01-11"), ("UTC0", "2027-01-10")] {
             let child = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", &name])
                 .env("TZ", zone)
