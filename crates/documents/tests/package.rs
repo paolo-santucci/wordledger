@@ -182,7 +182,7 @@ fn content<'a>(entries: &'a [(String, Vec<u8>)], name: &str) -> &'a [u8] {
 
 #[test]
 fn fr_tpl_17_source_bundle_is_complete_and_deterministic() {
-    let input = bundle_input(&[file("fonts/free.ttf", &font(0))]);
+    let input = bundle_input(&[]);
     let built = bundle(&input).expect("bundle");
     assert_eq!(built.omitted, Vec::<String>::new());
     assert_eq!(bundle(&input).expect("bundle"), built);
@@ -200,32 +200,87 @@ fn fr_tpl_17_source_bundle_is_complete_and_deterministic() {
     assert_eq!(sums, expected);
     let readme = String::from_utf8(content(&all, "README.txt").to_vec()).expect("text");
     assert!(readme.contains(
-        "typst compile --root . --ignore-system-fonts --font-path fonts \
+        "typst compile --root . --ignore-system-fonts \
          --pdf-standard a-2u --creation-timestamp 1796000000 main.typ out.pdf"
     ));
+    assert!(!readme.contains("--font-path"), "{readme}");
+    assert!(!all.iter().any(|(name, _)| name.starts_with("fonts/")));
     let manifest: serde_json::Value =
         serde_json::from_slice(content(&all, "manifest.json")).expect("manifest");
     assert_eq!(manifest["complete"], true);
     assert_eq!(manifest["compiler"], "typst 0.14.2");
+    // The font set is the compiler's own, named by version and hash.
+    assert_eq!(manifest["font_set"]["compiler"], "typst 0.14.2");
+    assert_eq!(manifest["font_set"]["sha256"], "0".repeat(64));
+    assert!(
+        manifest["files"]
+            .as_array()
+            .expect("files")
+            .iter()
+            .all(|file| !file["path"].as_str().expect("path").starts_with("fonts/"))
+    );
+}
+
+/// First bytes of each font container a package must never carry.
+const FONT_MAGICS: [&[u8]; 6] = [&[0, 1, 0, 0], b"OTTO", b"ttcf", b"true", b"wOFF", b"wOF2"];
+
+#[test]
+fn fr_tpl_03_a_package_with_a_font_is_refused_by_extension() {
+    // Whatever the content: the name alone refuses it, in any letter case.
+    for name in [
+        "fonts/a.ttf",
+        "a.otf",
+        "deep/er/a.ttc",
+        "A.TTF",
+        "a.woff",
+        "a.woff2",
+        "a.WOFF2",
+    ] {
+        let zip = zip_with(&[(name, b"not a font".to_vec())]);
+        assert_eq!(
+            refused(&zip),
+            PackageError::UnsafeEntry("font file"),
+            "{name}"
+        );
+    }
 }
 
 #[test]
-fn fr_tpl_17_bundle_omits_fonts_that_may_not_be_redistributed() {
-    let built = bundle(&bundle_input(&[
-        file("fonts/locked.ttf", &font(0x0002)),
-        file("assets/unreadable.otf", b"not a font"),
-        file("assets/free.ttf", &font(0x0008)),
-    ]))
-    .expect("bundle");
-    assert_eq!(built.omitted, ["assets/unreadable.otf", "fonts/locked.ttf"]);
-    let all = entries(&built.bytes);
-    assert!(!all.iter().any(|(name, _)| name.ends_with("locked.ttf")));
-    let readme = String::from_utf8(content(&all, "README.txt").to_vec()).expect("text");
-    assert!(readme.contains("--font-path fonts --font-path assets "));
-    assert!(readme.contains("fonts/locked.ttf"));
-    let manifest: serde_json::Value =
-        serde_json::from_slice(content(&all, "manifest.json")).expect("manifest");
-    assert_eq!(manifest["complete"], false);
+fn fr_tpl_03_a_package_with_a_font_is_refused_by_magic() {
+    // Under an allowed name, as the WebAssembly check is.
+    for magic in FONT_MAGICS {
+        let mut bytes = magic.to_vec();
+        bytes.extend_from_slice(&[0; 16]);
+        let zip = zip_with(&[("assets/logo.png", bytes)]);
+        assert_eq!(
+            refused(&zip),
+            PackageError::UnsafeEntry("font file"),
+            "{magic:?}"
+        );
+    }
+}
+
+#[test]
+fn fr_tpl_03_ordinary_assets_are_not_taken_for_fonts() {
+    let png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let zip = zip_with(&[("assets/a.png", png), ("data/t.txt", b"OTT".to_vec())]);
+    assert!(unpack(&zip, &ImportLimits::default()).is_ok());
+}
+
+#[test]
+fn fr_tpl_17_nothing_packs_or_bundles_a_font() {
+    let by_name = file("fonts/free.ttf", &font(0));
+    let by_magic = file("assets/logo.png", &font(0));
+    for carried in [by_name, by_magic] {
+        assert_eq!(
+            pack(std::slice::from_ref(&carried)),
+            Err(PackageError::UnsafeEntry("font file"))
+        );
+        assert_eq!(
+            bundle(&bundle_input(&[carried])).map(|built| built.bytes),
+            Err(PackageError::UnsafeEntry("font file"))
+        );
+    }
 }
 
 #[test]

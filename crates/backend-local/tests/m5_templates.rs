@@ -149,6 +149,50 @@ fn fr_tpl_03_every_hostile_zip_leaves_row_and_blob_counts_unchanged() {
     );
 }
 
+/// AD-09: a template never supplies fonts. Each refusal is the unsafe-entry
+/// error of the `.wasm` check, and nothing of the package is stored.
+#[test]
+fn fr_tpl_03_a_package_with_a_font_is_refused_with_nothing_stored() {
+    isolated(
+        "fr_tpl_03_a_package_with_a_font_is_refused_with_nothing_stored",
+        |work| {
+            issuing::build_worker();
+            let profile = profile_name("fonts");
+            let gui = created(&profile);
+            let fonts: [(&str, &str, &'static [u8]); 7] = [
+                ("ttf by name", "fonts/a.ttf", b"not a font"),
+                ("otf by name", "a.otf", b"not a font"),
+                ("ttc by name", "fonts/a.TTC", b"not a font"),
+                ("woff by name", "a.woff", b"not a font"),
+                ("woff2 by name", "a.woff2", b"not a font"),
+                ("sfnt by magic", "logo.png", &[0, 1, 0, 0, 0, 0, 0, 0]),
+                ("woff2 by magic", "logo.gif", b"wOF2\0\0\0\0"),
+            ];
+            let before = (counts(&profile), blobs(&profile));
+            for (kind, name, bytes) in fonts {
+                let entries = [
+                    entry("template.json", MANIFEST),
+                    entry("main.typ", MAIN),
+                    entry("sample.json", SAMPLE),
+                    entry("strings.json", STRINGS),
+                    m5::Entry {
+                        name,
+                        bytes,
+                        mode: 0o100_644,
+                    },
+                ];
+                let path = work.join("font.zip");
+                fs::write(&path, stored_zip(&entries)).unwrap();
+
+                let outcome = gui.template_import(&chosen(&path), &CancelToken::default());
+
+                assert_eq!(outcome, Err(BackendError::ImportUnsafeEntry), "{kind}");
+                assert_eq!((counts(&profile), blobs(&profile)), before, "{kind}");
+            }
+        },
+    );
+}
+
 #[test]
 fn fr_tpl_03_a_checked_out_draft_reloads_external_edits_and_refuses_links() {
     isolated(

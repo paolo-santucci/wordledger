@@ -344,3 +344,203 @@ msgstr "Cifre minime"
 msgctxt "settings.numbering.field.next_value"
 msgid "New next value"
 msgstr "Nuovo prossimo valore"
+
+msgctxt "settings.folders.title"
+msgid "Folders"
+msgstr "Cartelle"
+
+msgctxt "settings.folders.no_root"
+msgid "No business folder is set."
+msgstr "Nessuna cartella aziendale impostata."
+
+msgctxt "settings.folders.choose_root"
+msgid "Choose business folder"
+msgstr "Scegli la cartella aziendale"
+
+msgctxt "settings.folders.root_path"
+msgid "Business folder (full path)"
+msgstr "Cartella aziendale (percorso completo)"
+
+msgctxt "settings.folders.use_folder"
+msgid "Use this folder"
+msgstr "Usa questa cartella"
+
+msgctxt "settings.folders.root"
+msgid "Business folder"
+msgstr "Cartella aziendale"
+
+msgctxt "settings.folders.unavailable"
+msgid "The folder cannot be reached."
+msgstr "Impossibile raggiungere la cartella."
+
+msgctxt "settings.folders.relocate"
+msgid "Move the business folder"
+msgstr "Sposta la cartella aziendale"
+
+msgctxt "settings.folders.create_automatically"
+msgid "Create automatically"
+msgstr "Crea automaticamente"
+
+msgctxt "settings.folders.edit_names"
+msgid "Edit folder names"
+msgstr "Modifica i nomi delle cartelle"
+
+msgctxt "settings.folders.pattern_help"
+msgid "{code} and {name} stand for the code and the name of the record."
+msgstr "{code} e {name} indicano il codice e il nome della scheda."
+
+msgctxt "settings.folders.client"
+msgid "Client folder"
+msgstr "Cartella cliente"
+
+msgctxt "settings.folders.project"
+msgid "Project folder"
+msgstr "Cartella progetto"
+
+msgctxt "settings.folders.job"
+msgid "Independent job folder"
+msgstr "Cartella lavoro indipendente"
+
+msgctxt "settings.folders.business"
+msgid "Business folder contents"
+msgstr "Contenuto della cartella aziendale"
+
+msgctxt "settings.folders.client_pattern"
+msgid "Client folder pattern"
+msgstr "Schema del nome della cartella cliente"
+
+msgctxt "settings.folders.project_pattern"
+msgid "Project folder pattern"
+msgstr "Schema del nome della cartella progetto"
+
+msgctxt "settings.folders.job_pattern"
+msgid "Independent job folder pattern"
+msgstr "Schema del nome della cartella lavoro"
+
+msgctxt "settings.folders.subfolder"
+msgid "{folder}: subfolder {n}"
+msgstr "{folder}: sottocartella {n}"
+
+msgctxt "settings.folders.preview"
+msgid "Preview folder changes"
+msgstr "Anteprima delle modifiche alle cartelle"
+
+msgctxt "settings.folders.would_rename"
+msgid "{folder}: existing folders that would be renamed: {count}"
+msgstr "{folder}: cartelle esistenti che sarebbero rinominate: {count}"
+
+msgctxt "settings.folders.review"
+msgid "Review changes"
+msgstr "Rivedi le modifiche"
+
+msgctxt "settings.folders.save_names"
+msgid "Save folder names"
+msgstr "Salva i nomi delle cartelle"
+
+msgctxt "settings.folders.changed"
+msgid "Names that change: {folder}"
+msgstr "Nomi che cambiano: {folder}"
+
+msgctxt "settings.folders.kept"
+msgid "Folders that already exist are not moved or renamed."
+msgstr "Le cartelle già esistenti non vengono spostate né rinominate."
+
+msgctxt "settings.issuer.title"
+msgid "Issuer"
+msgstr "Emittente"
+
+msgctxt "settings.issuer.edit"
+msgid "Edit issuer"
+msgstr "Modifica emittente"
+
+msgctxt "settings.issuer.legal_name"
+msgid "Legal name"
+msgstr "Ragione sociale"
+
+msgctxt "settings.issuer.address"
+msgid "Address"
+msgstr "Indirizzo"
+
+msgctxt "settings.issuer.country"
+msgid "Country"
+msgstr "Paese"
+
+msgctxt "settings.issuer.vat_id"
+msgid "VAT ID"
+msgstr "Partita IVA"
+
+msgctxt "settings.issuer.tax_code"
+msgid "Tax code"
+msgstr "Codice fiscale"
+
+msgctxt "settings.issuer.email"
+msgid "Email"
+msgstr "Email"
+
+msgctxt "settings.issuer.phone"
+msgid "Phone"
+msgstr "Telefono"
+
+msgctxt "settings.issuer.payment_details"
+msgid "Payment details"
+msgstr "Dati di pagamento"
+
+msgctxt "settings.issuer.logo_path"
+msgid "New logo image (full path)"
+msgstr "Nuova immagine del logo (percorso completo)"
+
+msgctxt "settings.issuer.logo_stored"
+msgid "A logo is stored."
+msgstr "È memorizzato un logo."
+
+msgctxt "settings.issuer.remove_logo"
+msgid "Remove the logo"
+msgstr "Rimuovi il logo"
+
+msgctxt "settings.issuer.missing"
+msgid "Missing: {field}. Documents cannot be issued without it."
+msgstr "Campo mancante: {field}. Senza questo dato non si possono emettere documenti."
+
+msgctxt "settings.validator.title"
+msgid "Documents"
+msgstr "Documenti"
+
+msgctxt "settings.validator.explanation"
+msgid "A veraPDF program checks archival PDF/A documents. Nothing is downloaded."
+msgstr "Un programma veraPDF verifica i documenti d’archivio PDF/A. Non viene scaricato nulla."
+
+msgctxt "settings.validator.state"
+msgid "PDF/A validator"
+msgstr "Validatore PDF/A"
+
+msgctxt "settings.validator.ready"
+msgid "Ready"
+msgstr "Pronto"
+
+msgctxt "settings.validator.not_configured"
+msgid "Not configured"
+msgstr "Non configurato"
+
+msgctxt "settings.validator.not_runnable"
+msgid "The program cannot be run"
+msgstr "Impossibile eseguire il programma"
+
+msgctxt "settings.validator.version_unreadable"
+msgid "The program does not report its version"
+msgstr "Il programma non comunica la versione"
+
+msgctxt "settings.validator.path"
+msgid "Validator program (full path)"
+msgstr "Programma di validazione (percorso completo)"
+
+msgctxt "settings.validator.version"
+msgid "Validator version"
+msgstr "Versione del validatore"
+
+msgctxt "settings.validator.change"
+msgid "Change validator"
+msgstr "Cambia validatore"
+
+msgctxt "settings.validator.remove"
+msgid "Remove validator"
+msgstr "Rimuovi validatore"

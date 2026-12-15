@@ -12,8 +12,8 @@ use wl_backend_api::{
 };
 
 use crate::commands::{
-    batch, catalog, clients, contacts, credit_notes, demo, finance, history, invoices, payments,
-    prices, quotes, rates, refunds, settlements, work,
+    batch, catalog, clients, contacts, credit_notes, demo, documents, finance, history, invoices,
+    payments, prices, quotes, rates, refunds, settlements, templates, work,
 };
 use crate::exit::Failure;
 use crate::output::Format;
@@ -158,6 +158,16 @@ pub enum Command {
         #[command(subcommand)]
         action: demo::Demo,
     },
+    /// Issued and generated documents.
+    Document {
+        #[command(subcommand)]
+        action: documents::Documents,
+    },
+    /// The template library.
+    Template {
+        #[command(subcommand)]
+        action: templates::Templates,
+    },
 }
 
 /// Reads an identifier; clap reports a refusal as a usage error.
@@ -177,7 +187,7 @@ fn archived_filter(text: &str) -> Result<ArchivedFilter, serde_json::Error> {
     serde_json::from_value(text.into())
 }
 
-fn language(text: &str) -> Result<Language, serde_json::Error> {
+pub fn language(text: &str) -> Result<Language, serde_json::Error> {
     serde_json::from_value(text.into())
 }
 

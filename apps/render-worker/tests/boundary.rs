@@ -273,10 +273,49 @@ fn fr_tpl_10_request_data_and_date_reach_the_document() {
 fn fr_tpl_02_unusable_requests_get_a_failed_response() {
     let mut impossible_day = Job::new("ok", Operation::Check);
     impossible_day.request.today = "2026-02-30".to_owned();
-    let not_a_font = Job::new("ok", Operation::Check).with("a.ttf", FileKind::Font, b"not a font");
-    for job in [impossible_day, not_a_font] {
+    let not_utf8 = Job::new("ok", Operation::Check).with("a.typ", FileKind::Source, &[0xff, 0xfe]);
+    for job in [impossible_day, not_utf8] {
         assert_eq!(failure(&job).0, FailureClass::InvalidRequest);
     }
+}
+
+#[test]
+fn fr_tpl_02_a_request_with_a_font_is_refused() {
+    let sfnt: &[u8] = &[0, 1, 0, 0, 0, 0, 0, 0];
+    let cases: [(&str, FileKind, &[u8]); 7] = [
+        // The declared kind alone refuses it, whatever the bytes.
+        ("a.ttf", FileKind::Font, b"not a font"),
+        // The name alone, under any kind.
+        ("a.otf", FileKind::Asset, b"x"),
+        ("fonts/b.ttc", FileKind::Asset, b"x"),
+        // The content alone, under a name of an allowed type.
+        ("logo.png", FileKind::Asset, sfnt),
+        ("part.typ", FileKind::Source, b"OTTO\0\0"),
+        ("logo.jpg", FileKind::Asset, b"wOF2\0\0"),
+        ("logo.gif", FileKind::Asset, b"ttcf\0\0"),
+    ];
+    for (name, kind, bytes) in cases {
+        let job = Job::new("ok", Operation::Check).with(name, kind, bytes);
+        let (class, diagnostics) = failure(&job);
+        // The worker has no wire class for a font: it is an unusable request.
+        assert_eq!(class, FailureClass::InvalidRequest, "{name}");
+        assert_eq!(diagnostics[0].message, "denied: font", "{name}");
+        assert_eq!(diagnostics[0].path, Some(path(name)), "{name}");
+        assert_no_host_data(&diagnostics);
+    }
+    assert_next_request_succeeds();
+}
+
+#[test]
+fn fr_tpl_02_the_font_set_is_the_compilers_own() {
+    // The identity is the hash of the hashes of the typst-assets fonts, in
+    // load order: nothing a request carries can change it.
+    let identity: String = typst_assets::fonts().map(sha256_hex).collect();
+    let checked = Job::new("ok", Operation::Check).run();
+    assert_eq!(
+        checked.response.fonts_sha256,
+        sha256_hex(identity.as_bytes())
+    );
 }
 
 fn run_raw(input: &[u8]) -> Output {

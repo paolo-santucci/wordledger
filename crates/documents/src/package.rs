@@ -14,6 +14,7 @@ use zip::write::{SimpleFileOptions, ZipWriter};
 use zip::{CompressionMethod, DateTime, ZipArchive};
 
 use crate::VirtualPath;
+use crate::font;
 use crate::framing::sha256_hex;
 use crate::manifest::Manifest;
 
@@ -27,10 +28,10 @@ const SAMPLE_NAME: &str = "sample.json";
 /// Root names that only a source bundle writes, compared without case.
 const BUNDLE_NAMES: [&str; 2] = ["manifest.json", "readme.txt"];
 const WASM_MAGIC: &[u8] = b"\0asm";
+/// Documents use the compiler's own fonts (AD-09): a font is an unsafe entry.
+const FONT_REFUSED: PackageError = PackageError::UnsafeEntry("font file");
 const UNIX_TYPE_MASK: u32 = 0o170_000;
 const UNIX_REGULAR: u32 = 0o100_000;
-/// The OpenType embedding bit that forbids exchanging the font.
-const RESTRICTED_EMBEDDING: u16 = 0x0002;
 
 /// Why a package or bundle is refused. The reasons are fixed texts, so no
 /// entry name or content reaches a diagnostic.
@@ -176,6 +177,9 @@ fn extract(
     if bytes.starts_with(WASM_MAGIC) {
         return Err(PackageError::UnsafeEntry("WebAssembly module"));
     }
+    if font::has_font_magic(&bytes) {
+        return Err(FONT_REFUSED);
+    }
     Ok(PackageFile {
         path,
         bytes: Arc::from(bytes),
@@ -208,6 +212,9 @@ struct PathSet(HashSet<String>);
 
 impl PathSet {
     fn admit(&mut self, name: &str) -> Result<VirtualPath, PackageError> {
+        if font::has_font_name(name) {
+            return Err(FONT_REFUSED);
+        }
         let path = VirtualPath::new(name)
             .map_err(|_| PackageError::UnsafeEntry("path or file type is not allowed"))?;
         let folded = path.as_str().to_ascii_lowercase();
@@ -243,6 +250,9 @@ fn checked_entries(files: &[PackageFile]) -> Result<BTreeMap<String, &[u8]>, Pac
     let mut entries = BTreeMap::new();
     for file in files {
         let path = paths.admit(file.path.as_str())?;
+        if font::has_font_magic(&file.bytes) {
+            return Err(FONT_REFUSED);
+        }
         entries.insert(path.to_string(), &*file.bytes);
     }
     paths.check_no_file_is_a_directory()?;
@@ -266,6 +276,7 @@ fn archive_of(entries: &BTreeMap<String, &[u8]>) -> Result<Vec<u8>, PackageError
 }
 
 /// What a standalone source bundle is made of (FR-35).
+/// What a standalone source bundle is made of (FR-35).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BundleInput {
     /// The template files and assets.
@@ -274,7 +285,9 @@ pub struct BundleInput {
     /// The stored render snapshot, byte for byte.
     pub data_json: Arc<[u8]>,
     pub original_pdf: Option<Arc<[u8]>>,
+    /// The compiler version, which names its built-in font set.
     pub compiler: String,
+    /// The hash of that font set, as the worker reported it.
     pub fonts_sha256: String,
     /// Whether the compilation instructions ask for PDF/A-2u.
     pub pdf_a: bool,
@@ -284,25 +297,20 @@ pub struct BundleInput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bundle {
     pub bytes: Vec<u8>,
-    /// Fonts that may not be redistributed and were left out, by path.
+    /// Resources left out because they may not be redistributed (EC-41). A
+    /// bundle holds no font, so nothing is left out today.
     pub omitted: Vec<String>,
 }
 
 /// A ZIP that compiles offline with an independent Typst CLI. It holds the
 /// template files, the snapshot, the issued PDF if any, `manifest.json`,
-/// `README.txt` and `SHA256SUMS` over all of them.
+/// `README.txt` and `SHA256SUMS` over all of them. It never holds a font: the
+/// compilation uses the built-in fonts of the pinned compiler (AD-09).
 pub fn bundle(input: &BundleInput) -> Result<Bundle, PackageError> {
     let mut entries = checked_entries(&input.files)?;
     if !entries.contains_key(input.main.as_str()) {
         return Err(PackageError::Invalid("the main source is missing"));
     }
-    let omitted: Vec<String> = entries
-        .iter()
-        .filter(|(path, bytes)| is_font(path) && !may_redistribute(bytes))
-        .map(|(path, _)| path.clone())
-        .collect();
-    entries.retain(|path, _| !omitted.contains(path));
-
     let params = default_params(&entries)?;
     if let Some(params) = &params {
         entries.insert(PARAMS_NAME.to_owned(), params);
@@ -311,9 +319,9 @@ pub fn bundle(input: &BundleInput) -> Result<Bundle, PackageError> {
     if let Some(pdf) = &input.original_pdf {
         entries.insert("original.pdf".to_owned(), pdf);
     }
-    let readme = readme(input, &entries, &omitted);
+    let readme = readme(input);
     entries.insert("README.txt".to_owned(), readme.as_bytes());
-    let manifest = bundle_manifest(input, &entries, &omitted);
+    let manifest = bundle_manifest(input, &entries);
     entries.insert("manifest.json".to_owned(), manifest.as_bytes());
     let sums: String = entries
         .iter()
@@ -322,7 +330,10 @@ pub fn bundle(input: &BundleInput) -> Result<Bundle, PackageError> {
     entries.insert("SHA256SUMS".to_owned(), sums.as_bytes());
 
     let bytes = archive_of(&entries)?;
-    Ok(Bundle { bytes, omitted })
+    Ok(Bundle {
+        bytes,
+        omitted: Vec::new(),
+    })
 }
 
 /// `params.json` from the manifest defaults, when a template ships none.
@@ -337,107 +348,31 @@ fn default_params(entries: &BTreeMap<String, &[u8]>) -> Result<Option<Vec<u8>>, 
     Ok(Some(Value::Object(params).to_string().into_bytes()))
 }
 
-fn is_font(path: &str) -> bool {
-    [".otf", ".ttf", ".ttc"]
-        .iter()
-        .any(|extension| path.ends_with(extension))
-}
-
-/// Reads the embedding bits of every face. A font that cannot be read is not
-/// presumed redistributable.
-fn may_redistribute(font: &[u8]) -> bool {
-    face_offsets(font).is_some_and(|faces| {
-        faces.iter().all(|&face| {
-            embedding_bits(font, face).is_some_and(|bits| bits & RESTRICTED_EMBEDDING == 0)
-        })
-    })
-}
-
-fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
-    let field = bytes.get(at..at.checked_add(2)?)?;
-    field.try_into().ok().map(u16::from_be_bytes)
-}
-
-fn read_u32(bytes: &[u8], at: usize) -> Option<usize> {
-    let field = bytes.get(at..at.checked_add(4)?)?;
-    let value = field.try_into().ok().map(u32::from_be_bytes)?;
-    usize::try_from(value).ok()
-}
-
-/// Where each face of a font or font collection starts.
-fn face_offsets(font: &[u8]) -> Option<Vec<usize>> {
-    if !font.starts_with(b"ttcf") {
-        return Some(vec![0]);
-    }
-    let count = read_u32(font, 8)?;
-    // A collection cannot list more faces than it has room for.
-    if count == 0 || count > font.len() / 4 {
-        return None;
-    }
-    (0..count)
-        .map(|face| read_u32(font, 12 + face * 4))
-        .collect()
-}
-
-/// The `fsType` field of the `OS/2` table of the face at `face`.
-fn embedding_bits(font: &[u8], face: usize) -> Option<u16> {
-    let tables = usize::from(read_u16(font, face.checked_add(4)?)?);
-    let records = face.checked_add(12)?;
-    let record = (0..tables)
-        .map(|table| records + table * 16)
-        .find(|&at| font.get(at..at + 4) == Some(b"OS/2"))?;
-    let start = read_u32(font, record + 8)?;
-    read_u16(font, start.checked_add(8)?)
-}
-
-fn readme(input: &BundleInput, entries: &BTreeMap<String, &[u8]>, omitted: &[String]) -> String {
-    let mut font_paths = vec!["fonts"];
-    for path in entries.keys().filter(|path| is_font(path)) {
-        let directory = path
-            .rsplit_once('/')
-            .map_or(".", |(directory, _)| directory);
-        let covered = directory == "fonts" || directory.starts_with("fonts/");
-        if !covered && !font_paths.contains(&directory) {
-            font_paths.push(directory);
-        }
-    }
-    let font_options: String = font_paths
-        .iter()
-        .map(|path| format!("--font-path {path} "))
-        .collect();
+fn readme(input: &BundleInput) -> String {
     let standard = if input.pdf_a {
         "--pdf-standard a-2u "
     } else {
         ""
     };
-    let mut text = format!(
+    format!(
         "WordLegger source bundle\n\
          \n\
          Compiler: {}\n\
          \n\
+         The document uses the built-in fonts of this compiler version and no\n\
+         others, so the bundle holds no fonts.\n\
+         \n\
          Unzip into an empty directory and run there, with no network access:\n\
          \n\
-         typst compile --root . --ignore-system-fonts {font_options}{standard}\
+         typst compile --root . --ignore-system-fonts {standard}\
          --creation-timestamp {} {} out.pdf\n\
          \n\
          SHA256SUMS lists the hash of every other file.\n",
         input.compiler, input.timestamp_unix, input.main
-    );
-    if !omitted.is_empty() {
-        text.push_str("\nThis bundle is NOT complete. These fonts may not be redistributed:\n");
-        for path in omitted {
-            text.push_str(path);
-            text.push('\n');
-        }
-    }
-    text
+    )
 }
 
-fn bundle_manifest(
-    input: &BundleInput,
-    entries: &BTreeMap<String, &[u8]>,
-    omitted: &[String],
-) -> String {
+fn bundle_manifest(input: &BundleInput, entries: &BTreeMap<String, &[u8]>) -> String {
     let files: Vec<Value> = entries
         .iter()
         .map(|(path, bytes)| json!({ "path": path, "bytes": bytes.len(), "sha256": sha256_hex(bytes) }))
@@ -446,11 +381,16 @@ fn bundle_manifest(
         "format": 1,
         "compiler": input.compiler,
         "fonts_sha256": input.fonts_sha256,
+        "font_set": {
+            "source": "compiler built-in",
+            "compiler": input.compiler,
+            "sha256": input.fonts_sha256,
+        },
         "pdf_standard": if input.pdf_a { "a-2u" } else { "plain" },
         "creation_timestamp": input.timestamp_unix,
         "main": input.main.as_str(),
-        "complete": omitted.is_empty(),
-        "omitted": omitted,
+        "complete": true,
+        "omitted": Vec::<String>::new(),
         "files": files,
     })
     .to_string()

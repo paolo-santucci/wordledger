@@ -769,7 +769,7 @@ nfr08_fixture_manifest_v4_is_byte_identical.
 ### TASK-19 — CLI document reads, regeneration and binary export
 
 **Wave**: 11
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-17, TASK-18
 **Spec refs**: FR-28, FR-30, FR-32, FR-35, NFR-M5-06; AD-18; §5.1.6
@@ -798,7 +798,7 @@ fr_tpl_15_confirm_with_other_options -> PLAN_STALE; no validator -> VALIDATION_U
 ### TASK-20 — GUI shell, preview thread and settings groups
 
 **Wave**: 11
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-17, TASK-18
 **Spec refs**: FR-01, FR-02, FR-19, FR-27, FR-38, FR-39, FR-40, NFR-M5-01, NFR-M5-12; AD-16; canon V32, V35
@@ -923,7 +923,7 @@ fr_tpl_12_v123 marks only the original; fr_tpl_17 licence gap disclosed; fr_tpl_
 ### TASK-24 — MC-01..03 and crash/concurrency evidence tests
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-17, TASK-18
 **Spec refs**: FR-14, FR-15, FR-29, FR-30, FR-32, FR-33, FR-35, FR-37, NFR-M5-02, NFR-M5-05, NFR-M5-07, NFR-M5-08; MC-01, MC-02, MC-03; AR-06, AR-17
@@ -1056,3 +1056,14 @@ Mirror each into apps/gui/recovery. Take the table list from 0006_documents.sql 
 - 2026-12-15 — TASK-18: outside scope: domain/src/lib.rs, persistence/src/store.rs (read-only snapshot open), backend-local {document_ports,restores,diagnostics/archive}.rs and several tests (ProfileWorkspace::new, generator version 4, doc_issuer count).
 - 2026-12-15 — TASK-18 open items: AD-02 gap, BlobStore::put returns BLOB_INTEGRITY without recording an incident; blob-tmp/ is never cleaned; a second template checkout overwrites unreloaded edits; issue during an interrupted files operation skips the client copy; a Business root that contains (not inside) a backup destination is accepted.
 - 2026-12-15 — TASK-18 handoff: TASK-19 composes template reads on LocalBackend::cli(), no FileBackend there, no new MCP tool. TASK-20 runs template/file calls off the GTK main thread, re-reads the draft revision after reload, shows BackupRunReport.linked_content_missing and offers relocation cleanup explicitly. TASK-26 counts doc_issuer and the schema-6 tables.
+- 2026-12-15 — Checkpoint commit 201f80a (M5 up to TASK-18; docs/sessions captures and the earlier CONTAINER.md edit left out).
+- 2026-12-15 — TASK-24 | changed | runs in parallel with TASK-19 and TASK-20 instead of the next wave (owner request): dependencies TASK-17/18 are done and file scopes are disjoint. Exception to rule 1.
+- 2026-12-15 — Wave 11/12 gate (orchestrator, tree after 201f80a, WL_ALLOW_MISSING_AGE=1 WL_ALLOW_MISSING_TYPST=1): build and clippy -D warnings exit 0; cargo test --workspace --locked --no-fail-fast 2012 passed, 1 test failing (fr_tpl_17_the_bundle_carries_its_fonts_with_their_licences, the product defect below), 8 ignored; check_architecture.py, fmt --check, git diff --check exit 0. Not run: real veraPDF/Java, independent Typst CLI and poppler checks (typst missing, the test passes vacuously), age, Windows, macOS, Flatpak, MSRV, CI, real display for the GUI.
+- 2026-12-15 — TASK-19 done. Exports go to stdout only and refuse a terminal (exit 2 STDOUT_IS_TERMINAL); an incomplete bundle exits 0 with BUNDLE_INCOMPLETE on stderr (owner to confirm); document.preview, issuer.get, template.get, template.resolve have no CLI command in spec §5.1.6 (TASK-25 to decide). Only apps/cli changed.
+- 2026-12-15 — TASK-20 | changed | added FolderSettingsView and FolderSettingsAdmin (crates/backend-api/src/files.rs, mock.rs, backend-local/src/business/files.rs): V35 had no way to read the Business root or the create-on-record-creation preference. This is a shared-contract change made inside a parallel wave (rule 8 exception); GUI-only and outside the capability registry, owner to confirm against NFR-M5-06. No integration test on the real GuiBackend yet.
+- 2026-12-15 — TASK-20 done. Left for later: native folder/file chooser (typed paths, CANON GAP), subfolders cannot be added or removed, no navigation entry for Documents, bulk-rename execution UI and relocation cleanup action (TASK-21), records created by quote conversion do not call folders.ensure, a long rescan may make a concurrent record write return Busy (unmeasured).
+- 2026-12-15 — TASK-24 NOT closed: 27 tests run, 2 ignored (real veraPDF, release-only NFR-M5-02), acceptance needs the test command to exit 0 and it exits 101. Product defect: the exported bundle of a built-in invoice has no fonts/ directory or font licences (MC-01, FR-29; README tells the reader to use --font-path fonts); cause: issuance/renditions give the packager only template files and the logo. Owner decides: bundle the compiler fonts with their licences, or reword spec and test. Measured in release under load (NFR-M5-02, 10 pages, 20 samples, i7-11850H, rustc 1.100.0, SHA 201f80a, dirty tree): preview p95 107 ms, final PDF p95 161 ms. Not covered: revocation during the worker render proper, generate-path revocation, output-bomb through issue, disk-full and compile-failure kill matrices.
+- 2026-12-15 — TASK-24 defect resolved by decision (owner approved): templates may not supply fonts; documents use exactly the typst-assets 0.14.2 fonts. Spec changed: AD-09, FR-13, FR-29, FR-35, NFR-M5-10, §5.1 file role/kind notes, package ZIP contents, EC-41, bundle-builder and MC-01 test lines, FR-21 edge row, one new FR-13 acceptance row, sequence diagram. A refused font reuses the existing unsafe-entry error (the one that refuses .wasm). Schema 0006 unchanged (role font stays reserved and is never written). TASK-27 | added | fix agent: refuse fonts at import, promotion and in the worker; compiler-font identity in the snapshot; README without --font-path; reword the failing bundle test; add refusal tests. Open: CI job recompiling an exported bundle with the stock Typst 0.14.2 (TASK-25).
+- 2026-12-15 — TASK-27 done (template fonts refused): crates/documents/src/font.rs (shared check: extension ttf/otf/ttc/woff/woff2 in any case, or magic 00010000, OTTO, ttcf, true, wOFF, wOF2); refused in package.rs (name, extract, pack, bundle), application templates catalogue/versions/defaults (own copy: wl-application may not depend on wl-documents), the worker (InvalidRequest "denied: font", wire format unchanged), and backend-local renderer.rs; all with ImportUnsafeEntry except the worker. fonts_sha256 now covers only typst-assets; bundle manifest gains font_set {compiler built-in}; README uses --ignore-system-fonts with no --font-path; no fonts/ directory. Test renamed to fr_tpl_17_the_bundle_has_no_fonts_and_names_the_compiler_font_set (the §6 entry above uses the old name). RenderFileKind::Font removed from application ports. Bundle.complete is now always true and omitted always empty.
+- 2026-12-15 — Gate after TASK-27 (orchestrator, WL_ALLOW_MISSING_AGE=1 WL_ALLOW_MISSING_TYPST=1): build, clippy -D warnings, cargo test --workspace --locked --no-fail-fast (2024 passed, 0 failed, 8 ignored), check_architecture.py, fmt --check and git diff --check exit 0. TASK-24 closed. Not run: real veraPDF/Java, Typst CLI recompile (fr_tpl_17 independent compile passes vacuously, typst missing), age, Windows, macOS, Flatpak, MSRV, CI.
+- 2026-12-15 — Open from TASK-27: (a) magic check may refuse a text asset that starts with "true"; (b) worker uses InvalidRequest not a dedicated Denial::Font (wire unchanged); (c) a dev dataset holding a template version with a font would now fail at issue, resolve and bundle; (d) TASK-25 CI job must recompile an exported bundle with stock Typst 0.14.2 and compare text; fonts_sha256 does not prove equality with the stock CLI fonts.

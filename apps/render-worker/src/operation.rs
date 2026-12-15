@@ -3,11 +3,12 @@
 use typst::foundations::{Datetime, Duration, Smart};
 use typst::layout::{Page, PagedDocument};
 use typst_pdf::{PdfOptions, PdfStandards, Timestamp};
+use wl_documents::font;
 use wl_documents::framing::sha256_hex;
 use wl_documents::protocol::{
-    Denial, FailureClass, LimitKind, MAX_RASTER_BYTES, Operation, PROTOCOL_VERSION, PageHeader,
-    PdfStandard, RenderRequest, RenderResponse, ResponseOutcome, Severity, WorkerLimits,
-    pixels_per_pt_thousandths,
+    Denial, FailureClass, FileKind, LimitKind, MAX_RASTER_BYTES, Operation, PROTOCOL_VERSION,
+    PageHeader, PdfStandard, RenderRequest, RenderResponse, ResponseOutcome, Severity,
+    WorkerLimits, pixels_per_pt_thousandths,
 };
 
 use crate::report;
@@ -33,7 +34,8 @@ pub fn answer(request: RenderRequest, blobs: Vec<Vec<u8>>) -> (RenderResponse, V
         outcome: ResponseOutcome::Checked { page_count: 0 },
         warnings: Vec::new(),
     };
-    let (outcome, output) = match webassembly(&request, &blobs) {
+    let refused = webassembly(&request, &blobs).or_else(|| fonts(&request, &blobs));
+    let (outcome, output) = match refused {
         Some(refused) => refused,
         None => match RequestWorld::new(&request, blobs) {
             Ok(world) => {
@@ -62,6 +64,22 @@ fn webassembly(request: &RenderRequest, blobs: &[Vec<u8>]) -> Option<Answer> {
     refusal.path = Some(file.path.clone());
     let outcome = ResponseOutcome::Failed {
         class: FailureClass::Denied(Denial::Wasm),
+        diagnostics: vec![refusal],
+    };
+    Some((outcome, Vec::new()))
+}
+
+/// Refuses a request that carries a font, by the kind it declares, by its name
+/// or by its content: documents use the compiler's own fonts (AD-09). The wire
+/// has no class for it, so it is an unusable request.
+fn fonts(request: &RenderRequest, blobs: &[Vec<u8>]) -> Option<Answer> {
+    let (file, _) = request.files.iter().zip(blobs).find(|(file, blob)| {
+        file.kind == FileKind::Font || font::is_font(file.path.as_str(), blob)
+    })?;
+    let mut refusal = report::plain(Severity::Error, "denied: font");
+    refusal.path = Some(file.path.clone());
+    let outcome = ResponseOutcome::Failed {
+        class: FailureClass::InvalidRequest,
         diagnostics: vec![refusal],
     };
     Some((outcome, Vec::new()))

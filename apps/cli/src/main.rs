@@ -6,7 +6,7 @@ mod commands;
 mod exit;
 mod output;
 
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -33,11 +33,20 @@ fn execute(args: Args) -> Result<(), Failure> {
     // The session pre-flight: a disabled interface is refused before any input
     // is read.
     backend.check_read_access()?;
-    let text = commands::run(&backend, args.command)?.render(args.format)?;
-    io::stdout()
-        .lock()
-        .write_all(text.as_bytes())
-        .map_err(|_| Failure::Output)
+    let stdout = io::stdout();
+    let printed =
+        commands::run(&backend, args.command)?.render(args.format, stdout.is_terminal())?;
+    let mut stdout = stdout.lock();
+    stdout
+        .write_all(&printed.stdout)
+        .and_then(|()| stdout.flush())
+        .map_err(|_| Failure::Output)?;
+    if let Some(warning) = printed.warning {
+        // The bytes are already out; if stderr is gone there is no other way
+        // to say it.
+        let _ = writeln!(io::stderr().lock(), "{warning}");
+    }
+    Ok(())
 }
 
 /// One line on stderr; if stderr is gone, the exit status still tells.

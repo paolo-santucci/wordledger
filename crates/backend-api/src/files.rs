@@ -288,6 +288,21 @@ pub struct SweepReport {
     pub bytes: u64,
 }
 
+/// The folder settings of the profile as the owner sees them (V35).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FolderSettingsView {
+    /// `None` until the owner chooses the Business root.
+    pub root: Option<RootView>,
+    pub create_on_record_creation: bool,
+}
+
+/// Profile preferences of folders, offered to the graphical composition only.
+/// Like the language preference they are not operations of the registry.
+pub trait FolderSettingsAdmin {
+    fn folder_settings(&self) -> Result<FolderSettingsView>;
+    fn set_create_folders_on_record_creation(&self, create: bool) -> Result<()>;
+}
+
 /// Reads of folders, files and incidents.
 pub trait FileBackend {
     /// `OperationId::FilesList`

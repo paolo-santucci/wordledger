@@ -6,6 +6,8 @@ pub mod batch;
 pub mod catalog;
 pub mod clients;
 pub mod credit_notes;
+pub mod documents;
+pub mod files;
 pub mod invoices;
 pub mod jobs;
 pub mod payments;
@@ -15,6 +17,7 @@ pub mod quotes;
 pub mod rates;
 pub mod refunds;
 pub mod settings;
+pub mod templates;
 
 use eframe::egui;
 use wl_backend_api::Language;
@@ -105,6 +108,9 @@ pub struct Features {
     pub batch: batch::Model,
     pub accounts: accounts::Model,
     pub rates: rates::Model,
+    pub files: files::Model,
+    pub templates: templates::Model,
+    pub documents: documents::Model,
 }
 
 impl Features {
@@ -125,6 +131,9 @@ impl Features {
             Route::Accounts => &mut self.accounts,
             Route::Rates => &mut self.rates,
             Route::Settings => &mut self.settings,
+            Route::Files => &mut self.files,
+            Route::Templates => &mut self.templates,
+            Route::Documents => &mut self.documents,
             Route::Home | Route::Protection => return None,
         })
     }

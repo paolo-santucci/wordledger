@@ -1,7 +1,8 @@
 //! The catalog messages of the failures the GUI can show.
 
 use wl_backend_api::{
-    ArchiveRejection, BackendError, FieldReason, PathRejection, RequestProblem, RuleViolation,
+    ArchiveRejection, BackendError, FieldReason, IssuerGaps, PathRejection, RequestProblem,
+    RuleViolation,
 };
 
 use crate::i18n::Catalog;
@@ -38,6 +39,7 @@ impl Failure {
             Self::Backend(E::InvalidRequest(problem)) => request_context(problem),
             Self::Backend(E::Validation(failure)) => field_reason_context(failure.reason),
             Self::Backend(E::Rule(violation)) => rule_context(violation),
+            Self::Backend(E::IssuerIncomplete(gaps)) => issuer_context(gaps),
             _ => return None,
         };
         Some(texts.tr(context))
@@ -58,6 +60,15 @@ pub fn reason_text(code: &str, refused: bool, texts: &'static Catalog) -> String
         (text != context).then(|| text.to_owned())
     });
     found.unwrap_or_else(|| code.to_owned())
+}
+
+/// Names each field the issuer still lacks (FR-19).
+fn issuer_context(gaps: IssuerGaps) -> &'static str {
+    match (gaps.legal_name, gaps.address) {
+        (true, false) => "issuer_gaps.legal_name",
+        (false, true) => "issuer_gaps.address",
+        _ => "issuer_gaps.both",
+    }
 }
 
 fn archive_context(reason: ArchiveRejection) -> &'static str {
@@ -275,8 +286,8 @@ mod tests {
     use crate::i18n::catalog;
     use std::collections::HashSet;
     use wl_backend_api::{
-        BlobHash, FieldError, FieldId, Incompatibility, IssuerGaps, Language, RenderDenial,
-        RenderLimitKind, UnsafePathReason, ValidatorProblem,
+        BlobHash, FieldError, FieldId, Incompatibility, Language, RenderDenial, RenderLimitKind,
+        UnsafePathReason, ValidatorProblem,
     };
 
     fn every_backend_error() -> [BackendError; 64] {
@@ -352,6 +363,31 @@ mod tests {
             BackendError::FsOperationPending,
             BackendError::StdoutIsTerminal,
         ]
+    }
+
+    #[test]
+    fn fr_tpl_04_an_incomplete_issuer_names_each_missing_field() {
+        let detail = |legal_name, address, texts| {
+            let gaps = IssuerGaps {
+                legal_name,
+                address,
+            };
+            Failure::from(BackendError::IssuerIncomplete(gaps))
+                .detail(texts)
+                .expect("the missing fields")
+        };
+        for language in [Language::It, Language::En] {
+            let texts = catalog(language);
+            let (name, address) = (
+                texts.tr("settings.issuer.legal_name"),
+                texts.tr("settings.issuer.address"),
+            );
+            assert!(detail(true, false, texts).contains(name));
+            assert!(!detail(true, false, texts).contains(address));
+            assert!(detail(false, true, texts).contains(address));
+            let both = detail(true, true, texts);
+            assert!(both.contains(name) && both.contains(address), "{both}");
+        }
     }
 
     #[test]

@@ -66,7 +66,7 @@ WordLegger's single user, a translation business owner, handles files for every 
 | FR-10 | No file operation overwrites or deletes a finalized PDF or snapshot, and an altered or missing one is reported as an integrity incident with the expected hash and a recovery route. | Must | FR-FILE-06 |
 | FR-11 | A backup of a profile holding managed files, templates and issued documents restores and verifies completely, including with identical files attached twice, stray partial files or a file being added during the backup. | Must | FR-FILE-06, FR-TPL-12, FR-TPL-13 |
 | FR-12 | Every document is rendered from a versioned JSON snapshot by the separate internal Typst worker, with no compiler in the GUI process and no bundled general-purpose compiler. | Must | FR-TPL-01 |
-| FR-13 | The private worker protocol is versioned and size-bounded, carries only approved source, snapshot, assets, fonts and options, supports cancellation, and rejects malformed, oversize or version-mismatched messages. | Must | FR-TPL-02 |
+| FR-13 | The private worker protocol is versioned and size-bounded, carries only approved source, snapshot, assets and options (no fonts: the worker uses the compiler's own), supports cancellation, and rejects malformed, oversize or version-mismatched messages. | Must | FR-TPL-02 |
 | FR-14 | Compilation reads only the allowlisted immutable resource bundle and denies traversal, absolute paths, symlinks, filesystem discovery, database, environment, network, shell, package imports and WebAssembly plugins, including the built-in plugin function. | Must | FR-TPL-14 |
 | FR-15 | A compilation exceeding its time, memory, page or output limit is terminated and reaped, its staging is cleaned and previously stored output is unchanged. | Must | FR-TPL-14 |
 | FR-16 | A template is a portable directory with a template.json manifest, typed parameters, localized metadata and relative paths, exported as a ZIP and imported only after full validation. | Must | FR-TPL-03 |
@@ -82,13 +82,13 @@ WordLegger's single user, a translation business owner, handles files for every 
 | FR-26 | Preview allocates no number, issues nothing and changes no business record. | Must | FR-TPL-10, FR-TPL-15 |
 | FR-27 | Finalized invoices and credit notes default to PDF/A-2u whose independent validation result is recorded, and a failed or unavailable validation blocks issue as verified PDF/A. | Must | FR-TPL-11 |
 | FR-28 | The user can explicitly choose ordinary PDF for one specific document, and the choice and actual format are recorded without any PDF/A claim. | Must | FR-TPL-11 |
-| FR-29 | Every issued document stores its original PDF bytes and an immutable snapshot of JSON, parameters, template sources, assets, fonts, packages, hashes, compiler version, locale and validation result. | Must | FR-TPL-12 |
+| FR-29 | Every issued document stores its original PDF bytes and an immutable snapshot of JSON, parameters, template sources, assets, packages, hashes, the identity of the compiler's font set (version and hash), compiler version, locale and validation result. | Must | FR-TPL-12 |
 | FR-30 | Regeneration produces a distinct rendition with its own provenance and never replaces the original. | Must | FR-TPL-12 |
 | FR-31 | A used template version is immutable, rollback selects a prior version, built-in originals cannot be overwritten and historical sources and assets are never garbage-collected. | Must | FR-TPL-13 |
 | FR-32 | Preview, draft save, issue, regeneration and print are separate actions, and every issue path (GUI, CLI, batch) coordinates numbering, business commit and publication through one idempotent journal that recovers after interruption without a duplicate issue or an issued record lacking its PDF. | Must | FR-TPL-15 |
 | FR-33 | Publication revalidates business revision and authorization and commits only if the allocated document number equals the number printed in the stored PDF. | Must | FR-TPL-15 |
 | FR-34 | A legacy RTF template or generated document is preserved byte for byte and catalogued, and assisted recreation maps supported constructs, lists unmapped ones and retains the raw source. | Must | FR-TPL-16 |
-| FR-35 | The user exports a standalone source/data bundle with the issued PDF where one exists, manifest, checksums and compilation instructions, which compiles offline with an independent Typst CLI on Linux and Windows. | Must | FR-TPL-17 |
+| FR-35 | The user exports a standalone source/data bundle with the issued PDF where one exists, manifest, checksums and compilation instructions, which compiles offline with an independent Typst CLI of the pinned version on Linux and Windows, with system fonts ignored, using the compiler's built-in fonts. | Must | FR-TPL-17 |
 | FR-36 | A completed PDF is opened and printed through OS facilities (portals on Flatpak), an unavailable handler is reported with export offered, and the stored bytes stay unchanged. | Must | FR-TPL-18 |
 | FR-37 | The same frozen invoice rendered in Italian and English yields identical authoritative amounts, taxes, discounts, FX and totals. | Must | FR-I18N-04 |
 | FR-38 | The GUI provides file browsing, association, reconciliation, removal, relocation and folder-settings surfaces as specified by the UI canon. | Must | FR-FILE-01..06 |
@@ -115,7 +115,7 @@ Priority key: **Must** blocks acceptance. All are Must because every traced pare
 | NFR-M5-07 | Security (NFR-03) | Rendering does not delay policy revocation | Restrictive policy change acknowledged <= 3 s during a render; 0 publications after it [ASSUMED] |
 | NFR-M5-08 | Reproducibility (NFR-08) | Rendering inputs are pinned and deterministic | Same snapshot, template and compiler give identical page count, extracted text and amounts on Linux and Windows; 0 network or host-font resolutions |
 | NFR-M5-09 | Reproducibility (NFR-08) | Fixture and dependency determinism is preserved | Byte-identical fixture manifest on two machines; locked dependency graph; evidence records git SHA and toolchain |
-| NFR-M5-10 | Licensing (NFR-11) | Compiler crates, bundled fonts and assets are inventoried and redistributable | 100 % of new dependencies, fonts and assets listed with licence; 0 non-redistributable fonts |
+| NFR-M5-10 | Licensing (NFR-11) | Compiler crates, the compiler's fonts and assets are inventoried and redistributable | 100 % of new dependencies, fonts and assets listed with licence; 0 fonts outside the compiler's set |
 | NFR-M5-11 | Compatibility | Profiles and archives from M4 upgrade without loss | 100 % of pre-existing record counts and financial values unchanged (audit events may add the upgrade entry) |
 | NFR-M5-12 | Localization | M5 strings and built-in templates are equivalent in Italian and English | 100 % catalogue key and placeholder parity in CI |
 
@@ -137,7 +137,7 @@ Priority key: **Must** blocks acceptance. All are Must because every traced pare
 | AD-06 | **Journaled filesystem operations.** Relocation and bulk rename are `fs_operation` rows with one `fs_operation_step` per file or folder. The step state is committed *before* each filesystem action (intent) and after it (result). Relocation copies, verifies by hash, then switches the profile setting; originals are removed only by a later, explicit `files.cleanup_relocation` that moves them to the OS trash. Recovery runs at startup and before any files operation: all steps verified → finish forward; otherwise roll back by removing only files the journal created whose hash matches. | FR-07 |
 | AD-07 | **Rescan never decides for the user.** `files.rescan` (Write) persists observed states: missing keeps the association with state `missing`; a modified non-protected managed file, or a modified linked file with `include_content = 1`, is captured as a new `file` version (old blob kept); `file.set_backup_inclusion(true)` captures immediately and is refused with `FILE_MISSING` when the source is missing; a modified or missing protected copy is an `fs_incident`; an untracked file in a record folder is reported `new`; a `new` file whose hash equals a missing entry's is a *move suggestion* only. `files.reconcile` applies explicit resolutions. Content is never indexed. | FR-08, FR-10 |
 | AD-08 | **Worker protocol v2** (§5.3): one-shot child per request, binary framing over pipes, `deny_unknown_fields` headers, every size bounded on both sides, request id echoed, `CancelToken` polled every 5 ms by the client, kill then wait (reap) on cancel or deadline. The parent passes only resolved bytes (sources, assets, template fonts, `data.json`, `params.json`); the worker never receives a path, database location or environment variable. | B1, FR-12, FR-13 |
-| AD-09 | **Restricted compiler world.** The worker builds `Library::builder().build()` and then redefines `plugin` in the global scope and in the `std` module scope to a native function that fails with `denied: plugin`. `World::file`/`source` answer only paths in the request map; a `FileId` with a package is `denied: package`; a missing path is `AccessDenied`; `today` returns the snapshot date; fonts are `typst-assets 0.14.2` plus template font files, never host fonts. Import and promotion also reject `.wasm` entries and any file starting with the WebAssembly magic `\0asm`. | B2, FR-14 |
+| AD-09 | **Restricted compiler world.** The worker builds `Library::builder().build()` and then redefines `plugin` in the global scope and in the `std` module scope to a native function that fails with `denied: plugin`. `World::file`/`source` answer only paths in the request map; a `FileId` with a package is `denied: package`; a missing path is `AccessDenied`; `today` returns the snapshot date; fonts are exactly `typst-assets 0.14.2`, never host fonts and never template files: import and promotion refuse any font file (by extension or by font magic) with the unsafe-entry error, and the worker refuses a request that carries one. Import and promotion also reject `.wasm` entries and any file starting with the WebAssembly magic `\0asm`. | B2, FR-14 |
 | AD-10 | **Limits enforced twice.** In the worker: a counting global allocator refuses allocations beyond `memory_bytes` (1 GiB), writes the fixed marker `WL-LIMIT memory` to stderr without allocating and aborts; an OS backstop at 2× (Linux `setrlimit(RLIMIT_AS)` via `libc`, Windows Job Object `ProcessMemoryLimit` via `windows-sys`) is set before the request is read; pages and output size are checked after layout and export. In the client: wall clock (30 s, injectable), request (64 MiB), response and diagnostics bounds, cancellation. Every exceed is `RENDER_LIMIT{which}`; nothing is published from a failed render. | AR-06, FR-15, NFR-M5-03 |
 | AD-11 | **Issuer and frozen facts.** `doc_issuer` (singleton, created lazily on first save) holds the issuer identity of OQ-07. At issue, the backend builds the **facts**: canonical, language-neutral JSON of every printed fact (issuer, client, number, dates, lines, components, totals, FX snapshot, payment terms, document language), stored as a blob and frozen in `doc_facts` (insert-only). A **render snapshot** is facts plus a `display` block generated in Rust for one language by `wl_application::documents::display`; regeneration in another language rebuilds only `display` from the frozen facts, so authoritative amounts are identical by construction. Records issued under M4 get facts only through `document.capture_facts` with explicit issuer and language, flagged `captured_after_issue` (OQ-06). | B3, FR-17–19, FR-37 |
 | AD-12 | **Staged issuance outside the guard.** `invoice.issue` and `credit_note.issue` keep their M4 dry run; Confirm becomes `UseCase::issued` with four short admitted steps and the slow work between them (§4.2): (1) token check + `doc_issue_journal` row `prepared` holding the facts with the provisional number P; (2) unguarded: render, validate, put PDF and bundle blobs; (3) admitted `BEGIN IMMEDIATE`: gate re-checked, plan recomputed against the token, number N allocated by the M4 code, **N = P asserted**, issue + `doc_facts` + `doc_rendition(original)` + journal `committed` + idempotency in one commit; N ≠ P rolls back and re-renders with N (at most 3 attempts, then `NUMBER_RACE`); (4) best-effort working copy to the client's Invoices folder, journal `published`. The PDF blob is durable before (3), so no issued record ever lacks its PDF. A retry with the same key resumes a live journal row from its stage; after `failed` or `abandoned` it inserts a new row (`attempt` + 1) under the same key. The row stores `request_sha256` (the runner's existing payload fingerprint); a different hash under the same key is `IDEMPOTENCY_MISMATCH`. | B4, B5, FR-32, FR-33, NFR-M5-07 |
@@ -246,7 +246,7 @@ sequenceDiagram
         U->>T: insert doc_issue_journal(prepared, facts with provisional P)
     end
     end
-    U->>R: Compile PDF/A-2u (facts + display, template files, fonts)
+    U->>R: Compile PDF/A-2u (facts + display, template files)
     R-->>U: PDF bytes or Failed/LimitExceeded
     U->>V: validate(PDF)
     V-->>U: passed | failed | unavailable | timed_out
@@ -534,7 +534,7 @@ Migration `0006_documents.sql`, schema 5 → 6 (AD-20). All tables `STRICT`; ids
 + tpl_version(id, template_id, version_no, state draft|published, schema_major, languages ('it,en'),
       parent_version_id NULL, published_at NULL, created_at, revision)   UNIQUE(template_id, version_no)
       triggers: state only draft → published; no UPDATE of a published row; built-in rows inserted published
-+ tpl_version_file(version_id, path, PK(version_id, path), role manifest|source|asset|font|params|sample, sha256, byte_len)
++ tpl_version_file(version_id, path, PK(version_id, path), role manifest|source|asset|font (reserved, refused in M5)|params|sample, sha256, byte_len)
       triggers: INSERT/UPDATE/DELETE refused when the parent version is published
 + tpl_default(id, scope_key UNIQUE ('global:<type>' | 'client:<id>:<type>'), doc_type, client_id NULL, template_id,
       version_id NULL /* NULL = latest published */, created_at, revision)
@@ -582,7 +582,7 @@ pub enum Operation {
     Raster { first_page: u32, last_page: u32 /* ≤ first + 7 */, pixels_per_pt: String /* 0.25..=4 */ },
     Check }                                             // compile and lay out, no output
 #[serde(deny_unknown_fields)] pub struct FileEntry { pub path: VirtualPath,
-    pub kind: FileKind /* Source | Data | Asset | Font */, pub len: u64 /* ≤ 20 MiB */, pub sha256: String }
+    pub kind: FileKind /* Source | Data | Asset | Font (reserved: refused in M5) */, pub len: u64 /* ≤ 20 MiB */, pub sha256: String }
 pub struct WorkerLimits { pub memory_bytes: u64 /* 1 GiB */, pub max_pages: u32 /* 500 */,
     pub max_output_bytes: u64 /* 50 MiB */, pub max_diagnostics: u16 /* 50 */ }
 pub struct RenderResponse { pub protocol: u32, pub request_id: String, pub compiler: String /* "typst 0.14.2" */,
@@ -619,7 +619,7 @@ pub struct Diagnostic { pub severity: Severity, pub path: Option<VirtualPath>, p
   "licence": "CC0-1.0" }
 ```
 
-Parameter types: `colour` (`#RRGGBB`), `decimal` (canonical, inclusive bounds), `integer`, `boolean`, `choice`, `text` (≤ 500 chars); ≤ 50 parameters. Values reach Typst only as `params.json`. A package ZIP holds `template.json`, the sources, assets, optional fonts and an optional `sample.json`; `data.json` is refused.
+Parameter types: `colour` (`#RRGGBB`), `decimal` (canonical, inclusive bounds), `integer`, `boolean`, `choice`, `text` (≤ 500 chars); ≤ 50 parameters. Values reach Typst only as `params.json`. A package ZIP holds `template.json`, the sources, assets and an optional `sample.json`; font files and `data.json` are refused.
 
 Render snapshot (`data.json`) for an invoice, schema `invoice.v1`; money is always an object:
 
@@ -695,7 +695,7 @@ UI states use canon component names (C47 Empty state, C48 Loading/progress, C36,
 | EC-38 | RTF with pictures, fields, headers, unknown control words or a non-1252 code page | Listed as unmapped with byte offsets in V91; raw source retained; mapping never claims lossless (FR-34). |
 | EC-39 | No OS handler, portal cancelled, or printing unavailable | `DesktopOutcome::Unavailable(reason)`; V123 offers export via `document.save_as`; stored hash unchanged (FR-36). |
 | EC-40 | CLI `document export-bundle` to a terminal, or MCP asking for a document | `STDOUT_IS_TERMINAL` exit 2; MCP has no such tool (NFR-M5-06). |
-| EC-41 | Bundle with a font whose licence forbids redistribution | Bundle manifest and `ExportedFile` carry `complete = false` and the omitted names; V123 and the CLI disclose them (FR-35). |
+| EC-41 | Template package contains a font file | Refused at import and promotion with the unsafe-entry error; nothing is stored (AD-09). A resource other than a font whose licence forbids redistribution still marks a bundle `complete = false` (FR-35). |
 | EC-42 | GUI leaves V117/V30/V35 with unsaved changes | V43 dirty guard per canon. |
 
 ### 6.3 Help Impact (conditional)
@@ -752,7 +752,7 @@ Coverage tags: FR = §2, EC = §6.1, B1-B6 = assessment regressions, NFR = §3. 
 - [ ] `documents::client::RenderClient` — injected deadline kills and reaps (`Timeout`); cancel acknowledged within 1 s; oversize request never spawns; oversize response or diagnostics gives `TooLarge`; stderr marker maps to `MemoryLimit`; malformed frame and non-zero exit map to `Protocol`/`Crashed` with no host path (FR-13, FR-15, EC-17, EC-18)
 - [ ] `documents::manifest` — the §5.4 example parses; unknown key, bad colour, decimal outside bounds, choice not listed, text over 500, 51 parameters, unsupported schema major rejected naming the field; no-parameter manifest is valid (FR-16, FR-22, EC-04)
 - [ ] `documents::package` — export/unpack round trip is byte-identical; 501 entries, 20 MiB + 1 file, expanded over 50 MiB, high-ratio bomb (stops while streaming), symlink, absolute, `../`, fold duplicate, `data.json`, `.wasm`, `\0asm` under `.png` each give `IMPORT_TOO_LARGE`/`IMPORT_UNSAFE_ENTRY` with nothing written (FR-16, NFR-M5-04, EC-35)
-- [ ] source bundle builder — contains `data.json` byte-identical to the stored snapshot, sources, assets, fonts with licences, `original.pdf`, `manifest.json`, `SHA256SUMS` matching every entry, `README.txt`; a non-redistributable font is listed as omitted with `complete = false` (FR-29, FR-35, EC-41)
+- [ ] source bundle builder — contains `data.json` byte-identical to the stored snapshot, sources, assets, `original.pdf`, `manifest.json`, `SHA256SUMS` matching every entry, `README.txt` whose command compiles with `--ignore-system-fonts` and the pinned compiler's built-in fonts (no `fonts/` directory); a non-redistributable asset is listed as omitted with `complete = false` (FR-29, FR-35, EC-41)
 - [ ] `documents::rtf` — supported constructs map; pictures, fields, headers, unknown control words, non-1252 code page listed with byte offsets; truncated, deeply nested and binary input fail bounded without panic; raw bytes untouched (FR-34, EC-38)
 - [ ] `documents::highlight` — spans lie on char boundaries for multibyte and broken source; over 1 MiB rejected (FR-23)
 
@@ -828,7 +828,7 @@ Coverage tags: FR = §2, EC = §6.1, B1-B6 = assessment regressions, NFR = §3. 
 - [ ] real worker end to end — backend-local locates the built worker; missing, stub-version and crashing binaries give `RENDER_FAILED` and no record change (FR-12, EC-18)
 - [ ] sandbox evidence (MC-02) — each hostile fixture run through preview, import, promote and issue with a network listener: 100 % denied, 0 connections, logs and diagnostics contain no host path or payload marker, no child left alive (FR-14, FR-15, NFR-M5-05, EC-16, EC-17)
 - [ ] MC-01 `[VERAPDF]` — real issued invoice and credit note pass veraPDF 2u with tool, version, profile, report hash recorded; a deliberately non-conforming PDF is recorded `failed` (FR-27). Without the tool: fake-executable tests for passed, non-compliant, other profile, two jobs, junk JSON, timeout, no Java (EC-07, EC-08)
-- [ ] MC-01 amounts `[POPPLER]` — IT and EN renditions of a discount/tax/FX invoice print identical canonical amounts; `pdffonts` shows only bundled embedded fonts (FR-18, FR-21, FR-37)
+- [ ] MC-01 amounts `[POPPLER]` — IT and EN renditions of a discount/tax/FX invoice print identical canonical amounts; `pdffonts` shows only embedded fonts from the compiler's set (FR-18, FR-21, FR-37)
 - [ ] bundle reproduction `[TYPSTCLI]` `[POPPLER]` — unzip, verify `SHA256SUMS`, compile with the README command offline on Linux and Windows: same page count, text and amounts (FR-29, FR-35, NFR-M5-08)
 - [ ] MC-03 — regenerate twice, once failing: original row, blob and working copy hash unchanged (FR-30)
 - [ ] CLI processes — issue with issuer and `--ordinary-pdf`; confirm with different options is `PLAN_STALE`; without a validator exit maps to `VALIDATION_UNAVAILABLE`; export to a pipe gives exact bytes, to a terminal exit 2 `STDOUT_IS_TERMINAL`; MCP tool list unchanged (FR-28, NFR-M5-06, EC-05, EC-40)
@@ -882,6 +882,7 @@ Coverage tags: FR = §2, EC = §6.1, B1-B6 = assessment regressions, NFR = §3. 
 | FR-12 | The worker binary is missing or a different version | Generation is requested | An actionable error is returned and no record changes |  |
 | FR-13 | A valid request | Cancel is sent during compilation | The request ends, no output is published and the next request succeeds | render-worker protocol tests |
 | FR-13 | Malformed, oversize and wrong-version messages | Each is sent to the worker | Each is rejected with a bounded diagnostic and no PDF |  |
+| FR-13 | A template package, or a worker request, that contains a font file | Import, promotion or render is requested | Each is refused with the unsafe-entry error; nothing is stored or rendered |  |
 | FR-14 | A built-in template | It is compiled offline | It succeeds using only bundled resources |  |
 | FR-14 | Fixtures using traversal, absolute path, symlink, package import, .wasm, plugin() and std.plugin() | Each is compiled | Each is denied with recorded evidence and no host data in the diagnostics |  |
 | FR-15 | A representative multipage invoice | It is compiled | It finishes within all limits |  |
@@ -897,7 +898,7 @@ Coverage tags: FR = §2, EC = §6.1, B1-B6 = assessment regressions, NFR = §3. 
 | FR-20 | Explicit, client and global defaults | A document is prepared under each combination | The documented precedence applies and V120 shows the resolved template per canon C63 |  |
 | FR-20 | A client default incompatible with the locale | The document is prepared | V120 reports it, leaves resolution empty and offers the global default explicitly |  |
 | FR-21 | Nine document types with synthetic records | Each is generated in Italian and English | Every one renders with accented text and A4 default, under either interface language |  |
-| FR-21 | A glyph absent from the bundled fonts | Generation runs | It is reported and no silent host-font fallback occurs |  |
+| FR-21 | A glyph absent from the compiler's fonts | Generation runs | It is reported and no silent host-font fallback occurs |  |
 | FR-22 | A template with declared parameters | Colour and margins are changed, previewed and saved | A new version exists, sources are byte-identical and V117 uses C85 per canon |  |
 | FR-22 | An out-of-range value or a template without parameters | Customization is used | The value is rejected, or only advanced editing is offered |  |
 | FR-23 | A draft template | It is edited and validated | V30 uses C37 per canon with highlighting, file list and variable reference |  |

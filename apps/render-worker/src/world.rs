@@ -1,4 +1,5 @@
-//! The restricted compiler world: request files and bundled fonts, nothing else.
+//! The restricted compiler world: request files and the compiler's own fonts,
+//! nothing else (AD-09).
 
 use std::collections::HashMap;
 
@@ -50,8 +51,9 @@ pub struct RequestWorld {
 }
 
 impl RequestWorld {
-    /// `blobs[i]` is the content of `request.files[i]`. The error is a fixed
-    /// text about an unusable request.
+    /// `blobs[i]` is the content of `request.files[i]`, none of which is a font:
+    /// the caller has refused those. The error is a fixed text about an
+    /// unusable request.
     pub fn new(request: &RenderRequest, blobs: Vec<Vec<u8>>) -> Result<Self, &'static str> {
         let today = parse_date(&request.today).ok_or("invalid date")?;
         let mut fonts = Vec::new();
@@ -64,14 +66,6 @@ impl RequestWorld {
         for (entry, blob) in request.files.iter().zip(blobs) {
             let id = file_id(&entry.path);
             let bytes = Bytes::new(blob);
-            if entry.kind == FileKind::Font {
-                let before = fonts.len();
-                fonts.extend(Font::iter(bytes.clone()));
-                if fonts.len() == before {
-                    return Err("a font file is not a font");
-                }
-                font_hashes.push_str(&entry.sha256);
-            }
             let source = match entry.kind {
                 FileKind::Source => Some(source_of(id, &bytes)?),
                 _ => None,
@@ -94,7 +88,7 @@ impl RequestWorld {
         })
     }
 
-    /// Identifies the bundled and requested fonts, in load order.
+    /// Identifies the compiler's fonts, in load order.
     pub fn fonts_sha256(&self) -> &str {
         &self.fonts_sha256
     }

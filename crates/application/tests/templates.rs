@@ -28,7 +28,8 @@ use wl_application::templates::catalogue::{TemplateLibrary, TemplatePorts};
 use wl_application::templates::{
     Bundle, BundleInput, DraftWorkspace, ImportLimits, LegacyDraft, PackageFile, SourceAnalyzer,
     StoredDefault, StoredLegacySource, StoredTemplate, StoredTemplateFile, StoredTemplateVersion,
-    TemplateManifest, TemplatePackager, TemplateTx, UnpackedPackage, WorkspaceContent,
+    TemplateFileRole, TemplateManifest, TemplatePackager, TemplateTx, UnpackedPackage,
+    WorkspaceContent,
 };
 use wl_application::{
     AccessGate, AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, Fingerprinter, Grant,
@@ -1048,6 +1049,93 @@ fn fr_tpl_03_export_then_import() {
         (bench.store.data().blobs.len(), bench.blobs.len()),
         (rows, blobs)
     );
+}
+
+/// The files of the fixture package, so that only the font is wrong.
+fn package_with(extra: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut files = builtin("synthetic", "invoice", &["it"]);
+    files.extend(extra.iter().map(|(path, bytes)| file(path, bytes)));
+    Packager.pack(&files).unwrap()
+}
+
+#[test]
+fn fr_tpl_03_import_refuses_any_font_and_stores_nothing() {
+    let sfnt: &[u8] = &[0, 1, 0, 0, 0, 0, 0, 0];
+    // The packager here checks nothing: the refusal is the library's own.
+    let fonts: [(&str, &[u8]); 6] = [
+        ("fonts/a.ttf", b"not a font"),
+        ("a.OTF", b"x"),
+        ("deep/er/a.ttc", b"x"),
+        ("a.woff2", b"x"),
+        ("logo.png", sfnt),
+        ("logo.gif", b"wOFF\0\0"),
+    ];
+    for (name, bytes) in fonts {
+        let bench = Bench::new([Step::Pages(1)]);
+        let run = bench.store.runner();
+        let library = bench.library();
+        let target = UserChosenPath::new(PathBuf::from("/in/package.zip"));
+        let zip = package_with(&[(name, bytes)]);
+        bench
+            .disk
+            .0
+            .lock()
+            .unwrap()
+            .insert(target.path().to_owned(), zip);
+
+        let outcome = library.import(&run, &target, &CancelToken::default());
+
+        assert_eq!(outcome, Err(BackendError::ImportUnsafeEntry), "{name}");
+        let data = bench.store.data();
+        assert_eq!(
+            (
+                data.blobs.len(),
+                data.templates.len(),
+                data.versions.len(),
+                bench.blobs.len()
+            ),
+            (0, 0, 0, 0),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn fr_tpl_13_a_draft_cannot_take_or_promote_a_font() {
+    let bench = Bench::new([Step::Pages(1)]);
+    let run = bench.store.runner();
+    let library = bench.library();
+    let draft = bench.draft();
+    let id = draft.reference.version;
+
+    // Written through the editor.
+    for name in ["fonts/a.ttf", "a.otf", "logo.png"] {
+        let text = if name == "logo.png" { "OTTO" } else { "x" };
+        let put = library.draft_file_put(&run, id, draft.revision, &path(name), text);
+        assert_eq!(put, Err(BackendError::ImportUnsafeEntry), "{name}");
+    }
+
+    // A font that an earlier build stored in the draft.
+    let font = bench.blobs.put(b"ttcf\0\0\0\0").unwrap();
+    bench.store.edit(|data| {
+        let font_path = path("fonts/old.ttc");
+        let row = StoredTemplateFile {
+            path: font_path.clone(),
+            role: TemplateFileRole::Font,
+            sha256: font.sha256.clone(),
+            byte_len: font.byte_len,
+        };
+        data.files.insert((id.0, font_path.0), row);
+    });
+    let revision = library
+        .get(&run, draft.reference.template)
+        .unwrap()
+        .versions[0]
+        .revision;
+    let promoted = library.promote(&run, id, revision, &CancelToken::default());
+
+    assert_eq!(promoted, Err(BackendError::ImportUnsafeEntry));
+    assert_eq!(bench.store.data().versions[1].state, VersionState::Draft);
 }
 
 #[test]

@@ -10,7 +10,7 @@ use wl_backend_api::{
 use wl_domain::{IdSource, UtcTimestamp};
 
 use super::catalogue::{
-    Done, MANIFEST_PATH, PARAMS_PATH, SAMPLE_PATH, TemplateLibrary, is_font, reference, shown,
+    Done, MANIFEST_PATH, PARAMS_PATH, SAMPLE_PATH, TemplateLibrary, reference, refuse_font, shown,
 };
 use super::{StoredDefault, StoredTemplate, StoredTemplateVersion, TemplateTx};
 use crate::documents::facts::SnapshotCodec;
@@ -147,12 +147,15 @@ impl<C: SnapshotCodec, F: Filesystem> IssueTemplates for TemplateLibrary<'_, C, 
             .files
             .into_iter()
             .filter(|file| ![SAMPLE_PATH, PARAMS_PATH, "data.json"].contains(&file.path.0.as_str()))
-            .map(|file| RenderFile {
-                kind: render_kind(&file.path.0),
-                path: file.path,
-                bytes: file.bytes,
+            .map(|file| {
+                refuse_font(&file.path.0, &file.bytes)?;
+                Ok(RenderFile {
+                    kind: render_kind(&file.path.0),
+                    path: file.path,
+                    bytes: file.bytes,
+                })
             })
-            .collect();
+            .collect::<Result<_>>()?;
         Ok(ResolvedTemplate {
             version,
             main: manifest.main,
@@ -241,7 +244,6 @@ pub(super) fn render_kind(path: &str) -> RenderFileKind {
         MANIFEST_PATH => RenderFileKind::Data,
         source if source.ends_with(".typ") => RenderFileKind::Source,
         data if data.ends_with(".json") => RenderFileKind::Data,
-        font if is_font(font) => RenderFileKind::Font,
         _ => RenderFileKind::Asset,
     }
 }

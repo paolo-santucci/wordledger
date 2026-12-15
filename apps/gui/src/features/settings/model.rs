@@ -7,7 +7,7 @@ use wl_backend_api::{
 };
 
 use super::worker::{Reply, Request, Write};
-use super::{base_currency, numbering};
+use super::{base_currency, documents, folders, issuer, numbering};
 use crate::features::Context;
 use crate::features::catalog::editing::{EditIntent, Editing, Finished, Form, Target, refused};
 use crate::messages::Failure;
@@ -188,6 +188,9 @@ pub enum Intent {
 pub struct Model {
     pub numbering: numbering::Model,
     pub base_currency: base_currency::Model,
+    pub folders: folders::Model,
+    pub issuer: issuer::Model,
+    pub documents: documents::Model,
     pub workflow: Remote<WorkflowView>,
     pub review: Option<ModeReview>,
     pub filter: ArchivedFilter,
@@ -328,6 +331,9 @@ impl Model {
         self.current.invalidate();
         self.numbering.invalidate();
         self.base_currency.invalidate();
+        self.folders.invalidate();
+        self.issuer.invalidate();
+        self.documents.invalidate();
     }
 
     /// Sends what the view is missing.

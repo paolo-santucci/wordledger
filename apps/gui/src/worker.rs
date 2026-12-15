@@ -1,5 +1,7 @@
 //! The thread that owns the backend. Commands are serialized here, so nothing
-//! blocks drawing; only a backup run has its own long-job thread.
+//! blocks drawing. A backup run has its own long-job thread, and the folder,
+//! file, template and document calls have a second serialized one, so that a
+//! rescan or a render does not hold the records back.
 
 /// How often the schedule is looked at. Whether a run is due is the backend's
 /// answer.
@@ -10,23 +12,27 @@ const CHECK_EVERY: Duration = Duration::from_secs(60);
 const REVOCATION_WAIT: Duration = Duration::from_secs(120);
 
 use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use wl_backend_api::{
     AccessMode, Backend, BackendError, BackupAdmin, BackupTrigger, BusinessBackend,
     BusinessSettingsAdmin, CancelToken, CopyAsideReport, DatasetAdmin, DatasetState, DatasetStatus,
-    DemoRecord, ExternalInterface, FinanceSettingsAdmin, Language, OperationStage, PolicyAdmin,
-    PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin, UserConfirmed,
+    DemoRecord, DocumentBackend, DocumentSettingsAdmin, ExternalInterface, FileAdmin, FileBackend,
+    FinanceSettingsAdmin, FolderSettingsAdmin, Language, OperationStage, PolicyAdmin, PolicyRecord,
+    PreferenceAdmin, PreviewPages, PreviewRequest, ProgressSink, RecordId, RecordKind, RecordRef,
+    RescanReport, RescanScope, RestoreAdmin, TemplateAdmin, TemplateBackend, UserConfirmed,
 };
 
 use crate::backup::{BackupEvent, Request};
 use crate::backup_worker::Jobs;
-use crate::features::settings::{base_currency, numbering};
+use crate::features::settings::{
+    base_currency, documents as validator, folders, issuer, numbering,
+};
 use crate::features::{
-    accounts, batch, catalog, clients, credit_notes, invoices, jobs, payments, prices, projects,
-    quotes, rates, refunds, settings,
+    accounts, batch, catalog, clients, credit_notes, documents, files, invoices, jobs, payments,
+    prices, projects, quotes, rates, refunds, settings, templates,
 };
 use crate::messages::Failure;
 use crate::restore::{Request as RestoreRequest, RestoreEvent};
@@ -68,20 +74,46 @@ impl Tags {
     }
 }
 
-/// The business contract as the features reach it: the external one and the
-/// settings only the owner changes.
-pub struct Records<'a, B, A> {
-    pub business: &'a B,
-    pub settings: &'a A,
+/// Folders, files, templates and documents: what runs on the second thread.
+pub trait Library:
+    FileBackend
+    + FileAdmin
+    + FolderSettingsAdmin
+    + TemplateBackend
+    + TemplateAdmin
+    + DocumentBackend
+    + DocumentSettingsAdmin
+    + Sync
+{
 }
 
-impl<B, A> Clone for Records<'_, B, A> {
+impl<T> Library for T where
+    T: FileBackend
+        + FileAdmin
+        + FolderSettingsAdmin
+        + TemplateBackend
+        + TemplateAdmin
+        + DocumentBackend
+        + DocumentSettingsAdmin
+        + Sync
+{
+}
+
+/// The business contract as the features reach it: the external one, the
+/// settings only the owner changes and the library.
+pub struct Records<'a, B, A, D> {
+    pub business: &'a B,
+    pub settings: &'a A,
+    pub library: &'a D,
+}
+
+impl<B, A, D> Clone for Records<'_, B, A, D> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<B, A> Copy for Records<'_, B, A> {}
+impl<B, A, D> Copy for Records<'_, B, A, D> {}
 
 #[allow(dead_code, reason = "no feature has a request to send yet")]
 pub enum Command {
@@ -101,6 +133,16 @@ pub enum Command {
     Rates(RequestTag, rates::worker::Request),
     Numbering(RequestTag, numbering::Request),
     BaseCurrency(RequestTag, base_currency::Request),
+    Files(RequestTag, files::worker::Request),
+    Templates(RequestTag, templates::worker::Request),
+    Documents(RequestTag, documents::worker::Request),
+    Folders(RequestTag, folders::Request),
+    Issuer(RequestTag, issuer::Request),
+    DocumentSettings(RequestTag, validator::Request),
+    /// The window hands these two to the preview thread; the channel to the
+    /// backend worker never carries them.
+    Preview(RequestTag, Box<PreviewRequest>),
+    CancelPreview,
     Increment {
         expected_revision: i64,
     },
@@ -145,6 +187,17 @@ pub enum Event {
     Rates(RequestTag, Result<rates::worker::Reply, Failure>),
     Numbering(RequestTag, Result<numbering::Reply, Failure>),
     BaseCurrency(RequestTag, Result<base_currency::Reply, Failure>),
+    Files(RequestTag, Result<files::worker::Reply, Failure>),
+    Templates(RequestTag, Result<templates::worker::Reply, Failure>),
+    Documents(RequestTag, Result<documents::worker::Reply, Failure>),
+    Folders(RequestTag, Result<folders::Reply, Failure>),
+    Issuer(RequestTag, Result<issuer::Reply, Failure>),
+    DocumentSettings(RequestTag, Result<validator::Reply, Failure>),
+    Preview(RequestTag, Result<PreviewPages, Failure>),
+    /// The start-up rescan of the Business root.
+    Rescanned(Result<RescanReport, Failure>),
+    /// A record was saved, but its folders could not be created.
+    FolderNotCreated(Failure),
     Loaded {
         generation: u64,
         language: Option<Language>,
@@ -190,9 +243,9 @@ impl ProgressSink for Progress<'_> {
 /// Inspects the dataset, then serves commands until the UI goes away. Nothing
 /// is created or migrated without the matching command, and a backup runs
 /// unasked only when the backend says it is overdue.
-pub fn run<B, R, A>(
+pub fn run<B, R, A, D>(
     backend: &B,
-    records: Records<'_, R, A>,
+    records: Records<'_, R, A, D>,
     generation: u64,
     commands: &Receiver<Command>,
     emit: &Emit,
@@ -200,13 +253,14 @@ pub fn run<B, R, A>(
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
     A: BusinessSettingsAdmin + FinanceSettingsAdmin,
+    D: Library,
 {
     run_every(backend, records, generation, commands, emit, CHECK_EVERY);
 }
 
-fn run_every<B, R, A>(
+fn run_every<B, R, A, D>(
     backend: &B,
-    records: Records<'_, R, A>,
+    records: Records<'_, R, A, D>,
     generation: u64,
     commands: &Receiver<Command>,
     emit: &Emit,
@@ -215,6 +269,7 @@ fn run_every<B, R, A>(
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
     A: BusinessSettingsAdmin + FinanceSettingsAdmin,
+    D: Library,
 {
     let status = backend.dataset_status().map_err(Failure::from);
     let ready = is_ready(&status);
@@ -227,7 +282,15 @@ fn run_every<B, R, A>(
         send_state(backend, emit, None);
     }
     let running = AtomicBool::new(false);
+    // Stops a long call of the second thread once nobody listens any more.
+    let abandoned = CancelToken::default();
     thread::scope(|scope| {
+        let (lane, queued) = mpsc::channel();
+        let (business, library, cancel) = (records.business, records.library, &abandoned);
+        scope.spawn(move || serve_lane(business, library, emit, &queued, cancel));
+        if ready {
+            queue(&lane, Slow::Rescan);
+        }
         let jobs = Jobs {
             scope,
             backend,
@@ -243,7 +306,8 @@ fn run_every<B, R, A>(
         loop {
             match next_command(commands, due) {
                 Ok(command) => {
-                    if execute(&jobs, records, command) && due.is_none() {
+                    if execute(&jobs, records, &lane, command) && due.is_none() {
+                        queue(&lane, Slow::Rescan);
                         jobs.check(BackupTrigger::StartupOverdue);
                         due = Some(Instant::now() + every);
                     }
@@ -255,7 +319,94 @@ fn run_every<B, R, A>(
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
+        abandoned.cancel();
     });
+}
+
+/// One call of the second thread, in the order it was asked for.
+enum Slow {
+    /// The start-up rescan (OQ-19).
+    Rescan,
+    /// The folders of a record just created (OQ-21).
+    Ensure(RecordRef),
+    Command(Command),
+}
+
+fn queue(lane: &Sender<Slow>, call: Slow) {
+    // The thread ends early only by a panic, which the scope passes on.
+    if lane.send(call).is_err() {
+        eprintln!("The library thread has stopped.");
+    }
+}
+
+fn serve_lane(
+    business: &impl BusinessBackend,
+    library: &impl Library,
+    emit: &Emit,
+    queued: &Receiver<Slow>,
+    cancel: &CancelToken,
+) {
+    for call in queued {
+        match call {
+            Slow::Rescan => rescan(library, emit, cancel),
+            Slow::Ensure(record) => {
+                if let Err(error) = ensure_folders(library, record) {
+                    emit(Event::FolderNotCreated(Failure::from(error)));
+                }
+            }
+            Slow::Command(command) => execute_slow(business, library, emit, command),
+        }
+    }
+}
+
+/// Without a Business root there is nothing to scan.
+fn rescan(library: &impl Library, emit: &Emit, cancel: &CancelToken) {
+    let result = match library.folder_settings() {
+        Ok(settings) if settings.root.is_none() => return,
+        Ok(_) => library.files_rescan(RescanScope::All, cancel),
+        Err(error) => Err(error),
+    };
+    emit(Event::Rescanned(result.map_err(Failure::from)));
+}
+
+fn ensure_folders(library: &impl Library, record: RecordRef) -> wl_backend_api::Result<()> {
+    if library.folder_settings()?.create_on_record_creation {
+        library.folders_ensure(record)?;
+    }
+    Ok(())
+}
+
+fn execute_slow(
+    business: &impl BusinessBackend,
+    library: &impl Library,
+    emit: &Emit,
+    command: Command,
+) {
+    emit(match command {
+        Command::Files(tag, request) => Event::Files(tag, files::worker::handle(library, request)),
+        Command::Templates(tag, request) => {
+            Event::Templates(tag, templates::worker::handle(library, request))
+        }
+        Command::Documents(tag, request) => {
+            Event::Documents(tag, documents::worker::handle(business, library, request))
+        }
+        Command::Folders(tag, request) => Event::Folders(tag, folders::handle(library, request)),
+        Command::Issuer(tag, request) => Event::Issuer(tag, issuer::handle(library, request)),
+        Command::DocumentSettings(tag, request) => {
+            Event::DocumentSettings(tag, validator::handle(library, request))
+        }
+        // `execute` queues no other command.
+        _ => return,
+    });
+}
+
+fn created(kind: RecordKind, id: RecordId) -> RecordRef {
+    RecordRef {
+        kind,
+        id,
+        code: None,
+        number: None,
+    }
 }
 
 /// Waits for a command, no longer than until the next schedule check.
@@ -270,7 +421,12 @@ fn next_command(
 }
 
 /// `true` when the command left a ready dataset behind.
-fn execute<B, R, A>(jobs: &Jobs<'_, '_, B>, records: Records<'_, R, A>, command: Command) -> bool
+fn execute<B, R, A, D>(
+    jobs: &Jobs<'_, '_, B>,
+    records: Records<'_, R, A, D>,
+    lane: &Sender<Slow>,
+    command: Command,
+) -> bool
 where
     B: Backend + PolicyAdmin + DatasetAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
@@ -280,13 +436,16 @@ where
     let Records {
         business,
         settings: owner,
+        ..
     } = records;
     match command {
         Command::Clients(tag, request) => {
-            emit(Event::Clients(
-                tag,
-                clients::worker::handle(business, request),
-            ));
+            let creates = matches!(request, clients::worker::Request::Create(_));
+            let reply = clients::worker::handle(business, request);
+            if creates && let Ok(clients::worker::Reply::Client(view)) = &reply {
+                queue(lane, Slow::Ensure(created(RecordKind::Client, view.id.0)));
+            }
+            emit(Event::Clients(tag, reply));
         }
         Command::Catalog(tag, request) => {
             emit(Event::Catalog(
@@ -301,13 +460,21 @@ where
             ));
         }
         Command::Projects(tag, request) => {
-            emit(Event::Projects(
-                tag,
-                projects::worker::handle(business, request),
-            ));
+            let creates = matches!(request, projects::worker::Request::Create(_));
+            let reply = projects::worker::handle(business, request);
+            if creates && let Ok(projects::worker::Reply::Saved(view)) = &reply {
+                queue(lane, Slow::Ensure(created(RecordKind::Project, view.id.0)));
+            }
+            emit(Event::Projects(tag, reply));
         }
         Command::Jobs(tag, request) => {
-            emit(Event::Jobs(tag, jobs::worker::handle(business, request)));
+            use jobs::worker::{Reply, Request, Write};
+            let creates = matches!(request, Request::Write(Write::Create(_)));
+            let reply = jobs::worker::handle(business, request);
+            if creates && let Ok(Reply::Saved(id)) = &reply {
+                queue(lane, Slow::Ensure(created(RecordKind::Job, id.0)));
+            }
+            emit(Event::Jobs(tag, reply));
         }
         Command::Quotes(tag, request) => {
             emit(Event::Quotes(
@@ -361,6 +528,14 @@ where
             let reply = base_currency::handle(owner, request);
             emit(Event::BaseCurrency(tag, reply));
         }
+        command @ (Command::Files(..)
+        | Command::Templates(..)
+        | Command::Documents(..)
+        | Command::Folders(..)
+        | Command::Issuer(..)
+        | Command::DocumentSettings(..)) => queue(lane, Slow::Command(command)),
+        // The window keeps these for the preview thread.
+        Command::Preview(..) | Command::CancelPreview => {}
         Command::Increment { expected_revision } => {
             let notice = match backend.increment_demo(expected_revision) {
                 Ok(_) => None,
@@ -509,6 +684,7 @@ mod tests {
     use wl_backend_api::{
         BaseCurrencyView, ExportRequest, ExportSaved, NumberingId, NumberingInput, NumberingView,
     };
+    use wl_backend_api::{FolderSettingsView, NewClient, PartyKind, RootView};
 
     /// Records which dataset operations the worker asked for.
     struct FakeOwner {
@@ -828,10 +1004,11 @@ mod tests {
         }
     }
 
-    fn records(business: &MockBackend) -> Records<'_, MockBackend, NoSettings> {
+    fn records(business: &MockBackend) -> Records<'_, MockBackend, NoSettings, MockBackend> {
         Records {
             business,
             settings: &NoSettings,
+            library: business,
         }
     }
 
@@ -852,7 +1029,16 @@ mod tests {
             | Event::Settings(..)
             | Event::Rates(..)
             | Event::Numbering(..)
-            | Event::BaseCurrency(..) => "records",
+            | Event::BaseCurrency(..)
+            | Event::Files(..)
+            | Event::Templates(..)
+            | Event::Documents(..)
+            | Event::Folders(..)
+            | Event::Issuer(..)
+            | Event::DocumentSettings(..)
+            | Event::Preview(..)
+            | Event::Rescanned(..)
+            | Event::FolderNotCreated(..) => "records",
             Event::Loaded { .. } => "loaded",
             Event::Progress { .. } => "progress",
             Event::Completed { .. } => "completed",
@@ -873,6 +1059,140 @@ mod tests {
 
     fn ready() -> FakeOwner {
         FakeOwner::new(DatasetState::Ready { schema: 3 })
+    }
+
+    fn folder_settings(root: bool, create: bool) -> FolderSettingsView {
+        FolderSettingsView {
+            root: root.then(|| RootView {
+                path_display: "/synthetic/business".to_owned(),
+                available: true,
+            }),
+            create_on_record_creation: create,
+        }
+    }
+
+    fn new_client() -> NewClient {
+        NewClient {
+            kind: PartyKind::Client,
+            name: "Synthetic Client".to_owned(),
+            company: None,
+            salutation: None,
+            address: None,
+            country: None,
+            website: None,
+            application_info: None,
+            vat_id: None,
+            tax_code: None,
+            categories: Vec::new(),
+            notes: None,
+            locale: None,
+            emails: Vec::new(),
+            phones: Vec::new(),
+            currency: Some("EUR".to_owned()),
+            minimum_fee: None,
+            invoice_threshold: None,
+            invoice_period: None,
+            payment_terms_days: None,
+        }
+    }
+
+    /// Runs `commands` over a ready dataset and returns what was emitted.
+    fn events_of(business: &MockBackend, commands: Vec<Command>) -> Vec<Event> {
+        let (sender, receiver) = mpsc::channel();
+        for command in commands {
+            sender.send(command).unwrap();
+        }
+        drop(sender);
+        let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let log = std::sync::Arc::clone(&seen);
+        run(&ready(), records(business), 7, &receiver, &move |event| {
+            log.lock().unwrap().push(event);
+        });
+        std::mem::take(&mut *seen.lock().unwrap())
+    }
+
+    fn create_client() -> Command {
+        let request = clients::worker::Request::Create(Box::new(new_client()));
+        Command::Clients(Tags::default().next("client"), request)
+    }
+
+    fn asked(business: &MockBackend) -> Vec<&'static str> {
+        business.calls().iter().map(|call| call.method).collect()
+    }
+
+    #[test]
+    fn fr_file_01_a_created_record_gets_its_folders_when_the_owner_chose_so() {
+        let business = MockBackend::new();
+        // The start-up rescan reads the settings first: no root yet.
+        business.queue("folder_settings", Ok(folder_settings(false, false)));
+        business.queue("folder_settings", Ok(folder_settings(true, true)));
+
+        let events = events_of(&business, vec![create_client()]);
+
+        assert_eq!(
+            asked(&business),
+            ["folder_settings", "folder_settings", "folders_ensure"]
+        );
+        let failed = events.iter().any(|event| {
+            matches!(event, Event::FolderNotCreated(failure)
+                if *failure == Failure::from(BackendError::Unsupported))
+        });
+        assert!(failed, "an unanswered ensure is reported, not swallowed");
+        let saved = events
+            .iter()
+            .any(|event| matches!(event, Event::Clients(_, Ok(_))));
+        assert!(saved, "the record is saved all the same");
+    }
+
+    #[test]
+    fn fr_file_01_no_folder_is_created_when_the_owner_did_not_choose_so() {
+        let business = MockBackend::new();
+        business.queue("folder_settings", Ok(folder_settings(false, false)));
+        business.queue("folder_settings", Ok(folder_settings(true, false)));
+
+        events_of(&business, vec![create_client()]);
+
+        assert_eq!(asked(&business), ["folder_settings", "folder_settings"]);
+    }
+
+    #[test]
+    fn fr_file_05_a_configured_root_is_rescanned_at_start_up() {
+        let business = MockBackend::new();
+        business.queue("folder_settings", Ok(folder_settings(true, false)));
+        let report = RescanReport {
+            new: Vec::new(),
+            modified: Vec::new(),
+            missing: Vec::new(),
+            moved: Vec::new(),
+        };
+        business.queue("files_rescan", Ok(report));
+        // The queued commands end the worker; the rescan still runs first.
+        let events = events_of(&business, Vec::new());
+
+        assert_eq!(asked(&business), ["folder_settings", "files_rescan"]);
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, Event::Rescanned(Ok(_))))
+        );
+    }
+
+    #[test]
+    fn nfr_m5_01_a_slow_file_request_does_not_hold_back_the_records() {
+        let business = MockBackend::new();
+        business.queue("folder_settings", Ok(folder_settings(false, false)));
+        let mut tags = Tags::default();
+        let commands = vec![
+            Command::Folders(tags.next("folders"), folders::Request::Settings),
+            create_client(),
+        ];
+        let events = events_of(&business, commands);
+
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, Event::Folders(..)))
+        );
     }
 
     #[test]
@@ -944,6 +1264,10 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let log = std::sync::Arc::clone(&seen);
         let business = MockBackend::new();
+        // No Business root, for the rescan of a ready or newly created dataset.
+        for _ in 0..2 {
+            business.queue("folder_settings", Ok(folder_settings(false, false)));
+        }
         run(owner, records(&business), 7, &receiver, &move |event| {
             if let Event::Loaded { generation, .. } = &event {
                 assert_eq!(*generation, 7);

@@ -7,6 +7,18 @@ const SOURCE: &str = r##"
 fn main() {
     let exe = std::env::current_exe().unwrap();
     let mode = std::fs::read_to_string(exe.with_extension("mode")).unwrap_or_default();
+    // Waits for a release file, so that a test can act while a run is under way.
+    if mode == "gate" {
+        let reached = exe.with_extension(format!("reached-{}", std::process::id()));
+        std::fs::write(reached, "").unwrap();
+        for _ in 0..6000 {
+            if exe.with_extension("release").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+    let mode = if mode == "gate" { "passed".to_owned() } else { mode };
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     // What the parent must not hand down.
     if std::env::var_os("CARGO_MANIFEST_DIR").is_some() {

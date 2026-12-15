@@ -12,7 +12,9 @@ use wl_backend_api::{
 };
 use wl_domain::{CivilDate, UtcTimestamp};
 
-use super::catalogue::{Done, LIMITS, Loaded, PARAMS_PATH, SAMPLE_PATH, TemplateLibrary, shown};
+use super::catalogue::{
+    Done, LIMITS, Loaded, PARAMS_PATH, SAMPLE_PATH, TemplateLibrary, refuse_font, shown,
+};
 use super::defaults::render_kind;
 use super::{
     PackageFile, StoredTemplate, StoredTemplateFile, StoredTemplateVersion, TemplateManifest,
@@ -471,6 +473,9 @@ impl<C: SnapshotCodec, F: Filesystem> TemplateLibrary<'_, C, F> {
         files: &[PackageFile],
         today: CivilDate,
     ) -> Result<RenderJob> {
+        for file in files {
+            refuse_font(&file.path.0, &file.bytes)?;
+        }
         let mut inputs: Vec<RenderFile> = files
             .iter()
             .filter(|file| file.path.0 != DATA_PATH)

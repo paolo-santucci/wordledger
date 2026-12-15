@@ -7,16 +7,18 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 
 use wl_application::files::folders::{self, FilePorts};
-use wl_application::files::{FsOperationTx, entries, integrity, operations, rescan};
-use wl_application::{BusinessStore, PathPolicy, ProfileCatalog};
+use wl_application::files::{
+    FsOperationTx, ProfileSettings, entries, integrity, operations, rescan,
+};
+use wl_application::{BusinessStore, LockKind, PathPolicy, ProfileCatalog, ProfileLock};
 use wl_backend_api::{
     Associate, AssociateResult, BackendError, BulkRename, CancelToken, CleanupReport, DeleteReport,
     DesktopAction, DesktopOutcome, Execution, FileAdmin, FileBackend, FileEntryId, FileEntryRow,
-    FileEntryView, FileQuery, FileResolution, FolderKind, FolderTemplateInput, FolderTemplateView,
-    FsOperationId, FsOperationKind, FsOperationReport, IdempotencyKey, IncidentQuery, IncidentView,
-    Language, OperationId, Outcome, Page, PathRejection, ReconcileReport, RecordFolderView,
-    RecordRef, RescanReport, RescanScope, Result, RootView, SweepReport, UserChosenPath,
-    UserConfirmed,
+    FileEntryView, FileQuery, FileResolution, FolderKind, FolderSettingsAdmin, FolderSettingsView,
+    FolderTemplateInput, FolderTemplateView, FsOperationId, FsOperationKind, FsOperationReport,
+    IdempotencyKey, IncidentQuery, IncidentView, Language, OperationId, Outcome, Page,
+    PathRejection, ReconcileReport, RecordFolderView, RecordRef, RescanReport, RescanScope, Result,
+    RootView, SweepReport, UserChosenPath, UserConfirmed,
 };
 use wl_domain::files::FolderLanguage;
 use wl_platform::{FilesystemPathPolicy, PlatformFilesystem};
@@ -145,6 +147,28 @@ fn journaled<T>(
     let _ = recover_files(backend);
     let _held = files_lock(backend)?.ok_or(BackendError::FsOperationPending)?;
     composed(backend, op, work)
+}
+
+impl FolderSettingsAdmin for GuiBackend {
+    fn folder_settings(&self) -> Result<FolderSettingsView> {
+        let catalog = self.local().catalog();
+        let root = catalog.business_root()?.map(|path| RootView {
+            available: path.is_dir(),
+            path_display: path.display().to_string(),
+        });
+        Ok(FolderSettingsView {
+            root,
+            create_on_record_creation: catalog.create_folders_on_record_creation()?,
+        })
+    }
+
+    fn set_create_folders_on_record_creation(&self, create: bool) -> Result<()> {
+        let backend = self.local();
+        let _held = backend.locks()?.acquire(LockKind::MaintenanceExclusive)?;
+        backend
+            .catalog()
+            .set_create_folders_on_record_creation(create)
+    }
 }
 
 impl FileBackend for GuiBackend {

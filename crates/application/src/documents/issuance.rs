@@ -52,7 +52,7 @@ pub struct TemplateRequest {
 pub struct ResolvedTemplate {
     pub version: TemplateVersionId,
     pub main: VirtualPath,
-    /// The manifest, sources, strings, assets and fonts; never the sample,
+    /// The manifest, sources, strings and assets, never a font; never the sample,
     /// `data.json` or `params.json`.
     pub files: Vec<RenderFile>,
     /// The manifest parameters, whose defaults become `params.json`.

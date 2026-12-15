@@ -880,6 +880,13 @@ impl TemplateAdmin for MockBackend {
     }
 }
 
+impl FolderSettingsAdmin for MockBackend {
+    scripted! {
+        fn folder_settings() -> FolderSettingsView;
+        fn set_create_folders_on_record_creation(create: bool) -> ();
+    }
+}
+
 impl FileBackend for MockBackend {
     scripted! {
         fn files_list(q: &FileQuery) -> Page<FileEntryRow>;

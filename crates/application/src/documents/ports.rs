@@ -60,7 +60,6 @@ pub enum RenderFileKind {
     Source,
     Data,
     Asset,
-    Font,
 }
 
 /// What one compilation may consume (AD-10).

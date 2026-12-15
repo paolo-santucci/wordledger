@@ -344,3 +344,203 @@ msgstr "Minimum digits"
 msgctxt "settings.numbering.field.next_value"
 msgid "New next value"
 msgstr "New next value"
+
+msgctxt "settings.folders.title"
+msgid "Folders"
+msgstr "Folders"
+
+msgctxt "settings.folders.no_root"
+msgid "No business folder is set."
+msgstr "No business folder is set."
+
+msgctxt "settings.folders.choose_root"
+msgid "Choose business folder"
+msgstr "Choose business folder"
+
+msgctxt "settings.folders.root_path"
+msgid "Business folder (full path)"
+msgstr "Business folder (full path)"
+
+msgctxt "settings.folders.use_folder"
+msgid "Use this folder"
+msgstr "Use this folder"
+
+msgctxt "settings.folders.root"
+msgid "Business folder"
+msgstr "Business folder"
+
+msgctxt "settings.folders.unavailable"
+msgid "The folder cannot be reached."
+msgstr "The folder cannot be reached."
+
+msgctxt "settings.folders.relocate"
+msgid "Move the business folder"
+msgstr "Move the business folder"
+
+msgctxt "settings.folders.create_automatically"
+msgid "Create automatically"
+msgstr "Create automatically"
+
+msgctxt "settings.folders.edit_names"
+msgid "Edit folder names"
+msgstr "Edit folder names"
+
+msgctxt "settings.folders.pattern_help"
+msgid "{code} and {name} stand for the code and the name of the record."
+msgstr "{code} and {name} stand for the code and the name of the record."
+
+msgctxt "settings.folders.client"
+msgid "Client folder"
+msgstr "Client folder"
+
+msgctxt "settings.folders.project"
+msgid "Project folder"
+msgstr "Project folder"
+
+msgctxt "settings.folders.job"
+msgid "Independent job folder"
+msgstr "Independent job folder"
+
+msgctxt "settings.folders.business"
+msgid "Business folder contents"
+msgstr "Business folder contents"
+
+msgctxt "settings.folders.client_pattern"
+msgid "Client folder pattern"
+msgstr "Client folder pattern"
+
+msgctxt "settings.folders.project_pattern"
+msgid "Project folder pattern"
+msgstr "Project folder pattern"
+
+msgctxt "settings.folders.job_pattern"
+msgid "Independent job folder pattern"
+msgstr "Independent job folder pattern"
+
+msgctxt "settings.folders.subfolder"
+msgid "{folder}: subfolder {n}"
+msgstr "{folder}: subfolder {n}"
+
+msgctxt "settings.folders.preview"
+msgid "Preview folder changes"
+msgstr "Preview folder changes"
+
+msgctxt "settings.folders.would_rename"
+msgid "{folder}: existing folders that would be renamed: {count}"
+msgstr "{folder}: existing folders that would be renamed: {count}"
+
+msgctxt "settings.folders.review"
+msgid "Review changes"
+msgstr "Review changes"
+
+msgctxt "settings.folders.save_names"
+msgid "Save folder names"
+msgstr "Save folder names"
+
+msgctxt "settings.folders.changed"
+msgid "Names that change: {folder}"
+msgstr "Names that change: {folder}"
+
+msgctxt "settings.folders.kept"
+msgid "Folders that already exist are not moved or renamed."
+msgstr "Folders that already exist are not moved or renamed."
+
+msgctxt "settings.issuer.title"
+msgid "Issuer"
+msgstr "Issuer"
+
+msgctxt "settings.issuer.edit"
+msgid "Edit issuer"
+msgstr "Edit issuer"
+
+msgctxt "settings.issuer.legal_name"
+msgid "Legal name"
+msgstr "Legal name"
+
+msgctxt "settings.issuer.address"
+msgid "Address"
+msgstr "Address"
+
+msgctxt "settings.issuer.country"
+msgid "Country"
+msgstr "Country"
+
+msgctxt "settings.issuer.vat_id"
+msgid "VAT ID"
+msgstr "VAT ID"
+
+msgctxt "settings.issuer.tax_code"
+msgid "Tax code"
+msgstr "Tax code"
+
+msgctxt "settings.issuer.email"
+msgid "Email"
+msgstr "Email"
+
+msgctxt "settings.issuer.phone"
+msgid "Phone"
+msgstr "Phone"
+
+msgctxt "settings.issuer.payment_details"
+msgid "Payment details"
+msgstr "Payment details"
+
+msgctxt "settings.issuer.logo_path"
+msgid "New logo image (full path)"
+msgstr "New logo image (full path)"
+
+msgctxt "settings.issuer.logo_stored"
+msgid "A logo is stored."
+msgstr "A logo is stored."
+
+msgctxt "settings.issuer.remove_logo"
+msgid "Remove the logo"
+msgstr "Remove the logo"
+
+msgctxt "settings.issuer.missing"
+msgid "Missing: {field}. Documents cannot be issued without it."
+msgstr "Missing: {field}. Documents cannot be issued without it."
+
+msgctxt "settings.validator.title"
+msgid "Documents"
+msgstr "Documents"
+
+msgctxt "settings.validator.explanation"
+msgid "A veraPDF program checks archival PDF/A documents. Nothing is downloaded."
+msgstr "A veraPDF program checks archival PDF/A documents. Nothing is downloaded."
+
+msgctxt "settings.validator.state"
+msgid "PDF/A validator"
+msgstr "PDF/A validator"
+
+msgctxt "settings.validator.ready"
+msgid "Ready"
+msgstr "Ready"
+
+msgctxt "settings.validator.not_configured"
+msgid "Not configured"
+msgstr "Not configured"
+
+msgctxt "settings.validator.not_runnable"
+msgid "The program cannot be run"
+msgstr "The program cannot be run"
+
+msgctxt "settings.validator.version_unreadable"
+msgid "The program does not report its version"
+msgstr "The program does not report its version"
+
+msgctxt "settings.validator.path"
+msgid "Validator program (full path)"
+msgstr "Validator program (full path)"
+
+msgctxt "settings.validator.version"
+msgid "Validator version"
+msgstr "Validator version"
+
+msgctxt "settings.validator.change"
+msgid "Change validator"
+msgstr "Change validator"
+
+msgctxt "settings.validator.remove"
+msgid "Remove validator"
+msgstr "Remove validator"

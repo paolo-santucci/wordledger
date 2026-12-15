@@ -158,3 +158,27 @@ msgstr ""
 msgctxt "shell.value.loss"
 msgid "loss"
 msgstr ""
+
+msgctxt "shell.folder_not_created"
+msgid "The record was saved, but its folders could not be created."
+msgstr ""
+
+msgctxt "shell.linked_content_missing"
+msgid "The last backup found selected linked files missing: {count}."
+msgstr ""
+
+msgctxt "shell.dismiss"
+msgid "Dismiss"
+msgstr ""
+
+msgctxt "issuer_gaps.legal_name"
+msgid "Missing in Business settings: Legal name."
+msgstr ""
+
+msgctxt "issuer_gaps.address"
+msgid "Missing in Business settings: Address."
+msgstr ""
+
+msgctxt "issuer_gaps.both"
+msgid "Missing in Business settings: Legal name and Address."
+msgstr ""

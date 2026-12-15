@@ -344,3 +344,203 @@ msgstr ""
 msgctxt "settings.numbering.field.next_value"
 msgid "New next value"
 msgstr ""
+
+msgctxt "settings.folders.title"
+msgid "Folders"
+msgstr ""
+
+msgctxt "settings.folders.no_root"
+msgid "No business folder is set."
+msgstr ""
+
+msgctxt "settings.folders.choose_root"
+msgid "Choose business folder"
+msgstr ""
+
+msgctxt "settings.folders.root_path"
+msgid "Business folder (full path)"
+msgstr ""
+
+msgctxt "settings.folders.use_folder"
+msgid "Use this folder"
+msgstr ""
+
+msgctxt "settings.folders.root"
+msgid "Business folder"
+msgstr ""
+
+msgctxt "settings.folders.unavailable"
+msgid "The folder cannot be reached."
+msgstr ""
+
+msgctxt "settings.folders.relocate"
+msgid "Move the business folder"
+msgstr ""
+
+msgctxt "settings.folders.create_automatically"
+msgid "Create automatically"
+msgstr ""
+
+msgctxt "settings.folders.edit_names"
+msgid "Edit folder names"
+msgstr ""
+
+msgctxt "settings.folders.pattern_help"
+msgid "{code} and {name} stand for the code and the name of the record."
+msgstr ""
+
+msgctxt "settings.folders.client"
+msgid "Client folder"
+msgstr ""
+
+msgctxt "settings.folders.project"
+msgid "Project folder"
+msgstr ""
+
+msgctxt "settings.folders.job"
+msgid "Independent job folder"
+msgstr ""
+
+msgctxt "settings.folders.business"
+msgid "Business folder contents"
+msgstr ""
+
+msgctxt "settings.folders.client_pattern"
+msgid "Client folder pattern"
+msgstr ""
+
+msgctxt "settings.folders.project_pattern"
+msgid "Project folder pattern"
+msgstr ""
+
+msgctxt "settings.folders.job_pattern"
+msgid "Independent job folder pattern"
+msgstr ""
+
+msgctxt "settings.folders.subfolder"
+msgid "{folder}: subfolder {n}"
+msgstr ""
+
+msgctxt "settings.folders.preview"
+msgid "Preview folder changes"
+msgstr ""
+
+msgctxt "settings.folders.would_rename"
+msgid "{folder}: existing folders that would be renamed: {count}"
+msgstr ""
+
+msgctxt "settings.folders.review"
+msgid "Review changes"
+msgstr ""
+
+msgctxt "settings.folders.save_names"
+msgid "Save folder names"
+msgstr ""
+
+msgctxt "settings.folders.changed"
+msgid "Names that change: {folder}"
+msgstr ""
+
+msgctxt "settings.folders.kept"
+msgid "Folders that already exist are not moved or renamed."
+msgstr ""
+
+msgctxt "settings.issuer.title"
+msgid "Issuer"
+msgstr ""
+
+msgctxt "settings.issuer.edit"
+msgid "Edit issuer"
+msgstr ""
+
+msgctxt "settings.issuer.legal_name"
+msgid "Legal name"
+msgstr ""
+
+msgctxt "settings.issuer.address"
+msgid "Address"
+msgstr ""
+
+msgctxt "settings.issuer.country"
+msgid "Country"
+msgstr ""
+
+msgctxt "settings.issuer.vat_id"
+msgid "VAT ID"
+msgstr ""
+
+msgctxt "settings.issuer.tax_code"
+msgid "Tax code"
+msgstr ""
+
+msgctxt "settings.issuer.email"
+msgid "Email"
+msgstr ""
+
+msgctxt "settings.issuer.phone"
+msgid "Phone"
+msgstr ""
+
+msgctxt "settings.issuer.payment_details"
+msgid "Payment details"
+msgstr ""
+
+msgctxt "settings.issuer.logo_path"
+msgid "New logo image (full path)"
+msgstr ""
+
+msgctxt "settings.issuer.logo_stored"
+msgid "A logo is stored."
+msgstr ""
+
+msgctxt "settings.issuer.remove_logo"
+msgid "Remove the logo"
+msgstr ""
+
+msgctxt "settings.issuer.missing"
+msgid "Missing: {field}. Documents cannot be issued without it."
+msgstr ""
+
+msgctxt "settings.validator.title"
+msgid "Documents"
+msgstr ""
+
+msgctxt "settings.validator.explanation"
+msgid "A veraPDF program checks archival PDF/A documents. Nothing is downloaded."
+msgstr ""
+
+msgctxt "settings.validator.state"
+msgid "PDF/A validator"
+msgstr ""
+
+msgctxt "settings.validator.ready"
+msgid "Ready"
+msgstr ""
+
+msgctxt "settings.validator.not_configured"
+msgid "Not configured"
+msgstr ""
+
+msgctxt "settings.validator.not_runnable"
+msgid "The program cannot be run"
+msgstr ""
+
+msgctxt "settings.validator.version_unreadable"
+msgid "The program does not report its version"
+msgstr ""
+
+msgctxt "settings.validator.path"
+msgid "Validator program (full path)"
+msgstr ""
+
+msgctxt "settings.validator.version"
+msgid "Validator version"
+msgstr ""
+
+msgctxt "settings.validator.change"
+msgid "Change validator"
+msgstr ""
+
+msgctxt "settings.validator.remove"
+msgid "Remove validator"
+msgstr ""

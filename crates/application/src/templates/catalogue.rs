@@ -392,6 +392,7 @@ impl<'a, C: SnapshotCodec, F: Filesystem> TemplateLibrary<'a, C, F> {
         bytes: &[u8],
         at: UtcTimestamp,
     ) -> Result<StoredTemplateFile> {
+        refuse_font(&path.0, bytes)?;
         let blob = self.ports.blobs.put(bytes)?;
         tx.register_blob(&blob, at)?;
         Ok(StoredTemplateFile {
@@ -531,10 +532,26 @@ pub(super) fn reference(version: &StoredTemplateVersion) -> TemplateVersionRef {
     }
 }
 
-pub(super) fn is_font(path: &str) -> bool {
-    [".otf", ".ttf", ".ttc"]
-        .iter()
-        .any(|extension| path.ends_with(extension))
+/// Extensions of font files, compared without case.
+const FONT_EXTENSIONS: [&str; 5] = ["ttf", "otf", "ttc", "woff", "woff2"];
+/// How a font container starts: TrueType, CFF OpenType, a collection, Apple
+/// TrueType, WOFF and WOFF2.
+const FONT_MAGICS: [&[u8]; 6] = [&[0, 1, 0, 0], b"OTTO", b"ttcf", b"true", b"wOFF", b"wOF2"];
+
+/// Documents use exactly the fonts of the compiler (AD-09): a template never
+/// supplies one, whatever the file is called. The refusal is the one of a
+/// WebAssembly module.
+pub(super) fn refuse_font(path: &str, bytes: &[u8]) -> Result<()> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let named = name.rsplit_once('.').is_some_and(|(_, extension)| {
+        FONT_EXTENSIONS
+            .iter()
+            .any(|font| extension.eq_ignore_ascii_case(font))
+    });
+    if named || FONT_MAGICS.iter().any(|magic| bytes.starts_with(magic)) {
+        return Err(BackendError::ImportUnsafeEntry);
+    }
+    Ok(())
 }
 
 fn role_of(path: &str) -> TemplateFileRole {
@@ -543,7 +560,6 @@ fn role_of(path: &str) -> TemplateFileRole {
         PARAMS_PATH => TemplateFileRole::Params,
         SAMPLE_PATH => TemplateFileRole::Sample,
         source if source.ends_with(".typ") => TemplateFileRole::Source,
-        font if is_font(font) => TemplateFileRole::Font,
         _ => TemplateFileRole::Asset,
     }
 }

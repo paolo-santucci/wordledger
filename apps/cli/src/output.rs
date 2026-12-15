@@ -15,6 +15,12 @@ pub enum Format {
     Json,
     Csv,
     Table,
+    /// Only `document regenerate` accepts these two, as the format of the
+    /// archived file; its answer is then JSON.
+    #[value(skip)]
+    Pdf,
+    #[value(skip)]
+    Pdfa,
 }
 
 /// What a command answers: the serialized response of the backend.
@@ -33,7 +39,7 @@ impl Reply {
     /// The complete text for stdout. An empty page has no CSV or table text.
     pub fn render(&self, format: Format) -> Result<String, Failure> {
         let lines = match format {
-            Format::Json => return Ok(format!("{}\n", self.0)),
+            Format::Json | Format::Pdf | Format::Pdfa => return Ok(format!("{}\n", self.0)),
             Format::Csv => csv(&self.rows()?),
             Format::Table => table(&self.rows()?),
         };

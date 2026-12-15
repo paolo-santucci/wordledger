@@ -158,3 +158,27 @@ msgstr "utile"
 msgctxt "shell.value.loss"
 msgid "loss"
 msgstr "perdita"
+
+msgctxt "shell.folder_not_created"
+msgid "The record was saved, but its folders could not be created."
+msgstr "La scheda è stata salvata, ma non è stato possibile creare le sue cartelle."
+
+msgctxt "shell.linked_content_missing"
+msgid "The last backup found selected linked files missing: {count}."
+msgstr "L’ultimo backup non ha trovato alcuni file collegati selezionati: {count}."
+
+msgctxt "shell.dismiss"
+msgid "Dismiss"
+msgstr "Chiudi avviso"
+
+msgctxt "issuer_gaps.legal_name"
+msgid "Missing in Business settings: Legal name."
+msgstr "Manca nelle impostazioni dell’attività: Ragione sociale."
+
+msgctxt "issuer_gaps.address"
+msgid "Missing in Business settings: Address."
+msgstr "Manca nelle impostazioni dell’attività: Indirizzo."
+
+msgctxt "issuer_gaps.both"
+msgid "Missing in Business settings: Legal name and Address."
+msgstr "Mancano nelle impostazioni dell’attività: Ragione sociale e Indirizzo."

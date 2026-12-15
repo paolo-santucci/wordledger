@@ -10,6 +10,7 @@
 //! cannot read host files, but the process is not an OS sandbox.
 
 pub mod client;
+pub mod font;
 pub mod framing;
 pub mod highlight;
 pub mod manifest;

@@ -60,7 +60,7 @@ fn menu_button(ui: &mut egui::Ui, open: &mut bool, texts: &'static Catalog) {
 
 fn list(ui: &mut egui::Ui, current: Route, texts: &'static Catalog) -> Option<Route> {
     let mut chosen = None;
-    for route in Route::ALL {
+    for route in Route::ALL.into_iter().filter(|route| route.is_listed()) {
         let selected = route == current;
         let button = egui::Button::selectable(selected, texts.tr(route.title()))
             .min_size(egui::vec2(ui.available_width(), ROW_HEIGHT));

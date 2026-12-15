@@ -434,7 +434,8 @@ fn every_module_is_named_and_reached_by_tab_and_enter() {
     let found = names(navigate(&ctx, &mut shell, 1440.0, None).1);
     for route in Route::ALL {
         let name = catalog(Language::En).tr(route.title());
-        assert!(found.iter().any(|label| label == name), "{name}: {found:?}");
+        let listed = found.iter().any(|label| label == name);
+        assert_eq!(listed, route != Route::Documents, "{name}: {found:?}");
     }
     let none = egui::Modifiers::NONE;
     // The second Tab reaches the second module.
@@ -523,7 +524,8 @@ fn a_narrow_window_has_a_named_menu_that_opens_the_modules() {
     navigate(&ctx, &mut shell, 900.0, Some((egui::Key::Tab, none)));
     navigate(&ctx, &mut shell, 900.0, Some((egui::Key::Enter, none)));
     let found = names(navigate(&ctx, &mut shell, 900.0, None).1);
-    assert_eq!(found.len(), 1 + Route::ALL.len(), "{found:?}");
+    let listed = Route::ALL.iter().filter(|route| route.is_listed()).count();
+    assert_eq!(found.len(), 1 + listed, "{found:?}");
 }
 
 #[test]

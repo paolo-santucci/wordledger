@@ -12,6 +12,7 @@ use wl_backend_api::{
 };
 use wl_documents::VirtualPath;
 use wl_documents::client::{ClientError, RenderClient};
+use wl_documents::font;
 use wl_documents::protocol::{
     self, Denial, Diagnostic, FailureClass, FileEntry, FileKind, LimitKind, Operation, PdfStandard,
     RenderRequest, ResponseOutcome,
@@ -84,7 +85,21 @@ fn virtual_path(path: &wl_backend_api::VirtualPath) -> Result<VirtualPath> {
     VirtualPath::new(path.0.clone()).map_err(|_| BackendError::RenderFailed)
 }
 
+/// A document uses the compiler's own fonts (AD-09): a job that carries a font,
+/// by name or by content, is an unsafe entry and never reaches a worker.
+fn refuse_fonts(job: &RenderJob) -> Result<()> {
+    let carries_font = job
+        .files
+        .iter()
+        .any(|file| font::is_font(&file.path.0, &file.bytes));
+    if carries_font {
+        return Err(BackendError::ImportUnsafeEntry);
+    }
+    Ok(())
+}
+
 fn request(job: &RenderJob) -> Result<RenderRequest> {
+    refuse_fonts(job)?;
     let files = job
         .files
         .iter()
@@ -95,7 +110,6 @@ fn request(job: &RenderJob) -> Result<RenderRequest> {
                     RenderFileKind::Source => FileKind::Source,
                     RenderFileKind::Data => FileKind::Data,
                     RenderFileKind::Asset => FileKind::Asset,
-                    RenderFileKind::Font => FileKind::Font,
                 },
                 len: file.bytes.len() as u64,
                 sha256: sha256_hex(&file.bytes),
@@ -220,5 +234,59 @@ fn exceeded(limit: RenderLimitKind) -> RenderOutput {
             diagnostics: Vec::new(),
         },
         warnings: Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use wl_application::documents::{RenderFile, WorkerLimits};
+    use wl_domain::CivilDate;
+
+    use super::*;
+
+    fn job_with(path: &str, kind: RenderFileKind, bytes: &[u8]) -> RenderJob {
+        let file = |path: &str, kind, bytes: &[u8]| RenderFile {
+            path: wl_backend_api::VirtualPath(path.to_owned()),
+            kind,
+            bytes: Arc::from(bytes),
+        };
+        RenderJob {
+            operation: RenderOperation::Check,
+            main: wl_backend_api::VirtualPath("main.typ".to_owned()),
+            files: vec![
+                file("main.typ", RenderFileKind::Source, b"ok"),
+                file(path, kind, bytes),
+            ],
+            today: CivilDate::new(2026, 12, 15).unwrap(),
+            limits: WorkerLimits::default(),
+        }
+    }
+
+    /// AD-09, FR-13: a request never carries a font, whatever it is called.
+    /// The program does not exist, so only a refusal before the spawn gives
+    /// this error.
+    #[test]
+    fn fr_tpl_02_a_job_with_a_font_is_refused_before_a_worker_starts() {
+        let renderer = WorkerRenderer::new(PathBuf::from("/nonexistent/worker"));
+        let cases: [(&str, &[u8]); 4] = [
+            ("a.ttf", b"x"),
+            ("fonts/B.OTF", b"x"),
+            ("logo.png", &[0, 1, 0, 0]),
+            ("logo.gif", b"wOFF"),
+        ];
+        for (path, bytes) in cases {
+            let job = job_with(path, RenderFileKind::Asset, bytes);
+            let refused = renderer.render(&job, &CancelToken::default());
+            assert_eq!(
+                refused.map(drop),
+                Err(BackendError::ImportUnsafeEntry),
+                "{path}"
+            );
+        }
+        let plain = job_with("logo.png", RenderFileKind::Asset, b"png");
+        let spawned = renderer.render(&plain, &CancelToken::default());
+        assert_eq!(spawned.map(drop), Err(BackendError::RenderFailed));
     }
 }
