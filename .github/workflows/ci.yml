@@ -65,7 +65,13 @@ jobs:
       - name: Windows poppler (test tool)
         if: runner.os == 'Windows'
         shell: bash
-        run: choco install poppler --version=26.9.0 -y --no-progress
+        run: |
+          choco install poppler --version=26.9.0 -y --no-progress
+          # The runner image already carries the xpdf tools of the same names
+          # (their -v exits 99); put the poppler directory first on the PATH.
+          exe=$(find /c/ProgramData/chocolatey/lib/poppler/tools -name pdftotext.exe | head -1)
+          test -n "$exe"
+          cygpath -w "$(dirname "$exe")" >> "$GITHUB_PATH"
 
       # Distribution builds lack `.recover`; the hashes are the SHA3-256 values
       # published on https://sqlite.org/download.html.
@@ -115,8 +121,8 @@ jobs:
         shell: bash
         run: |
           typst --version | grep -F 'typst 0.14.2'
-          pdftotext -v
-          pdffonts -v
+          pdftotext -v 2>&1 | grep -F 'Poppler'
+          pdffonts -v 2>&1 | grep -F 'Poppler'
 
       - name: Toolchain (pinned by rust-toolchain.toml)
         shell: bash
