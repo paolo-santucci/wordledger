@@ -3,8 +3,8 @@
 use std::collections::HashSet;
 
 use wl_backend_api::{
-    ArchiveRejection, BackendError, CancelToken, FieldError, FieldId, FieldReason, Language,
-    PathRejection, RequestProblem, RuleViolation,
+    ArchiveRejection, BackendError, BlobHash, CancelToken, FieldError, FieldId, FieldReason,
+    Language, PathRejection, RequestProblem, RuleViolation,
 };
 use wl_domain::DomainError;
 use wl_domain::finance::{ComponentProblem, FinanceError};
@@ -84,7 +84,7 @@ const EVERY_PATH_REASON: [PathRejection; 9] = [
     PathRejection::Duplicate,
 ];
 
-const EXPECTED_CODES: [&str; 33] = [
+const EXPECTED_CODES: [&str; 34] = [
     "ACCESS_DENIED",
     "REVISION_CONFLICT",
     "INVALID_VALUE",
@@ -118,10 +118,14 @@ const EXPECTED_CODES: [&str; 33] = [
     "PLAN_STALE",
     "IDEMPOTENCY_KEY_REUSED",
     "UNSUPPORTED_FEATURE",
+    "BLOB_INTEGRITY",
 ];
 
 fn every_variant() -> impl Iterator<Item = BackendError> {
-    EVERY_VARIANT.into_iter().chain([CANCELLED]).chain(BUSINESS)
+    let blob = BlobHash::from_hex(&"0f".repeat(32)).unwrap();
+    assert_eq!(blob.to_hex(), "0f".repeat(32));
+    (EVERY_VARIANT.into_iter().chain([CANCELLED]).chain(BUSINESS))
+        .chain([BackendError::BlobIntegrity(blob)])
 }
 
 fn assert_copy<T: Copy + Send + Sync + 'static>() {}

@@ -5,22 +5,27 @@ use std::{
     fs::{self, DirBuilder, File, OpenOptions},
     io,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex, PoisonError},
 };
 
+use wl_application::files::integrity;
 use wl_application::{
-    ArchiveCodec, BackupEnvironment, BackupPorts, BackupService, BackupWorkspace, DatasetLocation,
-    PathPolicy, Publisher, RunRecord,
+    ArchiveCodec, BackupEnvironment, BackupPorts, BackupService, BackupWorkspace, BusinessStore,
+    DatasetFiles, DatasetLocation, InspectDepth, PathPolicy, Publisher, RunRecord,
 };
 use wl_backend_api::{
-    BackendError, BackupRunId, BackupSettingsView, EncryptionSetting, Language, Result,
+    BackendError, BackupAdmin, BackupRunId, BackupRunReport, BackupSettingsView, BackupTrigger,
+    BlobHash, CancelToken, DatasetState, EncryptionSetting, FileEntryId, Language, ProgressSink,
+    Result,
 };
 use wl_backup::{FolderPublisher, ZipAgeCodec};
 use wl_domain::{Clock, RecordId};
-use wl_persistence::{SqliteBusinessStore, SqliteDatasetFiles};
+use wl_persistence::{
+    ReferencedBlob, SqliteBusinessStore, SqliteDatasetFiles, copy_hashing, referenced_blobs,
+};
 use wl_platform::{FilesystemPathPolicy, ProfileLayout, RandomIdSource};
 
-use crate::{LocalBackend, SharedClock};
+use crate::{LocalBackend, SharedClock, blobs::blob_path};
 
 impl LocalBackend {
     pub(crate) fn backups(&self) -> Result<BackupService<SqliteBusinessStore>> {
@@ -35,6 +40,37 @@ impl LocalBackend {
         codec: impl ArchiveCodec + 'static,
         publisher: impl Publisher + 'static,
     ) -> Result<BackupService<SqliteBusinessStore>> {
+        let workspace = ProfileWorkspace::new(self.layout()?);
+        self.backups_over(codec, publisher, workspace)
+    }
+
+    /// A backup run whose report names the selected linked files that the
+    /// snapshot records as missing.
+    pub(crate) fn run_backup(
+        &self,
+        trigger: BackupTrigger,
+        progress: &dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<BackupRunReport> {
+        let workspace = ProfileWorkspace::new(self.layout()?);
+        let missing = Arc::clone(&workspace.linked_missing);
+        let service = self.backups_over(
+            ZipAgeCodec::new(SharedClock(Arc::clone(&self.clock))),
+            FolderPublisher::new(SharedClock(Arc::clone(&self.clock))),
+            workspace,
+        )?;
+        let mut report = service.run_backup(trigger, progress, cancel)?;
+        let mut found = missing.lock().unwrap_or_else(PoisonError::into_inner);
+        report.linked_content_missing = std::mem::take(&mut found);
+        Ok(report)
+    }
+
+    fn backups_over(
+        &self,
+        codec: impl ArchiveCodec + 'static,
+        publisher: impl Publisher + 'static,
+        workspace: ProfileWorkspace,
+    ) -> Result<BackupService<SqliteBusinessStore>> {
         let layout = self.layout()?;
         let ports = BackupPorts {
             files: Box::new(SqliteDatasetFiles),
@@ -43,7 +79,7 @@ impl LocalBackend {
             store: self.store(),
             codec: Box::new(codec),
             publisher: Box::new(publisher),
-            workspace: Box::new(ProfileWorkspace(layout)),
+            workspace: Box::new(workspace),
         };
         let clock: Arc<dyn Clock> = Arc::clone(&self.clock);
         let environment = BackupEnvironment {
@@ -56,22 +92,52 @@ impl LocalBackend {
     }
 }
 
+const DATABASE_DIRECTORY: &str = "database";
+
 /// Staging in the profile; every entry it makes is owner-only.
-pub(crate) struct ProfileWorkspace(pub(crate) ProfileLayout);
+pub(crate) struct ProfileWorkspace {
+    pub(crate) layout: ProfileLayout,
+    /// Found while the files of a backup are staged.
+    linked_missing: Arc<Mutex<Vec<FileEntryId>>>,
+}
+
+impl ProfileWorkspace {
+    pub(crate) fn new(layout: ProfileLayout) -> Self {
+        Self {
+            layout,
+            linked_missing: Arc::default(),
+        }
+    }
+
+    fn record_missing_links(&self, staging: &Path) -> Result<()> {
+        let location = DatasetLocation::new(staging.join(DATABASE_DIRECTORY));
+        // A dataset backed up before its upgrade has no file entries to read.
+        let state = SqliteDatasetFiles.inspect(&location, InspectDepth::Startup)?;
+        if matches!(state, DatasetState::Ready { .. }) {
+            let snapshot = SqliteBusinessStore::snapshot(staged_database(staging));
+            let found = snapshot.read(|tx| integrity::linked_content_missing(tx))?;
+            *self
+                .linked_missing
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = found;
+        }
+        Ok(())
+    }
+}
 
 impl BackupWorkspace for ProfileWorkspace {
     fn create_staging(&self, id: RecordId) -> Result<PathBuf> {
-        self.0.new_staging(id)
+        self.layout.new_staging(id)
     }
 
     fn remove_staging(&self, id: RecordId) -> Result<()> {
-        self.0.remove_staging(id)
+        self.layout.remove_staging(id)
     }
 
     fn database_target(&self, staging: &Path) -> Result<PathBuf> {
-        let directory = staging.join("database");
-        create_directory(&directory)?;
-        Ok(directory.join("business.sqlite"))
+        let database = staged_database(staging);
+        create_directory(&staging.join(DATABASE_DIRECTORY))?;
+        Ok(database)
     }
 
     fn stage_files(
@@ -80,10 +146,12 @@ impl BackupWorkspace for ProfileWorkspace {
         staging: &Path,
         synthetic: bool,
     ) -> Result<()> {
-        let files = dataset.directory().join("files");
-        if files.is_dir() {
-            copy_tree(&files, &staging.join("files"))?;
+        // Only what the snapshot refers to: a later or unreferenced file is not
+        // part of this backup.
+        for blob in referenced_blobs(&staged_database(staging))? {
+            stage_blob(dataset.directory(), staging, &blob)?;
         }
+        self.record_missing_links(staging)?;
         let manifest = dataset.directory().join("fixture-manifest.json");
         if synthetic && manifest.is_file() {
             create_directory(&staging.join("fixtures"))?;
@@ -133,7 +201,7 @@ impl BackupWorkspace for ProfileWorkspace {
     }
 
     fn path_policy(&self, destinations: &[PathBuf]) -> Result<Box<dyn PathPolicy>> {
-        let policy = FilesystemPathPolicy::new(self.0.root())?;
+        let policy = FilesystemPathPolicy::new(self.layout.root())?;
         Ok(Box::new(policy.with_destinations(destinations)))
     }
 }
@@ -161,20 +229,29 @@ fn settings_document(settings: &BackupSettingsView, language: Language) -> Strin
     )
 }
 
-/// Copies directories and regular files; anything else is refused.
-fn copy_tree(source: &Path, target: &Path) -> Result<()> {
-    create_directory(target)?;
-    for entry in fs::read_dir(source).map_err(failure)? {
-        let entry = entry.map_err(failure)?;
-        let kind = entry.file_type().map_err(failure)?;
-        let into = target.join(entry.file_name());
-        if kind.is_dir() {
-            copy_tree(&entry.path(), &into)?;
-        } else if kind.is_file() {
-            copy_file(&entry.path(), &into)?;
-        } else {
-            return Err(BackendError::Storage);
-        }
+fn staged_database(staging: &Path) -> PathBuf {
+    staging.join(DATABASE_DIRECTORY).join("business.sqlite")
+}
+
+/// Copies one referenced blob, hashing it on the way. A missing or altered one
+/// fails the run by name.
+fn stage_blob(dataset: &Path, staging: &Path, blob: &ReferencedBlob) -> Result<()> {
+    let damaged = BlobHash::from_hex(&blob.sha256)
+        .map(BackendError::BlobIntegrity)
+        .ok_or(BackendError::DatasetDamaged)?;
+    let source = blob_path(dataset, &blob.sha256);
+    match fs::symlink_metadata(&source) {
+        Ok(found) if found.is_file() => {}
+        Err(cause) if cause.kind() != io::ErrorKind::NotFound => return Err(failure(cause)),
+        _ => return Err(damaged),
+    }
+    let target = blob_path(staging, &blob.sha256);
+    if let Some(shard) = target.parent() {
+        create_directories(shard)?;
+    }
+    let (byte_len, sha256) = copy_hashing(&source, &mut create_file(&target)?).map_err(failure)?;
+    if byte_len != blob.byte_len || sha256 != blob.sha256 {
+        return Err(damaged);
     }
     Ok(())
 }
@@ -186,14 +263,27 @@ fn copy_file(source: &Path, target: &Path) -> Result<()> {
 }
 
 pub(crate) fn create_directory(path: &Path) -> Result<()> {
+    owner_only_builder().create(path).map_err(failure)
+}
+
+/// Like [`create_directory`], with any missing parent.
+pub(crate) fn create_directories(path: &Path) -> Result<()> {
+    owner_only_builder()
+        .recursive(true)
+        .create(path)
+        .map_err(failure)
+}
+
+fn owner_only_builder() -> DirBuilder {
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path).map_err(failure)
+    builder
 }
 
-fn create_file(path: &Path) -> Result<File> {
+/// A new owner-only file; an existing name is refused.
+pub(crate) fn create_file(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

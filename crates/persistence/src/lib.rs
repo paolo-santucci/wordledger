@@ -34,6 +34,7 @@ pub use dataset_files::SqliteDatasetFiles;
 pub use export::{JsonFinanceCodec, Rfc4180Renderer};
 pub use fingerprint::Sha256Fingerprinter;
 pub use migrations::{SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, schema_fingerprint};
+pub use records::ReferencedBlob;
 
 pub use profile::SqliteProfileCatalog;
 pub use store::{SqliteBusinessStore, SqliteBusinessTx};
@@ -49,6 +50,26 @@ const LEGACY_SCHEMA: i64 = 1;
 /// Lowercase hex SHA-256, for compositions that may not hash by themselves.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     migrations::hex(&Sha256::digest(bytes))
+}
+
+/// The blobs the business database at `path` refers to, read without changing it.
+pub fn referenced_blobs(path: &Path) -> Result<Vec<ReferencedBlob>> {
+    records::referenced_blobs(&inspection::open_read_only(path)?)
+}
+
+/// Whether the business database at `path` is marked synthetic, read without
+/// changing it.
+pub fn is_synthetic(path: &Path) -> Result<bool> {
+    inspection::open_read_only(path)?
+        .query_row("SELECT synthetic FROM dataset_info WHERE id=1", [], |row| {
+            row.get(0)
+        })
+        .map_err(error::sql)
+}
+
+/// Streams the file at `path` into `sink` and returns its length and SHA-256.
+pub fn copy_hashing(path: &Path, sink: &mut impl std::io::Write) -> std::io::Result<(u64, String)> {
+    files::transfer(path, sink)
 }
 
 fn journal_mode(c: &Connection) -> Result<String> {

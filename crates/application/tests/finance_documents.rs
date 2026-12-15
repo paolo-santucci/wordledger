@@ -152,6 +152,7 @@ fn draft_with(
 
 fn issue_request(issue_on: &str) -> IssueInvoice {
     IssueInvoice {
+        document: Default::default(),
         issue_on: date(issue_on),
         due_on: None,
         rate: None,
@@ -253,6 +254,7 @@ fn note_id(note: &CreditNoteView) -> CreditNoteId {
 
 fn try_credit_issue(fake: &Fake, note: &CreditNoteView) -> Result<CreditNoteView> {
     let request = IssueCreditNote {
+        document: Default::default(),
         issue_on: date("2027-01-10"),
     };
     confirmed(|execution| {
@@ -790,6 +792,7 @@ fn fr_fin_31_fin_fx_t12_a_credit_reduces_the_balance_before_it_refunds() {
     pay(&fake, posted.id, 70_000, 64_400);
     let note = credit_draft(&fake, posted.id, line_credit(&posted, 0, "400.00")).unwrap();
     let request = IssueCreditNote {
+        document: Default::default(),
         issue_on: date("2027-01-10"),
     };
 
@@ -967,6 +970,7 @@ fn fr_fin_31_documents_are_not_dated_before_what_they_act_on() {
     };
     let note = credit_draft(&fake, posted.id, CreditScope::Remainder).unwrap();
     let early = IssueCreditNote {
+        document: Default::default(),
         issue_on: date("2027-01-09"),
     };
 

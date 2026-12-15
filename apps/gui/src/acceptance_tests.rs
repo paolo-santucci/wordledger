@@ -1281,6 +1281,7 @@ impl Finance {
         let row = self.invoice_row();
         let issued = row.status == DocumentStatus::Issued;
         InvoiceDetail {
+            original: None,
             id: InvoiceId(id(5)),
             code: "R-5".to_owned(),
             number: issued.then(|| "2026-0001".to_owned()),
@@ -1344,6 +1345,7 @@ impl Finance {
         let row = self.credit_row();
         let issued = row.status == DocumentStatus::Issued;
         CreditNoteView {
+            original: None,
             code: "R-6".to_owned(),
             number: issued.then(|| "CN-0001".to_owned()),
             scope: CreditScopeView::Remainder,
@@ -1466,6 +1468,7 @@ impl Finance {
 
     fn issue_plan(&self) -> Plan {
         let preview = IssuePreview {
+            document: Default::default(),
             totals: self.totals(THOUSAND),
             base_total: eur(THOUSAND),
             rate: None,
@@ -1486,6 +1489,7 @@ impl Finance {
         reduction.kind = SettlementKindView::CreditReduction;
         reduction.legs = Vec::new();
         let preview = CreditIssuePreview {
+            document: Default::default(),
             totals: self.totals(CREDITED),
             base_total: eur(CREDITED),
             reduction: eur("0.00"),

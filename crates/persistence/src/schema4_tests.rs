@@ -10,7 +10,8 @@ use wl_domain::{RecordId, UtcTimestamp};
 use crate::{SqliteDatasetFiles, dictionary, records};
 
 /// Tables whose rows no record count describes.
-const UNCOUNTED: [&str; 6] = [
+const UNCOUNTED: [&str; 7] = [
+    "blob",
     "business_setting",
     "code_allocation",
     "code_series",
@@ -23,7 +24,7 @@ const UNCOUNTED: [&str; 6] = [
 const UNIT_PRICES: [&str; 2] = ["invoice_line.unit_price_minor", "job.unit_price_minor"];
 
 /// Text columns named like a code that hold no closed set of codes of the data.
-const NOT_CODED: [&str; 15] = [
+const NOT_CODED: [&str; 29] = [
     "audit_event.detail_code",
     "audit_event.subject_kind",
     "client.tax_code",
@@ -39,6 +40,22 @@ const NOT_CODED: [&str; 15] = [
     "idempotency_record.result_ids",
     "idempotency_record.operation",
     "service.service_type",
+    // Record kinds and operations of schema 6.
+    "doc_facts.record_kind",
+    "doc_issue_journal.error_code",
+    "doc_issue_journal.operation",
+    "doc_issue_journal.record_kind",
+    "doc_issuer.tax_code",
+    "doc_rendition.record_kind",
+    "fs_entry.owner_kind",
+    "fs_record_folder.owner_kind",
+    // Closed sets that the schema itself refuses to leave.
+    "fs_entry.mode",
+    "fs_folder_template.kind",
+    "fs_incident.subject_kind",
+    "fs_operation.kind",
+    "fs_record_folder.mode",
+    "tpl_legacy_source.kind",
 ];
 
 fn current_store() -> (tempfile::TempDir, Connection) {
@@ -92,7 +109,7 @@ fn a_new_store_has_the_current_schema_and_the_business_defaults() {
             &database,
             "SELECT user_version || '' FROM pragma_user_version"
         ),
-        ["5"]
+        ["6"]
     );
     assert_eq!(
         texts(
@@ -255,7 +272,7 @@ fn every_code_column_is_checked_for_unknown_values() {
 #[test]
 fn every_table_and_column_is_described_in_italian_and_english_since_its_schema() {
     let (_directory, database) = current_store();
-    let dictionary = serde_json::to_value(dictionary::document(&database, 5).unwrap()).unwrap();
+    let dictionary = serde_json::to_value(dictionary::document(&database, 6).unwrap()).unwrap();
     let described = dictionary["tables"].as_array().unwrap();
     assert_eq!(described.len(), tables(&database).len());
     for table in described {
@@ -275,6 +292,9 @@ fn every_table_and_column_is_described_in_italian_and_english_since_its_schema()
     assert_eq!(dictionary::tables_at(5).count(), 52);
     assert!(!dictionary::has_column(4, "fin_invoice.status"));
     assert!(dictionary::has_column(5, "fin_invoice.status"));
+    assert_eq!(dictionary::tables_at(6).count(), 69);
+    assert!(!dictionary::has_column(5, "doc_rendition.role"));
+    assert!(dictionary::has_column(6, "doc_rendition.role"));
 }
 
 #[test]

@@ -1,0 +1,60 @@
+{
+  "it": {
+    "title": "Estratto conto",
+    "decimal_mark": ",",
+    "vat_id": "P. IVA",
+    "tax_code": "Codice fiscale",
+    "email": "Email",
+    "phone": "Telefono",
+    "recipient": "Destinatario",
+    "draft": "BOZZA",
+    "number": "Numero",
+    "issue_on": "Data",
+    "due_on": "Scadenza",
+    "period_from": "Dal",
+    "period_to": "Al",
+    "entry_date": "Data",
+    "entry_kind": "Tipo",
+    "reference": "Riferimento",
+    "amount": "Importo",
+    "kinds": {
+      "invoice": "Fattura",
+      "credit_note": "Nota di credito",
+      "payment": "Pagamento",
+      "refund": "Rimborso",
+      "adjustment": "Rettifica"
+    },
+    "currency": "Valuta",
+    "opening": "Saldo iniziale",
+    "closing": "Saldo finale"
+  },
+  "en": {
+    "title": "Account statement",
+    "decimal_mark": ".",
+    "vat_id": "VAT no.",
+    "tax_code": "Tax code",
+    "email": "Email",
+    "phone": "Phone",
+    "recipient": "Recipient",
+    "draft": "DRAFT",
+    "number": "Number",
+    "issue_on": "Date",
+    "due_on": "Due date",
+    "period_from": "From",
+    "period_to": "To",
+    "entry_date": "Date",
+    "entry_kind": "Type",
+    "reference": "Reference",
+    "amount": "Amount",
+    "kinds": {
+      "invoice": "Invoice",
+      "credit_note": "Credit note",
+      "payment": "Payment",
+      "refund": "Refund",
+      "adjustment": "Adjustment"
+    },
+    "currency": "Currency",
+    "opening": "Opening balance",
+    "closing": "Closing balance"
+  }
+}

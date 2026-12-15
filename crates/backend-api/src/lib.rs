@@ -1,7 +1,9 @@
 mod admin;
 mod backup;
 mod crm;
+mod documents;
 mod error;
+mod files;
 mod finance;
 mod fixtures;
 #[cfg(feature = "mock")]
@@ -12,6 +14,8 @@ mod query;
 mod quotes;
 pub mod registry;
 mod restore;
+pub mod snapshot;
+mod templates;
 mod values;
 mod work;
 
@@ -29,10 +33,13 @@ pub use crm::{
     ClientPatch, ClientRow, ClientView, ContactPatch, ContactView, CrmBackend, HistoryEntryView,
     HistoryPatch, Locale, MinimumFee, NewClient, NewContact, NewHistoryEntry,
 };
+pub use documents::*;
 pub use error::{
-    ArchiveRejection, BackendError, FieldError, FieldReason, PathRejection, RequestProblem,
-    RuleViolation,
+    ArchiveRejection, BackendError, BlobHash, FieldError, FieldReason, IssuerGaps, PathRejection,
+    RenderDenial, RenderLimitKind, RequestProblem, RuleViolation, UnsafePathReason,
+    ValidatorProblem,
 };
+pub use files::*;
 pub use fixtures::{
     BenchmarkOperation, BenchmarkReport, BuildInfo, DatasetInfo, FixtureAdmin, FixtureReport,
     OracleFailure, OracleReport,
@@ -63,12 +70,17 @@ pub use registry::{
 pub use restore::{ActivationReport, RestoreAdmin, StageRestore, StagedRestore, StagedRestoreId};
 /// Bound of the payloads the application fingerprints.
 pub use serde::Serialize;
+/// Bound of what the application reads back from frozen JSON.
+pub use serde::de::DeserializeOwned;
+pub use snapshot::VariableReference;
+pub use templates::*;
 pub use values::{
     Amount, Availability, BatchId, ChannelInput, ClientId, Coded, ContactId, CreditNoteId,
-    ExchangeRateId, HistoryEntryId, InvoiceId, InvoiceLineId, JobId, LegacyInvoiceId,
-    LegacyPaymentId, NumberingId, Patch, PaymentId, PriceId, ProjectId, QuoteId, QuoteItemId,
-    RateInput, RateSnapshotView, RecordRef, RefundId, ServiceGroupId, ServiceId, SettlementId,
-    SpecialStatusId, UnavailableReason, UnitId, UnitRatioId, input,
+    ExchangeRateId, FileEntryId, FsOperationId, HistoryEntryId, IncidentId, InvoiceId,
+    InvoiceLineId, JobId, LegacyInvoiceId, LegacyPaymentId, LegacySourceId, NumberingId, Patch,
+    PaymentId, PriceId, ProjectId, QuoteId, QuoteItemId, RateInput, RateSnapshotView, RecordRef,
+    RefundId, RenditionId, ServiceGroupId, ServiceId, SettlementId, SpecialStatusId, TemplateId,
+    TemplateVersionId, UnavailableReason, UnitId, UnitRatioId, input,
 };
 pub use wl_domain::finance::codes::{
     BatchItemStatus, BatchKind, ComponentKind as ComponentKindView,
@@ -89,7 +101,7 @@ pub use work::{
 pub use finance::*;
 
 /// Version of the typed contract in this crate.
-pub const CONTRACT_VERSION: u32 = 2;
+pub const CONTRACT_VERSION: u32 = 3;
 
 pub type Result<T> = std::result::Result<T, BackendError>;
 

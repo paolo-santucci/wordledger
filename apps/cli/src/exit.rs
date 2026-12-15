@@ -48,10 +48,14 @@ impl Failure {
 fn backend_status(error: BackendError) -> u8 {
     use BackendError as E;
     match error {
-        E::PermissionDenied | E::DiskFull | E::Cancelled | E::DatasetNotInitialized => 1,
-        E::InvalidRequest(_) => 2,
+        E::PermissionDenied
+        | E::DiskFull
+        | E::Cancelled
+        | E::DatasetNotInitialized
+        | E::RenderFailed => 1,
+        E::InvalidRequest(_) | E::StdoutIsTerminal => 2,
         E::AccessDenied => 3,
-        E::NotFound => 4,
+        E::NotFound | E::FileMissing => 4,
         E::InvalidValue
         | E::NeedsReview
         | E::ArithmeticOverflow
@@ -64,9 +68,32 @@ fn backend_status(error: BackendError) -> u8 {
         | E::RecipientInvalid
         | E::Validation(_)
         | E::Rule(_)
-        | E::IdempotencyMismatch => 5,
-        E::Conflict | E::PlanStale => 6,
-        E::Busy => 7,
+        | E::IdempotencyMismatch
+        | E::IssuerIncomplete(_)
+        | E::DocumentLanguageRequired
+        | E::TemplateDefaultMissing
+        | E::TemplateIncompatible(_)
+        | E::TemplateImmutable
+        | E::TemplateBuiltin
+        | E::TemplateInvalid
+        | E::ImportTooLarge
+        | E::ImportUnsafeEntry
+        | E::RenderDenied(_)
+        | E::RenderLimit(_)
+        | E::PdfValidationFailed
+        | E::ValidationUnavailable(_)
+        | E::FactsMissing
+        | E::OriginalExists
+        | E::PathUnsafe(_)
+        | E::PathLinkEscape
+        | E::PathCaseCollision
+        | E::PathTooLong
+        | E::PathOutsideRoot
+        | E::BusinessRootNotSet
+        | E::BusinessRootUnavailable
+        | E::FileProtected => 5,
+        E::Conflict | E::PlanStale | E::DraftConflict | E::NumberRace => 6,
+        E::Busy | E::FsOperationPending => 7,
         E::Storage
         | E::SchemaUpgradeRequired
         | E::SchemaTooNew
@@ -74,8 +101,9 @@ fn backend_status(error: BackendError) -> u8 {
         | E::DatasetForeign
         | E::DatasetDamaged
         | E::PreOperationBackupFailed
-        | E::ArchiveRejected(_) => 8,
-        E::ConfirmationRequired => 9,
+        | E::ArchiveRejected(_)
+        | E::BlobIntegrity(_) => 8,
+        E::ConfirmationRequired | E::PermanentDeleteNotConfirmed => 9,
         E::Unsupported => 10,
     }
 }
@@ -120,6 +148,14 @@ mod tests {
             (E::Cancelled, 1),
             (E::InvalidRequest(RequestProblem::Cursor), 2),
             (E::NotFound, 4),
+            (E::RenderFailed, 1),
+            (E::StdoutIsTerminal, 2),
+            (E::FileMissing, 4),
+            (E::TemplateInvalid, 5),
+            (E::DraftConflict, 6),
+            (E::NumberRace, 6),
+            (E::FsOperationPending, 7),
+            (E::PermanentDeleteNotConfirmed, 9),
             (
                 E::Validation(FieldError {
                     field: FieldId::ClientName,

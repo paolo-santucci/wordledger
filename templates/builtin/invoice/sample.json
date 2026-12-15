@@ -1,0 +1,117 @@
+{
+  "schema": {
+    "type": "invoice",
+    "major": 1
+  },
+  "formatter": 1,
+  "document": {
+    "language": "it",
+    "draft": false,
+    "number": "2026/0001",
+    "issue_on": "2026-12-14",
+    "due_on": "2027-01-13",
+    "display": {
+      "issue_on": "14 dicembre 2026",
+      "due_on": "13 gennaio 2027"
+    }
+  },
+  "issuer": {
+    "legal_name": "Studio Esempio di Traduzioni",
+    "address": "Via dell'Università 1\n00000 Città Esempio",
+    "country": "IT",
+    "vat_id": "IT00000000000",
+    "tax_code": "XXXXXX00X00X000X",
+    "email": "studio@example.invalid",
+    "phone": "+39 000 0000000",
+    "payment_details": "Bonifico bancario su conto di esempio (dati sintetici).",
+    "logo": null
+  },
+  "client": {
+    "name": "Società Fittizia",
+    "company": "Società Fittizia S.p.A.",
+    "address": "Piazza Immaginaria 2\n00000 Borgo Prova",
+    "country": "IT",
+    "vat_id": "IT11111111111",
+    "tax_code": "11111111111"
+  },
+  "lines": [
+    {
+      "position": 1,
+      "description": "Traduzione di un manuale tecnico — francese, però con glossario",
+      "quantity": "1250",
+      "unit": "parole",
+      "rate": "0.08",
+      "amount": {
+        "amount": "100.00",
+        "currency": "USD",
+        "display": "100,00 USD"
+      }
+    },
+    {
+      "position": 2,
+      "description": "Revisione bozze (inclusa)",
+      "quantity": null,
+      "unit": null,
+      "rate": null,
+      "amount": {
+        "amount": "0.00",
+        "currency": "USD",
+        "display": "0,00 USD"
+      }
+    }
+  ],
+  "components": [
+    {
+      "kind": "discount",
+      "label": "Sconto",
+      "percent": "10",
+      "amount": {
+        "amount": "-10.00",
+        "currency": "USD",
+        "display": "-10,00 USD"
+      }
+    },
+    {
+      "kind": "tax",
+      "label": "IVA",
+      "percent": "22",
+      "amount": {
+        "amount": "19.80",
+        "currency": "USD",
+        "display": "19,80 USD"
+      }
+    }
+  ],
+  "totals": {
+    "net": {
+      "amount": "90.00",
+      "currency": "USD",
+      "display": "90,00 USD"
+    },
+    "tax_total": {
+      "amount": "19.80",
+      "currency": "USD",
+      "display": "19,80 USD"
+    },
+    "total": {
+      "amount": "109.80",
+      "currency": "USD",
+      "display": "109,80 USD"
+    },
+    "base_total": {
+      "amount": "101.02",
+      "currency": "EUR",
+      "display": "101,02 €"
+    }
+  },
+  "fx": {
+    "base_currency": "EUR",
+    "rate": "0.92",
+    "rate_on": {
+      "date": "2026-12-14",
+      "display": "14 dicembre 2026"
+    }
+  },
+  "payment_terms_days": 30,
+  "notes": "Documento di esempio, privo di valore fiscale."
+}

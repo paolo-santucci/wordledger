@@ -8,6 +8,9 @@ use std::{env, fs, path::PathBuf, process::Command};
 use wl_backend_api::{AccessMode, DatasetAdmin, ExternalInterface, PolicyAdmin, UserConfirmed};
 use wl_backend_local::GuiBackend;
 
+#[path = "issuing.rs"]
+pub mod issuing;
+
 const CHILD: &str = "WL_MATRIX_CHILD";
 
 /// An initialized dataset; every external interface starts Disabled.
@@ -22,6 +25,7 @@ impl Profile {
         let name = env::var(wl_platform::DEVELOPMENT_PROFILE_ENV).expect("a test profile");
         let gui = GuiBackend::open_profile(&name).unwrap();
         gui.create_dataset(UserConfirmed::by_owner()).unwrap();
+        issuing::ready(&gui);
         let root = wl_platform::development_profile_dir(&name).unwrap();
         Self { gui, root }
     }

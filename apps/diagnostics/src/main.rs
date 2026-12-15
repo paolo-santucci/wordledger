@@ -287,6 +287,7 @@ fn exit_code(error: BackendError) -> u8 {
         | E::CurrencyMismatch => EXIT_REFUSED,
         E::Busy => EXIT_BUSY,
         E::ArchiveRejected(_)
+        | E::BlobIntegrity(_)
         | E::DatasetDamaged
         | E::DatasetForeign
         | E::SchemaUpgradeRequired
@@ -306,7 +307,37 @@ fn exit_code(error: BackendError) -> u8 {
         | E::Rule(_)
         | E::PlanStale
         | E::IdempotencyMismatch
-        | E::Unsupported => EXIT_UNCLASSIFIED,
+        | E::Unsupported
+        | E::IssuerIncomplete(_)
+        | E::DocumentLanguageRequired
+        | E::TemplateDefaultMissing
+        | E::TemplateIncompatible(_)
+        | E::TemplateImmutable
+        | E::TemplateBuiltin
+        | E::TemplateInvalid
+        | E::DraftConflict
+        | E::ImportTooLarge
+        | E::ImportUnsafeEntry
+        | E::RenderFailed
+        | E::RenderDenied(_)
+        | E::RenderLimit(_)
+        | E::PdfValidationFailed
+        | E::ValidationUnavailable(_)
+        | E::FactsMissing
+        | E::NumberRace
+        | E::OriginalExists
+        | E::PathUnsafe(_)
+        | E::PathLinkEscape
+        | E::PathCaseCollision
+        | E::PathTooLong
+        | E::PathOutsideRoot
+        | E::BusinessRootNotSet
+        | E::BusinessRootUnavailable
+        | E::FileProtected
+        | E::FileMissing
+        | E::PermanentDeleteNotConfirmed
+        | E::FsOperationPending
+        | E::StdoutIsTerminal => EXIT_UNCLASSIFIED,
     }
 }
 
@@ -393,7 +424,13 @@ mod tests {
         r#""fin_invoice_line":"0","fin_job_billing":"0","fin_numbering_counter":"0","#,
         r#""fin_numbering_sequence":"0","fin_payment":"0","fin_rate_snapshot":"0","#,
         r#""fin_refund":"0","fin_reversal":"0","fin_settlement":"0","#,
-        r#""fin_settlement_leg":"0","fin_share_adjustment":"0"}"#
+        r#""fin_settlement_leg":"0","fin_share_adjustment":"0","#,
+        r#""doc_facts":"0","doc_issue_journal":"0","doc_issuer":"0","#,
+        r#""doc_rendition":"0","fs_entry":"0","fs_entry_version":"0","#,
+        r#""fs_folder_template":"0","fs_incident":"0","fs_operation":"0","#,
+        r#""fs_operation_step":"0","fs_record_folder":"0","tpl_default":"0","#,
+        r#""tpl_legacy_source":"0","tpl_template":"0","tpl_version":"0","#,
+        r#""tpl_version_file":"0"}"#
     );
 
     #[test]

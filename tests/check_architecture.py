@@ -18,7 +18,7 @@ EXPECTED_INTERNAL = {
     "wl-backend-api": {"wl-domain"},
     "wl-backend-local": {
         "wl-application", "wl-authorization", "wl-backend-api",
-        "wl-backup", "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
+        "wl-backup", "wl-documents", "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
     },
     "wl-backup": {"wl-application", "wl-backend-api", "wl-domain"},
     "wl-design-system": set(),
@@ -41,15 +41,18 @@ ALLOWED_EXTERNAL = {
     "wordlegger-cli": {"clap", "serde_json"},
     "wordlegger-diagnostics": {"clap", "serde_json"},
     "wordlegger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
-    "wordlegger-render-worker": {"serde_json", "typst", "typst-assets", "typst-pdf"},
+    "wordlegger-render-worker": {
+        "libc", "serde_json", "typst", "typst-assets", "typst-pdf", "typst-render", "windows-sys",
+    },
     "wl-authorization": {"rusqlite"},
+    "wl-backend-local": {"serde_json"},
     "wl-backend-api": {"serde", "thiserror"},
     "wl-backup": {"age", "serde", "serde_json", "sha2", "zip"},
-    "wl-documents": {"serde", "serde_json"},
-    "wl-domain": {"rust_decimal", "serde"},
+    "wl-documents": {"serde", "serde_json", "sha2", "typst-syntax", "zip"},
+    "wl-domain": {"rust_decimal", "serde", "unicode-normalization"},
     "wl-fixtures": {"serde", "serde_json", "sha2"},
     "wl-persistence": {"csv", "rusqlite", "serde", "serde_json", "sha2"},
-    "wl-platform": {"directories", "getrandom"},
+    "wl-platform": {"directories", "getrandom", "libc", "sha2", "windows-sys", "zbus"},
 }
 PURE_CRATES = ("wl-domain", "wl-backend-api", "wl-application", "wl-fixtures")
 BANNED_IN_PURE_CLOSURES = {

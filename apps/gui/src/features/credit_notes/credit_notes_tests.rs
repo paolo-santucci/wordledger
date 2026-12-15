@@ -68,6 +68,7 @@ fn totals() -> InvoiceTotalsView {
 
 fn view(n: u8, number: &str, status: DocumentStatus) -> CreditNoteView {
     CreditNoteView {
+        original: None,
         row: row(n, number, status),
         code: format!("R-{n}"),
         number: Some(number.to_owned()).filter(|number| !number.is_empty()),
@@ -99,6 +100,7 @@ fn balance(outstanding: &str, capacity: &str) -> BalanceView {
 
 fn invoice(outstanding: &str, capacity: &str) -> InvoiceDetail {
     InvoiceDetail {
+        original: None,
         id: InvoiceId(id(5)),
         code: "R-5".to_owned(),
         number: Some("2026-0005".to_owned()),
@@ -193,6 +195,7 @@ fn plan(operation: OperationId, financial: FinancialPreview) -> Plan {
 /// FIN-FX-T12: 400 credited, 700 of 1000 paid.
 fn issue_plan() -> Result<Outcome<CreditNoteView>> {
     let preview = CreditIssuePreview {
+        document: Default::default(),
         totals: totals(),
         base_total: money("368.00"),
         reduction: money("300.00"),

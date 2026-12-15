@@ -227,6 +227,7 @@ impl Entries {
         let issue_on = issue_on
             .ok_or_else(|| vec![refused(FieldId::InvoiceIssueOn, FieldReason::Required)])?;
         Ok(IssueInvoice {
+            document: Default::default(),
             issue_on,
             due_on,
             rate: rate.map(|rate| RateInput {

@@ -1,0 +1,58 @@
+{
+  "schema": {
+    "type": "price_list",
+    "major": 1
+  },
+  "formatter": 1,
+  "document": {
+    "language": "it",
+    "draft": false,
+    "number": null,
+    "issue_on": "2026-12-14",
+    "due_on": null,
+    "display": {
+      "issue_on": "14 dicembre 2026",
+      "due_on": null
+    }
+  },
+  "issuer": {
+    "legal_name": "Studio Esempio di Traduzioni",
+    "address": "Via dell'Università 1\n00000 Città Esempio",
+    "country": "IT",
+    "vat_id": "IT00000000000",
+    "tax_code": "XXXXXX00X00X000X",
+    "email": "studio@example.invalid",
+    "phone": "+39 000 0000000",
+    "payment_details": "Bonifico bancario su conto di esempio (dati sintetici).",
+    "logo": null
+  },
+  "client": {
+    "name": "Società Fittizia",
+    "company": "Società Fittizia S.p.A.",
+    "address": "Piazza Immaginaria 2\n00000 Borgo Prova",
+    "country": "IT",
+    "vat_id": "IT11111111111",
+    "tax_code": "11111111111"
+  },
+  "prices": [
+    {
+      "service": "Traduzione tecnica",
+      "unit": "parola",
+      "unit_price": {
+        "amount": "0.08",
+        "currency": "EUR",
+        "display": "0,08 €"
+      }
+    },
+    {
+      "service": "Interpretariato",
+      "unit": "giornata",
+      "unit_price": {
+        "amount": "1200.00",
+        "currency": "EUR",
+        "display": "1.200,00 €"
+      }
+    }
+  ],
+  "notes": "Prezzi al netto delle imposte; validità 30 giorni."
+}

@@ -43,6 +43,10 @@ fn writes(request: &(impl Fields + ?Sized), operation: OperationId) {
     assert_eq!(found, listed, "{}", operation.code());
 }
 
+fn options() -> Value {
+    json!({"template": id(), "language": "it", "format": "ordinary_confirmed"})
+}
+
 fn component() -> Value {
     json!({"kind": "discount", "label": "Synthetic", "value": {"percent": "10"}, "taxable": false})
 }
@@ -66,8 +70,10 @@ fn movement() -> Value {
 
 #[test]
 fn issue_invoice_refuses_an_unknown_field() {
-    let request: IssueInvoice =
-        strict(json!({"issue_on": "2027-01-10", "due_on": "2027-02-09", "rate": rate()}));
+    let request: IssueInvoice = strict(
+        json!({"issue_on": "2027-01-10", "due_on": "2027-02-09", "rate": rate(),
+            "document": options()}),
+    );
     writes(&request, OperationId::InvoiceIssue);
 }
 
@@ -100,7 +106,7 @@ fn definitive_requests_are_strict_and_write_their_listed_fields() {
     let void: VoidDocument = strict(json!({"voided_on": "2027-01-10", "reason": "Synthetic"}));
     writes(&void, OperationId::InvoiceVoid);
     writes(&void, OperationId::CreditNoteVoid);
-    let issue: IssueCreditNote = strict(json!({"issue_on": "2027-01-10"}));
+    let issue: IssueCreditNote = strict(json!({"issue_on": "2027-01-10", "document": options()}));
     writes(&issue, OperationId::CreditNoteIssue);
 
     let cash: NewCashMovement = strict(movement());

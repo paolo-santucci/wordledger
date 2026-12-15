@@ -177,6 +177,10 @@ msgctxt "failure.permission_denied"
 msgid "Insufficient permissions to access the files"
 msgstr "Permessi insufficienti per accedere ai file"
 
+msgctxt "failure.blob_integrity"
+msgid "A stored file is missing or damaged"
+msgstr "Un file archiviato è mancante o danneggiato"
+
 msgctxt "failure.disk_full"
 msgid "The disk is full"
 msgstr "Spazio su disco esaurito"
@@ -1247,6 +1251,126 @@ msgctxt "failure.unsupported"
 msgid "This feature is not supported"
 msgstr "Questa funzione non è supportata"
 
+msgctxt "failure.issuer_incomplete"
+msgid "Complete the business identity before issuing."
+msgstr "Completa i dati dell’attività prima di emettere."
+
+msgctxt "failure.document_language_required"
+msgid "Choose the language of the document."
+msgstr "Scegli la lingua del documento."
+
+msgctxt "failure.template_default_missing"
+msgid "No default template is set for this document."
+msgstr "Nessun modello predefinito è impostato per questo documento."
+
+msgctxt "failure.template_incompatible"
+msgid "This template cannot be used for this document."
+msgstr "Questo modello non si può usare per questo documento."
+
+msgctxt "failure.template_immutable"
+msgid "A published template version cannot be changed."
+msgstr "Una versione pubblicata di un modello non si può modificare."
+
+msgctxt "failure.template_builtin"
+msgid "A built-in template cannot be changed."
+msgstr "Un modello incluso nell’applicazione non si può modificare."
+
+msgctxt "failure.template_invalid"
+msgid "The template did not pass the checks."
+msgstr "Il modello non ha superato i controlli."
+
+msgctxt "failure.draft_conflict"
+msgid "The draft changed both here and on disk."
+msgstr "La bozza è cambiata sia qui sia sul disco."
+
+msgctxt "failure.import_too_large"
+msgid "The package is too large to import."
+msgstr "Il pacchetto è troppo grande per essere importato."
+
+msgctxt "failure.import_unsafe_entry"
+msgid "The package holds an entry that is not allowed."
+msgstr "Il pacchetto contiene un elemento non consentito."
+
+msgctxt "failure.render_failed"
+msgid "The document could not be produced."
+msgstr "Non è stato possibile produrre il documento."
+
+msgctxt "failure.render_denied"
+msgid "The template asked for something that is not allowed."
+msgstr "Il modello ha richiesto un’operazione non consentita."
+
+msgctxt "failure.render_limit"
+msgid "The document exceeds a size or time limit."
+msgstr "Il documento supera un limite di dimensione o di tempo."
+
+msgctxt "failure.pdf_validation_failed"
+msgid "The PDF did not pass the PDF/A validation."
+msgstr "Il PDF non ha superato la validazione PDF/A."
+
+msgctxt "failure.validation_unavailable"
+msgid "The PDF/A validation is not available."
+msgstr "La validazione PDF/A non è disponibile."
+
+msgctxt "failure.facts_missing"
+msgid "The data printed on this document has not been recorded."
+msgstr "I dati stampati su questo documento non sono stati registrati."
+
+msgctxt "failure.number_race"
+msgid "The document number kept changing. Try again."
+msgstr "Il numero del documento continuava a cambiare. Riprova."
+
+msgctxt "failure.original_exists"
+msgid "This record already has its original document."
+msgstr "Questo elemento ha già il suo documento originale."
+
+msgctxt "failure.path_unsafe"
+msgid "The name is not safe on every system."
+msgstr "Il nome non è sicuro su tutti i sistemi."
+
+msgctxt "failure.path_link_escape"
+msgid "The path leads out of the folder through a link."
+msgstr "Il percorso esce dalla cartella attraverso un collegamento."
+
+msgctxt "failure.path_case_collision"
+msgid "Another name differs only in letter case."
+msgstr "Un altro nome differisce solo per maiuscole e minuscole."
+
+msgctxt "failure.path_too_long"
+msgid "The path is too long."
+msgstr "Il percorso è troppo lungo."
+
+msgctxt "failure.path_outside_root"
+msgid "The path is outside the business folder."
+msgstr "Il percorso è fuori dalla cartella dell’attività."
+
+msgctxt "failure.business_root_not_set"
+msgid "Choose the business folder first."
+msgstr "Scegli prima la cartella dell’attività."
+
+msgctxt "failure.business_root_unavailable"
+msgid "The business folder cannot be reached."
+msgstr "La cartella dell’attività non è raggiungibile."
+
+msgctxt "failure.file_protected"
+msgid "This file is protected and cannot be changed."
+msgstr "Questo file è protetto e non si può modificare."
+
+msgctxt "failure.file_missing"
+msgid "The file is missing."
+msgstr "Il file è mancante."
+
+msgctxt "failure.permanent_delete_not_confirmed"
+msgid "The trash is not available: confirm the permanent deletion."
+msgstr "Il cestino non è disponibile: conferma l’eliminazione definitiva."
+
+msgctxt "failure.fs_operation_pending"
+msgid "A file operation is waiting to be recovered."
+msgstr "Un’operazione sui file è in attesa di recupero."
+
+msgctxt "failure.stdout_is_terminal"
+msgid "A binary file cannot be written to a terminal."
+msgstr "Un file binario non si può scrivere in un terminale."
+
 msgctxt "request.page_size"
 msgid "The page size must be between 1 and 500."
 msgstr "La dimensione della pagina deve essere compresa tra 1 e 500."
@@ -1990,6 +2114,30 @@ msgstr "Data di annullamento"
 msgctxt "field.document.void_reason"
 msgid "Reason for voiding"
 msgstr "Motivo dell'annullamento"
+
+msgctxt "field.document.template"
+msgid "Template"
+msgstr "Modello"
+
+msgctxt "field.document.language"
+msgid "Document language"
+msgstr "Lingua del documento"
+
+msgctxt "field.document.format"
+msgid "Document format"
+msgstr "Formato del documento"
+
+msgctxt "field.regenerate.template"
+msgid "Template"
+msgstr "Modello"
+
+msgctxt "field.regenerate.language"
+msgid "Document language"
+msgstr "Lingua del documento"
+
+msgctxt "field.regenerate.format"
+msgid "Document format"
+msgstr "Formato del documento"
 
 msgctxt "field.cash.client"
 msgid "Client"

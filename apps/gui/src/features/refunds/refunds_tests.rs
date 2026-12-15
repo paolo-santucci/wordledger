@@ -583,6 +583,7 @@ fn a_recorded_refund_has_no_edit_action_and_allocates_only_what_is_free() {
 
 fn note_view() -> CreditNoteView {
     CreditNoteView {
+        original: None,
         row: note_row(),
         code: "CN-1".to_owned(),
         number: None,
@@ -608,6 +609,7 @@ fn note_view() -> CreditNoteView {
 
 fn invoice() -> InvoiceDetail {
     InvoiceDetail {
+        original: None,
         id: InvoiceId(id(5)),
         code: "IV-5".to_owned(),
         number: None,

@@ -149,7 +149,11 @@ const NEW_COUNTS_JSON: &str = concat!(
     r#""fin_invoice_line":"0","fin_job_billing":"0","fin_numbering_counter":"0","#,
     r#""fin_numbering_sequence":"0","fin_payment":"0","fin_rate_snapshot":"0","fin_refund":"0","#,
     r#""fin_reversal":"0","fin_settlement":"0","fin_settlement_leg":"0","#,
-    r#""fin_share_adjustment":"0""#,
+    r#""fin_share_adjustment":"0","#,
+    r#""doc_facts":"0","doc_issue_journal":"0","doc_issuer":"0","doc_rendition":"0","#,
+    r#""fs_entry":"0","fs_entry_version":"0","fs_folder_template":"0","fs_incident":"0","#,
+    r#""fs_operation":"0","fs_operation_step":"0","fs_record_folder":"0","tpl_default":"0","#,
+    r#""tpl_legacy_source":"0","tpl_template":"0","tpl_version":"0","tpl_version_file":"0""#,
 );
 
 const SUMMARY_JSON: &str = concat!(

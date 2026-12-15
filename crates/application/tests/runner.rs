@@ -3,6 +3,9 @@
 //! The fake fingerprinter cannot see the content it is given: this crate has no
 //! serializer. A change of content is therefore simulated by `World::digest`.
 
+#[path = "support/no_documents.rs"]
+mod no_documents;
+
 use std::sync::{Arc, Mutex};
 #[macro_use]
 #[path = "support/unused_ports.rs"]
@@ -121,6 +124,8 @@ struct FakeTx {
     fake: Fake,
     staged: Data,
 }
+
+no_documents::no_document_store!(FakeTx);
 
 impl BusinessTx for FakeTx {
     fn epoch(&mut self) -> Result<u32> {

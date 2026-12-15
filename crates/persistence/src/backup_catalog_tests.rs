@@ -295,6 +295,7 @@ fn backup_views_serialize_timestamps_as_rfc3339() {
         destinations: vec![status.clone()],
         health: BackupHealth::Healthy,
         last_run: Some(BackupRunReport {
+            linked_content_missing: Vec::new(),
             id: BackupRunId(id(3)),
             trigger: BackupTrigger::Manual,
             started_at: at(NOW),

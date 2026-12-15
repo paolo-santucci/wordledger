@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use wl_backend_api::{
-    Amount, BackendError, CivilDate, ClientId, CreditNoteId, CreditNotePatch, CreditNoteQuery,
-    CreditNoteRow, CreditNoteView, CrmBackend, Cursor, DifferenceKind, DocumentStatus, Execution,
-    FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceId, InvoiceQuery, IssueCreditNote,
-    NewCreditNoteDraft, Outcome, Page, PageRequest, Plan, RecordKind, RuleViolation, SettlementId,
-    SettlementKindView, SettlementView, VoidDocument,
+    Amount, BackendError, CancelToken, CivilDate, ClientId, CreditNoteId, CreditNotePatch,
+    CreditNoteQuery, CreditNoteRow, CreditNoteView, CrmBackend, Cursor, DifferenceKind,
+    DocumentStatus, Execution, FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceId,
+    InvoiceQuery, IssueCreditNote, NewCreditNoteDraft, Outcome, Page, PageRequest, Plan,
+    RecordKind, RuleViolation, SettlementId, SettlementKindView, SettlementView, VoidDocument,
 };
 
 use crate::messages::Failure;
@@ -303,7 +303,14 @@ pub fn handle(
             Reply::Discarded
         }
         Request::Issue(id, revision, invoice, issue, key, execution) => {
-            let issued = backend.issue_credit_note(id, revision, &issue, Some(&key), execution);
+            let issued = backend.issue_credit_note(
+                id,
+                revision,
+                &issue,
+                Some(&key),
+                execution,
+                &CancelToken::default(),
+            );
             explained(backend, invoice, issued.map(outcome))?
         }
         Request::Void(id, revision, of, void, execution) => {

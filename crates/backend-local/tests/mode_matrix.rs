@@ -44,7 +44,8 @@ fn exposure(op: OperationId, interface: ExternalInterface) -> Exposure {
 fn operations() -> impl Iterator<Item = OperationId> {
     let first = OperationId::SettingsSetBaseCurrency;
     let others = OperationId::ALL.iter().copied();
-    std::iter::once(first).chain(others.filter(move |op| *op != first))
+    let sampled = others.filter(move |op| *op != first && !samples::PENDING.contains(op));
+    std::iter::once(first).chain(sampled)
 }
 
 fn caller(interface: ExternalInterface) -> LocalBackend {

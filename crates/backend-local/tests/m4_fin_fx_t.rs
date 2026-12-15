@@ -322,6 +322,7 @@ fn draft(
 
 fn issue_request(rate: Option<&str>) -> IssueInvoice {
     IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(ISSUE_ON),
         due_on: None,
         rate: rate.map(|rate| entered_rate(rate, ISSUE_ON)),
@@ -330,7 +331,16 @@ fn issue_request(rate: Option<&str>) -> IssueInvoice {
 
 fn issue(gui: &GuiBackend, draft: &InvoiceDetail, rate: Option<&str>) -> InvoiceDetail {
     let request = issue_request(rate);
-    confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// An issued invoice of one flat job of `total`. `rate` is `None` in EUR.
@@ -494,10 +504,20 @@ fn credit(gui: &GuiBackend, invoice: &InvoiceDetail, total: &str) -> CreditNoteV
     };
     let draft = gui.create_credit_note_draft(&draft, None).unwrap();
     let request = IssueCreditNote {
+        document: profile::issuing::options(),
         issue_on: day(CREDITED_ON),
     };
     let (id, revision) = (credit_id(&draft), draft.row.revision);
-    confirmed(|ex| gui.issue_credit_note(id, revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_credit_note(
+            id,
+            revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// A fully paid invoice, at its own rate so that no FX arises, then credited in
@@ -1282,8 +1302,14 @@ fn fr_fin_07_fin_fx_t09_half_ties_round_away_from_zero_and_overflow_writes_nothi
                 Vec::new(),
             );
             let request = issue_request(Some(overflow.at("rate").text()));
-            let refused =
-                gui.issue_invoice(huge.id, huge.revision, &request, None, Execution::DryRun);
+            let refused = gui.issue_invoice(
+                huge.id,
+                huge.revision,
+                &request,
+                None,
+                Execution::DryRun,
+                &wl_backend_api::CancelToken::default(),
+            );
             assert_eq!(refused.err(), Some(BackendError::ArithmeticOverflow));
             let unwritten = reload(gui, &huge);
             assert_eq!(unwritten.status, DocumentStatus::Draft);
@@ -2076,8 +2102,16 @@ fn fr_fin_08_each_realized_difference_reads_back_its_rates_provenance_and_policy
             let draft = draft(gui, client, "USD", "1000.00", Vec::new());
             let mut request = issue_request(Some("0.92"));
             request.rate.as_mut().unwrap().catalogue_rate = Some(listed.id);
-            let invoice =
-                confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex));
+            let invoice = confirmed(|ex| {
+                gui.issue_invoice(
+                    draft.id,
+                    draft.revision,
+                    &request,
+                    None,
+                    ex,
+                    &wl_backend_api::CancelToken::default(),
+                )
+            });
             let part = |amount: &str, rate: &str, on: &str| {
                 let allocations = vec![to_invoice(&invoice, amount)];
                 let payment = movement(client, "USD", amount, on, Some(rate), allocations);

@@ -1,11 +1,11 @@
 use wl_backend_api::{
-    BusinessBackend, CivilDate, ClientId, CreditNoteId, CreditNotePatch, CreditNoteQuery,
-    DocumentStatus, IssueCreditNote, NewCreditNoteDraft, RecordId, VoidDocument,
+    BusinessBackend, CancelToken, CivilDate, ClientId, CreditNoteId, CreditNotePatch,
+    CreditNoteQuery, DocumentStatus, IssueCreditNote, NewCreditNoteDraft, RecordId, VoidDocument,
 };
 
 use crate::args::{
-    Confirmation, Create, Key, Paging, Revised, Target, Update, Void, civil_date, document_status,
-    record_id,
+    Confirmation, Create, Key, Original, Paging, Revised, Target, Update, Void, civil_date,
+    document_status, record_id,
 };
 use crate::exit::Failure;
 use crate::output::Reply;
@@ -43,6 +43,8 @@ pub struct Issue {
     #[arg(long, value_name = "DATE", value_parser = civil_date)]
     issue_on: CivilDate,
     #[command(flatten)]
+    original: Original,
+    #[command(flatten)]
     key: Key,
     #[command(flatten)]
     confirmation: Confirmation,
@@ -61,14 +63,21 @@ pub fn run<B: BusinessBackend>(backend: &B, action: CreditNotes) -> Result<Reply
         CreditNotes::Draft(action) => drafts(backend, action),
         CreditNotes::Issue(issue) => {
             let request = IssueCreditNote {
+                document: issue.original.options(),
                 issue_on: issue.issue_on,
             };
             let id = CreditNoteId(issue.record.target.id);
             let revision = issue.record.expected_revision;
             let key = issue.key.key();
             let execution = issue.confirmation.execution();
-            let outcome =
-                backend.issue_credit_note(id, revision, &request, key.as_ref(), execution)?;
+            let outcome = backend.issue_credit_note(
+                id,
+                revision,
+                &request,
+                key.as_ref(),
+                execution,
+                &CancelToken::default(),
+            )?;
             Reply::of(&outcome)
         }
         CreditNotes::Void(void) => {

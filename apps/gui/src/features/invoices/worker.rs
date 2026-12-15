@@ -1,7 +1,7 @@
 //! The invoices calls, run on the worker thread.
 
 use wl_backend_api::{
-    BillableJob, BillableQuery, CivilDate, ClientId, ClientQuery, CrmBackend, Cursor,
+    BillableJob, BillableQuery, CancelToken, CivilDate, ClientId, ClientQuery, CrmBackend, Cursor,
     ExclusionReason, Execution, FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceDraftPatch,
     InvoiceId, InvoiceQuery, InvoiceRow, IssueInvoice, LegacyInvoiceId, LegacyInvoiceView,
     NewInvoiceDraft, Outcome, Page, PageRequest, Plan, SettlementId, SettlementView, VoidDocument,
@@ -148,9 +148,14 @@ pub fn handle(
             backend.discard_invoice_draft(id, revision)?;
             Reply::Discarded
         }
-        Request::Issue(id, revision, issue, key, execution) => {
-            outcome(backend.issue_invoice(id, revision, &issue, Some(&key), execution)?)
-        }
+        Request::Issue(id, revision, issue, key, execution) => outcome(backend.issue_invoice(
+            id,
+            revision,
+            &issue,
+            Some(&key),
+            execution,
+            &CancelToken::default(),
+        )?),
         Request::Void(id, revision, void, execution) => {
             outcome(backend.void_invoice(id, revision, &void, execution)?)
         }

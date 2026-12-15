@@ -72,6 +72,7 @@ fn plan(operation: OperationId, financial: FinancialPreview) -> Plan {
 
 fn issue_plan() -> Result<Outcome<InvoiceDetail>> {
     let preview = IssuePreview {
+        document: Default::default(),
         totals: detail().totals,
         base_total: money("920.00", "EUR"),
         rate: detail().rate,

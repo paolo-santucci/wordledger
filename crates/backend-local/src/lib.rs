@@ -20,14 +20,23 @@ use wl_platform::{FileProfileLock, ProfileLayout, RandomIdSource, SystemClock};
 
 mod artifacts;
 mod backups;
+mod blobs;
 mod business;
 mod diagnostics;
+mod document_ports;
+mod renderer;
 mod restores;
 mod startup;
+mod validator;
+mod working_copy;
 
 pub use diagnostics::{
     ArchiveProtection, DiagnosticsBackend, DiagnosticsBackup, DiagnosticsRestore,
 };
+/// The codec of stored snapshots and journal parameters, for tests that drive
+/// a use case over the same profile.
+#[doc(hidden)]
+pub use document_ports::JsonSnapshots;
 
 /// A version-1 store (`tests/fixtures/schema/m1.sql` in WAL mode). No shipped code
 /// can create one any more.
@@ -118,6 +127,8 @@ pub struct LocalBackend {
     clock: Arc<dyn Clock>,
     /// The restores this process is reviewing, shared by its clones.
     reviews: Arc<StagedReviews>,
+    /// A render worker other than the installed one.
+    worker: Option<PathBuf>,
 }
 pub struct GuiBackend(LocalBackend);
 impl LocalBackend {
@@ -139,6 +150,7 @@ impl LocalBackend {
             caller: Caller::External(interface),
             clock: Arc::new(SystemClock),
             reviews: Arc::default(),
+            worker: None,
         }
     }
     fn gate(&self) -> CallerGate {
@@ -245,11 +257,22 @@ impl GuiBackend {
             caller: Caller::Gui,
             clock,
             reviews: Arc::default(),
+            worker: None,
         };
         let layout = backend.layout()?;
         wl_authorization::initialize(&backend.policy_path())?;
         startup::clean_up(&layout, &backend.catalog(), backend.clock.now());
+        startup::recover_issues(&backend);
+        startup::recover_file_operations(&backend);
         Ok(Self(backend))
+    }
+
+    /// Composition for tests: renders with `program` instead of the installed
+    /// worker. No request can name it.
+    #[doc(hidden)]
+    pub fn with_render_worker(mut self, program: PathBuf) -> Self {
+        self.0.worker = Some(program);
+        self
     }
 
     fn datasets(
@@ -371,7 +394,7 @@ impl BackupAdmin for GuiBackend {
         progress: &dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Result<BackupRunReport> {
-        self.0.backups()?.run_backup(trigger, progress, cancel)
+        self.0.run_backup(trigger, progress, cancel)
     }
 }
 /// A staged restore belongs to the backend that staged it: keep that one alive

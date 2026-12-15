@@ -1,0 +1,71 @@
+{
+  "schema": {
+    "type": "payment_summary",
+    "major": 1
+  },
+  "formatter": 1,
+  "document": {
+    "language": "it",
+    "draft": false,
+    "number": null,
+    "issue_on": "2026-12-14",
+    "due_on": null,
+    "display": {
+      "issue_on": "14 dicembre 2026",
+      "due_on": null
+    }
+  },
+  "issuer": {
+    "legal_name": "Studio Esempio di Traduzioni",
+    "address": "Via dell'Università 1\n00000 Città Esempio",
+    "country": "IT",
+    "vat_id": "IT00000000000",
+    "tax_code": "XXXXXX00X00X000X",
+    "email": "studio@example.invalid",
+    "phone": "+39 000 0000000",
+    "payment_details": "Bonifico bancario su conto di esempio (dati sintetici).",
+    "logo": null
+  },
+  "client": {
+    "name": "Società Fittizia",
+    "company": "Società Fittizia S.p.A.",
+    "address": "Piazza Immaginaria 2\n00000 Borgo Prova",
+    "country": "IT",
+    "vat_id": "IT11111111111",
+    "tax_code": "11111111111"
+  },
+  "movement": {
+    "code": "PAY-0001",
+    "date": {
+      "date": "2026-12-14",
+      "display": "14 dicembre 2026"
+    },
+    "method": "Bonifico",
+    "reference": "CRO-SINTETICO-1",
+    "amount": {
+      "amount": "150.00",
+      "currency": "EUR",
+      "display": "150,00 €"
+    },
+    "fee": {
+      "amount": "1.50",
+      "currency": "EUR",
+      "display": "1,50 €"
+    }
+  },
+  "allocations": [
+    {
+      "document_number": "2026/0001",
+      "amount": {
+        "amount": "109.80",
+        "currency": "EUR",
+        "display": "109,80 €"
+      }
+    }
+  ],
+  "unallocated": {
+    "amount": "40.20",
+    "currency": "EUR",
+    "display": "40,20 €"
+  }
+}

@@ -229,4 +229,20 @@ fn rows(counts: &RecordCounts) -> u64 {
         + counts.fin_settlement
         + counts.fin_settlement_leg
         + counts.fin_share_adjustment
+        + counts.doc_facts
+        + counts.doc_issue_journal
+        + counts.doc_issuer
+        + counts.doc_rendition
+        + counts.fs_entry
+        + counts.fs_entry_version
+        + counts.fs_folder_template
+        + counts.fs_incident
+        + counts.fs_operation
+        + counts.fs_operation_step
+        + counts.fs_record_folder
+        + counts.tpl_default
+        + counts.tpl_legacy_source
+        + counts.tpl_template
+        + counts.tpl_version
+        + counts.tpl_version_file
 }

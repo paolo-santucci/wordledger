@@ -67,10 +67,18 @@ record_ids!(
     BatchId,
     LegacyInvoiceId,
     LegacyPaymentId,
+    RenditionId,
+    TemplateId,
+    TemplateVersionId,
+    FileEntryId,
+    FsOperationId,
+    IncidentId,
+    LegacySourceId,
 );
 
 /// A record named by another one, with the text a user knows it by.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RecordRef {
     pub kind: RecordKind,
     pub id: RecordId,

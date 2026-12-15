@@ -11,7 +11,7 @@ use wl_domain::{
 
 /// The tables an empty dataset has no row in. Allocated codes count: they can
 /// never be issued again, so a load could not reuse them.
-const MUST_BE_EMPTY: [&str; 46] = [
+const MUST_BE_EMPTY: [&str; 62] = [
     "SELECT EXISTS(SELECT 1 FROM client)",
     "SELECT EXISTS(SELECT 1 FROM job)",
     "SELECT EXISTS(SELECT 1 FROM invoice)",
@@ -58,6 +58,22 @@ const MUST_BE_EMPTY: [&str; 46] = [
     "SELECT EXISTS(SELECT 1 FROM fin_share_adjustment)",
     "SELECT EXISTS(SELECT 1 FROM fin_batch_run)",
     "SELECT EXISTS(SELECT 1 FROM fin_batch_item)",
+    "SELECT EXISTS(SELECT 1 FROM doc_facts)",
+    "SELECT EXISTS(SELECT 1 FROM doc_issue_journal)",
+    "SELECT EXISTS(SELECT 1 FROM doc_issuer)",
+    "SELECT EXISTS(SELECT 1 FROM doc_rendition)",
+    "SELECT EXISTS(SELECT 1 FROM fs_entry)",
+    "SELECT EXISTS(SELECT 1 FROM fs_entry_version)",
+    "SELECT EXISTS(SELECT 1 FROM fs_folder_template)",
+    "SELECT EXISTS(SELECT 1 FROM fs_incident)",
+    "SELECT EXISTS(SELECT 1 FROM fs_operation)",
+    "SELECT EXISTS(SELECT 1 FROM fs_operation_step)",
+    "SELECT EXISTS(SELECT 1 FROM fs_record_folder)",
+    "SELECT EXISTS(SELECT 1 FROM tpl_default)",
+    "SELECT EXISTS(SELECT 1 FROM tpl_legacy_source)",
+    "SELECT EXISTS(SELECT 1 FROM tpl_template)",
+    "SELECT EXISTS(SELECT 1 FROM tpl_version)",
+    "SELECT EXISTS(SELECT 1 FROM tpl_version_file)",
 ];
 
 /// The caller's transaction scope makes the load all or nothing.
@@ -98,7 +114,9 @@ pub(crate) fn bulk_load(
     load_invoice_lines(database, batch)?;
     load_payments(database, batch, &mut codes)?;
     load_allocations(database, batch)?;
+    register_blobs(database, batch)?;
     load_files(database, batch)?;
+    load_issuer(database, business)?;
     load_finance(database, &business.finance, &mut codes, audit_seq)
 }
 
@@ -752,6 +770,46 @@ fn load_allocations(database: &Connection, batch: &FixtureBatch) -> Result<()> {
                 row.base_amount_minor,
                 row.created_at.to_rfc3339(),
             ])
+            .map_err(sql)?;
+    }
+    Ok(())
+}
+
+fn load_issuer(database: &Connection, rows: &BusinessRows) -> Result<()> {
+    let Some(issuer) = &rows.issuer else {
+        return Ok(());
+    };
+    database
+        .execute(
+            "INSERT INTO doc_issuer(id, legal_name, address, country, vat_id, tax_code, email,
+                phone, payment_details) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                issuer.legal_name,
+                issuer.address,
+                issuer.country,
+                issuer.vat_id,
+                issuer.tax_code,
+                issuer.email,
+                issuer.phone,
+                issuer.payment_details,
+            ],
+        )
+        .map_err(sql)?;
+    Ok(())
+}
+
+/// Each file content is a blob, registered once; the schema refuses a second
+/// length under one digest.
+fn register_blobs(database: &Connection, batch: &FixtureBatch) -> Result<()> {
+    let mut insert = prepare(
+        database,
+        "INSERT INTO blob(sha256, byte_len, created_at) VALUES (?1, ?2, ?3)
+            ON CONFLICT(sha256) DO NOTHING",
+    )?;
+    for row in &batch.files {
+        let byte_len = i64::try_from(row.byte_len).map_err(|_| BackendError::InvalidValue)?;
+        insert
+            .execute(params![row.sha256, byte_len, row.created_at.to_rfc3339()])
             .map_err(sql)?;
     }
     Ok(())

@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use wl_backend_api::{
-    ArchivedFilter, CivilDate, Cursor, DocumentStatus, Execution, IdempotencyKey, PageRequest,
-    PlanToken, RecordId, Reversal,
+    ArchiveChoice, ArchivedFilter, CivilDate, Cursor, DocumentStatus, Execution, IdempotencyKey,
+    IssueDocumentOptions, Language, PageRequest, PlanToken, RecordId, Reversal, TemplateVersionId,
 };
 
 use crate::commands::{
@@ -175,6 +175,39 @@ pub fn document_status(text: &str) -> Result<DocumentStatus, serde_json::Error> 
 
 fn archived_filter(text: &str) -> Result<ArchivedFilter, serde_json::Error> {
     serde_json::from_value(text.into())
+}
+
+fn language(text: &str) -> Result<Language, serde_json::Error> {
+    serde_json::from_value(text.into())
+}
+
+/// How the original that an issue archives is made. All of it is inside the
+/// plan token.
+#[derive(Debug, clap::Args)]
+pub struct Original {
+    /// The template version of this document only.
+    #[arg(long, value_name = "ID", value_parser = record_id)]
+    template: Option<RecordId>,
+    /// it or en; without it, the client's language.
+    #[arg(long, value_parser = language)]
+    language: Option<Language>,
+    /// Archive an ordinary PDF, not validated as PDF/A.
+    #[arg(long)]
+    ordinary_pdf: bool,
+}
+
+impl Original {
+    pub fn options(&self) -> IssueDocumentOptions {
+        IssueDocumentOptions {
+            template: self.template.map(TemplateVersionId),
+            language: self.language,
+            format: if self.ordinary_pdf {
+                ArchiveChoice::OrdinaryConfirmed
+            } else {
+                ArchiveChoice::PdfA2u
+            },
+        }
+    }
 }
 
 /// The record a command is about.

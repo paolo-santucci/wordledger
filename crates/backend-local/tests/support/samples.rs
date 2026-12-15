@@ -424,8 +424,14 @@ impl<'a> World<'a> {
         let draft = self.draft();
         done(|ex| {
             let request = issue_request();
-            self.gui
-                .issue_invoice(draft.id, draft.revision, &request, None, ex)
+            self.gui.issue_invoice(
+                draft.id,
+                draft.revision,
+                &request,
+                None,
+                ex,
+                &wl_backend_api::CancelToken::default(),
+            )
         })
     }
 
@@ -473,8 +479,18 @@ impl<'a> World<'a> {
         let draft = self.credit_draft_of(invoice);
         let (id, revision) = (CreditNoteId(draft.row.id.id), draft.row.revision);
         done(|ex| {
-            let request = IssueCreditNote { issue_on: date() };
-            self.gui.issue_credit_note(id, revision, &request, None, ex)
+            let request = IssueCreditNote {
+                document: crate::profile::issuing::options(),
+                issue_on: date(),
+            };
+            self.gui.issue_credit_note(
+                id,
+                revision,
+                &request,
+                None,
+                ex,
+                &wl_backend_api::CancelToken::default(),
+            )
         })
     }
 
@@ -559,6 +575,7 @@ fn done<T: std::fmt::Debug>(run: impl Fn(Execution) -> Result<Outcome<T>>) -> T 
 
 fn issue_request() -> IssueInvoice {
     IssueInvoice {
+        document: crate::profile::issuing::options(),
         issue_on: date(),
         due_on: None,
         rate: None,
@@ -637,11 +654,49 @@ fn applied<T: std::fmt::Debug>(outcome: Result<Outcome<T>>) -> T {
     }
 }
 
+/// The M5 operations that have no sample until TASK-25 adds them.
+macro_rules! m5_pending {
+    ($then:ident) => {
+        $then!(
+            DocumentList DocumentGet DocumentPreview DocumentVerify
+            IssuerGet TemplateList TemplateGet TemplateResolve
+            TemplateVariables DocumentExportPdf DocumentExportBundle DocumentRegenerate
+            DocumentGenerate DocumentCaptureFacts DocumentOpen DocumentPrint
+            FileOpen ValidatorStatus TemplateHighlight TemplateCheck
+            TemplateDraftFileGet FilesList FileGet FoldersGet
+            FolderTemplateList FileIncidentList DocumentSaveAs TemplateExport
+            TemplateDerive TemplateCustomize TemplateDraftFilePut TemplateCheckout
+            TemplateReload TemplatePromote TemplateDiscardDraft TemplateImport
+            LegacyCatalogue LegacyMap TemplateSetDefault IssuerSave
+            ValidatorSet BusinessRootSet FolderTemplateSave FoldersEnsure
+            FolderAdopt FilesAssociate FilesRescan FilesReconcile
+            FileRemoveReference FileSetBackupInclusion FileRestoreWorkingCopy FileDelete
+            RelocationCleanup RelocationRun FoldersBulkRename FilesRecover
+            FilesSweepOrphans
+        )
+    };
+}
+
+macro_rules! operation_list {
+    ($($op:ident)*) => {
+        &[$(OperationId::$op),*]
+    };
+}
+
+macro_rules! operation_pattern {
+    ($($op:ident)*) => {
+        $(OperationId::$op)|*
+    };
+}
+
+pub const PENDING: &[OperationId] = m5_pending!(operation_list);
+
 /// The samples of `op`. The match has no wildcard: a new operation does not
 /// compile until it has both.
 pub fn sample(op: OperationId, world: &World) -> Sample {
     use OperationId as Op;
     match op {
+        m5_pending!(operation_pattern) => panic!("{} has no sample yet", op.code()),
         Op::SessionCheck => Sample {
             success: Call::Session,
             refusal: Refusal::AccessOnly,
@@ -1864,7 +1919,16 @@ fn invoices(op: OperationId, world: &World) -> Sample {
             let id = draft.id;
             revised(draft.revision, move |b, revision| {
                 let key = key("issue");
-                confirmed(|ex| b.issue_invoice(id, revision, &issue_request(), key.as_ref(), ex))
+                confirmed(|ex| {
+                    b.issue_invoice(
+                        id,
+                        revision,
+                        &issue_request(),
+                        key.as_ref(),
+                        ex,
+                        &wl_backend_api::CancelToken::default(),
+                    )
+                })
             })
         }
         Op::InvoiceVoid => {
@@ -1937,9 +2001,21 @@ fn credit_notes(op: OperationId, world: &World) -> Sample {
         Op::CreditNoteIssue => {
             let (id, seen) = ids(world.credit_draft());
             revised(seen, move |b, revision| {
-                let request = IssueCreditNote { issue_on: date() };
+                let request = IssueCreditNote {
+                    document: crate::profile::issuing::options(),
+                    issue_on: date(),
+                };
                 let key = key("credit-issue");
-                confirmed(|ex| b.issue_credit_note(id, revision, &request, key.as_ref(), ex))
+                confirmed(|ex| {
+                    b.issue_credit_note(
+                        id,
+                        revision,
+                        &request,
+                        key.as_ref(),
+                        ex,
+                        &wl_backend_api::CancelToken::default(),
+                    )
+                })
             })
         }
         Op::CreditNoteVoid => {

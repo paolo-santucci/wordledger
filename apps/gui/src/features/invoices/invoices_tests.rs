@@ -74,6 +74,7 @@ fn legacy_row() -> InvoiceRow {
 pub(super) fn detail() -> InvoiceDetail {
     let usd = |amount| money(amount, "USD");
     InvoiceDetail {
+        original: None,
         id: InvoiceId(id(5)),
         code: "IV-5".to_owned(),
         number: Some("2026-0005".to_owned()),

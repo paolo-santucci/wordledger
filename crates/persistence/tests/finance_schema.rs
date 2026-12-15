@@ -166,16 +166,16 @@ fn legacy_rows(db: &Connection, tables: &[String]) -> Vec<(String, Vec<String>)>
 }
 
 #[test]
-fn v3_and_v4_stores_reach_schema_5_keeping_every_legacy_row() {
+fn v3_and_v4_stores_reach_the_current_schema_keeping_every_legacy_row() {
     for (from, fixture) in [(3, V3_ROWS), (4, V4_ROWS)] {
         let (_directory, location) = older_store(from as usize, fixture);
         let db = Connection::open(location.database()).unwrap();
         let tables = texts(&db, "SELECT name FROM sqlite_schema WHERE type = 'table'");
         let before = legacy_rows(&db, &tables);
 
-        assert_eq!(upgrade(&location), MigrationOutcome { from, to: 5 });
+        assert_eq!(upgrade(&location), MigrationOutcome { from, to: 6 });
 
-        assert_eq!(SUPPORTED_SCHEMA, 5);
+        assert_eq!(SUPPORTED_SCHEMA, 6);
         assert_eq!(schema_fingerprint(&db).unwrap(), SCHEMA_FINGERPRINT);
         let audited = "SELECT count(*) || '' FROM audit_event WHERE action = 'schema.migrate'";
         assert_eq!(texts(&db, audited), ["1"], "from {from}");
@@ -212,7 +212,7 @@ fn v3_and_v4_stores_reach_schema_5_keeping_every_legacy_row() {
 }
 
 #[test]
-fn a_fresh_store_is_at_schema_5_with_the_pinned_fingerprint() {
+fn a_fresh_store_is_current_with_the_pinned_fingerprint() {
     let directory = tempfile::tempdir().unwrap();
     let location = DatasetLocation::new(directory.path());
     let info = NewDatasetInfo {
@@ -227,7 +227,7 @@ fn a_fresh_store_is_at_schema_5_with_the_pinned_fingerprint() {
     let db = Connection::open(location.database()).unwrap();
     assert_eq!(
         texts(&db, "SELECT user_version || '' FROM pragma_user_version"),
-        ["5"]
+        ["6"]
     );
     assert_eq!(schema_fingerprint(&db).unwrap(), SCHEMA_FINGERPRINT);
     let tables = texts(

@@ -362,6 +362,9 @@ fn mc_01_through_the_cli_equals_the_oracle() {
         &at,
         "--issue-on",
         &note_issued_on,
+        "--ordinary-pdf",
+        "--language",
+        "en",
     ]);
     let reduction = run.show(
         "settlements",

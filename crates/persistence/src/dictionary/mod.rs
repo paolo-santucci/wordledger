@@ -9,6 +9,7 @@ use crate::error::sql;
 
 mod core;
 mod crm;
+mod documents;
 mod finance;
 mod pricing;
 mod quotes;
@@ -96,9 +97,10 @@ const fn column(
 }
 
 /// In name order, each with its columns in schema order.
-const TABLES: [Table; 52] = [
+const TABLES: [Table; 69] = [
     core::ALLOCATION,
     core::AUDIT_EVENT,
+    documents::BLOB,
     core::BUSINESS_SETTING,
     crm::CLIENT,
     crm::CLIENT_CATEGORY,
@@ -108,6 +110,10 @@ const TABLES: [Table; 52] = [
     crm::CONTACT,
     core::DATASET_INFO,
     core::DEMO,
+    documents::DOC_FACTS,
+    documents::DOC_ISSUE_JOURNAL,
+    documents::DOC_ISSUER,
+    documents::DOC_RENDITION,
     core::FILE,
     finance::FIN_BANK_FEE,
     finance::FIN_BATCH_ITEM,
@@ -130,6 +136,13 @@ const TABLES: [Table; 52] = [
     finance::FIN_SETTLEMENT,
     finance::FIN_SETTLEMENT_LEG,
     finance::FIN_SHARE_ADJUSTMENT,
+    documents::FS_ENTRY,
+    documents::FS_ENTRY_VERSION,
+    documents::FS_FOLDER_TEMPLATE,
+    documents::FS_INCIDENT,
+    documents::FS_OPERATION,
+    documents::FS_OPERATION_STEP,
+    documents::FS_RECORD_FOLDER,
     core::IDEMPOTENCY_RECORD,
     core::INVOICE,
     core::INVOICE_LINE,
@@ -147,6 +160,11 @@ const TABLES: [Table; 52] = [
     pricing::SERVICE,
     pricing::SERVICE_GROUP,
     work::SPECIAL_STATUS,
+    documents::TPL_DEFAULT,
+    documents::TPL_LEGACY_SOURCE,
+    documents::TPL_TEMPLATE,
+    documents::TPL_VERSION,
+    documents::TPL_VERSION_FILE,
     pricing::UNIT,
     pricing::UNIT_RATIO,
 ];

@@ -10,4 +10,16 @@ wl-documents = { path = "../../crates/documents" }
 typst.workspace = true
 typst-pdf.workspace = true
 typst-assets.workspace = true
+typst-render.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }

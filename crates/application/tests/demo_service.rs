@@ -1,3 +1,6 @@
+#[path = "support/no_documents.rs"]
+mod no_documents;
+
 #[macro_use]
 #[path = "support/unused_ports.rs"]
 mod unused_ports;
@@ -60,6 +63,8 @@ struct FakeTx {
     fake: Fake,
     staged: (i64, i64),
 }
+
+no_documents::no_document_store!(FakeTx);
 
 impl BusinessTx for FakeTx {
     fn epoch(&mut self) -> Result<u32> {

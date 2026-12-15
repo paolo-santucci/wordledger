@@ -1,5 +1,8 @@
+mod blob_fs;
+mod desktop;
 mod layout;
 mod lock;
+mod managed_fs;
 mod owner_only;
 mod partial;
 mod path_policy;
@@ -8,12 +11,19 @@ mod sources;
 use std::{env, path::PathBuf};
 use wl_backend_api::{BackendError, Result};
 
+pub use blob_fs::{StagedBlob, stage_blob};
+pub use desktop::{Desktop, NativeShell, Shell};
 pub use layout::ProfileLayout;
 pub use lock::FileProfileLock;
+pub use managed_fs::{ManagedRoot, PlatformFilesystem};
 pub use partial::remove_partial_copy;
 pub use path_policy::FilesystemPathPolicy;
 pub use sources::{RandomIdSource, SystemClock};
 
+#[cfg(test)]
+mod desktop_tests;
+#[cfg(test)]
+mod managed_fs_tests;
 #[cfg(test)]
 mod path_policy_tests;
 #[cfg(test)]

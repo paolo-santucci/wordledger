@@ -81,6 +81,7 @@ impl<S: BusinessStore> BackupService<S> {
             }
         }
         Ok(BackupRunReport {
+            linked_content_missing: Vec::new(),
             id: run.id,
             trigger: run.trigger,
             started_at: run.started_at,

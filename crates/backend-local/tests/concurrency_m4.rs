@@ -300,11 +300,21 @@ fn draft(gui: &GuiBackend, client: ClientId) -> InvoiceDetail {
 fn invoice(gui: &GuiBackend, client: ClientId) -> InvoiceDetail {
     let draft = draft(gui, client);
     let request = wl_backend_api::IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(PAST),
         due_on: None,
         rate: None,
     };
-    confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 fn movement(client: ClientId, allocations: Vec<AllocationInput>) -> NewCashMovement {
@@ -405,6 +415,9 @@ fn ec_07_fr_fin_03_two_processes_issuing_take_consecutive_numbers() {
                         &at,
                         "--issue-on",
                         PAST,
+                        "--ordinary-pdf",
+                        "--language",
+                        "en",
                     ])
                 });
                 let commands = plans.each_ref().map(Planned::confirm);

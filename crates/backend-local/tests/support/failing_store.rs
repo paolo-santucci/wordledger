@@ -13,6 +13,25 @@ use std::{
     },
     thread,
 };
+use wl_application::DocumentStoreTx;
+use wl_application::documents::{
+    BlobRef, BlobTx, FactsTx, IssueJournalTx, IssuerTx, RecordKey, RenditionTx, StoredFacts,
+    StoredIssueJournal, StoredIssuer, StoredRendition,
+};
+use wl_application::files::{
+    FileEntryTx, FolderTx, FsOperationTx, IncidentResolution, IncidentTx, StoredFileEntry,
+    StoredFileVersion, StoredFolderTemplate, StoredFsOperation, StoredFsStep, StoredIncident,
+    StoredRecordFolder, StoredSubject,
+};
+use wl_application::templates::{
+    StoredDefault, StoredLegacySource, StoredTemplate, StoredTemplateFile, StoredTemplateVersion,
+    TemplateTx,
+};
+use wl_backend_api::{
+    DefaultScope, DocumentQuery, DocumentType, FileEntryId, FileQuery, FolderKind, FsOperationId,
+    IncidentId, IncidentQuery, LegacySourceId, RenditionId, TemplateId, TemplateQuery,
+    TemplateVersionId, VirtualPath,
+};
 
 use wl_application::query::Keyset;
 use wl_application::{
@@ -134,6 +153,7 @@ trait Ports:
     + FinanceReportTx
     + BatchTx
     + LegacyFinanceTx
+    + DocumentStoreTx
 {
 }
 
@@ -155,6 +175,7 @@ impl<T> Ports for T where
         + FinanceReportTx
         + BatchTx
         + LegacyFinanceTx
+        + DocumentStoreTx
 {
 }
 
@@ -732,7 +753,7 @@ impl InvoiceTx for FailingTx<'_> {
 
     fn delete_draft(&mut self, id: InvoiceId) -> Result<()> {
         self.schedule.step("delete_draft")?;
-        self.inner.delete_draft(id)
+        InvoiceTx::delete_draft(&mut *self.inner, id)
     }
 
     fn mark_issued(&mut self, stamp: &IssueStamp) -> Result<bool> {
@@ -1161,5 +1182,291 @@ impl LegacyFinanceTx for FailingTx<'_> {
         limit: u16,
     ) -> Result<Vec<(JobId, Vec<LegacyInvoiceId>)>> {
         self.inner.duplicate_billed_jobs(after, limit)
+    }
+}
+
+impl BlobTx for FailingTx<'_> {
+    fn register_blob(&mut self, blob: &BlobRef, at: UtcTimestamp) -> Result<()> {
+        self.schedule.step("register_blob")?;
+        self.inner.register_blob(blob, at)
+    }
+    fn blob(&mut self, sha256: &str) -> Result<Option<BlobRef>> {
+        self.inner.blob(sha256)
+    }
+}
+
+impl IssuerTx for FailingTx<'_> {
+    fn issuer(&mut self) -> Result<Option<StoredIssuer>> {
+        self.inner.issuer()
+    }
+    fn save_issuer(&mut self, issuer: &StoredIssuer) -> Result<()> {
+        self.schedule.step("save_issuer")?;
+        self.inner.save_issuer(issuer)
+    }
+}
+
+impl FactsTx for FailingTx<'_> {
+    fn facts(&mut self, id: RecordId) -> Result<Option<StoredFacts>> {
+        self.inner.facts(id)
+    }
+    fn facts_of(&mut self, record: RecordKey) -> Result<Option<StoredFacts>> {
+        self.inner.facts_of(record)
+    }
+    fn insert_facts(&mut self, facts: &StoredFacts) -> Result<()> {
+        self.schedule.step("insert_facts")?;
+        self.inner.insert_facts(facts)
+    }
+}
+
+impl RenditionTx for FailingTx<'_> {
+    fn rendition(&mut self, id: RenditionId) -> Result<Option<StoredRendition>> {
+        self.inner.rendition(id)
+    }
+    fn list_renditions(
+        &mut self,
+        query: &DocumentQuery,
+        after: Option<&Keyset>,
+        limit: u16,
+    ) -> Result<Vec<StoredRendition>> {
+        self.inner.list_renditions(query, after, limit)
+    }
+    fn original_of(&mut self, record: RecordKey) -> Result<Option<StoredRendition>> {
+        self.inner.original_of(record)
+    }
+    fn version_is_used(&mut self, version: TemplateVersionId) -> Result<bool> {
+        self.inner.version_is_used(version)
+    }
+    fn insert_rendition(&mut self, rendition: &StoredRendition) -> Result<()> {
+        self.schedule.step("insert_rendition")?;
+        self.inner.insert_rendition(rendition)
+    }
+}
+
+impl IssueJournalTx for FailingTx<'_> {
+    fn journal_by_key(&mut self, key: &IdempotencyKey) -> Result<Option<StoredIssueJournal>> {
+        self.inner.journal_by_key(key)
+    }
+    fn unfinished_journals(&mut self) -> Result<Vec<StoredIssueJournal>> {
+        self.inner.unfinished_journals()
+    }
+    fn insert_journal(&mut self, row: &StoredIssueJournal) -> Result<()> {
+        self.schedule.step("insert_journal")?;
+        self.inner.insert_journal(row)
+    }
+    fn update_journal(&mut self, row: &StoredIssueJournal) -> Result<()> {
+        self.schedule.step("update_journal")?;
+        self.inner.update_journal(row)
+    }
+}
+
+impl TemplateTx for FailingTx<'_> {
+    fn template(&mut self, id: TemplateId) -> Result<Option<StoredTemplate>> {
+        self.inner.template(id)
+    }
+    fn template_by_code(&mut self, code: &str) -> Result<Option<StoredTemplate>> {
+        self.inner.template_by_code(code)
+    }
+    fn list_templates(
+        &mut self,
+        query: &TemplateQuery,
+        after: Option<&Keyset>,
+        limit: u16,
+    ) -> Result<Vec<StoredTemplate>> {
+        self.inner.list_templates(query, after, limit)
+    }
+    fn insert_template(&mut self, template: &StoredTemplate) -> Result<()> {
+        self.schedule.step("insert_template")?;
+        self.inner.insert_template(template)
+    }
+    fn update_template(&mut self, template: &StoredTemplate) -> Result<()> {
+        self.schedule.step("update_template")?;
+        self.inner.update_template(template)
+    }
+    fn version(&mut self, id: TemplateVersionId) -> Result<Option<StoredTemplateVersion>> {
+        self.inner.version(id)
+    }
+    fn versions_of(&mut self, template: TemplateId) -> Result<Vec<StoredTemplateVersion>> {
+        self.inner.versions_of(template)
+    }
+    fn insert_version(
+        &mut self,
+        version: &StoredTemplateVersion,
+        files: &[StoredTemplateFile],
+    ) -> Result<()> {
+        self.schedule.step("insert_version")?;
+        self.inner.insert_version(version, files)
+    }
+    fn update_version(&mut self, version: &StoredTemplateVersion) -> Result<()> {
+        self.schedule.step("update_version")?;
+        self.inner.update_version(version)
+    }
+    fn delete_draft(&mut self, id: TemplateVersionId) -> Result<()> {
+        self.schedule.step("delete_draft")?;
+        TemplateTx::delete_draft(&mut *self.inner, id)
+    }
+    fn version_files(&mut self, id: TemplateVersionId) -> Result<Vec<StoredTemplateFile>> {
+        self.inner.version_files(id)
+    }
+    fn put_version_file(
+        &mut self,
+        draft: TemplateVersionId,
+        file: &StoredTemplateFile,
+    ) -> Result<()> {
+        self.schedule.step("put_version_file")?;
+        self.inner.put_version_file(draft, file)
+    }
+    fn remove_version_file(&mut self, draft: TemplateVersionId, path: &VirtualPath) -> Result<()> {
+        self.schedule.step("remove_version_file")?;
+        self.inner.remove_version_file(draft, path)
+    }
+    fn default_for(
+        &mut self,
+        scope: DefaultScope,
+        doc_type: DocumentType,
+    ) -> Result<Option<StoredDefault>> {
+        self.inner.default_for(scope, doc_type)
+    }
+    fn save_default(&mut self, default: &StoredDefault) -> Result<()> {
+        self.schedule.step("save_default")?;
+        self.inner.save_default(default)
+    }
+    fn delete_default(&mut self, scope: DefaultScope, doc_type: DocumentType) -> Result<()> {
+        self.schedule.step("delete_default")?;
+        self.inner.delete_default(scope, doc_type)
+    }
+    fn legacy_source(&mut self, id: LegacySourceId) -> Result<Option<StoredLegacySource>> {
+        self.inner.legacy_source(id)
+    }
+    fn insert_legacy_source(&mut self, source: &StoredLegacySource) -> Result<()> {
+        self.schedule.step("insert_legacy_source")?;
+        self.inner.insert_legacy_source(source)
+    }
+    fn set_legacy_mapping(&mut self, id: LegacySourceId, template: TemplateId) -> Result<()> {
+        self.schedule.step("set_legacy_mapping")?;
+        self.inner.set_legacy_mapping(id, template)
+    }
+}
+
+impl FolderTx for FailingTx<'_> {
+    fn folder_template(&mut self, kind: FolderKind) -> Result<Option<StoredFolderTemplate>> {
+        self.inner.folder_template(kind)
+    }
+    fn save_folder_template(&mut self, template: &StoredFolderTemplate) -> Result<()> {
+        self.schedule.step("save_folder_template")?;
+        self.inner.save_folder_template(template)
+    }
+    fn record_folder(&mut self, owner: RecordKey) -> Result<Option<StoredRecordFolder>> {
+        self.inner.record_folder(owner)
+    }
+    fn folder_by_fold_key(&mut self, fold_key: &str) -> Result<Option<StoredRecordFolder>> {
+        self.inner.folder_by_fold_key(fold_key)
+    }
+    fn record_folders(&mut self) -> Result<Vec<StoredRecordFolder>> {
+        self.inner.record_folders()
+    }
+    fn save_record_folder(&mut self, folder: &StoredRecordFolder) -> Result<()> {
+        self.schedule.step("save_record_folder")?;
+        self.inner.save_record_folder(folder)
+    }
+}
+
+impl FileEntryTx for FailingTx<'_> {
+    fn file_entry(&mut self, id: FileEntryId) -> Result<Option<StoredFileEntry>> {
+        self.inner.file_entry(id)
+    }
+    fn list_file_entries(
+        &mut self,
+        query: &FileQuery,
+        after: Option<&Keyset>,
+        limit: u16,
+    ) -> Result<Vec<StoredFileEntry>> {
+        self.inner.list_file_entries(query, after, limit)
+    }
+    fn live_file_entries(&mut self, owner: Option<RecordKey>) -> Result<Vec<StoredFileEntry>> {
+        self.inner.live_file_entries(owner)
+    }
+    fn entry_by_fold_key(&mut self, fold_key: &str) -> Result<Option<StoredFileEntry>> {
+        self.inner.entry_by_fold_key(fold_key)
+    }
+    fn insert_file_entry(&mut self, entry: &StoredFileEntry) -> Result<()> {
+        self.schedule.step("insert_file_entry")?;
+        self.inner.insert_file_entry(entry)
+    }
+    fn update_file_entry(&mut self, entry: &StoredFileEntry) -> Result<()> {
+        self.schedule.step("update_file_entry")?;
+        self.inner.update_file_entry(entry)
+    }
+    fn file_versions(&mut self, entry: FileEntryId) -> Result<Vec<StoredFileVersion>> {
+        self.inner.file_versions(entry)
+    }
+    fn insert_file_version(
+        &mut self,
+        entry: &StoredFileEntry,
+        version: &StoredFileVersion,
+    ) -> Result<()> {
+        self.schedule.step("insert_file_version")?;
+        self.inner.insert_file_version(entry, version)
+    }
+}
+
+impl FsOperationTx for FailingTx<'_> {
+    fn fs_operation(&mut self, id: FsOperationId) -> Result<Option<StoredFsOperation>> {
+        self.inner.fs_operation(id)
+    }
+    fn fs_operation_by_key(&mut self, key: &IdempotencyKey) -> Result<Option<StoredFsOperation>> {
+        self.inner.fs_operation_by_key(key)
+    }
+    fn pending_fs_operations(&mut self) -> Result<Vec<StoredFsOperation>> {
+        self.inner.pending_fs_operations()
+    }
+    fn fs_steps(&mut self, id: FsOperationId) -> Result<Vec<StoredFsStep>> {
+        self.inner.fs_steps(id)
+    }
+    fn insert_fs_operation(
+        &mut self,
+        operation: &StoredFsOperation,
+        steps: &[StoredFsStep],
+    ) -> Result<()> {
+        self.schedule.step("insert_fs_operation")?;
+        self.inner.insert_fs_operation(operation, steps)
+    }
+    fn update_fs_operation(&mut self, operation: &StoredFsOperation) -> Result<()> {
+        self.schedule.step("update_fs_operation")?;
+        self.inner.update_fs_operation(operation)
+    }
+    fn update_fs_step(&mut self, id: FsOperationId, step: &StoredFsStep) -> Result<()> {
+        self.schedule.step("update_fs_step")?;
+        self.inner.update_fs_step(id, step)
+    }
+}
+
+impl IncidentTx for FailingTx<'_> {
+    fn list_incidents(
+        &mut self,
+        query: &IncidentQuery,
+        after: Option<&Keyset>,
+        limit: u16,
+    ) -> Result<Vec<StoredIncident>> {
+        self.inner.list_incidents(query, after, limit)
+    }
+    fn open_incident(
+        &mut self,
+        subject: &StoredSubject,
+        expected_sha256: &str,
+    ) -> Result<Option<StoredIncident>> {
+        self.inner.open_incident(subject, expected_sha256)
+    }
+    fn insert_incident(&mut self, incident: &StoredIncident) -> Result<()> {
+        self.schedule.step("insert_incident")?;
+        self.inner.insert_incident(incident)
+    }
+    fn resolve_incident(
+        &mut self,
+        id: IncidentId,
+        at: UtcTimestamp,
+        resolution: IncidentResolution,
+    ) -> Result<()> {
+        self.schedule.step("resolve_incident")?;
+        self.inner.resolve_incident(id, at, resolution)
     }
 }

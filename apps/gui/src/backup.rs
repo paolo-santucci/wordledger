@@ -406,6 +406,7 @@ pub(crate) mod tests {
                 .expect("a fixed timestamp")
         };
         BackupRunReport {
+            linked_content_missing: Vec::new(),
             id: wl_backend_api::BackupRunId(RecordId::from_bytes([2; 16])),
             trigger: BackupTrigger::Manual,
             started_at: at(),

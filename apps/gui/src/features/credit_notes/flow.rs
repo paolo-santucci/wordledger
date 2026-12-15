@@ -38,7 +38,10 @@ impl Entries {
 
     pub fn issue(&self, language: Language) -> Result<IssueCreditNote, Vec<FieldError>> {
         let issue_on = self.date(FieldId::CreditNoteIssueOn, language)?;
-        Ok(IssueCreditNote { issue_on })
+        Ok(IssueCreditNote {
+            document: Default::default(),
+            issue_on,
+        })
     }
 
     pub fn void(&self, language: Language) -> Result<VoidDocument, Vec<FieldError>> {

@@ -61,6 +61,23 @@ pub struct BusinessRows {
     pub membership_changes: Vec<MembershipChangeRow>,
     pub idempotency_records: Vec<IdempotencyRow>,
     pub finance: FinanceRows,
+    /// Absent from a batch made before documents were generated.
+    #[serde(default)]
+    pub issuer: Option<IssuerRow>,
+}
+
+/// The single issuer a fixture carries: synthetic, and without a logo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IssuerRow {
+    pub legal_name: String,
+    pub address: String,
+    pub country: Option<String>,
+    pub vat_id: Option<String>,
+    pub tax_code: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub payment_details: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -170,10 +170,27 @@ mod tests {
         .concat()
         .into_iter()
         .collect();
+        // M5 operations whose commands arrive with TASK-19; TASK-25 asserts
+        // that this list is empty.
+        let pending = [
+            OperationId::DocumentList,
+            OperationId::DocumentGet,
+            OperationId::DocumentPreview,
+            OperationId::DocumentVerify,
+            OperationId::DocumentExportPdf,
+            OperationId::DocumentExportBundle,
+            OperationId::DocumentRegenerate,
+            OperationId::IssuerGet,
+            OperationId::TemplateList,
+            OperationId::TemplateGet,
+            OperationId::TemplateResolve,
+            OperationId::TemplateVariables,
+        ];
         let offered: HashSet<OperationId> = OperationId::ALL
             .iter()
             .copied()
             .filter(|operation| operation.spec().cli != Exposure::Hidden)
+            .filter(|operation| !pending.contains(operation))
             .collect();
         assert_eq!(declared, offered);
     }

@@ -188,6 +188,118 @@ pub enum BatchEntry {
     },
 }
 
+/// The attempts an issue renders before another issue is let win the number.
+const MAX_RENDERS: u32 = 3;
+
+/// The key and payload digest a staged issue records in its journal.
+pub struct JournalRequest<'k> {
+    pub key: &'k IdempotencyKey,
+    pub request_sha256: String,
+}
+
+/// The journal row one attempt works on. A later attempt under the same key
+/// takes the row over with a higher number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JournalEntry {
+    pub id: RecordId,
+    pub attempt: u32,
+}
+
+/// Why a render gave nothing to publish, with what it leaves to record.
+pub struct Refusal<E> {
+    pub cause: BackendError,
+    pub evidence: Option<E>,
+}
+
+impl<E> From<BackendError> for Refusal<E> {
+    fn from(cause: BackendError) -> Self {
+        Self {
+            cause,
+            evidence: None,
+        }
+    }
+}
+
+/// The steps of an issue that renders outside the dataset lock (AD-12).
+/// [`UseCase::issued`] takes the lock, the gate and a transaction around every
+/// one of them except [`Issuance::render`].
+pub trait Issuance<S: BusinessStore> {
+    type Prepared;
+    type Rendered;
+    type Evidence;
+    type Done: Audited;
+
+    /// What the confirmation is bound to. Writes nothing.
+    fn plan(&self, tx: &mut S::Tx<'_>, ctx: &Ctx) -> Result<PlanBody>;
+    /// The records already committed under this key, if any.
+    fn claim(&self, tx: &mut S::Tx<'_>, request: &JournalRequest) -> Result<Option<Vec<RecordId>>>;
+    fn replay(&self, tx: &mut S::Tx<'_>, ids: &[RecordId]) -> Result<Self::Done>;
+    /// Opens or resumes the journal row of this attempt.
+    fn prepare(
+        &self,
+        tx: &mut S::Tx<'_>,
+        ctx: &Ctx,
+        request: &JournalRequest,
+    ) -> Result<Self::Prepared>;
+    fn journal(&self, prepared: &Self::Prepared) -> JournalEntry;
+    /// The slow work, with nothing held.
+    fn render(
+        &self,
+        prepared: &Self::Prepared,
+    ) -> std::result::Result<Self::Rendered, Refusal<Self::Evidence>>;
+    fn rendered(
+        &self,
+        tx: &mut S::Tx<'_>,
+        ctx: &Ctx,
+        request: &JournalRequest,
+        prepared: &Self::Prepared,
+        rendered: &Self::Rendered,
+    ) -> Result<()>;
+    /// Writes the business records. `NumberRace` rolls the whole step back and
+    /// renders again.
+    fn commit(
+        &self,
+        tx: &mut S::Tx<'_>,
+        ctx: &Ctx,
+        request: &JournalRequest,
+        prepared: &Self::Prepared,
+        rendered: &Self::Rendered,
+    ) -> Result<Self::Done>;
+    /// Closes the journal row of a refused attempt.
+    fn refuse(
+        &self,
+        tx: &mut S::Tx<'_>,
+        ctx: &Ctx,
+        request: &JournalRequest,
+        journal: JournalEntry,
+        refusal: &Refusal<Self::Evidence>,
+    ) -> Result<()>;
+}
+
+/// What the first step of an attempt found.
+enum Begun<D, P> {
+    Replayed(D),
+    Prepared(Box<P>),
+}
+
+/// The confirmation one attempt works under.
+struct Confirmed<'a, P> {
+    op: OperationId,
+    fields: &'a [FieldId],
+    payload: &'a P,
+    token: PlanToken,
+    request: JournalRequest<'a>,
+}
+
+impl<P> Confirmed<'_, P> {
+    fn keyed(&self) -> Keyed<'_> {
+        Keyed {
+            key: self.request.key,
+            payload_sha256: self.request.request_sha256.clone(),
+        }
+    }
+}
+
 /// What an admitted confirmable operation was asked for.
 enum Asked<'e> {
     Plan(Box<Plan>),
@@ -350,6 +462,188 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<
             let done = self.mutate(&ctx, request, checked_apply, replay, |_, _, _, _| Ok(()))?;
             Ok(Outcome::Applied(done))
         })
+    }
+
+    /// Runs a confirmed issue in admitted steps with the slow work between
+    /// them: nothing is held while a document renders, and the gate and the
+    /// plan are checked again before anything is published.
+    pub fn issued<J: Issuance<S>, P: Serialize>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        key: &IdempotencyKey,
+        execution: Execution,
+        payload: &P,
+        job: &J,
+    ) -> Result<Outcome<J::Done>> {
+        let plan = |tx: &mut S::Tx<'_>, ctx: &Ctx| job.plan(tx, ctx);
+        let asked = self.admitted(op, fields, |grant| {
+            self.permit(op, &execution)?;
+            let ctx = self.ctx(grant, op, Some(CONFIRMED))?;
+            self.asked(&ctx, &execution, payload, &plan)
+        })?;
+        let token = match asked {
+            Asked::Plan(shown) => return Ok(Outcome::Planned(*shown)),
+            Asked::Apply(token) => {
+                token.ok_or(BackendError::InvalidRequest(RequestProblem::Confirmation))?
+            }
+        };
+        let keyed = self.keyed_by(key, payload)?;
+        let confirmed = Confirmed {
+            op,
+            fields,
+            payload,
+            token: token.clone(),
+            request: JournalRequest {
+                key,
+                request_sha256: keyed.payload_sha256,
+            },
+        };
+        let mut journal = None;
+        let mut renders = 0;
+        loop {
+            renders += 1;
+            let refusal = match self.attempt(&confirmed, job, &mut journal) {
+                Ok(done) => return Ok(Outcome::Applied(done)),
+                Err(refusal) => refusal,
+            };
+            if refusal.cause == BackendError::NumberRace && renders < MAX_RENDERS {
+                continue;
+            }
+            if let Some(journal) = journal {
+                // The cause is what the caller needs; a row that cannot be
+                // closed now is closed by recovery.
+                let _ = self.step(op, fields, |tx, ctx| {
+                    job.refuse(tx, ctx, &confirmed.request, journal, &refusal)
+                });
+            }
+            return Err(refusal.cause);
+        }
+    }
+
+    /// One pass through the steps of an issue.
+    fn attempt<J: Issuance<S>, P: Serialize>(
+        &self,
+        confirmed: &Confirmed<'_, P>,
+        job: &J,
+        journal: &mut Option<JournalEntry>,
+    ) -> std::result::Result<J::Done, Refusal<J::Evidence>> {
+        let Confirmed {
+            op,
+            fields,
+            payload,
+            ref token,
+            ref request,
+        } = *confirmed;
+        let plan = |tx: &mut S::Tx<'_>, ctx: &Ctx| job.plan(tx, ctx);
+        let begun = self.step(op, fields, |tx, ctx| {
+            if let Some(first) = first_result(tx, ctx, &confirmed.keyed())? {
+                return job.replay(tx, &first).map(Begun::Replayed);
+            }
+            if let Some(committed) = job.claim(tx, request)? {
+                return job.replay(tx, &committed).map(Begun::Replayed);
+            }
+            self.require_current(tx, ctx, payload, &plan, token)?;
+            let prepared = job.prepare(tx, ctx, request)?;
+            Ok(Begun::Prepared(Box::new(prepared)))
+        })?;
+        let prepared = match begun {
+            Begun::Replayed(done) => return Ok(done),
+            Begun::Prepared(prepared) => *prepared,
+        };
+        *journal = Some(job.journal(&prepared));
+        let rendered = job.render(&prepared)?;
+        self.step(op, fields, |tx, ctx| {
+            job.rendered(tx, ctx, request, &prepared, &rendered)
+        })?;
+        let done = self.admitted(op, fields, |grant| {
+            let ctx = self.ctx(grant, op, Some(CONFIRMED))?;
+            let work = |tx: &mut S::Tx<'_>, ctx: &Ctx| {
+                // Whatever moved since the render was confirmed, the plan that
+                // was rendered is not the current one.
+                self.require_current(tx, ctx, payload, &plan, token)
+                    .map_err(|cause| match cause {
+                        BackendError::Conflict => BackendError::PlanStale,
+                        other => other,
+                    })?;
+                job.commit(tx, ctx, request, &prepared, &rendered)
+            };
+            let replay = |tx: &mut S::Tx<'_>, ids: &[RecordId]| job.replay(tx, ids);
+            self.mutate(&ctx, Some(confirmed.keyed()), work, replay, |_, _, _, _| {
+                Ok(())
+            })
+        })?;
+        Ok(done)
+    }
+
+    /// Generation and regeneration: `prepare` reads under the lock and gate,
+    /// `produce` renders with nothing held, and `commit` publishes under a new
+    /// gate decision. A repeated `key` answers through `replay` without
+    /// producing again.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the keyed contract plus the three stages"
+    )]
+    pub fn staged<T: Audited, P: Serialize, A, R>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        key: Option<&IdempotencyKey>,
+        payload: &P,
+        prepare: impl FnOnce(&mut S::Tx<'_>, &Ctx) -> Result<A>,
+        produce: impl FnOnce(&A) -> Result<R>,
+        commit: impl FnOnce(&mut S::Tx<'_>, &Ctx, A, R) -> Result<T>,
+        replay: impl Fn(&mut S::Tx<'_>, &[RecordId]) -> Result<T>,
+    ) -> Result<T> {
+        let prepared = self.admitted(op, fields, |grant| {
+            let request = self.keyed(key, payload)?;
+            let ctx = self.ctx(grant, op, None)?;
+            self.store.read(|tx| {
+                if let Some(request) = &request
+                    && let Some(first) = first_result(tx, &ctx, request)?
+                {
+                    return replay(tx, &first).map(Begun::Replayed);
+                }
+                prepare(tx, &ctx).map(|prepared| Begun::Prepared(Box::new(prepared)))
+            })
+        })?;
+        let prepared = match prepared {
+            Begun::Replayed(done) => return Ok(done),
+            Begun::Prepared(prepared) => *prepared,
+        };
+        let produced = produce(&prepared)?;
+        self.admitted(op, fields, |grant| {
+            let request = self.keyed(key, payload)?;
+            let ctx = self.ctx(grant, op, None)?;
+            let work = |tx: &mut S::Tx<'_>, ctx: &Ctx| commit(tx, ctx, prepared, produced);
+            self.mutate(&ctx, request, work, &replay, |_, _, _, _| Ok(()))
+        })
+    }
+
+    /// One admitted write of a staged operation, without audit or idempotency.
+    pub(crate) fn step<T>(
+        &self,
+        op: OperationId,
+        fields: &[FieldId],
+        work: impl FnOnce(&mut S::Tx<'_>, &Ctx) -> Result<T>,
+    ) -> Result<T> {
+        self.admitted(op, fields, |grant| {
+            let ctx = self.ctx(grant, op, Some(CONFIRMED))?;
+            self.store.write(|tx| work(tx, &ctx))
+        })
+    }
+
+    /// Runs `work`, which has effects of its own, while the permission for `op`
+    /// stays in force, so that no restriction is acknowledged until it is done.
+    /// `work` opens its own transactions and must be bounded. It must not come
+    /// back to this caller's gate, which a waiting policy change would refuse.
+    pub(crate) fn while_admitted<T>(&self, op: OperationId, work: impl FnOnce() -> T) -> Result<T> {
+        self.admitted(op, &[], |_| Ok(work()))
+    }
+
+    /// A key for a request that names none, so that its journal row has one.
+    pub(crate) fn fresh_key(&self) -> IdempotencyKey {
+        IdempotencyKey(format!("auto-{}", self.ids.next_id()))
     }
 
     /// Runs a confirmed batch under one dataset lock and gate decision: one

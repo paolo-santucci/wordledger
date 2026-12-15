@@ -4,6 +4,7 @@ mod currency;
 mod decimal;
 mod decimal_string;
 mod error;
+pub mod files;
 mod fixtures;
 mod identity;
 pub mod input;
@@ -28,10 +29,10 @@ pub use fixtures::{
     FinInvoiceLineRow, FinInvoiceRow, FinJobBillingRow, FinNumberingCounterRow,
     FinNumberingSequenceRow, FinPostingRow, FinRateSnapshotRow, FinReversalRow,
     FinSettlementLegRow, FinSettlementRow, FinShareAdjustmentRow, FinVoidRow, FinanceRows,
-    FixtureBatch, FixtureSize, IdempotencyRow, InvoiceLineRow, InvoiceRow, JobDetailRow, JobRow,
-    KnownValueProbe, MembershipChangeRow, PartyChannelRow, PaymentRow, PriceRow, PricingRow,
-    ProbeEntity, ProbeField, ProjectRow, QuoteItemRow, QuoteRow, ServiceGroupRow, ServiceRow,
-    SpecialStatusLink, SpecialStatusRow, UnitRatioRow, UnitRow, UnitSnapshotRow,
+    FixtureBatch, FixtureSize, IdempotencyRow, InvoiceLineRow, InvoiceRow, IssuerRow, JobDetailRow,
+    JobRow, KnownValueProbe, MembershipChangeRow, PartyChannelRow, PaymentRow, PriceRow,
+    PricingRow, ProbeEntity, ProbeField, ProjectRow, QuoteItemRow, QuoteRow, ServiceGroupRow,
+    ServiceRow, SpecialStatusLink, SpecialStatusRow, UnitRatioRow, UnitRow, UnitSnapshotRow,
 };
 pub use identity::{HumanCode, IdSource, RecordId};
 pub use money::Money;

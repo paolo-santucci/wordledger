@@ -1,0 +1,36 @@
+{
+  "it": {
+    "title": "Listino prezzi",
+    "decimal_mark": ",",
+    "vat_id": "P. IVA",
+    "tax_code": "Codice fiscale",
+    "email": "Email",
+    "phone": "Telefono",
+    "recipient": "Destinatario",
+    "draft": "BOZZA",
+    "number": "Numero",
+    "issue_on": "Data",
+    "due_on": "Scadenza",
+    "service": "Servizio",
+    "unit": "Unità",
+    "unit_price": "Prezzo unitario",
+    "notes": "Note"
+  },
+  "en": {
+    "title": "Price list",
+    "decimal_mark": ".",
+    "vat_id": "VAT no.",
+    "tax_code": "Tax code",
+    "email": "Email",
+    "phone": "Phone",
+    "recipient": "Recipient",
+    "draft": "DRAFT",
+    "number": "Number",
+    "issue_on": "Date",
+    "due_on": "Due date",
+    "service": "Service",
+    "unit": "Unit",
+    "unit_price": "Unit price",
+    "notes": "Notes"
+  }
+}

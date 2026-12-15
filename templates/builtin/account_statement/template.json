@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "code": "account-statement-standard",
+  "doc_type": "account_statement",
+  "schema": {
+    "type": "account_statement",
+    "major": 1
+  },
+  "languages": [
+    "it",
+    "en"
+  ],
+  "name": {
+    "it": "Estratto conto standard",
+    "en": "Standard account statement"
+  },
+  "description": {
+    "it": "Modello integrato: estratto conto, formato A4.",
+    "en": "Built-in account statement template, A4."
+  },
+  "main": "main.typ",
+  "paper": "a4",
+  "parameters": [
+    {
+      "key": "accent",
+      "type": "colour",
+      "default": "#1F4E79",
+      "label": {
+        "it": "Colore di accento",
+        "en": "Accent colour"
+      }
+    },
+    {
+      "key": "margin_mm",
+      "type": "decimal",
+      "min": "10",
+      "max": "40",
+      "default": "20",
+      "label": {
+        "it": "Margine della pagina (mm)",
+        "en": "Page margin (mm)"
+      }
+    },
+    {
+      "key": "show_logo",
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "it": "Mostra il logo",
+        "en": "Show the logo"
+      }
+    },
+    {
+      "key": "layout",
+      "type": "choice",
+      "choices": [
+        "compact",
+        "standard"
+      ],
+      "default": "standard",
+      "label": {
+        "it": "Disposizione",
+        "en": "Layout"
+      }
+    },
+    {
+      "key": "footer",
+      "type": "text",
+      "max_chars": 200,
+      "default": "",
+      "label": {
+        "it": "Piè di pagina",
+        "en": "Footer text"
+      }
+    }
+  ],
+  "licence": "CC0-1.0"
+}

@@ -1,6 +1,9 @@
 use wl_backend_api::{BackendError, FieldId, OperationId, Result, Serialize, StagedRestoreId};
 use wl_domain::{DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp};
 
+use crate::documents::{BlobTx, FactsTx, IssueJournalTx, IssuerTx, RenditionTx};
+use crate::files::{FileEntryTx, FolderTx, FsOperationTx, IncidentTx};
+use crate::templates::TemplateTx;
 use crate::{
     AuditActor, AuditEntry, AuditSeq, BatchTx, CashTx, CreditTx, CrmTx, FinanceReportTx,
     IdempotencyTx, InvoiceTx, LedgerTx, LegacyFinanceTx, NumberingTx, PricingTx, QuoteTx, RateTx,
@@ -64,6 +67,7 @@ pub trait BusinessStore: Send + Sync {
         + FinanceReportTx
         + BatchTx
         + LegacyFinanceTx
+        + DocumentStoreTx
     where
         Self: 'a;
 
@@ -73,6 +77,35 @@ pub trait BusinessStore: Send + Sync {
     /// Runs `work` in an exclusive-writer transaction, committing only if it
     /// returns `Ok`.
     fn write<T>(&self, work: impl FnOnce(&mut Self::Tx<'_>) -> Result<T>) -> Result<T>;
+}
+
+/// The document, template and file ports of one transaction.
+pub trait DocumentStoreTx:
+    BlobTx
+    + IssuerTx
+    + FactsTx
+    + RenditionTx
+    + IssueJournalTx
+    + TemplateTx
+    + FolderTx
+    + FileEntryTx
+    + FsOperationTx
+    + IncidentTx
+{
+}
+
+impl<T> DocumentStoreTx for T where
+    T: BlobTx
+        + IssuerTx
+        + FactsTx
+        + RenditionTx
+        + IssueJournalTx
+        + TemplateTx
+        + FolderTx
+        + FileEntryTx
+        + FsOperationTx
+        + IncidentTx
+{
 }
 
 /// Operations available inside one business transaction.

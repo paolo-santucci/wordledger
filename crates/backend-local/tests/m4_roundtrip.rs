@@ -6,6 +6,9 @@
 //! Each test runs again in a child process with its own `XDG_DATA_HOME`. Where
 //! that is not honoured, the development profiles it made are removed at the end.
 
+#[path = "support/issuing.rs"]
+mod issuing;
+
 use std::{
     collections::BTreeMap,
     env, fs,
@@ -251,6 +254,7 @@ fn add_batch_and_corrections(gui: &GuiBackend) {
     };
     let draft = gui.create_invoice_draft(&draft, None).unwrap();
     let request = IssueInvoice {
+        document: issuing::options(),
         issue_on: date(),
         due_on: None,
         rate: Some(RateInput {
@@ -259,7 +263,16 @@ fn add_batch_and_corrections(gui: &GuiBackend) {
             catalogue_rate: None,
         }),
     };
-    let invoice = confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex));
+    let invoice = confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    });
     let payment = NewCashMovement {
         client,
         currency: "USD".into(),
@@ -313,9 +326,10 @@ fn a_generated_finance_dataset_survives_backup_verify_restore_and_export() {
     isolated(
         "a_generated_finance_dataset_survives_backup_verify_restore_and_export",
         |work| {
-            assert_eq!(wl_fixtures::GENERATOR_VERSION, 3);
+            assert_eq!(wl_fixtures::GENERATOR_VERSION, 4);
             let source = Profile::new("source");
             source.diagnostics().seed(FixtureSize::Small, SEED).unwrap();
+            issuing::ready(&source.gui());
             add_batch_and_corrections(&source.gui());
             let first = publish(&source, work, "first");
             let tables = finance_counts(&first.manifest.summary);

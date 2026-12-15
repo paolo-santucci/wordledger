@@ -4,13 +4,15 @@
 use crate::{
     audit, dictionary,
     error::sql,
+    inspection::has_table,
     migrations::{SUPPORTED_SCHEMA, hex},
 };
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Value};
 use sha2::{Digest, Sha256};
 use wl_application::{AuditAction, AuditActor, AuditEntry, CodeSeries};
 use wl_backend_api::{
-    BackendError, ExclusionReason, FieldError, FieldId, FieldReason, Result, RuleViolation,
+    BackendError, BlobHash, ExclusionReason, FieldError, FieldId, FieldReason, Result,
+    RuleViolation,
 };
 use wl_domain::finance::codes::{
     BatchItemStatus, BatchKind, BatchStatus, Completeness, ComponentKind, CreditScopeKind,
@@ -408,6 +410,22 @@ fn counts(database: &Connection, schema: u32) -> Result<RecordCounts> {
         fin_settlement: count("fin_settlement")?,
         fin_settlement_leg: count("fin_settlement_leg")?,
         fin_share_adjustment: count("fin_share_adjustment")?,
+        doc_facts: count("doc_facts")?,
+        doc_issue_journal: count("doc_issue_journal")?,
+        doc_issuer: count("doc_issuer")?,
+        doc_rendition: count("doc_rendition")?,
+        fs_entry: count("fs_entry")?,
+        fs_entry_version: count("fs_entry_version")?,
+        fs_folder_template: count("fs_folder_template")?,
+        fs_incident: count("fs_incident")?,
+        fs_operation: count("fs_operation")?,
+        fs_operation_step: count("fs_operation_step")?,
+        fs_record_folder: count("fs_record_folder")?,
+        tpl_default: count("tpl_default")?,
+        tpl_legacy_source: count("tpl_legacy_source")?,
+        tpl_template: count("tpl_template")?,
+        tpl_version: count("tpl_version")?,
+        tpl_version_file: count("tpl_version_file")?,
     })
 }
 
@@ -462,6 +480,49 @@ fn files(database: &Connection) -> Result<FileSummary> {
     )?;
     summary.digest = hex(&digest.finalize());
     Ok(summary)
+}
+
+/// One blob the database refers to, and how many `file` rows name it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferencedBlob {
+    pub sha256: String,
+    pub byte_len: u64,
+    pub file_rows: u64,
+}
+
+/// The distinct blobs of a store, ordered by digest: those of the `blob` table,
+/// where the schema has one, and of every `file` row.
+pub(crate) fn referenced_blobs(database: &Connection) -> Result<Vec<ReferencedBlob>> {
+    let registered = if has_table(database, "blob")? {
+        "SELECT sha256, byte_len, NULL AS file_row FROM blob UNION ALL "
+    } else {
+        ""
+    };
+    // Constants of this file, never text from outside.
+    let query = format!(
+        "SELECT sha256, byte_len, count(file_row) FROM
+            ({registered}SELECT sha256, byte_len, 1 AS file_row FROM file)
+            GROUP BY sha256, byte_len ORDER BY sha256"
+    );
+    let mut blobs: Vec<ReferencedBlob> = Vec::new();
+    for_each_row(database, &query, |row| {
+        let sha256: String = row.get(0).map_err(sql)?;
+        let byte_len: i64 = row.get(1).map_err(sql)?;
+        let file_rows: i64 = row.get(2).map_err(sql)?;
+        // The digest becomes a file name, and names one length only.
+        if BlobHash::from_hex(&sha256).is_none()
+            || blobs.last().is_some_and(|last| last.sha256 == sha256)
+        {
+            return Err(BackendError::DatasetDamaged);
+        }
+        blobs.push(ReferencedBlob {
+            sha256,
+            byte_len: u64::try_from(byte_len).map_err(|_| BackendError::DatasetDamaged)?,
+            file_rows: u64::try_from(file_rows).map_err(|_| BackendError::DatasetDamaged)?,
+        });
+        Ok(())
+    })?;
+    Ok(blobs)
 }
 
 fn is_currency(raw: &str) -> bool {

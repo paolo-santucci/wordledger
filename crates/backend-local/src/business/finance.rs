@@ -7,8 +7,8 @@ use wl_application::finance::{
 };
 use wl_backend_api::{
     AccountEntry, AccountQuery, AllocationInput, BatchId, BatchReport, BillableJob, BillableQuery,
-    CalculateInvoice, CashQuery, CashRow, CashView, CivilDate, ClientAccountView, CreditNoteId,
-    CreditNotePatch, CreditNoteQuery, CreditNoteRow, CreditNoteView, DiscardedDraft,
+    CalculateInvoice, CancelToken, CashQuery, CashRow, CashView, CivilDate, ClientAccountView,
+    CreditNoteId, CreditNotePatch, CreditNoteQuery, CreditNoteRow, CreditNoteView, DiscardedDraft,
     ExchangeRateId, ExchangeRateView, Execution, ExportDocument, ExportRequest, FinanceBackend,
     FinancialSummaryView, IdempotencyKey, InvoiceBatchPreview, InvoiceBatchRequest, InvoiceDetail,
     InvoiceDraftPatch, InvoiceId, InvoiceQuery, InvoiceRow, InvoiceTotalsView, IssueCreditNote,
@@ -21,7 +21,7 @@ use wl_backend_api::{
 };
 use wl_persistence::{JsonFinanceCodec, Rfc4180Renderer};
 
-use super::{Runner, runner};
+use super::{Runner, documents, runner};
 use crate::{GuiBackend, LocalBackend};
 
 /// Declares trait methods that run one use case under one operation.
@@ -42,6 +42,30 @@ macro_rules! use_cases {
 macro_rules! compose_finance {
     ($backend:ty) => {
         impl FinanceBackend for $backend {
+            fn issue_invoice(
+                &self,
+                id: InvoiceId,
+                rev: i64,
+                r: &IssueInvoice,
+                key: Key<'_>,
+                ex: Execution,
+                cancel: &CancelToken,
+            ) -> Result<Outcome<InvoiceDetail>> {
+                documents::issue_invoice(self.local(), id, rev, r, key, ex, cancel)
+            }
+
+            fn issue_credit_note(
+                &self,
+                id: CreditNoteId,
+                rev: i64,
+                r: &IssueCreditNote,
+                key: Key<'_>,
+                ex: Execution,
+                cancel: &CancelToken,
+            ) -> Result<Outcome<CreditNoteView>> {
+                documents::issue_credit_note(self.local(), id, rev, r, key, ex, cancel)
+            }
+
             use_cases! {
                 fn finance_today() -> CivilDate = FinanceToday,
                     |run| run.read(OperationId::FinanceToday, |_, ctx| Ok(ctx.today));
@@ -122,25 +146,9 @@ macro_rules! compose_finance {
                     ex: Execution
                 ) -> Outcome<BatchReport> = BatchInvoiceCommit,
                     |run| batch::commit_invoices(run, &JsonFinanceCodec, r, key, ex);
-                fn issue_invoice(
-                    id: InvoiceId,
-                    rev: i64,
-                    r: &IssueInvoice,
-                    key: Key<'_>,
-                    ex: Execution
-                ) -> Outcome<InvoiceDetail> = InvoiceIssue,
-                    |run| invoices::issue(run, id, rev, r, key, ex);
                 fn void_invoice(id: InvoiceId, rev: i64, r: &VoidDocument, ex: Execution)
                     -> Outcome<InvoiceDetail>
                     = InvoiceVoid, |run| invoices::void(run, id, rev, r, ex);
-                fn issue_credit_note(
-                    id: CreditNoteId,
-                    rev: i64,
-                    r: &IssueCreditNote,
-                    key: Key<'_>,
-                    ex: Execution
-                ) -> Outcome<CreditNoteView> = CreditNoteIssue,
-                    |run| credits::issue(run, id, rev, r, key, ex);
                 fn void_credit_note(id: CreditNoteId, rev: i64, r: &VoidDocument, ex: Execution)
                     -> Outcome<CreditNoteView>
                     = CreditNoteVoid, |run| credits::void(run, id, rev, r, ex);

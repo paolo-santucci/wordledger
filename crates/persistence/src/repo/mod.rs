@@ -1,12 +1,16 @@
 //! One repository per application store port, all on [`crate::SqliteBusinessTx`].
 
 mod crm;
+mod documents;
+mod files;
 mod finance;
 mod idempotency;
 mod pricing;
 mod quotes;
 mod reference;
+mod row;
 mod settings;
+mod templates;
 mod work;
 
 /// A registered schema-4 store on a temporary profile.

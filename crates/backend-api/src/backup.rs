@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use serde::Serialize;
 use wl_domain::UtcTimestamp;
 
-use crate::{BackupRunId, CancelToken, DestinationId, ProgressSink, Result, UserConfirmed};
+use crate::{
+    BackupRunId, CancelToken, DestinationId, FileEntryId, ProgressSink, Result, UserConfirmed,
+};
 
 /// Every change takes the `revision` last read, of the settings or of the
 /// destination; a stale one is `REVISION_CONFLICT`.
@@ -199,6 +201,8 @@ pub struct BackupRunReport {
     pub finished_at: UtcTimestamp,
     pub outcome: RunOutcome,
     pub copies: Vec<DestinationStatus>,
+    /// Linked files selected for backup whose source is missing (OQ-33).
+    pub linked_content_missing: Vec<FileEntryId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

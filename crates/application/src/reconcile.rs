@@ -246,6 +246,22 @@ fn tables(counts: &RecordCounts) -> impl Iterator<Item = (&'static str, u64)> {
         ("fin_settlement", counts.fin_settlement),
         ("fin_settlement_leg", counts.fin_settlement_leg),
         ("fin_share_adjustment", counts.fin_share_adjustment),
+        ("doc_facts", counts.doc_facts),
+        ("doc_issue_journal", counts.doc_issue_journal),
+        ("doc_issuer", counts.doc_issuer),
+        ("doc_rendition", counts.doc_rendition),
+        ("fs_entry", counts.fs_entry),
+        ("fs_entry_version", counts.fs_entry_version),
+        ("fs_folder_template", counts.fs_folder_template),
+        ("fs_incident", counts.fs_incident),
+        ("fs_operation", counts.fs_operation),
+        ("fs_operation_step", counts.fs_operation_step),
+        ("fs_record_folder", counts.fs_record_folder),
+        ("tpl_default", counts.tpl_default),
+        ("tpl_legacy_source", counts.tpl_legacy_source),
+        ("tpl_template", counts.tpl_template),
+        ("tpl_version", counts.tpl_version),
+        ("tpl_version_file", counts.tpl_version_file),
     ]
     .into_iter()
 }

@@ -445,13 +445,20 @@ impl Script<'_> {
     fn issue(&self, draft: &InvoiceDetail, step: &Json) -> InvoiceDetail {
         let on = step.at("issue_on").text();
         let request = IssueInvoice {
+            document: profile::issuing::options(),
             issue_on: day(on),
             due_on: None,
             rate: Some(entered_rate(step.at("rate").text(), on)),
         };
         confirmed(|ex| {
-            self.gui
-                .issue_invoice(draft.id, draft.revision, &request, None, ex)
+            self.gui.issue_invoice(
+                draft.id,
+                draft.revision,
+                &request,
+                None,
+                ex,
+                &wl_backend_api::CancelToken::default(),
+            )
         })
     }
 
@@ -678,11 +685,18 @@ impl Script<'_> {
         let draft = self.gui.create_credit_note_draft(&draft, None).unwrap();
         let id = CreditNoteId(draft.row.id.id);
         let request = IssueCreditNote {
+            document: profile::issuing::options(),
             issue_on: day(step.at("issue_on").text()),
         };
         let note = confirmed(|ex| {
-            self.gui
-                .issue_credit_note(id, draft.row.revision, &request, None, ex)
+            self.gui.issue_credit_note(
+                id,
+                draft.row.revision,
+                &request,
+                None,
+                ex,
+                &wl_backend_api::CancelToken::default(),
+            )
         });
         self.run.credit = Some(id);
         self.remember("CN", id.0);

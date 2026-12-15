@@ -3,6 +3,11 @@
 //! even when it is rolled back. It refuses what the database refuses: a change
 //! of the wrong status, a child of a posted document and a job billed twice.
 
+#[path = "documents_fake.rs"]
+mod documents_fake;
+#[path = "no_documents.rs"]
+mod no_documents;
+
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -61,6 +66,7 @@ pub struct Data {
     pub audit: Vec<AuditEntry>,
     pub idempotency: Vec<StoredIdempotency>,
     pub codes: u32,
+    pub docs: documents_fake::Docs,
 }
 
 impl Default for Data {
@@ -100,6 +106,7 @@ impl Default for Data {
             audit: Vec::new(),
             idempotency: Vec::new(),
             codes: 0,
+            docs: Default::default(),
         }
     }
 }
@@ -114,6 +121,7 @@ struct World {
 #[derive(Clone, Default)]
 pub struct Fake(Arc<Mutex<World>>);
 
+#[allow(dead_code, reason = "each test target uses its own part")]
 impl Fake {
     pub fn runner(&self) -> UseCase<Fake, Fake, Fake, Fake> {
         UseCase::new(
@@ -126,6 +134,11 @@ impl Fake {
             Box::new(self.clone()),
             AuditActor::Cli,
         )
+    }
+
+    /// Runs `work` in a committed write.
+    pub fn write_tx<T>(&self, work: impl FnOnce(&mut FakeTx) -> Result<T>) -> Result<T> {
+        BusinessStore::write(self, work)
     }
 
     /// The committed rows.
@@ -217,6 +230,8 @@ impl wl_application::LocalCalendar for Fake {
         Ok(at.date())
     }
 }
+
+no_documents::no_document_store!(templates and files: FakeTx);
 
 impl BusinessTx for FakeTx {
     fn epoch(&mut self) -> Result<u32> {

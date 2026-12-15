@@ -289,7 +289,7 @@ pub(crate) fn hang_after_registry_commit(root: &Path) {
     .with_archive(Box::new(gui.0.backups().unwrap()));
     let ports = RestorePorts {
         codec: Box::new(ZipAgeCodec::new(SystemClock)),
-        workspace: Box::new(ProfileWorkspace(layout)),
+        workspace: Box::new(ProfileWorkspace::new(layout)),
         artifacts: Box::new(ProfileArtifacts),
     };
     let restores = RestoreService::new(datasets, ports, Arc::default());

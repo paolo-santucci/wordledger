@@ -50,6 +50,7 @@ pub fn generate(size: FixtureSize, seed: u64) -> Result<Fixture, DomainError> {
     business.finance = billing::finance(&plan, &clients, &jobs, &business, &mut stamps)?;
     let invoices = &business.finance.invoices;
     let (files, file_contents) = attachments::files(seed, invoices, &jobs, &mut stamps)?;
+    business.issuer = Some(parties::issuer());
     // The legacy finance tables of earlier schemas receive no row.
     let batch = FixtureBatch {
         business,

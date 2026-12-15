@@ -39,6 +39,17 @@ const TABLE: &[(&str, C, E, E)] = &[
     ("invoice.issue invoice.void credit_note.issue credit_note.void payment.record refund.record payment.allocate refund.allocate payment.reverse refund.reverse adjustment.record settlement.reverse fx_rate.add fx_rate.supersede batch.payment_commit", C::Financial, E::Confirm, E::Hidden),
     ("numbering.define numbering.update numbering.archive numbering.set_next settings.set_base_currency", C::Admin, E::Hidden, E::Hidden),
     ("finance.save_export", C::Export, E::Hidden, E::Hidden),
+    // M5; the revision rules and keys are checked in `m5_contract.rs`.
+    ("document.list document.get document.preview document.verify issuer.get template.list template.get template.resolve template.variables", C::Read, E::Read, E::Hidden),
+    ("document.export_pdf document.export_bundle", C::Export, E::Read, E::Hidden),
+    ("document.regenerate", C::Write, E::Write, E::Hidden),
+    ("document.capture_facts", C::Financial, E::Hidden, E::Hidden),
+    ("document.open document.print file.open validator.status template.highlight template.check template.draft_file_get files.list file.get folders.get folder_template.list file_incident.list", C::Read, E::Hidden, E::Hidden),
+    ("document.save_as template.export", C::Export, E::Hidden, E::Hidden),
+    ("document.generate template.derive template.customize template.draft_file_put template.checkout template.reload template.promote template.discard_draft template.import legacy.catalogue legacy.map folders.ensure folder.adopt files.associate files.rescan files.reconcile file.remove_reference file.set_backup_inclusion file.restore_working_copy", C::Write, E::Hidden, E::Hidden),
+    ("template.set_default issuer.save validator.set business_root.set folder_template.save", C::Admin, E::Hidden, E::Hidden),
+    ("file.delete relocation.cleanup", C::Destructive, E::Hidden, E::Hidden),
+    ("relocation.run folders.bulk_rename files.recover files.sweep_orphans", C::Maintenance, E::Hidden, E::Hidden),
     // FR-55, EC-40: V32 reads the lock state; GUI only, like its change.
     ("settings.get_base_currency", C::Read, E::Hidden, E::Hidden),
 ];
@@ -47,14 +58,20 @@ const KEYED: &str = "client.create contact.create history.create service_group.c
     unit.create ratio.create price.create price.copy_to_client project.create job.create \
     quote.create quote.clone quote.convert invoice.create_draft invoice.correct \
     credit_note.create_draft batch.invoice_commit invoice.issue credit_note.issue payment.record \
-    refund.record payment.allocate refund.allocate adjustment.record fx_rate.add batch.payment_commit";
+    refund.record payment.allocate refund.allocate adjustment.record fx_rate.add batch.payment_commit \
+    document.regenerate document.generate document.capture_facts relocation.run \
+    folders.bulk_rename";
 
 /// Audited operations that create records and so check no expected revision.
 const CREATES: &str = "client.create contact.create history.create service_group.create \
     service.create unit.create ratio.create price.create price.copy_to_client \
     special_status.define project.create job.create quote.create quote.clone invoice.create_draft credit_note.create_draft \
     batch.invoice_commit payment.record refund.record adjustment.record fx_rate.add \
-    batch.payment_commit numbering.define finance.save_export";
+    batch.payment_commit numbering.define finance.save_export document.regenerate \
+    document.generate template.derive template.customize template.import legacy.catalogue \
+    legacy.map validator.set business_root.set folders.ensure folder.adopt files.associate \
+    files.rescan files.reconcile relocation.run folders.bulk_rename files.recover \
+    files.sweep_orphans";
 
 const FIN: [&str; 5] = [
     "client.currency",
@@ -102,7 +119,8 @@ const FIELDS: &[(&str, &str)] = &[
         "client currency jobs components notes due_on issue_on rate",
     ),
     ("credit_note", "invoice scope lines notes issue_on"),
-    ("document", "voided_on void_reason"),
+    ("document", "voided_on void_reason template language format"),
+    ("regenerate", "template language format"),
     (
         "cash",
         "client currency date amounts rate fee method reference notes allocations",
@@ -309,7 +327,6 @@ fn each_finance_mutation_lists_the_writable_fields_of_its_request() {
             "invoice",
             "jobs components notes due_on",
         ),
-        ("invoice.issue", "invoice", "issue_on due_on rate"),
         (
             "credit_note.create_draft",
             "credit_note",
@@ -320,7 +337,6 @@ fn each_finance_mutation_lists_the_writable_fields_of_its_request() {
             "credit_note",
             "scope lines notes",
         ),
-        ("credit_note.issue", "credit_note", "issue_on"),
         (
             "invoice.void credit_note.void",
             "document",
@@ -356,6 +372,19 @@ fn each_finance_mutation_lists_the_writable_fields_of_its_request() {
             let found: BTreeSet<String> = found.into_iter().map(str::to_owned).collect();
             assert_eq!(found, prefixed(entity, names), "{code}");
         }
+    }
+}
+
+#[test]
+fn an_issue_also_writes_the_document_options() {
+    let options = prefixed("document", "template language format");
+    for (code, own) in [
+        ("invoice.issue", prefixed("invoice", "issue_on due_on rate")),
+        ("credit_note.issue", prefixed("credit_note", "issue_on")),
+    ] {
+        let found = codes(operation(code).spec().cli_fields);
+        let found: BTreeSet<String> = found.into_iter().map(str::to_owned).collect();
+        assert_eq!(found, own.union(&options).cloned().collect(), "{code}");
     }
 }
 

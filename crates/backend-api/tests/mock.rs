@@ -327,6 +327,7 @@ fn draft_detail() -> InvoiceDetail {
         amount: amount.to_owned(),
     };
     InvoiceDetail {
+        original: None,
         id: InvoiceId(RecordId::from_bytes([1; 16])),
         code: "IV-1".to_owned(),
         number: None,
@@ -365,11 +366,19 @@ fn draft_detail() -> InvoiceDetail {
 
 fn issue(mock: &MockBackend) -> Result<Outcome<InvoiceDetail>> {
     let request = IssueInvoice {
+        document: Default::default(),
         issue_on: CivilDate::parse("2027-01-02").unwrap(),
         due_on: None,
         rate: None,
     };
-    mock.issue_invoice(draft_detail().id, 7, &request, None, Execution::DryRun)
+    mock.issue_invoice(
+        draft_detail().id,
+        7,
+        &request,
+        None,
+        Execution::DryRun,
+        &CancelToken::default(),
+    )
 }
 
 #[test]

@@ -188,6 +188,40 @@ pub struct RecordCounts {
     pub fin_settlement_leg: u64,
     #[serde(default, with = "decimal_string")]
     pub fin_share_adjustment: u64,
+    /// The documents, files and templates tables of schema 6, absent from any
+    /// older manifest.
+    #[serde(default, with = "decimal_string")]
+    pub doc_facts: u64,
+    #[serde(default, with = "decimal_string")]
+    pub doc_issue_journal: u64,
+    #[serde(default, with = "decimal_string")]
+    pub doc_issuer: u64,
+    #[serde(default, with = "decimal_string")]
+    pub doc_rendition: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_entry: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_entry_version: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_folder_template: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_incident: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_operation: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_operation_step: u64,
+    #[serde(default, with = "decimal_string")]
+    pub fs_record_folder: u64,
+    #[serde(default, with = "decimal_string")]
+    pub tpl_default: u64,
+    #[serde(default, with = "decimal_string")]
+    pub tpl_legacy_source: u64,
+    #[serde(default, with = "decimal_string")]
+    pub tpl_template: u64,
+    #[serde(default, with = "decimal_string")]
+    pub tpl_version: u64,
+    #[serde(default, with = "decimal_string")]
+    pub tpl_version_file: u64,
 }
 
 /// Managed files: how many, their total size and a digest of their contents.

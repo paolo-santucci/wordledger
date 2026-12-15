@@ -8,3 +8,14 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+typst-syntax.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# The client tests run copies of their own binary as a fake worker.
+[[test]]
+name = "client"
+harness = false
