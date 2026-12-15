@@ -245,10 +245,12 @@ fn fr_file_06_replace_trashes_the_existing_file_first() {
     let outcome = fixture.root.place(b"new", &rel("a.txt"), replace);
 
     assert_eq!(outcome, Ok(Placement::Conflict));
-    assert_eq!(
-        *fixture.calls.lock().unwrap(),
-        [("trash", fixture.inside("a.txt"))]
-    );
+    // The root is canonical, so the shell gets the canonical path: on Windows
+    // the temporary directory is spelled with a short name (`RUNNER~1`) and
+    // the canonical form is the verbatim long one, which the native shell
+    // strips before it calls the API.
+    let canonical = fs::canonicalize(fixture.inside("")).unwrap().join("a.txt");
+    assert_eq!(*fixture.calls.lock().unwrap(), [("trash", canonical)]);
     assert_eq!(fs::read(fixture.inside("a.txt")).unwrap(), b"old");
 }
 

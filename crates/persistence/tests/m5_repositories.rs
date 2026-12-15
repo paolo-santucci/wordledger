@@ -47,6 +47,11 @@ fn digest(n: u8) -> String {
     format!("{n:064x}")
 }
 
+/// A path that is absolute on every system, unlike a literal such as `/srv/work`.
+fn absolute(name: &str) -> PathBuf {
+    std::env::temp_dir().join(name)
+}
+
 fn path(text: &str) -> RelPath {
     RelPath::parse(text).unwrap()
 }
@@ -674,7 +679,7 @@ fn folders_round_trip() {
     };
     let linked = StoredRecordFolder {
         owner: job(71),
-        location: StoredLocation::Linked(PathBuf::from("/srv/work")),
+        location: StoredLocation::Linked(absolute("work")),
         origin: FolderOrigin::Adopted,
         created_at: at(1),
         revision: 0,
@@ -723,7 +728,7 @@ fn file_entries_keep_every_version() {
         })
         .unwrap();
     let linked = StoredFileEntry {
-        location: StoredLocation::Linked(PathBuf::from("/srv/b.pdf")),
+        location: StoredLocation::Linked(absolute("b.pdf")),
         include_content: true,
         observed: None,
         ..entry(83, invoice(50), "unused", 2)

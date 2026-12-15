@@ -1,1 +1,13 @@
 *.sql text eol=lf
+
+# Committed text that a test compares byte for byte with generated or embedded
+# text (or hashes). A Windows checkout must stay identical to a Linux one.
+templates/** text eol=lf
+tests/fixtures/** text eol=lf
+docs/recovery/** text eol=lf
+apps/gui/recovery/** text eol=lf
+
+# Binary fixtures are never converted.
+*.zip binary
+*.bin binary
+*.png binary
