@@ -17,6 +17,7 @@ use wl_backend_api::{
 };
 use wl_domain::{RecordId, UtcTimestamp};
 
+use super::font;
 use super::{
     DraftWorkspace, ImportLimits, PackageFile, SourceAnalyzer, StoredTemplate, StoredTemplateFile,
     StoredTemplateVersion, TemplateFileRole, TemplateManifest, TemplatePackager, TemplateTx,
@@ -532,23 +533,11 @@ pub(super) fn reference(version: &StoredTemplateVersion) -> TemplateVersionRef {
     }
 }
 
-/// Extensions of font files, compared without case.
-const FONT_EXTENSIONS: [&str; 5] = ["ttf", "otf", "ttc", "woff", "woff2"];
-/// How a font container starts: TrueType, CFF OpenType, a collection, Apple
-/// TrueType, WOFF and WOFF2.
-const FONT_MAGICS: [&[u8]; 6] = [&[0, 1, 0, 0], b"OTTO", b"ttcf", b"true", b"wOFF", b"wOF2"];
-
 /// Documents use exactly the fonts of the compiler (AD-09): a template never
 /// supplies one, whatever the file is called. The refusal is the one of a
 /// WebAssembly module.
 pub(super) fn refuse_font(path: &str, bytes: &[u8]) -> Result<()> {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    let named = name.rsplit_once('.').is_some_and(|(_, extension)| {
-        FONT_EXTENSIONS
-            .iter()
-            .any(|font| extension.eq_ignore_ascii_case(font))
-    });
-    if named || FONT_MAGICS.iter().any(|magic| bytes.starts_with(magic)) {
+    if font::is_font(path, bytes) {
         return Err(BackendError::ImportUnsafeEntry);
     }
     Ok(())

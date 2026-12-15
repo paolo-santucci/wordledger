@@ -222,7 +222,34 @@ fn fr_tpl_17_source_bundle_is_complete_and_deterministic() {
 }
 
 /// First bytes of each font container a package must never carry.
-const FONT_MAGICS: [&[u8]; 6] = [&[0, 1, 0, 0], b"OTTO", b"ttcf", b"true", b"wOFF", b"wOF2"];
+const FONT_MAGICS: [&[u8; 4]; 6] = [&[0, 1, 0, 0], b"OTTO", b"ttcf", b"true", b"wOFF", b"wOF2"];
+
+/// The header of a font container that starts with `magic`: what a real font
+/// has, without its tables.
+fn container(magic: &[u8; 4]) -> Vec<u8> {
+    match magic {
+        b"ttcf" => [&magic[..], &[0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16]].concat(),
+        b"wOFF" | b"wOF2" => {
+            let mut bytes = magic.to_vec();
+            bytes.resize(44, 0);
+            bytes[13] = 1;
+            bytes
+        }
+        _ => {
+            let mut bytes = font(0);
+            bytes[..4].copy_from_slice(magic);
+            bytes
+        }
+    }
+}
+
+/// Text that only starts like a font tag.
+const TAGGED_TEXT: [&[u8]; 4] = [
+    b"true story, written by hand\n",
+    b"OTTO is a name\n",
+    b"ttcf is a tag\n",
+    b"wOFF is a format\n",
+];
 
 #[test]
 fn fr_tpl_03_a_package_with_a_font_is_refused_by_extension() {
@@ -249,15 +276,25 @@ fn fr_tpl_03_a_package_with_a_font_is_refused_by_extension() {
 fn fr_tpl_03_a_package_with_a_font_is_refused_by_magic() {
     // Under an allowed name, as the WebAssembly check is.
     for magic in FONT_MAGICS {
-        let mut bytes = magic.to_vec();
-        bytes.extend_from_slice(&[0; 16]);
-        let zip = zip_with(&[("assets/logo.png", bytes)]);
+        let zip = zip_with(&[("assets/logo.png", container(magic))]);
         assert_eq!(
             refused(&zip),
             PackageError::UnsafeEntry("font file"),
             "{magic:?}"
         );
     }
+}
+
+#[test]
+fn fr_tpl_03_text_that_starts_with_a_font_tag_is_not_taken_for_a_font() {
+    let entries: Vec<(&str, Vec<u8>)> = ["data/a.txt", "data/b.txt", "data/c.txt", "data/d.txt"]
+        .into_iter()
+        .zip(TAGGED_TEXT)
+        .map(|(name, text)| (name, text.to_vec()))
+        .collect();
+    let zip = zip_with(&entries);
+    let unpacked = unpack(&zip, &ImportLimits::default()).expect("text is not a font");
+    assert!(pack(&unpacked.files).is_ok());
 }
 
 #[test]

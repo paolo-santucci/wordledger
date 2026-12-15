@@ -365,8 +365,8 @@ The crate also ships Foxit Type 1 fonts (BSD-style, PDFium authors) and AMS font
 | Asset | Where | Licence | Source |
 | --- | --- | --- | --- |
 | ICC profiles sRGB-v4 and sGrey-v4 | typst-assets files/icc | CC0-1.0 | typst-assets 0.14.2 NOTICE |
-| ICC profile CMYK-to-XYZ | typst-assets files/icc | Apache-2.0 (crate licence; not itemised in the NOTICE, to confirm) | typst-assets 0.14.2 |
-| ICU data (icu.postcard, icu_cj_segment.postcard) | typst-assets files/icu | Apache-2.0 (crate licence; not itemised in the NOTICE, to confirm) | typst-assets 0.14.2 |
+| ICC profile CMYK-to-XYZ | typst-assets files/icc | Not itemised in the typst-assets NOTICE (its CC0 entry covers only `*-v4.icc`). The crate source says it is based on the CGATS TR 001 profile from the saucecontrol Compact-ICC-Profiles project, which a KDE mirror and an npm readme (web search, 2026-12-15) describe as CC0-1.0. Not verified against the project's own LICENSE file. Treat as CC0-1.0, open for a final check | typst-assets 0.14.2 source; web search |
+| ICU data (icu.postcard, icu_cj_segment.postcard) | typst-assets files/icu | Not itemised in the typst-assets NOTICE. The crate source says the files are generated with icu4x-datagen (the CJ file with a Typst-patched fork). ICU4X data is distributed under the Unicode licence (Unicode-3.0, as the icu_*_data crates in this inventory). Inference from ICU4X documentation (web search, 2026-12-15); the crate itself states no licence for the files | typst-assets 0.14.2 source; web search |
 | HTML data | typst-assets files/html/data.rs | CC0-1.0 and W3C Document licence, parts derived from W3C and WHATWG data | typst-assets 0.14.2 NOTICE |
 | Built-in templates (nine types, Italian and English) | templates/builtin | AGPL-3.0-or-later (this repository) | own work |
 | Document schemas and variable reference | templates/schema | AGPL-3.0-or-later (this repository) | own work |

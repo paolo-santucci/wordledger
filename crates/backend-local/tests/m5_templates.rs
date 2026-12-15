@@ -159,14 +159,23 @@ fn fr_tpl_03_a_package_with_a_font_is_refused_with_nothing_stored() {
             issuing::build_worker();
             let profile = profile_name("fonts");
             let gui = created(&profile);
+            // The header of a font: one table record, and the WOFF2 form.
+            let sfnt: &'static [u8] =
+                b"\0\x01\0\0\0\x01\0\x10\0\0\0\0OS/2\0\0\0\0\0\0\0\x1c\0\0\0\x04";
+            let woff2: &'static [u8] = Box::leak(Box::new({
+                let mut bytes = b"wOF2".to_vec();
+                bytes.resize(44, 0);
+                bytes[13] = 1;
+                bytes
+            }));
             let fonts: [(&str, &str, &'static [u8]); 7] = [
                 ("ttf by name", "fonts/a.ttf", b"not a font"),
                 ("otf by name", "a.otf", b"not a font"),
                 ("ttc by name", "fonts/a.TTC", b"not a font"),
                 ("woff by name", "a.woff", b"not a font"),
                 ("woff2 by name", "a.woff2", b"not a font"),
-                ("sfnt by magic", "logo.png", &[0, 1, 0, 0, 0, 0, 0, 0]),
-                ("woff2 by magic", "logo.gif", b"wOF2\0\0\0\0"),
+                ("sfnt by magic", "logo.png", sfnt),
+                ("woff2 by magic", "logo.gif", woff2),
             ];
             let before = (counts(&profile), blobs(&profile));
             for (kind, name, bytes) in fonts {

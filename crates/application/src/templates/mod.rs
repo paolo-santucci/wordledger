@@ -2,6 +2,7 @@
 
 pub mod catalogue;
 pub mod defaults;
+mod font;
 pub mod import;
 pub mod legacy;
 mod ports;

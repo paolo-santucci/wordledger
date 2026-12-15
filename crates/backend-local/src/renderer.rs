@@ -270,11 +270,15 @@ mod tests {
     #[test]
     fn fr_tpl_02_a_job_with_a_font_is_refused_before_a_worker_starts() {
         let renderer = WorkerRenderer::new(PathBuf::from("/nonexistent/worker"));
+        let sfnt: &[u8] = b"\0\x01\0\0\0\x01\0\x10\0\0\0\0OS/2\0\0\0\0\0\0\0\x1c\0\0\0\x04";
+        let mut woff = b"wOFF".to_vec();
+        woff.resize(44, 0);
+        woff[13] = 1;
         let cases: [(&str, &[u8]); 4] = [
             ("a.ttf", b"x"),
             ("fonts/B.OTF", b"x"),
-            ("logo.png", &[0, 1, 0, 0]),
-            ("logo.gif", b"wOFF"),
+            ("logo.png", sfnt),
+            ("logo.gif", woff.as_slice()),
         ];
         for (path, bytes) in cases {
             let job = job_with(path, RenderFileKind::Asset, bytes);

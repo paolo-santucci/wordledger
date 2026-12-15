@@ -1058,24 +1058,78 @@ fn package_with(extra: &[(&str, &[u8])]) -> Vec<u8> {
     Packager.pack(&files).unwrap()
 }
 
+/// The header of a font container that starts with `magic`: what a real font
+/// has, without its tables.
+fn font_stub(magic: &[u8; 4]) -> Vec<u8> {
+    let mut bytes = magic.to_vec();
+    match magic {
+        b"ttcf" => bytes.extend_from_slice(&[0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16]),
+        b"wOFF" | b"wOF2" => {
+            bytes.resize(44, 0);
+            bytes[13] = 1;
+        }
+        _ => {
+            bytes.extend_from_slice(&[0, 1, 0, 16, 0, 0, 0, 0]);
+            bytes.extend_from_slice(b"OS/2");
+            bytes.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 4]);
+        }
+    }
+    bytes
+}
+
+/// Text that only starts like a font tag.
+const TAGGED_TEXT: [&str; 4] = [
+    "true story, written by hand\n",
+    "OTTO is a name\n",
+    "ttcf is a tag\n",
+    "wOFF is a format\n",
+];
+
+#[test]
+fn fr_tpl_03_import_takes_text_that_starts_with_a_font_tag() {
+    let bench = Bench::new([Step::Pages(1)]);
+    let run = bench.store.runner();
+    let library = bench.library();
+    let target = UserChosenPath::new(PathBuf::from("/in/package.zip"));
+    let names = ["notes/a.txt", "notes/b.txt", "notes/c.txt", "notes/d.txt"];
+    let extra: Vec<(&str, &[u8])> = names
+        .into_iter()
+        .zip(TAGGED_TEXT)
+        .map(|(name, text)| (name, text.as_bytes()))
+        .collect();
+    let zip = package_with(&extra);
+    bench
+        .disk
+        .0
+        .lock()
+        .unwrap()
+        .insert(target.path().to_owned(), zip);
+
+    let report = library
+        .import(&run, &target, &CancelToken::default())
+        .unwrap();
+
+    assert_eq!(report.files, 3 + 4);
+}
+
 #[test]
 fn fr_tpl_03_import_refuses_any_font_and_stores_nothing() {
-    let sfnt: &[u8] = &[0, 1, 0, 0, 0, 0, 0, 0];
     // The packager here checks nothing: the refusal is the library's own.
-    let fonts: [(&str, &[u8]); 6] = [
-        ("fonts/a.ttf", b"not a font"),
-        ("a.OTF", b"x"),
-        ("deep/er/a.ttc", b"x"),
-        ("a.woff2", b"x"),
-        ("logo.png", sfnt),
-        ("logo.gif", b"wOFF\0\0"),
+    let fonts: [(&str, Vec<u8>); 7] = [
+        ("fonts/a.ttf", b"not a font".to_vec()),
+        ("a.OTF", b"x".to_vec()),
+        ("deep/er/a.ttc", b"x".to_vec()),
+        ("a.woff2", b"x".to_vec()),
+        ("logo.png", font_stub(&[0, 1, 0, 0])),
+        ("logo.gif", font_stub(b"wOFF")),
+        ("logo.jpg", font_stub(b"true")),
     ];
     for (name, bytes) in fonts {
         let bench = Bench::new([Step::Pages(1)]);
         let run = bench.store.runner();
         let library = bench.library();
         let target = UserChosenPath::new(PathBuf::from("/in/package.zip"));
-        let zip = package_with(&[(name, bytes)]);
+        let zip = package_with(&[(name, &bytes)]);
         bench
             .disk
             .0
@@ -1109,9 +1163,14 @@ fn fr_tpl_13_a_draft_cannot_take_or_promote_a_font() {
     let id = draft.reference.version;
 
     // Written through the editor.
-    for name in ["fonts/a.ttf", "a.otf", "logo.png"] {
-        let text = if name == "logo.png" { "OTTO" } else { "x" };
-        let put = library.draft_file_put(&run, id, draft.revision, &path(name), text);
+    let stub = |magic: &[u8; 4]| String::from_utf8(font_stub(magic)).unwrap();
+    for (name, text) in [
+        ("fonts/a.ttf", "x".to_owned()),
+        ("a.otf", "x".to_owned()),
+        ("logo.png", stub(b"OTTO")),
+        ("logo.gif", stub(b"true")),
+    ] {
+        let put = library.draft_file_put(&run, id, draft.revision, &path(name), &text);
         assert_eq!(put, Err(BackendError::ImportUnsafeEntry), "{name}");
     }
 
@@ -1136,6 +1195,29 @@ fn fr_tpl_13_a_draft_cannot_take_or_promote_a_font() {
 
     assert_eq!(promoted, Err(BackendError::ImportUnsafeEntry));
     assert_eq!(bench.store.data().versions[1].state, VersionState::Draft);
+}
+
+#[test]
+fn fr_tpl_13_a_draft_with_text_that_starts_with_a_font_tag_promotes() {
+    let bench = Bench::new([Step::Pages(1)]);
+    let run = bench.store.runner();
+    let library = bench.library();
+    let draft = bench.draft();
+    let id = draft.reference.version;
+
+    let mut revision = draft.revision;
+    for (index, text) in TAGGED_TEXT.into_iter().enumerate() {
+        let name = path(&format!("notes/{index}.txt"));
+        revision = library
+            .draft_file_put(&run, id, revision, &name, text)
+            .unwrap()
+            .revision;
+    }
+    let published = library
+        .promote(&run, id, revision, &CancelToken::default())
+        .unwrap();
+
+    assert_eq!(published.state, VersionState::Published);
 }
 
 #[test]

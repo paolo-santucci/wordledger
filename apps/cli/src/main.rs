@@ -23,12 +23,14 @@ fn main() -> ExitCode {
         Err(_) => return report(Failure::Usage),
     };
     match execute(args) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(status) => ExitCode::from(status),
         Err(failure) => report(failure),
     }
 }
 
-fn execute(args: Args) -> Result<(), Failure> {
+/// Runs one command and returns its exit status: 0, or the status of an
+/// answer that was written but is not complete.
+fn execute(args: Args) -> Result<u8, Failure> {
     let backend = LocalBackend::cli()?;
     // The session pre-flight: a disabled interface is refused before any input
     // is read.
@@ -41,12 +43,12 @@ fn execute(args: Args) -> Result<(), Failure> {
         .write_all(&printed.stdout)
         .and_then(|()| stdout.flush())
         .map_err(|_| Failure::Output)?;
-    if let Some(warning) = printed.warning {
-        // The bytes are already out; if stderr is gone there is no other way
-        // to say it.
-        let _ = writeln!(io::stderr().lock(), "{warning}");
+    if let Some(line) = &printed.incomplete {
+        // The bytes are already out; if stderr is gone, the exit status still
+        // tells.
+        let _ = writeln!(io::stderr().lock(), "{line}");
     }
-    Ok(())
+    Ok(printed.status())
 }
 
 /// One line on stderr; if stderr is gone, the exit status still tells.

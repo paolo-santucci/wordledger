@@ -43,7 +43,7 @@ use wl_backend_api::{
 };
 
 use crate::args::Command;
-use crate::exit::Failure;
+use crate::exit::{Failure, INCOMPLETE_BUNDLE_STATUS};
 use crate::output::{Format, Reply};
 
 /// What a command leaves to print.
@@ -68,28 +68,44 @@ pub enum Answer<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Printed {
     pub stdout: Vec<u8>,
-    /// A line for stderr about an answer that is not complete.
-    pub warning: Option<String>,
+    /// The line for stderr about an answer that is not complete. The bytes
+    /// are still written; the exit status says that something is missing.
+    pub incomplete: Option<String>,
 }
 
 impl Printed {
     fn text(text: String) -> Self {
         Self {
             stdout: text.into_bytes(),
-            warning: None,
+            incomplete: None,
         }
     }
 
     fn file(file: ExportedFile) -> Self {
-        let warning = (!file.complete).then(|| {
+        let incomplete = (!file.complete).then(|| {
             serde_json::json!({
-                "warning": {"code": "BUNDLE_INCOMPLETE", "omitted": file.omitted}
+                "error": {
+                    "code": "BUNDLE_INCOMPLETE",
+                    "reason": null,
+                    "field": null,
+                    "omitted": file.omitted,
+                },
+                "exit": INCOMPLETE_BUNDLE_STATUS,
             })
             .to_string()
         });
         Self {
             stdout: file.bytes,
-            warning,
+            incomplete,
+        }
+    }
+
+    /// Exit status of the command once its output is written.
+    pub fn status(&self) -> u8 {
+        if self.incomplete.is_some() {
+            INCOMPLETE_BUNDLE_STATUS
+        } else {
+            0
         }
     }
 }
@@ -745,7 +761,8 @@ mod tests {
             let printed = answer.render(Format::Json, false).unwrap();
 
             assert_eq!(printed.stdout, bytes, "{command}");
-            assert_eq!(printed.warning, None);
+            assert_eq!(printed.incomplete, None);
+            assert_eq!(printed.status(), 0);
         }
     }
 
@@ -764,7 +781,7 @@ mod tests {
     }
 
     #[test]
-    fn fr_tpl_17_an_incomplete_bundle_is_disclosed_on_stderr() {
+    fn fr_tpl_17_an_incomplete_bundle_is_disclosed_on_stderr_and_exits_5() {
         let mock = MockBackend::new();
         let file = exported_file(b"PK".to_vec(), vec!["fonts/synthetic.ttf".to_owned()]);
         mock.queue("document_export_bundle", Ok(file));
@@ -772,10 +789,22 @@ mod tests {
 
         let printed = answer.render(Format::Json, false).unwrap();
 
+        // The bytes are still written; only the status and stderr tell.
         assert_eq!(printed.stdout, b"PK");
+        assert_eq!(printed.status(), 5);
+        let line: serde_json::Value =
+            serde_json::from_str(printed.incomplete.as_deref().unwrap()).unwrap();
         assert_eq!(
-            printed.warning.as_deref(),
-            Some(r#"{"warning":{"code":"BUNDLE_INCOMPLETE","omitted":["fonts/synthetic.ttf"]}}"#)
+            line,
+            serde_json::json!({
+                "error": {
+                    "code": "BUNDLE_INCOMPLETE",
+                    "reason": null,
+                    "field": null,
+                    "omitted": ["fonts/synthetic.ttf"],
+                },
+                "exit": 5,
+            })
         );
     }
 

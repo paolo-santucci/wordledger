@@ -281,7 +281,13 @@ fn fr_tpl_02_unusable_requests_get_a_failed_response() {
 
 #[test]
 fn fr_tpl_02_a_request_with_a_font_is_refused() {
-    let sfnt: &[u8] = &[0, 1, 0, 0, 0, 0, 0, 0];
+    // The header of a font: one table record, then the collection and WOFF forms.
+    let sfnt: &[u8] = b"\0\x01\0\0\0\x01\0\x10\0\0\0\0OS/2\0\0\0\0\0\0\0\x1c\0\0\0\x04";
+    let otto: &[u8] = b"OTTO\0\x01\0\x10\0\0\0\0OS/2\0\0\0\0\0\0\0\x1c\0\0\0\x04";
+    let collection: &[u8] = b"ttcf\0\x01\0\0\0\0\0\x01\0\0\0\x10";
+    let mut woff2 = b"wOF2".to_vec();
+    woff2.resize(44, 0);
+    woff2[13] = 1;
     let cases: [(&str, FileKind, &[u8]); 7] = [
         // The declared kind alone refuses it, whatever the bytes.
         ("a.ttf", FileKind::Font, b"not a font"),
@@ -290,9 +296,9 @@ fn fr_tpl_02_a_request_with_a_font_is_refused() {
         ("fonts/b.ttc", FileKind::Asset, b"x"),
         // The content alone, under a name of an allowed type.
         ("logo.png", FileKind::Asset, sfnt),
-        ("part.typ", FileKind::Source, b"OTTO\0\0"),
-        ("logo.jpg", FileKind::Asset, b"wOF2\0\0"),
-        ("logo.gif", FileKind::Asset, b"ttcf\0\0"),
+        ("part.typ", FileKind::Source, otto),
+        ("logo.jpg", FileKind::Asset, woff2.as_slice()),
+        ("logo.gif", FileKind::Asset, collection),
     ];
     for (name, kind, bytes) in cases {
         let job = Job::new("ok", Operation::Check).with(name, kind, bytes);
@@ -304,6 +310,18 @@ fn fr_tpl_02_a_request_with_a_font_is_refused() {
         assert_no_host_data(&diagnostics);
     }
     assert_next_request_succeeds();
+}
+
+#[test]
+fn fr_tpl_02_text_that_starts_with_a_font_tag_is_not_a_font() {
+    for (name, text) in [
+        ("notes.txt", &b"true story, written by hand\n"[..]),
+        ("names.txt", b"OTTO is a name\n"),
+    ] {
+        let job = Job::new("ok", Operation::Check).with(name, FileKind::Asset, text);
+        let answer = job.run().response.outcome;
+        assert_eq!(answer, ResponseOutcome::Checked { page_count: 1 }, "{name}");
+    }
 }
 
 #[test]

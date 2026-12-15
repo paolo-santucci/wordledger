@@ -44,6 +44,12 @@ impl Failure {
     }
 }
 
+/// Exit status of an export whose bundle omits a file it could not carry. The
+/// same as a business rule that refuses (5): the bytes on stdout are whole
+/// and valid, but they are not the complete document, and a script that
+/// ignores the status would archive them as if they were.
+pub const INCOMPLETE_BUNDLE_STATUS: u8 = 5;
+
 /// CLI-04 exit status of each backend failure.
 fn backend_status(error: BackendError) -> u8 {
     use BackendError as E;
