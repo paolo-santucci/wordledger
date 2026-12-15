@@ -17,8 +17,9 @@ use RevisionRule as R;
 /// Codes, class, CLI exposure, revision rule, keyed.
 #[rustfmt::skip]
 const M5: &[(&str, C, E, R, bool)] = &[
-    ("document.list document.get document.preview document.verify issuer.get template.list \
-      template.get template.resolve template.variables", C::Read, E::Read, R::None, false),
+    ("document.list document.get document.verify template.list template.variables",
+      C::Read, E::Read, R::None, false),
+    ("document.preview issuer.get template.get template.resolve", C::Read, E::Hidden, R::None, false),
     ("document.export_pdf document.export_bundle", C::Export, E::Read, R::None, false),
     ("document.regenerate", C::Write, E::Write, R::None, true),
     ("document.generate", C::Write, E::Hidden, R::None, true),

@@ -640,12 +640,12 @@ operations! {
 
     DocumentList "document.list" Read Read Hidden None false NONE;
     DocumentGet "document.get" Read Read Hidden None false NONE;
-    DocumentPreview "document.preview" Read Read Hidden None false NONE;
+    DocumentPreview "document.preview" Read Hidden Hidden None false NONE;
     DocumentVerify "document.verify" Read Read Hidden None false NONE;
-    IssuerGet "issuer.get" Read Read Hidden None false NONE;
+    IssuerGet "issuer.get" Read Hidden Hidden None false NONE;
     TemplateList "template.list" Read Read Hidden None false NONE;
-    TemplateGet "template.get" Read Read Hidden None false NONE;
-    TemplateResolve "template.resolve" Read Read Hidden None false NONE;
+    TemplateGet "template.get" Read Hidden Hidden None false NONE;
+    TemplateResolve "template.resolve" Read Hidden Hidden None false NONE;
     TemplateVariables "template.variables" Read Read Hidden None false NONE;
     DocumentExportPdf "document.export_pdf" Export Read Hidden None false NONE;
     DocumentExportBundle "document.export_bundle" Export Read Hidden None false NONE;

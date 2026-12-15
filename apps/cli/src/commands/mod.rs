@@ -231,19 +231,10 @@ mod tests {
         .concat()
         .into_iter()
         .collect();
-        // Reads the registry offers the CLI for which SP-spec M5 5.1.6 names
-        // no command; TASK-25 settles whether they get one or are hidden.
-        let pending = [
-            OperationId::DocumentPreview,
-            OperationId::IssuerGet,
-            OperationId::TemplateGet,
-            OperationId::TemplateResolve,
-        ];
         let offered: HashSet<OperationId> = OperationId::ALL
             .iter()
             .copied()
             .filter(|operation| operation.spec().cli != Exposure::Hidden)
-            .filter(|operation| !pending.contains(operation))
             .collect();
         assert_eq!(declared, offered);
     }

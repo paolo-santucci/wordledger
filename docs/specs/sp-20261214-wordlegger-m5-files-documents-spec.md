@@ -307,7 +307,8 @@ Notation as in M4: "R/—" = CLI `Read`, MCP `Hidden`; "W/—" = `Write Hidden`;
 
 | Operation codes | Class | CLI/MCP | Revision | Keyed |
 |---|---|---|---|---|
-| `document.list`, `document.get`, `document.preview`, `document.verify`, `issuer.get`, `template.list`, `template.get`, `template.resolve`, `template.variables` | Read | R/— | None | no |
+| `document.list`, `document.get`, `document.verify`, `template.list`, `template.variables` | Read | R/— | None | no |
+| `document.preview`, `issuer.get`, `template.get`, `template.resolve` | Read | —/— (owner decision 2026-12-15: no CLI command) | None | no |
 | `document.export_pdf`, `document.export_bundle` | Export | R/— | None | no |
 | `document.regenerate` | Write | W/— | None | yes |
 | `invoice.issue`, `credit_note.issue` (~ fields only) | Financial | C/— | Expected | yes |

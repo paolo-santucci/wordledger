@@ -81,7 +81,8 @@ def coverage(**overrides):
         "Req (v0.18)": "1.1", "LP FR": "FR-ARCH-03; FR-DEMO-01",
         "Surface needed": "Job list", "Canon view / component": "V01; C01",
         "Status": "MISSING", "Canon evidence": NONE, "Mockup": "absent",
-        "Gap / action": "; ".join(contract.CANON_FINDING_IDS),
+        "Gap / action": "; ".join(
+            contract.CANON_FINDING_IDS + contract.CANON_GAP_QUESTION_IDS),
         "Close in": "M3", "Owner decision": "no",
     }
     cells.update(overrides)
@@ -363,8 +364,64 @@ class NamedReferenceTests(unittest.TestCase):
                 errors = self.errors_for(ident, name)
                 self.assertTrue(any("in the test name" in e for e in errors), errors)
 
-    def test_rows_outside_m4_are_not_restricted(self):
-        self.assertEqual(self.errors_for("FR-FIN-01", "foo", milestone="M5"), [])
+    def test_rows_outside_named_milestones_are_not_restricted(self):
+        self.assertEqual(self.errors_for("FR-FIN-01", "foo", milestone="M6"), [])
+
+    def test_m5_reference_without_the_id_rejected(self):
+        for ident in ("FR-FILE-03", "TPL-T05", "FR-I18N-04"):
+            with self.subTest(ident=ident):
+                errors = self.errors_for(ident, "foo", milestone="M5")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"rust:foo needs {ident} in the test name", errors[0])
+
+    def test_m5_reference_carrying_the_id_passes(self):
+        for ident, name in (
+            ("FR-FILE-03", "fr_file_03_a_traversing_path_is_refused"),
+            ("FR-TPL-12", "backend::fr_tpl_12_the_original_is_kept"),
+            ("FR-I18N-04", "fr_i18n_04_amounts_are_identical"),
+            ("NFR-08", "nfr08_rendering_is_deterministic"),
+            ("TPL-T05", "tpl_t05_publish_keeps_the_old_version"),
+        ):
+            with self.subTest(ident=ident, name=name):
+                self.assertEqual(self.errors_for(ident, name, milestone="M5"), [])
+
+    def test_a_row_sharing_an_m5_milestone_is_restricted_too(self):
+        errors = self.errors_for("NFR-08", "foo", milestone="M2; M5")
+        self.assertTrue(any("in the test name" in e for e in errors), errors)
+
+    def test_acceptance_row_may_cite_a_test_named_for_its_parent_requirement(self):
+        self.assertEqual(
+            self.errors_for("TPL-T09", "fr_tpl_12_the_archived_pdf_is_unchanged", "M5"), [])
+
+    def test_acceptance_row_rejects_a_test_named_for_an_unrelated_requirement(self):
+        errors = self.errors_for("TPL-T09", "fr_file_03_a_traversing_path_is_refused", "M5")
+        self.assertTrue(any("in the test name" in e for e in errors), errors)
+
+    def test_nfr_row_may_cite_a_test_named_for_the_m5_nfr_that_refines_it(self):
+        self.assertEqual(
+            self.errors_for("NFR-01", "nfr_m5_02_a_ten_page_invoice_renders_in_time", "M5"), [])
+
+    def test_proof_names_are_known_ids(self):
+        for ident, others in contract.PROOF_NAME_IDS.items():
+            with self.subTest(ident=ident):
+                self.assertTrue(
+                    contract.ACCEPTANCE_ID.match(ident) or contract.LP_ID.match(ident), ident)
+                self.assertTrue(others, "an empty list proves nothing")
+                self.assertTrue(all(
+                    contract.LP_ID.match(other) or contract.M5_NFR_ID.match(other)
+                    for other in others), others)
+
+    def test_every_m5_acceptance_row_has_proof_names(self):
+        for ident in (*(f"TPL-T{n:02d}" for n in range(1, 17)),
+                      *(f"FILE-T0{n}" for n in range(1, 4)), "BAK-T04", "BAK-T05"):
+            with self.subTest(ident=ident):
+                self.assertIn(ident, contract.PROOF_NAME_IDS)
+
+    def test_reference_cited_before_m5_is_kept_for_its_own_row_only(self):
+        name = "two_builds_of_the_same_tree_are_byte_identical"
+        self.assertEqual(self.errors_for("NFR-08", name, milestone="M2; M5"), [])
+        errors = self.errors_for("NFR-11", name, milestone="M5")
+        self.assertTrue(any("in the test name" in e for e in errors), errors)
 
     def test_reference_cited_before_m4_is_kept_for_its_own_row_only(self):
         name = "concurrent_allocations_yield_distinct_codes"
@@ -400,6 +457,7 @@ class CanonTests(SyntheticSources):
 
     def test_canon_finding_not_cited_reported(self):
         cited = [ident for ident in contract.CANON_FINDING_IDS if ident != "CR-I1"]
+        cited += contract.CANON_GAP_QUESTION_IDS
         text = canon_matrix([coverage(**{"Gap / action": "; ".join(cited)})])
         errors = checker.check_canon_matrix(text)
         self.assertEqual(
@@ -419,6 +477,27 @@ class CanonTests(SyntheticSources):
         self.assert_reported(checker.check_canon_matrix(text), "V77")
 
 
+class OpenQuestionGapTests(SyntheticSources):
+    """OQ-16 and OQ-28 are canon gaps the matrix must keep visible."""
+
+    def test_default_gap_text_cites_every_open_question(self):
+        self.assertEqual(contract.CANON_GAP_QUESTION_IDS, ("OQ-16", "OQ-28"))
+
+    def test_open_question_not_cited_reported(self):
+        for missing in contract.CANON_GAP_QUESTION_IDS:
+            with self.subTest(missing=missing):
+                cited = [i for i in contract.CANON_GAP_QUESTION_IDS if i != missing]
+                gaps = "; ".join(list(contract.CANON_FINDING_IDS) + cited)
+                errors = checker.check_canon_matrix(canon_matrix([coverage(**{"Gap / action": gaps})]))
+                self.assertEqual(errors, [
+                    f"docs/traceability/canon-coverage-matrix.md: finding {missing} not cited"])
+
+    def test_a_longer_number_does_not_cite_the_question(self):
+        gaps = "; ".join(list(contract.CANON_FINDING_IDS) + ["OQ-160", "OQ-28"])
+        errors = checker.check_canon_matrix(canon_matrix([coverage(**{"Gap / action": gaps})]))
+        self.assert_reported(errors, "OQ-16")
+
+
 class ValidMatrixTests(SyntheticSources):
     def test_valid_minimal_requirement_matrix_passes(self):
         text = requirement_matrix(requirement_rows())
@@ -428,9 +507,62 @@ class ValidMatrixTests(SyntheticSources):
         self.assertEqual(checker.check_canon_matrix(canon_matrix()), [])
 
 
+class ClosedM5Tests(SyntheticSources):
+    """The repository's own closed milestones, not a patched set."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(contract, "CLOSED_MILESTONES", frozenset(
+            {"M1", "M2", "M3", "M4", "M5"}))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_planned_m5_row_rejected(self):
+        errors = self.requirement_errors("FR-DEMO-01", Milestone="M5", Status="PLANNED",
+                                         Command=NONE, Result=NONE, Commit=NONE,
+                                         Environment=NONE, **{"Test reference": "planned:x"})
+        self.assert_reported(errors, "FR-DEMO-01", "PLANNED", "closed milestone M5")
+
+
+class IndependentEvidenceTests(SyntheticSources):
+    """MC-01: a validator that was not run is never a PASS."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(
+            contract, "INDEPENDENT_EVIDENCE", {"FR-DEMO-01": "WL_VERAPDF="})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_pass_without_the_independent_tool_in_the_command_rejected(self):
+        errors = self.requirement_errors("FR-DEMO-01", Command="cargo test")
+        self.assert_reported(errors, "FR-DEMO-01", "PASS", "WL_VERAPDF=")
+
+    def test_pass_naming_the_independent_tool_in_the_command_passes(self):
+        errors = self.requirement_errors(
+            "FR-DEMO-01", Command="WL_VERAPDF=/opt/verapdf cargo test -- --ignored")
+        self.assertEqual(errors, [])
+
+    def test_partial_must_say_the_evidence_is_missing(self):
+        errors = self.requirement_errors("FR-DEMO-01", Status="PARTIAL", Result="1 passed")
+        self.assert_reported(errors, "FR-DEMO-01", "not evidenced")
+
+    def test_partial_saying_not_evidenced_passes(self):
+        errors = self.requirement_errors(
+            "FR-DEMO-01", Status="PARTIAL", Result="Independent validation not evidenced")
+        self.assertEqual(errors, [])
+
+
 class RepositoryTests(unittest.TestCase):
     def test_delivered_milestones_are_closed(self):
-        self.assertEqual(contract.CLOSED_MILESTONES, frozenset({"M1", "M2", "M3", "M4"}))
+        self.assertEqual(
+            contract.CLOSED_MILESTONES, frozenset({"M1", "M2", "M3", "M4", "M5"}))
+
+    def test_the_repository_guards_independent_validation(self):
+        self.assertTrue({"FR-TPL-11", "TPL-T08"} <= set(contract.INDEPENDENT_EVIDENCE))
+
+    def test_named_reference_milestones_are_m4_and_m5(self):
+        self.assertEqual(contract.NAMED_REF_MILESTONES, frozenset({"M4", "M5"}))
 
     def test_current_matrices_pass(self):
         # The cargo test list is left to the command-line run of the checker.

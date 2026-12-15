@@ -260,33 +260,174 @@ impl SourceAnalyzer for TypstAnalyzer {
 
 // The bundled templates.
 
-macro_rules! builtin {
-    ($kind:literal) => {
-        [
-            builtin!($kind, "main.typ"),
-            builtin!($kind, "sample.json"),
-            builtin!($kind, "strings.json"),
-            builtin!($kind, "template.json"),
-        ]
-    };
-    ($kind:literal, $file:literal) => {
-        (
-            $file,
-            include_bytes!(concat!("../../../templates/builtin/", $kind, "/", $file)).as_slice(),
-        )
-    };
-}
-
+// Each include is a plain literal: the Flatpak source-coverage check cannot
+// follow a path built with `concat!`.
 const BUILTINS: [[(&str, &[u8]); 4]; 9] = [
-    builtin!("price_list"),
-    builtin!("quotation"),
-    builtin!("project_confirmation"),
-    builtin!("job_confirmation"),
-    builtin!("invoice"),
-    builtin!("credit_note"),
-    builtin!("payment_summary"),
-    builtin!("refund_summary"),
-    builtin!("account_statement"),
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/price_list/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/price_list/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/price_list/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/price_list/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/quotation/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/quotation/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/quotation/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/quotation/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/project_confirmation/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/project_confirmation/sample.json")
+                .as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/project_confirmation/strings.json")
+                .as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/project_confirmation/template.json")
+                .as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/job_confirmation/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/job_confirmation/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/job_confirmation/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/job_confirmation/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/invoice/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/invoice/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/invoice/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/invoice/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/credit_note/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/credit_note/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/credit_note/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/credit_note/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/payment_summary/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/payment_summary/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/payment_summary/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/payment_summary/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/refund_summary/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/refund_summary/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/refund_summary/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/refund_summary/template.json").as_slice(),
+        ),
+    ],
+    [
+        (
+            "main.typ",
+            include_bytes!("../../../templates/builtin/account_statement/main.typ").as_slice(),
+        ),
+        (
+            "sample.json",
+            include_bytes!("../../../templates/builtin/account_statement/sample.json").as_slice(),
+        ),
+        (
+            "strings.json",
+            include_bytes!("../../../templates/builtin/account_statement/strings.json").as_slice(),
+        ),
+        (
+            "template.json",
+            include_bytes!("../../../templates/builtin/account_statement/template.json").as_slice(),
+        ),
+    ],
 ];
 
 /// The files of each bundled template.

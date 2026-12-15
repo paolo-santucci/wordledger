@@ -254,11 +254,12 @@ def _rust_errors(name, cargo_tests):
 
 def _naming_errors(row):
     ident = row["ID"]
-    if contract.NAMED_REF_MILESTONE not in _split(row["Milestone"]):
+    if not contract.NAMED_REF_MILESTONES.intersection(_split(row["Milestone"])):
         return []
-    exempt = contract.PRE_M4_RUST_REFS.get(ident, frozenset())
-    words = "_?".join(map(re.escape, ident.lower().split("-")))
-    carries_id = re.compile(rf"(?<![a-z0-9]){words}(?![a-z0-9])")
+    exempt = contract.PRE_M4_RUST_REFS.get(ident, frozenset()) | \
+        contract.PRE_M5_RUST_REFS.get(ident, frozenset())
+    accepted = (ident, *contract.PROOF_NAME_IDS.get(ident, ()))
+    carries_id = re.compile("|".join(_id_pattern(candidate) for candidate in accepted))
     names = (
         reference.removeprefix("rust:").strip()
         for reference in _split(row["Test reference"]) if reference.startswith("rust:")
@@ -268,6 +269,11 @@ def _naming_errors(row):
         for name in names
         if name not in exempt and not carries_id.search(name.rsplit("::", 1)[-1].lower())
     ]
+
+
+def _id_pattern(ident):
+    words = "_?".join(map(re.escape, ident.lower().split("-")))
+    return rf"(?<![a-z0-9]){words}(?![a-z0-9])"
 
 
 def _not_built_here(name):
@@ -311,7 +317,18 @@ def _status_errors(row):
         errors += _planned_errors(row)
     if row["ID"] in contract.PHASE0_EVIDENCE_IDS:
         errors += _phase0_errors(row)
-    return errors
+    return errors + _independent_errors(row)
+
+
+def _independent_errors(row):
+    marker = contract.INDEPENDENT_EVIDENCE.get(row["ID"])
+    if marker is None or marker in row["Command"]:
+        return []
+    if row["Status"] == "PASS":
+        return [f"PASS needs {marker} in the Command: the independent tool was not run"]
+    if row["Status"] == "PARTIAL" and contract.NOT_EVIDENCED not in row["Result"].lower():
+        return [f"PARTIAL Result must say '{contract.NOT_EVIDENCED}' (the independent tool was not run)"]
+    return []
 
 
 def _pass_errors(row, hex_commit):
@@ -434,7 +451,7 @@ def _completeness_errors(label, rows, fr_ids):
         f"{label}: LP FR {ident} is in no coverage row" for ident in sorted(fr_ids - covered)
     ] + [
         f"{label}: finding {finding} not cited"
-        for finding in contract.CANON_FINDING_IDS
+        for finding in contract.CANON_FINDING_IDS + contract.CANON_GAP_QUESTION_IDS
         if not re.search(rf"\b{finding}(?!\d)", gaps)
     ]
 

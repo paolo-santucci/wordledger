@@ -39,9 +39,9 @@ pub fn build_worker() {
     }
 }
 
-pub fn ready(gui: &GuiBackend) {
-    build_worker();
-    let issuer = IssuerInput {
+/// The issuer every sample saves.
+pub fn issuer() -> IssuerInput {
+    IssuerInput {
         legal_name: "Synthetic Studio".into(),
         address: "1 Test Street".into(),
         country: Some("IT".into()),
@@ -51,8 +51,12 @@ pub fn ready(gui: &GuiBackend) {
         phone: None,
         payment_details: None,
         logo: Default::default(),
-    };
+    }
+}
+
+pub fn ready(gui: &GuiBackend) {
+    build_worker();
     // A seeded dataset already holds one.
     let revision = gui.issuer_get().unwrap().revision;
-    gui.issuer_save(revision, &issuer).unwrap();
+    gui.issuer_save(revision, &issuer()).unwrap();
 }

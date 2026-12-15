@@ -12,14 +12,18 @@ A local-first business management application for freelance translators, written
 | Prices | Service catalogue, units and conversion ratios, general and client prices, exact decimal arithmetic |
 | Work | Projects and jobs, with project, independent and mixed workflows, and special statuses |
 | Quotations | Multi-item quotes: accept, reject, clone and convert into jobs |
+| Finance | Invoices, credit notes, payments, refunds, exchange rates, numbering and financial reports, with exact decimal arithmetic |
+| Files | One Business root with client, project and job folders; managed and linked files; rescan and relink; relocation with a dry run and recovery |
+| Documents | Nine document types from versioned Italian and English templates; preview; issued invoices and credit notes stored as an immutable PDF with their snapshot; regeneration as a separate rendition; source bundle export; template library and editor |
 | Safety | Explicit dataset creation and upgrade, verified backups (optionally encrypted with [age](https://age-encryption.org)) and reviewed restore |
 | Interfaces | Desktop app in Italian (default) and English; command line; MCP server with demonstration tools only |
 | Platforms | Linux and Windows x86-64, both built and tested in CI |
 
 ## Not yet available
 
-- Invoices, credit notes, payments, expenses and currency settlements
-- Folder and document management, document templates and PDF output of your records
+- Expenses and currency settlements
+- Evidence that issued PDFs conform to PDF/A-2u: the validator integration runs a veraPDF that you install and configure yourself (nothing is bundled), and it has not been run against WordLegger's own output yet. Without it only an explicitly chosen ordinary PDF can be issued
+- Evidence for the file and document features on Windows, in a Flatpak and on a real display
 - Import from Translation Office 3000
 - MCP tools for business records
 - Signed, released installers or a Flatpak download
@@ -50,7 +54,7 @@ wordlegger-bootstrap          # one-time setup
 
 The [container guide](CONTAINER.md) covers Docker, [airtight-box](https://github.com/paolo-santucci/airtight-box), running the desktop app from a container, and Windows cross-builds.
 
-Without the container, on Ubuntu, run `./scripts/setup-dev.sh --linux-only` and then `./scripts/doctor.sh linux`. `rust-toolchain.toml` pins the Rust version and `Cargo.lock` pins the dependencies. The tests also need `age` (or `rage`), `sqlite3` and `unzip`.
+Without the container, on Ubuntu, run `./scripts/setup-dev.sh --linux-only` and then `./scripts/doctor.sh linux`. `rust-toolchain.toml` pins the Rust version and `Cargo.lock` pins the dependencies. The tests also need `age` (or `rage`), `sqlite3`, `unzip`, poppler (`pdftotext`, `pdffonts`) and the Typst CLI 0.14.2 (a test tool only: it recompiles an exported document bundle and is never shipped). A test whose tool is missing fails; setting `WL_ALLOW_MISSING_AGE=1`, `WL_ALLOW_MISSING_TYPST=1` or `WL_ALLOW_MISSING_POPPLER=1` lets a local run go on, reports the check as not verified and is refused in CI.
 
 Windows cross-builds need the Microsoft SDK and CRT. Read the [Microsoft terms](https://go.microsoft.com/fwlink/?LinkId=2086102) first; only if you accept them, run `wordlegger-bootstrap --accept-sdk-license`.
 

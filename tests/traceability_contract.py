@@ -110,11 +110,12 @@ LEGACY_MILESTONE = "n/a"
 UNLISTED_BRIEF_NOTE = "not in any LP brief"
 
 # Finished milestones: no row that lists one of them may still be PLANNED.
-CLOSED_MILESTONES = frozenset({"M1", "M2", "M3", "M4"})
+CLOSED_MILESTONES = frozenset({"M1", "M2", "M3", "M4", "M5"})
 
-# On rows of this milestone, the test name of every rust: reference (its last
-# "::" segment) carries the row ID, e.g. fr_fin_01_..., nfr01_..., fin_fx_t07_...
-NAMED_REF_MILESTONE = "M4"
+# On rows that list one of these milestones, the test name of every rust:
+# reference (its last "::" segment) carries the row ID, e.g. fr_fin_01_...,
+# fr_file_03_..., nfr01_..., fin_fx_t07_...
+NAMED_REF_MILESTONES = frozenset({"M4", "M5"})
 # Exempt: references these rows cited before the rule. They are not renamed,
 # and the exemption does not extend to other rows. Do not add new tests here.
 PRE_M4_RUST_REFS = {
@@ -139,6 +140,75 @@ PRE_M4_RUST_REFS = {
         "business::projects::tests::codes_are_unique_and_increasing_across_rolled_back_creates",
     }),
 }
+
+# Exempt: references these rows cited before the M5 naming rule (they came with
+# the M2 or M3 evidence of a row that M5 later joined). Not renamed; the
+# exemption does not extend to other rows. Do not add new tests here.
+PRE_M5_RUST_REFS = {
+    "NFR-03": frozenset({
+        "tests::profile_cannot_select_an_arbitrary_path",
+        "write_is_revision_checked_and_input_is_narrow",
+    }),
+    "NFR-08": frozenset({
+        "tests::manifest_bytes_are_pinned_per_size_and_repeatable",
+        "two_builds_of_the_same_tree_are_byte_identical",
+    }),
+    "BAK-T04": frozenset({
+        "backup_tests::work_and_policy_changes_go_on_while_a_backup_exports_and_publishes",
+        "a_snapshot_under_a_concurrent_writer_is_consistent",
+    }),
+    "BAK-T05": frozenset({
+        "a_small_fixture_survives_backup_and_restore",
+        "restore_tests::a_plaintext_archive_restores_into_a_fresh_profile_without_a_pre_operation_backup",
+    }),
+}
+
+# An acceptance row (v0.18 ID) is proved by the tests of the requirements it
+# verifies, and an LP NFR row by the tests of the M5 spec NFR-M5-nn that refine it.
+# On an M5 row a rust: reference may therefore carry, besides the row ID, the ID of
+# one of the requirements listed here for it; a name that carries none is rejected.
+# Judgement of the TASK-25 closure, to confirm with the owner.
+PROOF_NAME_IDS = {
+    "FR-FILE-01": ("FR-FILE-02",),
+    "FR-FILE-02": ("FR-FILE-03", "FR-FILE-04"),
+    "NFR-01": ("NFR-M5-01", "NFR-M5-02"),
+    "NFR-03": ("NFR-M5-05", "NFR-M5-06", "NFR-M5-07"),
+    "NFR-08": ("NFR-M5-08", "NFR-M5-09"),
+    "NFR-11": ("NFR-M5-10",),
+    "TPL-T01": ("FR-TPL-01", "FR-TPL-02"),
+    "TPL-T02": ("FR-TPL-03", "FR-TPL-17"),
+    "TPL-T03": ("FR-TPL-07", "FR-TPL-06", "FR-I18N-04"),
+    "TPL-T04": ("FR-TPL-04", "FR-TPL-05", "FR-I18N-04"),
+    "TPL-T05": ("FR-TPL-08", "FR-TPL-13"),
+    "TPL-T06": ("FR-TPL-09", "FR-TPL-04"),
+    "TPL-T07": ("FR-TPL-10",),
+    "TPL-T08": ("FR-TPL-11",),
+    "TPL-T09": ("FR-TPL-12",),
+    "TPL-T10": ("FR-TPL-14",),
+    "TPL-T11": ("FR-TPL-14", "FR-TPL-02"),
+    "TPL-T12": ("FR-TPL-16",),
+    "TPL-T13": ("FR-TPL-12", "FR-FILE-06"),
+    "TPL-T14": ("FR-TPL-15", "NFR-M5-07"),
+    "TPL-T15": ("FR-TPL-18",),
+    "TPL-T16": ("FR-TPL-15", "NFR-M5-06", "NFR-M5-07"),
+    "FILE-T01": ("FR-FILE-02", "FR-FILE-03"),
+    "FILE-T02": ("FR-FILE-05", "FR-FILE-06"),
+    "FILE-T03": ("FR-FILE-02", "FR-FILE-06"),
+    "BAK-T04": ("FR-FILE-06", "FR-TPL-12"),
+    "BAK-T05": ("FR-FILE-06", "FR-TPL-12"),
+}
+ACCEPTANCE_ID = re.compile(r"^[A-Z0-9]+(?:-[A-Z]+)?-T\d+[A-Z]?$")
+LP_ID = re.compile(r"^(?:FR-[A-Z0-9]+|NFR)-\d+$")
+M5_NFR_ID = re.compile(r"^NFR-M5-\d{2}$")
+
+# MC-01: a requirement whose proof needs an independent tool is a PASS only if
+# the Command cell shows that tool's marker. Without it the row is PARTIAL and
+# its Result says the evidence is missing.
+INDEPENDENT_EVIDENCE = {
+    "FR-TPL-11": "WL_VERAPDF=",
+    "TPL-T08": "WL_VERAPDF=",
+}
+NOT_EVIDENCED = "not evidenced"
 
 TEST_TYPES = ("automated", "manual", "mixed")
 
@@ -244,6 +314,9 @@ COMPONENT_ID = re.compile(r"^C\d{2}$")
 CANON_FINDING_IDS = tuple(
     [f"CR-C{n}" for n in range(1, 8)] + [f"CR-I{n}" for n in range(1, 16)]
 )
+# M5 spec open questions that record canon gaps (OQ-16 missing actions and
+# states, OQ-28 issuer and validator settings): cited the same way.
+CANON_GAP_QUESTION_IDS = ("OQ-16", "OQ-28")
 # Evidence-review findings, cited as EV-C1..EV-C3, EV-I1..EV-I5 where used.
 EVIDENCE_FINDING_PREFIX = "EV-"
 

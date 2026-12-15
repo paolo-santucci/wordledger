@@ -2,7 +2,7 @@
 
 Date: 2026-12-12. Canon: `docs/canon/ui-design-bible.md`, `UI-CANON-0.6-20261212`, ratified by the product owner on 2026-12-12. The previous revision is kept as `docs/canon/ui-design-bible-v0.5-ratified.md`. Compared against `docs/wordlegger-product-spec-v0.18.md`.
 
-- Result: 81 COVERED, 16 PARTIAL, 33 NO-UI.
+- Result: 81 COVERED, 17 PARTIAL, 33 NO-UI. M5 added one PARTIAL row (issuer identity and validator settings, OQ-28) and kept four M5 rows PARTIAL (OQ-16): the canon was not revised in M5, so those gaps are still open and their Close in of M5 is now overdue. The five rows are marked for an owner decision.
 - Static document comparison. No application, mockup renderer or accessibility check was run. Judged from each cited view's rule, field table and component contract; images were not inspected.
 - `bible Lnnn` is a line in the current bible and goes stale when the bible is edited. A view's "Source mapping" line is never used as evidence.
 - COVERED means the ratified design specifies the surface and its rule; it does not mean it is implemented.
@@ -68,16 +68,17 @@ Date: 2026-12-12. Canon: `docs/canon/ui-design-bible.md`, `UI-CANON-0.6-20261212
 | FIN-05 | FR-FIN-14 | Client account and built-in financial summaries | V53; V89; V44; V111 | COVERED | bible L3388; bible L4661 | present | Closed in v0.5 (CR-C5) | - | no |
 | FIN-04 | FR-FIN-15 | TO3000-compatible default calculation | V19 | NO-UI | - | present | Core calculation verified by fixtures; breakdown display is on the component row | - | no |
 | FIN-03; FIN-11 | FR-FIN-16 | Explicit non-cash settlement adjustment | V23; V24; V53 | PARTIAL | bible L2471; bible L2510; bible L2526 | partial | V24 has a separate non-cash field but no typed kind (write-off, rounding, legacy phantom payment) | M4 | no |
-| FILE-01 | FR-FILE-01 | Business root, folder patterns and default subfolders | V35; V27 | PARTIAL | bible L2930; bible L2940 | partial | V35 lists Incoming, Work and Outgoing only; add the client and Business-root default subfolders | M5 | no |
+| FILE-01 | FR-FILE-01 | Business root, folder patterns and default subfolders | V35; V27 | PARTIAL | bible L2930; bible L2940 | partial | V35 lists Incoming, Work and Outgoing only; add the client and Business-root default subfolders. OQ-16: M5 built the settings with existing components and the canon is not revised | M5 | yes |
 | FILE-01; FILE-03 | FR-FILE-02 | Link, copy, move and adopt choice | V27; V106; V128 | COVERED | bible L2627; bible L5250; bible L6116 | present | Closed in v0.5 (CR-I5) | - | no |
 | FILE-02 | FR-FILE-03 | Collision and unsafe-path blocking | V27; V76; V128 | COVERED | bible L4215; bible L6116 | present | - | - | no |
 | FILE-02 | FR-FILE-04 | Journaled dry-run relocation and recovery | V35; V76 | COVERED | bible L4215 | partial | - | - | no |
 | FILE-04 | FR-FILE-05 | Reconcile external changes and relink | V27; V127; C89 | COVERED | bible L6080; bible L1317 | present | Closed in v0.5 (CR-I5) | - | no |
 | FILE-03; FILE-04 | FR-FILE-06 | Delete and unlink confirmation and integrity incident | V27; V127; V129 | COVERED | bible L6080; bible L6153 | present | Closed in v0.5 (CR-I5) | - | no |
 | TPL-01; TPL-02 | FR-TPL-01; FR-TPL-02 | Render worker and private protocol | - | NO-UI | - | absent | Internal process; no screen | - | no |
-| TPL-03; TPL-14 | FR-TPL-03 | Template catalogue import and export | V28; V118; V119 | PARTIAL | bible L2662; bible L5728 | partial | CR-I7: import is specified on V119; no action exports a template bundle | M5 | no |
+| TPL-03; TPL-14 | FR-TPL-03 | Template catalogue import and export | V28; V118; V119 | PARTIAL | bible L2662; bible L5728 | partial | CR-I7: import is specified on V119; no action exports a template bundle. OQ-16: M5 added export with existing components and the canon is not revised | M5 | yes |
 | TPL-04; TPL-05 | FR-TPL-04; FR-TPL-05 | Document schemas and authoritative amounts | - | NO-UI | - | absent | Data contract and core rule; the variable reference is on the source-editor row | - | no |
-| TPL-06; OTHER-19 | FR-TPL-06 | Generate-document entry points for every document type | V02; V06; V10; V13; V16; V23; V25; V29; V53 | PARTIAL | bible L2721; bible L6263 | partial | CR-I6: no shared generate action on the listed records; payment and refund summaries cannot be generated | M5 | no |
+| TPL-12; TPL-13 | FR-TPL-11; FR-TPL-12 | Business issuer identity and PDF/A validator settings | V32; C55 | PARTIAL | - | absent | OQ-28: no canon view holds the issuer identity or the validator setting; M5 places both in V32 Business settings as C55 groups (Documents, Issuer) and the canon is not revised | M5 | yes |
+| TPL-06; OTHER-19 | FR-TPL-06 | Generate-document entry points for every document type | V02; V06; V10; V13; V16; V23; V25; V29; V53 | PARTIAL | bible L2721; bible L6263 | partial | CR-I6: no shared generate action on the listed records; payment and refund summaries cannot be generated. OQ-16: the canon is not revised; the GUI entry points M5 built are invoice and credit-note issue (V104) only | M5 | yes |
 | TPL-06 | FR-TPL-06 | Client and global default template with incompatibility reporting | V07; V28; V120; C63 | COVERED | bible L1872; bible L2662; bible L5765 | partial | Closed in v0.6 (CR-I7) | - | no |
 | TPL-07; I18N-04 | FR-TPL-07 | Document language independent of interface language | V28; V31; V120 | COVERED | bible L2790; bible L5765 | partial | - | - | no |
 | TPL-08 | FR-TPL-08 | Parameter-based template customization | V117; C85 | COVERED | bible L5652; bible L1277 | present | Closed in v0.5 (CR-I7) | - | no |
@@ -90,7 +91,7 @@ Date: 2026-12-12. Canon: `docs/canon/ui-design-bible.md`, `UI-CANON-0.6-20261212
 | TPL-20 | FR-TPL-15 | Separate preview, issue, regeneration and print | V29; V63; V104; V123 | COVERED | bible L2721; bible L5182; bible L5894 | present | - | - | no |
 | TPL-17 | FR-TPL-16 | Legacy RTF preservation and mapping | V28; V91 | COVERED | bible L4726 | partial | - | - | no |
 | TPL-19 | FR-TPL-17 | Standalone source and data bundle export | V123; C87 | COVERED | bible L5894; bible L1297 | present | Closed in v0.5 | - | no |
-| TPL-18 | FR-TPL-18 | Open and print with the operating-system viewer | V29; V123; C36 | PARTIAL | bible L5894; bible L781 | present | No state for an unavailable viewer or printer handler with export fallback | M5 | no |
+| TPL-18 | FR-TPL-18 | Open and print with the operating-system viewer | V29; V123; C36 | PARTIAL | bible L5894; bible L781 | present | No state for an unavailable viewer or printer handler with export fallback. OQ-16: M5 shows it as text with export offered, using existing components; the canon is not revised | M5 | yes |
 | MIG-01 | FR-MIG-01 | CSV source selection and field mapping | V36; V67; V68 | COVERED | bible L2971; bible L3880; bible L3914 | present | - | - | no |
 | MIG-02 | FR-MIG-02 | Staged import, discrepancy signoff and activation | V36; V69; V77; V107 | COVERED | bible L3947; bible L4247; bible L5283 | partial | - | - | no |
 | MIG-03 | FR-MIG-03 | Preserved deferred data inventory | V99 | COVERED | bible L4987 | partial | - | - | no |

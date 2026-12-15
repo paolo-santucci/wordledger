@@ -2,7 +2,13 @@
 //! prepares the records a request names, so both are valid apart from what the
 //! refusal is about.
 
-use std::{cell::Cell, path::Path, thread, time::Duration};
+use std::{
+    cell::{Cell, OnceCell},
+    fs,
+    path::{Path, PathBuf},
+    thread,
+    time::Duration,
+};
 
 use wl_backend_api::{
     AccountQuery, AdjustmentKind, AllocationInput, AppliesTo, Backend, BackendError,
@@ -27,6 +33,15 @@ use wl_backend_api::{
     SpecialStatusPatch, StatusColour, SummaryQuery, UnitId, UnitKind, UnitPatch, UnitRatioPatch,
     UserConfirmed, ValuationQuery, VoidDocument, WorkBackend, WorkflowMode,
 };
+use wl_backend_api::{
+    Associate, AssociateMode, BulkRename, CancelToken, DefaultChoice, DefaultScope,
+    DocumentBackend, DocumentQuery, DocumentSettingsAdmin, DocumentType, FileAdmin, FileBackend,
+    FileEntryView, FileQuery, FileResolution, FolderKind, FolderSettingsAdmin, FolderTemplateInput,
+    GenerateDocument, IncidentQuery, Language, LegacyKind, LocalizedText, ParamValues, PdfFormat,
+    PreviewRequest, PreviewSource, RecordKind, RecordRef, Regenerate, RenditionId, RescanScope,
+    SaveWhat, TemplateAdmin, TemplateBackend, TemplateId, TemplateQuery, TemplateVersionId,
+    TemplateVersionView, UserChosenPath, VirtualPath,
+};
 use wl_backend_local::GuiBackend;
 
 /// Added to a revision, gives one that no caller has read, even after the
@@ -35,11 +50,17 @@ const NEVER_READ: i64 = 100;
 
 type Run<B> = Box<dyn FnOnce(&B) -> Result<()>>;
 
+/// What an external caller can run: the business contract and the documents
+/// and templates it may read. Both composed backends have all of it.
+pub trait External: BusinessBackend + DocumentBackend + TemplateBackend {}
+
+impl<T: BusinessBackend + DocumentBackend + TemplateBackend> External for T {}
+
 /// How one request is made.
 pub enum Call {
     /// The session pre-flight of an external adapter.
     Session,
-    External(Run<dyn BusinessBackend>),
+    External(Run<dyn External>),
     /// Only the graphical interface has these methods.
     Owner(Run<GuiBackend>),
 }
@@ -55,7 +76,7 @@ pub struct Sample {
     pub refusal: Refusal,
 }
 
-fn external(run: impl FnOnce(&(dyn BusinessBackend + 'static)) -> Result<()> + 'static) -> Call {
+fn external(run: impl FnOnce(&(dyn External + 'static)) -> Result<()> + 'static) -> Call {
     Call::External(Box::new(run))
 }
 
@@ -112,7 +133,13 @@ unknown_ids!(
     PaymentId,
     RefundId,
     SettlementId,
-    BatchId
+    BatchId,
+    RenditionId,
+    TemplateId,
+    TemplateVersionId,
+    FileEntryId,
+    FsOperationId,
+    LegacySourceId
 );
 
 fn missing(field: FieldId) -> BackendError {
@@ -256,6 +283,12 @@ fn new_quote(client: ClientId, title: &str) -> NewQuote {
 pub struct World<'a> {
     gui: &'a GuiBackend,
     serial: Cell<u32>,
+    /// Where the files of the samples are made.
+    scratch: tempfile::TempDir,
+    root_set: Cell<bool>,
+    /// The original of the first invoice issued for a document, which no sample
+    /// changes.
+    original: OnceCell<RenditionId>,
 }
 
 impl<'a> World<'a> {
@@ -263,7 +296,139 @@ impl<'a> World<'a> {
         Self {
             gui,
             serial: Cell::new(0),
+            scratch: tempfile::tempdir().unwrap(),
+            root_set: Cell::new(false),
+            original: OnceCell::new(),
         }
+    }
+
+    /// A new, empty folder of the scratch space.
+    fn scratch(&self, role: &str) -> PathBuf {
+        self.serial.set(self.serial.get() + 1);
+        let path = self
+            .scratch
+            .path()
+            .join(format!("{role}-{}", self.serial.get()));
+        fs::create_dir_all(&path).unwrap();
+        path.canonicalize().unwrap()
+    }
+
+    /// The Business root in use, set on first use.
+    fn business_root(&self) -> PathBuf {
+        if !self.root_set.replace(true) {
+            let root = chosen(self.scratch("business"));
+            self.gui.business_root_set(&root).unwrap();
+        }
+        let root = self.gui.folder_settings().unwrap().root;
+        PathBuf::from(root.expect("a Business root").path_display)
+    }
+
+    fn client_record(&self) -> RecordRef {
+        RecordRef {
+            kind: RecordKind::Client,
+            id: self.client().id.0,
+            code: None,
+            number: None,
+        }
+    }
+
+    /// A new client with a folder in the Business root.
+    fn foldered(&self) -> RecordRef {
+        self.business_root();
+        let record = self.client_record();
+        self.gui.folders_ensure(record.clone()).unwrap();
+        record
+    }
+
+    /// A new file of the scratch space.
+    fn source_file(&self) -> UserChosenPath {
+        let path = self.scratch("source").join("note.txt");
+        fs::write(&path, "Synthetic note\n").unwrap();
+        chosen(path)
+    }
+
+    fn associated(&self, record: &RecordRef, mode: AssociateMode) -> FileEntryView {
+        let request = Associate {
+            record: record.clone(),
+            sources: vec![self.source_file()],
+            mode,
+            include_content: false,
+            subfolder: None,
+            on_conflict: None,
+        };
+        let done = self.gui.files_associate(&request).unwrap();
+        done.applied.into_iter().next().expect("one file entry")
+    }
+
+    /// A new client with a folder, and a file copied into it.
+    fn filed(&self) -> (RecordRef, FileEntryView) {
+        let record = self.foldered();
+        let entry = self.associated(&record, AssociateMode::Copy);
+        (record, entry)
+    }
+
+    fn linked(&self) -> FileEntryView {
+        self.associated(&self.foldered(), AssociateMode::Link)
+    }
+
+    /// A copied file that is gone from the disk: deleting or restoring it never
+    /// reaches the desktop's trash.
+    fn lost(&self) -> FileEntryView {
+        let entry = self.filed().1;
+        let path = entry.row.relative_path.as_deref().unwrap();
+        fs::remove_file(self.business_root().join(path)).unwrap();
+        entry
+    }
+
+    /// The original of an issued invoice. The first call issues it, and every
+    /// later one reuses it, because rendering is slow.
+    pub fn rendition(&self) -> RenditionId {
+        *self.original.get_or_init(|| {
+            let invoice = self.issued();
+            let record = RecordRef {
+                kind: RecordKind::Invoice,
+                id: invoice.id.0,
+                code: None,
+                number: None,
+            };
+            let query = DocumentQuery {
+                record: Some(record),
+                ..DocumentQuery::default()
+            };
+            self.gui.document_list(&query).unwrap().rows[0].id
+        })
+    }
+
+    fn builtin_template(&self) -> TemplateId {
+        let query = TemplateQuery {
+            doc_type: Some(DocumentType::Invoice),
+            page: PageRequest::default(),
+        };
+        self.gui.template_list(&query).unwrap().rows.remove(0).id
+    }
+
+    fn builtin_version(&self) -> TemplateVersionId {
+        let view = self.gui.template_get(self.builtin_template()).unwrap();
+        view.versions[0].reference.version
+    }
+
+    /// A draft of a new template.
+    fn template_draft(&self) -> TemplateVersionView {
+        let name = self.name();
+        let name = LocalizedText {
+            it: name.clone(),
+            en: name,
+        };
+        self.gui
+            .template_derive(self.builtin_version(), name)
+            .unwrap()
+    }
+
+    fn checked_out(&self) -> TemplateVersionView {
+        let draft = self.template_draft();
+        let id = draft.reference.version;
+        self.gui.template_checkout(id, draft.revision).unwrap();
+        draft
     }
 
     /// A name no earlier record has.
@@ -654,49 +819,93 @@ fn applied<T: std::fmt::Debug>(outcome: Result<Outcome<T>>) -> T {
     }
 }
 
-/// The M5 operations that have no sample until TASK-25 adds them.
-macro_rules! m5_pending {
-    ($then:ident) => {
-        $then!(
-            DocumentList DocumentGet DocumentPreview DocumentVerify
-            IssuerGet TemplateList TemplateGet TemplateResolve
-            TemplateVariables DocumentExportPdf DocumentExportBundle DocumentRegenerate
-            DocumentGenerate DocumentCaptureFacts DocumentOpen DocumentPrint
-            FileOpen ValidatorStatus TemplateHighlight TemplateCheck
-            TemplateDraftFileGet FilesList FileGet FoldersGet
-            FolderTemplateList FileIncidentList DocumentSaveAs TemplateExport
-            TemplateDerive TemplateCustomize TemplateDraftFilePut TemplateCheckout
-            TemplateReload TemplatePromote TemplateDiscardDraft TemplateImport
-            LegacyCatalogue LegacyMap TemplateSetDefault IssuerSave
-            ValidatorSet BusinessRootSet FolderTemplateSave FoldersEnsure
-            FolderAdopt FilesAssociate FilesRescan FilesReconcile
-            FileRemoveReference FileSetBackupInclusion FileRestoreWorkingCopy FileDelete
-            RelocationCleanup RelocationRun FoldersBulkRename FilesRecover
-            FilesSweepOrphans
-        )
-    };
+/// Why an operation has no sample. Each is the owner's alone, so the matrix
+/// checks instead that no external interface offers it in any mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exemption {
+    /// Hands a file to the desktop's own application, which a test must not
+    /// start on the machine that runs it.
+    DesktopApplication,
+    /// Needs a record issued before documents existed. No operation makes one:
+    /// the issue itself freezes the facts.
+    PreDocumentRecord,
 }
 
-macro_rules! operation_list {
-    ($($op:ident)*) => {
-        &[$(OperationId::$op),*]
-    };
-}
+pub const EXEMPT: &[(OperationId, Exemption)] = &[
+    (OperationId::DocumentOpen, Exemption::DesktopApplication),
+    (OperationId::DocumentPrint, Exemption::DesktopApplication),
+    (OperationId::FileOpen, Exemption::DesktopApplication),
+    (
+        OperationId::DocumentCaptureFacts,
+        Exemption::PreDocumentRecord,
+    ),
+];
 
-macro_rules! operation_pattern {
-    ($($op:ident)*) => {
-        $(OperationId::$op)|*
-    };
+pub fn is_exempt(op: OperationId) -> bool {
+    EXEMPT.iter().any(|(exempt, _)| *exempt == op)
 }
-
-pub const PENDING: &[OperationId] = m5_pending!(operation_list);
 
 /// The samples of `op`. The match has no wildcard: a new operation does not
 /// compile until it has both.
 pub fn sample(op: OperationId, world: &World) -> Sample {
     use OperationId as Op;
     match op {
-        m5_pending!(operation_pattern) => panic!("{} has no sample yet", op.code()),
+        Op::DocumentOpen | Op::DocumentPrint | Op::FileOpen | Op::DocumentCaptureFacts => {
+            panic!("{} is exempt and has no sample", op.code())
+        }
+        Op::DocumentList
+        | Op::DocumentGet
+        | Op::DocumentPreview
+        | Op::DocumentVerify
+        | Op::DocumentExportPdf
+        | Op::DocumentExportBundle
+        | Op::DocumentRegenerate
+        | Op::DocumentGenerate
+        | Op::DocumentSaveAs
+        | Op::IssuerGet
+        | Op::IssuerSave
+        | Op::ValidatorStatus
+        | Op::ValidatorSet => documents(op, world),
+        Op::TemplateList
+        | Op::TemplateGet
+        | Op::TemplateResolve
+        | Op::TemplateVariables
+        | Op::TemplateHighlight
+        | Op::TemplateCheck
+        | Op::TemplateDraftFileGet
+        | Op::TemplateDraftFilePut
+        | Op::TemplateExport
+        | Op::TemplateDerive
+        | Op::TemplateCustomize
+        | Op::TemplateCheckout
+        | Op::TemplateReload
+        | Op::TemplatePromote
+        | Op::TemplateDiscardDraft
+        | Op::TemplateImport
+        | Op::TemplateSetDefault
+        | Op::LegacyCatalogue
+        | Op::LegacyMap => templates(op, world),
+        Op::FilesList
+        | Op::FileGet
+        | Op::FoldersGet
+        | Op::FolderTemplateList
+        | Op::FileIncidentList
+        | Op::BusinessRootSet
+        | Op::FolderTemplateSave
+        | Op::FoldersEnsure
+        | Op::FolderAdopt
+        | Op::FilesAssociate
+        | Op::FilesRescan
+        | Op::FilesReconcile
+        | Op::FileRemoveReference
+        | Op::FileSetBackupInclusion
+        | Op::FileRestoreWorkingCopy
+        | Op::FileDelete
+        | Op::RelocationCleanup
+        | Op::RelocationRun
+        | Op::FoldersBulkRename
+        | Op::FilesRecover
+        | Op::FilesSweepOrphans => files(op, world),
         Op::SessionCheck => Sample {
             success: Call::Session,
             refusal: Refusal::AccessOnly,
@@ -1825,9 +2034,7 @@ fn quotes(op: OperationId, world: &World) -> Sample {
 }
 
 /// A list, and the same list refused for its page size.
-fn paged(
-    run: impl Fn(&dyn BusinessBackend, &PageRequest) -> Result<()> + Copy + 'static,
-) -> Sample {
+fn paged(run: impl Fn(&dyn External, &PageRequest) -> Result<()> + Copy + 'static) -> Sample {
     let (page, error) = page_of_none();
     both(
         external(move |b| run(b, &PageRequest::default())),
@@ -1839,7 +2046,7 @@ fn paged(
 /// A request that names a record, and one naming a record that is not there.
 fn found<I: From<Unknown> + Copy + 'static>(
     id: I,
-    run: impl Fn(&dyn BusinessBackend, I) -> Result<()> + Copy + 'static,
+    run: impl Fn(&dyn External, I) -> Result<()> + Copy + 'static,
 ) -> Sample {
     both(
         external(move |b| run(b, id)),
@@ -1849,10 +2056,7 @@ fn found<I: From<Unknown> + Copy + 'static>(
 }
 
 /// A change of a record at the revision read, and at one never read.
-fn revised(
-    seen: i64,
-    run: impl Fn(&dyn BusinessBackend, i64) -> Result<()> + Clone + 'static,
-) -> Sample {
+fn revised(seen: i64, run: impl Fn(&dyn External, i64) -> Result<()> + Clone + 'static) -> Sample {
     let stale = run.clone();
     both(
         external(move |b| run(b, seen)),
@@ -2031,7 +2235,7 @@ fn credit_notes(op: OperationId, world: &World) -> Sample {
 /// A payment or refund to record, and one for a client that is not there.
 fn recorded(
     client: ClientId,
-    run: impl Fn(&dyn BusinessBackend, &NewCashMovement) -> Result<()> + Copy + 'static,
+    run: impl Fn(&dyn External, &NewCashMovement) -> Result<()> + Copy + 'static,
 ) -> Sample {
     both(
         external(move |b| run(b, &movement(client, Vec::new()))),
@@ -2460,5 +2664,615 @@ fn numbering(op: OperationId, world: &World) -> Sample {
             )
         }
         _ => unreachable!("{op:?} is not a numbering operation"),
+    }
+}
+
+fn chosen(path: impl Into<PathBuf>) -> UserChosenPath {
+    UserChosenPath::new(path.into())
+}
+
+/// A client that no one created.
+fn unknown_record() -> RecordRef {
+    let client: ClientId = unknown();
+    RecordRef {
+        kind: RecordKind::Client,
+        id: client.0,
+        code: None,
+        number: None,
+    }
+}
+
+/// Like [`paged`], for a method of the graphical interface alone.
+fn owner_paged(run: impl Fn(&GuiBackend, &PageRequest) -> Result<()> + Copy + 'static) -> Sample {
+    let (page, error) = page_of_none();
+    both(
+        owner(move |b| run(b, &PageRequest::default())),
+        owner(move |b| run(b, &page)),
+        error,
+    )
+}
+
+/// Like [`found`], for a method of the graphical interface alone.
+fn owner_found<I: From<Unknown> + Copy + 'static>(
+    id: I,
+    run: impl Fn(&GuiBackend, I) -> Result<()> + Copy + 'static,
+) -> Sample {
+    both(
+        owner(move |b| run(b, id)),
+        owner(move |b| run(b, unknown())),
+        BackendError::NotFound,
+    )
+}
+
+/// Like [`revised`], for a method of the graphical interface alone.
+fn owner_revised(
+    seen: i64,
+    run: impl Fn(&GuiBackend, i64) -> Result<()> + Clone + 'static,
+) -> Sample {
+    let stale = run.clone();
+    both(
+        owner(move |b| run(b, seen)),
+        owner(move |b| stale(b, seen + NEVER_READ)),
+        BackendError::Conflict,
+    )
+}
+
+fn preview_of(first_page: u32, last_page: u32) -> PreviewRequest {
+    PreviewRequest {
+        source: PreviewSource::Sample(DocumentType::Invoice),
+        doc_type: None,
+        period: None,
+        template: None,
+        params: None,
+        language: Language::En,
+        first_page,
+        last_page,
+        pixels_per_pt: "1".into(),
+    }
+}
+
+fn generation(record: RecordRef, doc_type: DocumentType) -> GenerateDocument {
+    GenerateDocument {
+        record,
+        doc_type,
+        period: None,
+        template: None,
+        language: Language::En,
+        format: PdfFormat::Pdf,
+    }
+}
+
+/// A regeneration under `key`. A key used before replays what it made.
+fn regenerate(b: &dyn External, id: RenditionId, key: &str) -> Result<()> {
+    let key = IdempotencyKey(key.into());
+    let cancel = CancelToken::default();
+    b.document_regenerate(id, &Regenerate::default(), &key, &cancel)
+        .map(drop)
+}
+
+fn documents(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    match op {
+        Op::DocumentList => paged(|b, p| {
+            let query = DocumentQuery {
+                page: p.clone(),
+                ..DocumentQuery::default()
+            };
+            b.document_list(&query).map(drop)
+        }),
+        Op::DocumentGet => found(world.rendition(), |b, id| b.document_get(id).map(drop)),
+        Op::DocumentVerify => found(world.rendition(), |b, id| b.document_verify(id).map(drop)),
+        Op::DocumentExportPdf => found(world.rendition(), |b, id| {
+            b.document_export_pdf(id).map(drop)
+        }),
+        Op::DocumentExportBundle => found(world.rendition(), |b, id| {
+            b.document_export_bundle(id).map(drop)
+        }),
+        Op::DocumentPreview => both(
+            external(|b| {
+                let cancel = CancelToken::default();
+                b.document_preview(&preview_of(1, 1), &cancel).map(drop)
+            }),
+            external(|b| {
+                let cancel = CancelToken::default();
+                b.document_preview(&preview_of(0, 1), &cancel).map(drop)
+            }),
+            BackendError::InvalidValue,
+        ),
+        Op::DocumentRegenerate => {
+            let id = world.rendition();
+            both(
+                external(move |b| regenerate(b, id, "synthetic-regeneration")),
+                external(|b| regenerate(b, unknown(), "synthetic-refused")),
+                BackendError::NotFound,
+            )
+        }
+        Op::DocumentGenerate => {
+            let record = world.client_record();
+            let (wrong_kind, valid) = (
+                generation(record.clone(), DocumentType::Invoice),
+                generation(record, DocumentType::PriceList),
+            );
+            let generate = |request: GenerateDocument| {
+                move |b: &GuiBackend| {
+                    let key = key("generate").unwrap();
+                    let cancel = CancelToken::default();
+                    b.document_generate(&request, &key, &cancel).map(drop)
+                }
+            };
+            both(
+                owner(generate(valid)),
+                owner(generate(wrong_kind)),
+                BackendError::InvalidValue,
+            )
+        }
+        Op::DocumentSaveAs => {
+            let id = world.rendition();
+            let target = world.scratch("saved").join("copy.pdf");
+            let taken = target.clone();
+            // The success makes the file; saving over it again is refused.
+            both(
+                owner(move |b| {
+                    b.document_save_as(id, SaveWhat::Pdf, &chosen(target))
+                        .map(drop)
+                }),
+                owner(move |b| {
+                    b.document_save_as(id, SaveWhat::Pdf, &chosen(taken))
+                        .map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::IssuerGet => Sample {
+            success: external(|b| b.issuer_get().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::IssuerSave => {
+            let seen = world.gui.issuer_get().unwrap().revision;
+            let save = move |b: &GuiBackend, revision: Option<i64>| {
+                let issuer = crate::profile::issuing::issuer();
+                b.issuer_save(revision, &issuer).map(drop)
+            };
+            both(
+                owner(move |b| save(b, seen)),
+                owner(move |b| save(b, seen.map(|revision| revision + NEVER_READ))),
+                BackendError::Conflict,
+            )
+        }
+        Op::ValidatorStatus => Sample {
+            success: owner(|b| b.validator_status().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::ValidatorSet => Sample {
+            success: owner(|b| b.validator_set(None).map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        _ => unreachable!("{op:?} is not a document operation"),
+    }
+}
+
+fn templates(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    let builtin = world.builtin_version();
+    let cancel = CancelToken::default;
+    match op {
+        Op::TemplateList => paged(|b, p| {
+            let query = TemplateQuery {
+                doc_type: None,
+                page: p.clone(),
+            };
+            b.template_list(&query).map(drop)
+        }),
+        Op::TemplateGet => found(world.builtin_template(), |b, id| {
+            b.template_get(id).map(drop)
+        }),
+        // A client with no default of its own resolves the global one.
+        Op::TemplateResolve => Sample {
+            success: external(|b| {
+                let invoice = DocumentType::Invoice;
+                b.template_resolve(invoice, None, Language::En).map(drop)
+            }),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::TemplateVariables => Sample {
+            success: external(|b| b.template_variables(DocumentType::Invoice).map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::TemplateHighlight => both(
+            owner(|b| b.template_highlight("= Synthetic").map(drop)),
+            owner(|b| {
+                // One byte over the 1 MiB that is highlighted.
+                let long = "a".repeat((1 << 20) + 1);
+                b.template_highlight(&long).map(drop)
+            }),
+            BackendError::InvalidValue,
+        ),
+        Op::TemplateCheck => owner_found(world.template_draft().reference.version, move |b, id| {
+            b.template_check(id, &cancel()).map(drop)
+        }),
+        Op::TemplateDraftFileGet => {
+            owner_found(world.template_draft().reference.version, |b, id| {
+                let main = VirtualPath("main.typ".into());
+                b.template_draft_file_get(id, &main).map(drop)
+            })
+        }
+        Op::TemplateDraftFilePut => {
+            let draft = world.template_draft();
+            let id = draft.reference.version;
+            owner_revised(draft.revision, move |b, revision| {
+                let main = VirtualPath("main.typ".into());
+                let text = b.template_draft_file_get(id, &main)?.text;
+                let edited = format!("{text}// Synthetic edit\n");
+                b.template_draft_file_put(id, revision, &main, &edited)
+                    .map(drop)
+            })
+        }
+        Op::TemplateExport => {
+            let target = world.scratch("package").join("package.zip");
+            let again = target.clone();
+            both(
+                owner(move |b| b.template_export(builtin, &chosen(target)).map(drop)),
+                owner(move |b| b.template_export(builtin, &chosen(again)).map(drop)),
+                BackendError::DestinationRejected(PathRejection::AlreadyExists),
+            )
+        }
+        Op::TemplateDerive => {
+            let name = |text: &str| LocalizedText {
+                it: text.into(),
+                en: text.into(),
+            };
+            let (named, unnamed) = (name("Synthetic derived"), name(""));
+            both(
+                owner(move |b| b.template_derive(builtin, named).map(drop)),
+                owner(move |b| b.template_derive(builtin, unnamed).map(drop)),
+                BackendError::InvalidValue,
+            )
+        }
+        Op::TemplateCustomize => owner_found(builtin, |b, version| {
+            b.template_customize(version, &ParamValues::new()).map(drop)
+        }),
+        Op::TemplateCheckout => {
+            let draft = world.template_draft();
+            let id = draft.reference.version;
+            owner_revised(draft.revision, move |b, revision| {
+                b.template_checkout(id, revision).map(drop)
+            })
+        }
+        Op::TemplateReload => {
+            let draft = world.checked_out();
+            let id = draft.reference.version;
+            owner_revised(draft.revision, move |b, revision| {
+                b.template_reload(id, revision, &[]).map(drop)
+            })
+        }
+        Op::TemplatePromote => {
+            let (promoted, kept) = (world.template_draft(), world.template_draft());
+            both(
+                owner(move |b| {
+                    let (id, revision) = (promoted.reference.version, promoted.revision);
+                    b.template_promote(id, revision, &cancel()).map(drop)
+                }),
+                owner(move |b| {
+                    let id = kept.reference.version;
+                    let revision = kept.revision + NEVER_READ;
+                    b.template_promote(id, revision, &cancel()).map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::TemplateDiscardDraft => {
+            let (discarded, kept) = (world.template_draft(), world.template_draft());
+            both(
+                owner(move |b| {
+                    let (id, revision) = (discarded.reference.version, discarded.revision);
+                    b.template_discard_draft(id, revision)
+                }),
+                owner(move |b| {
+                    let id = kept.reference.version;
+                    b.template_discard_draft(id, kept.revision + NEVER_READ)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::TemplateSetDefault => {
+            let choice = DefaultChoice {
+                template: world.builtin_template(),
+                version: None,
+            };
+            let others = choice.clone();
+            // The global default is seeded at a revision no request can read.
+            let client = world.client().id;
+            both(
+                owner(move |b| {
+                    let (scope, invoice) = (DefaultScope::Client(client), DocumentType::Invoice);
+                    b.template_set_default(scope, invoice, Some(choice), None)
+                        .map(drop)
+                }),
+                owner(move |b| {
+                    let (scope, invoice) = (DefaultScope::Client(unknown()), DocumentType::Invoice);
+                    b.template_set_default(scope, invoice, Some(others), None)
+                        .map(drop)
+                }),
+                BackendError::NotFound,
+            )
+        }
+        Op::TemplateImport => {
+            let package = world.scratch("import").join("package.zip");
+            let missing = world.scratch("import").join("missing.zip");
+            both(
+                owner(move |b| {
+                    b.template_export(builtin, &chosen(package.clone()))?;
+                    b.template_import(&chosen(package), &cancel()).map(drop)
+                }),
+                owner(move |b| b.template_import(&chosen(missing), &cancel()).map(drop)),
+                BackendError::FileMissing,
+            )
+        }
+        Op::LegacyCatalogue => {
+            let folder = world.scratch("legacy");
+            let (rtf, text) = (folder.join("old.rtf"), folder.join("old.txt"));
+            fs::write(&rtf, r"{\rtf1\ansi Synthetic}").unwrap();
+            fs::write(&text, "Not an RTF source").unwrap();
+            both(
+                owner(move |b| {
+                    b.legacy_catalogue(&chosen(rtf), LegacyKind::Template)
+                        .map(drop)
+                }),
+                owner(move |b| {
+                    b.legacy_catalogue(&chosen(text), LegacyKind::Template)
+                        .map(drop)
+                }),
+                BackendError::InvalidValue,
+            )
+        }
+        Op::LegacyMap => {
+            let rtf = world.scratch("legacy").join("old.rtf");
+            fs::write(&rtf, r"{\rtf1\ansi Synthetic}").unwrap();
+            both(
+                owner(move |b| {
+                    let source = b.legacy_catalogue(&chosen(rtf), LegacyKind::Template)?;
+                    b.legacy_map(source.id).map(drop)
+                }),
+                owner(|b| b.legacy_map(unknown()).map(drop)),
+                BackendError::NotFound,
+            )
+        }
+        _ => unreachable!("{op:?} is not a template operation"),
+    }
+}
+
+fn files(op: OperationId, world: &World) -> Sample {
+    use OperationId as Op;
+    let cancel = CancelToken::default;
+    match op {
+        Op::FilesList => owner_paged(|b, p| {
+            let query = FileQuery {
+                page: p.clone(),
+                ..FileQuery::default()
+            };
+            b.files_list(&query).map(drop)
+        }),
+        Op::FileIncidentList => owner_paged(|b, p| {
+            let query = IncidentQuery {
+                page: p.clone(),
+                ..IncidentQuery::default()
+            };
+            b.file_incidents(&query).map(drop)
+        }),
+        Op::FileGet => owner_found(world.filed().1.row.id, |b, id| b.file_get(id).map(drop)),
+        Op::FoldersGet => {
+            let record = world.filed().0;
+            both(
+                owner(move |b| b.folders_get(record).map(drop)),
+                owner(|b| b.folders_get(unknown_record()).map(drop)),
+                BackendError::NotFound,
+            )
+        }
+        Op::FolderTemplateList => Sample {
+            success: owner(|b| b.folder_templates().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::BusinessRootSet => {
+            // Setting the root in use again is allowed; another one is a relocation.
+            let (root, other) = (world.business_root(), world.scratch("other"));
+            both(
+                owner(move |b| b.business_root_set(&chosen(root)).map(drop)),
+                owner(move |b| b.business_root_set(&chosen(other)).map(drop)),
+                BackendError::Conflict,
+            )
+        }
+        Op::FolderTemplateSave => {
+            world.business_root();
+            let shown = world.gui.folder_templates().unwrap();
+            let revision = shown
+                .iter()
+                .find(|template| template.kind == FolderKind::Client)
+                .and_then(|template| template.revision);
+            let input = FolderTemplateInput {
+                name_pattern: "{code} {name}".into(),
+                subfolders: Vec::new(),
+            };
+            let stale = input.clone();
+            both(
+                owner(move |b| {
+                    let saved = b.folder_template_save(FolderKind::Client, revision, &input);
+                    saved.map(drop)
+                }),
+                owner(move |b| {
+                    let seen = Some(revision.unwrap_or(0) + NEVER_READ);
+                    let saved = b.folder_template_save(FolderKind::Client, seen, &stale);
+                    saved.map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::FoldersEnsure => {
+            world.business_root();
+            let record = world.client_record();
+            both(
+                owner(move |b| b.folders_ensure(record).map(drop)),
+                owner(|b| b.folders_ensure(unknown_record()).map(drop)),
+                BackendError::NotFound,
+            )
+        }
+        Op::FolderAdopt => {
+            let record = world.client_record();
+            let existing = world.business_root().join("Synthetic adopted");
+            fs::create_dir_all(&existing).unwrap();
+            let absent = world.scratch("elsewhere").join("absent");
+            let other = world.client_record();
+            both(
+                owner(move |b| b.folder_adopt(record, &chosen(existing)).map(drop)),
+                owner(move |b| b.folder_adopt(other, &chosen(absent)).map(drop)),
+                BackendError::FileMissing,
+            )
+        }
+        Op::FilesAssociate => {
+            let record = world.foldered();
+            let (source, absent) = (world.source_file(), chosen("absent.txt"));
+            let associate = move |record: RecordRef, source: UserChosenPath| Associate {
+                record,
+                sources: vec![source],
+                mode: AssociateMode::Copy,
+                include_content: false,
+                subfolder: None,
+                on_conflict: None,
+            };
+            let other = record.clone();
+            both(
+                owner(move |b| b.files_associate(&associate(record, source)).map(drop)),
+                owner(move |b| b.files_associate(&associate(other, absent)).map(drop)),
+                BackendError::FileMissing,
+            )
+        }
+        Op::FilesRescan => both(
+            owner(move |b| b.files_rescan(RescanScope::All, &cancel()).map(drop)),
+            owner(move |b| {
+                let stopped = cancel();
+                stopped.cancel();
+                b.files_rescan(RescanScope::All, &stopped).map(drop)
+            }),
+            BackendError::Cancelled,
+        ),
+        // A resolution it cannot apply is listed in the report, not refused.
+        Op::FilesReconcile => Sample {
+            success: owner(|b| {
+                let lost = FileResolution::KeepMissing(unknown());
+                let report = b.files_reconcile(&[lost])?;
+                assert_eq!(report.refused.len(), 1);
+                Ok(())
+            }),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::FileRemoveReference => {
+            let (gone, kept) = (world.filed().1, world.filed().1);
+            both(
+                owner(move |b| b.file_remove_reference(gone.row.id, gone.row.revision)),
+                owner(move |b| {
+                    b.file_remove_reference(kept.row.id, kept.row.revision + NEVER_READ)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::FileSetBackupInclusion => {
+            let (included, kept) = (world.linked(), world.linked());
+            both(
+                owner(move |b| {
+                    let (id, revision) = (included.row.id, included.row.revision);
+                    b.file_set_backup_inclusion(id, revision, true).map(drop)
+                }),
+                owner(move |b| {
+                    let (id, revision) = (kept.row.id, kept.row.revision + NEVER_READ);
+                    b.file_set_backup_inclusion(id, revision, true).map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::FileRestoreWorkingCopy => {
+            let (lost, kept) = (world.lost(), world.filed().1);
+            both(
+                owner(move |b| {
+                    let (id, revision) = (lost.row.id, lost.row.revision);
+                    b.file_restore_working_copy(id, revision).map(drop)
+                }),
+                owner(move |b| {
+                    let (id, revision) = (kept.row.id, kept.row.revision + NEVER_READ);
+                    b.file_restore_working_copy(id, revision).map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::FileDelete => {
+            let (lost, kept) = (world.lost(), world.filed().1);
+            both(
+                owner(move |b| {
+                    let (id, revision) = (lost.row.id, lost.row.revision);
+                    b.file_delete(id, revision, None, by_owner()).map(drop)
+                }),
+                owner(move |b| {
+                    let (id, revision) = (kept.row.id, kept.row.revision + NEVER_READ);
+                    b.file_delete(id, revision, None, by_owner()).map(drop)
+                }),
+                BackendError::Conflict,
+            )
+        }
+        Op::RelocationRun => {
+            let target = world.scratch("moved");
+            both(
+                owner(move |b| relocate(b, target).map(drop)),
+                owner(|b| relocate(b, PathBuf::from("moved")).map(drop)),
+                BackendError::DestinationRejected(PathRejection::NotAbsolute),
+            )
+        }
+        Op::RelocationCleanup => {
+            let target = world.scratch("moved");
+            both(
+                owner(move |b| {
+                    let moved = relocate(b, target)?;
+                    b.relocation_cleanup(moved.id, by_owner()).map(drop)
+                }),
+                owner(|b| b.relocation_cleanup(unknown(), by_owner()).map(drop)),
+                BackendError::NotFound,
+            )
+        }
+        Op::FoldersBulkRename => {
+            world.filed();
+            let rename = |pattern: &str| BulkRename {
+                kind: FolderKind::Client,
+                name_pattern: pattern.into(),
+            };
+            let (valid, empty) = (rename("{name} {code}"), rename(""));
+            let run = move |request: BulkRename| {
+                move |b: &GuiBackend| {
+                    let key = key("rename").unwrap();
+                    b.folders_bulk_rename(&request, by_owner(), &key, &cancel())
+                        .map(drop)
+                }
+            };
+            both(
+                owner(run(valid)),
+                owner(run(empty)),
+                BackendError::InvalidValue,
+            )
+        }
+        Op::FilesRecover => Sample {
+            success: owner(|b| b.files_recover().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        Op::FilesSweepOrphans => Sample {
+            success: owner(|b| b.files_sweep_orphans().map(drop)),
+            refusal: Refusal::AccessOnly,
+        },
+        _ => unreachable!("{op:?} is not a files operation"),
+    }
+}
+
+/// Moves the Business root to the folder `target`, applied by the owner.
+fn relocate(b: &GuiBackend, target: PathBuf) -> Result<wl_backend_api::FsOperationReport> {
+    let key = key("relocation").unwrap();
+    let outcome = b.relocation_run(&chosen(target), by_owner(), &key, &CancelToken::default());
+    match outcome? {
+        Outcome::Applied(report) => Ok(report),
+        Outcome::Planned(plan) => panic!("not applied: {plan:?}"),
     }
 }

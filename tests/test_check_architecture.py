@@ -133,6 +133,225 @@ class MetadataRules(unittest.TestCase):
         self.assertTrue(any("wl-platform: SQLite" in error for error in errors), errors)
 
 
+class AdapterClosureRules(unittest.TestCase):
+    """GUI, CLI and MCP link no Typst compiler or WebAssembly engine (FR-12)."""
+
+    ADAPTERS = ("wordlegger", "wordlegger-cli", "wordlegger-mcp")
+
+    def test_adapters_cover_every_graphical_and_external_executable(self):
+        self.assertEqual(set(architecture.COMPILER_FREE_CRATES), set(self.ADAPTERS))
+
+    def test_compiler_crate_in_an_adapter_closure_fails(self):
+        for adapter in self.ADAPTERS:
+            for crate in ("typst", "typst-render", "typst-pdf", "wasmi", "wasmi_core"):
+                with self.subTest(adapter=adapter, crate=crate):
+                    metadata = document()
+                    add_resolved(metadata, "wl-backend-local", crate)
+                    errors = architecture.check_metadata(metadata)
+                    self.assertTrue(
+                        any(error.startswith(f"{adapter}: banned transitive dependency {crate} ")
+                            and f"{adapter} -> wl-backend-local -> {crate}" in error
+                            for error in errors),
+                        errors,
+                    )
+
+    def test_sample_gui_closure_containing_typst_fails(self):
+        metadata = document()
+        add_resolved(metadata, "wl-backend-local", "typst")
+        errors = architecture.check_metadata(metadata)
+        self.assertTrue(any(error.startswith("wordlegger: ") and "typst" in error for error in errors))
+
+    def test_parser_crates_are_not_a_compiler(self):
+        for crate in ("typst-syntax", "typst-timing", "typst-utils"):
+            with self.subTest(crate=crate):
+                metadata = document()
+                add_resolved(metadata, "wl-documents", crate)
+                self.assertEqual(architecture.check_metadata(metadata), [])
+
+    def test_crate_that_only_resembles_a_compiler_name_passes(self):
+        metadata = document()
+        add_resolved(metadata, "wl-backend-local", "typstry")
+        add_resolved(metadata, "wl-backend-local", "wasm-bindgen")
+        self.assertEqual(architecture.check_metadata(metadata), [])
+
+    def test_the_worker_may_link_the_compiler(self):
+        metadata = document()
+        for crate in ("typst", "typst-render", "wasmi"):
+            add_resolved(metadata, "wordlegger-render-worker", crate)
+        self.assertEqual(architecture.check_metadata(metadata), [])
+
+
+class WorkerClosureRules(unittest.TestCase):
+    """The render worker has no persistence or network edge (AD-09, NFR-M5-05)."""
+
+    def test_persistence_or_network_crate_in_the_worker_closure_fails(self):
+        for crate in ("rusqlite", "libsqlite3-sys", "tokio", "mio", "socket2", "hyper",
+                      "reqwest", "ureq", "openssl", "rustls", "native-tls"):
+            with self.subTest(crate=crate):
+                metadata = document()
+                add_resolved(metadata, "wl-documents", crate)
+                errors = architecture.check_metadata(metadata)
+                self.assertTrue(
+                    any(error.startswith("wordlegger-render-worker: banned transitive dependency "
+                                         + crate) for error in errors),
+                    errors,
+                )
+
+    def test_a_workspace_persistence_edge_from_the_worker_fails(self):
+        metadata = document()
+        add_direct(metadata, "wordlegger-render-worker", "wl-persistence")
+        errors = architecture.check_metadata(metadata)
+        self.assertTrue(any("wordlegger-render-worker: unexpected internal edges" in e for e in errors))
+
+    def test_a_dev_dependency_of_the_worker_is_exempt(self):
+        metadata = document()
+        add_resolved(metadata, "wordlegger-render-worker", "tokio", "dev")
+        self.assertEqual(architecture.check_metadata(metadata), [])
+
+
+def inventory_text(rows, heading=architecture.INVENTORY_CRATES_HEADING):
+    lines = [heading, "", "| Crate | Version | Licence | Role |", "| --- | --- | --- | --- |"]
+    lines += [f"| {name} | {version} | {licence} | worker |" for name, version, licence in rows]
+    return "\n".join(lines) + "\n\n" + SECTIONS
+
+
+SECTIONS = (
+    f"{architecture.INVENTORY_FONTS_HEADING}\n\n| Font | Files | Licence | Source |\n| --- | --- | --- | --- |\n"
+    "| Libertinus Serif | LibertinusSerif-*.otf | OFL-1.1 | typst-assets 0.14.2 |\n\n"
+    f"{architecture.INVENTORY_ASSETS_HEADING}\n\n| Asset | Where | Licence | Source |\n| --- | --- | --- | --- |\n"
+    "| ICC profiles | typst-assets | CC0-1.0 | typst-assets 0.14.2 |\n"
+)
+
+
+def inventoried_document():
+    metadata = document()
+    add_resolved(metadata, "wordlegger-render-worker", "typst")
+    package = next(entry for entry in metadata["packages"] if entry["name"] == "typst")
+    package.update(version="0.14.2", license="Apache-2.0", source="registry+x")
+    return metadata
+
+
+class LicenceInventoryRules(unittest.TestCase):
+    ROWS = (("typst", "0.14.2", "Apache-2.0"),)
+
+    def errors(self, rows=ROWS, metadata=None, text=None):
+        return architecture.check_licence_inventory(
+            metadata or inventoried_document(), text if text is not None else inventory_text(rows))
+
+    def test_complete_inventory_passes(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_crate_missing_from_the_inventory_fails(self):
+        errors = self.errors(rows=())
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("typst 0.14.2", errors[0])
+
+    def test_licence_that_differs_from_cargo_metadata_fails(self):
+        errors = self.errors(rows=(("typst", "0.14.2", "MIT"),))
+        self.assertTrue(any("typst" in e and "Apache-2.0" in e and "MIT" in e for e in errors), errors)
+
+    def test_crate_without_a_declared_licence_fails(self):
+        metadata = inventoried_document()
+        next(entry for entry in metadata["packages"] if entry["name"] == "typst")["license"] = None
+        errors = self.errors(metadata=metadata)
+        self.assertTrue(any("typst" in e and "declares no licence" in e for e in errors), errors)
+
+    def test_crate_the_worker_no_longer_links_fails(self):
+        errors = self.errors(rows=self.ROWS + (("gone", "1.0.0", "MIT"),))
+        self.assertTrue(any("gone" in e and "no longer" in e for e in errors), errors)
+
+    def test_workspace_members_are_not_inventoried(self):
+        errors = self.errors(rows=self.ROWS + (("wl-documents", "0.1.0", "AGPL-3.0-or-later"),))
+        self.assertTrue(any("wl-documents" in e and "no longer" in e for e in errors), errors)
+
+    def test_missing_font_or_asset_section_fails(self):
+        for heading in (architecture.INVENTORY_FONTS_HEADING, architecture.INVENTORY_ASSETS_HEADING):
+            with self.subTest(heading=heading):
+                text = inventory_text(self.ROWS).replace(heading, "## Other")
+                errors = self.errors(text=text)
+                self.assertTrue(any(heading in e for e in errors), errors)
+
+    def test_font_row_without_a_licence_fails(self):
+        text = inventory_text(self.ROWS).replace("| OFL-1.1 |", "| - |")
+        errors = self.errors(text=text)
+        self.assertTrue(any("Libertinus" in e and "licence" in e for e in errors), errors)
+
+    def test_current_inventory_is_complete(self):
+        text = (architecture.ROOT / architecture.INVENTORY).read_text(encoding="utf-8")
+        self.assertEqual(
+            architecture.check_licence_inventory(architecture.read_metadata(architecture.ROOT), text), [])
+
+
+SAMPLE_SOURCE = """
+pub const EXEMPT: &[(OperationId, Exemption)] = &[
+    (OperationId::DocumentOpen, Exemption::DesktopApplication),
+    (OperationId::FileOpen, Exemption::DesktopApplication),
+];
+"""
+
+
+class ConformanceSampleRules(unittest.TestCase):
+    """An operation has a sample or a typed exemption, never a placeholder."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def write(self, text):
+        path = self.root / architecture.SAMPLE_SOURCE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_typed_exemptions_pass(self):
+        self.write(SAMPLE_SOURCE)
+        self.assertEqual(architecture.check_conformance_samples(self.root), [])
+
+    def test_an_empty_exemption_table_passes(self):
+        self.write("pub const EXEMPT: &[(OperationId, Exemption)] = &[\n];\n")
+        self.assertEqual(architecture.check_conformance_samples(self.root), [])
+
+    def test_a_pending_list_is_reported(self):
+        self.write(SAMPLE_SOURCE + "macro_rules! m5_pending { () => {}; }\n")
+        errors = architecture.check_conformance_samples(self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("placeholder", errors[0])
+
+    def test_a_panicking_placeholder_arm_is_reported(self):
+        self.write(SAMPLE_SOURCE + 'panic!("{} has no sample yet", op.code());\n')
+        errors = architecture.check_conformance_samples(self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("placeholder", errors[0])
+
+    def test_an_exemption_without_its_reason_is_reported(self):
+        self.write(SAMPLE_SOURCE.replace(
+            "    (OperationId::FileOpen, Exemption::DesktopApplication),\n",
+            "    OperationId::FileOpen,\n"))
+        errors = architecture.check_conformance_samples(self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("OperationId::FileOpen", errors[0])
+
+    def test_an_entry_wrapped_over_lines_passes(self):
+        self.write(SAMPLE_SOURCE.replace(
+            "    (OperationId::FileOpen, Exemption::DesktopApplication),\n",
+            "    (\n        OperationId::FileOpen,\n        Exemption::DesktopApplication,\n    ),\n"))
+        self.assertEqual(architecture.check_conformance_samples(self.root), [])
+
+    def test_a_source_without_the_table_fails_closed(self):
+        self.write("fn sample() {}\n")
+        errors = architecture.check_conformance_samples(self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("cannot find the typed exemption table", errors[0])
+
+    def test_a_missing_source_fails_closed(self):
+        errors = architecture.check_conformance_samples(self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("missing", errors[0])
+
+    def test_the_repository_source_passes(self):
+        self.assertEqual(architecture.check_conformance_samples(architecture.ROOT), [])
+
+
 class TargetFiltering(unittest.TestCase):
     """Runs cargo on a synthetic workspace with path dependencies only."""
 
@@ -319,6 +538,10 @@ class SourceRules(unittest.TestCase):
 class RepositoryTests(unittest.TestCase):
     def test_current_sources_pass(self):
         self.assertEqual(architecture.check_sources(architecture.ROOT), [])
+
+    def test_current_dependencies_pass(self):
+        metadata = architecture.read_metadata(architecture.ROOT)
+        self.assertEqual(architecture.check_metadata(metadata), [])
 
 
 if __name__ == "__main__":

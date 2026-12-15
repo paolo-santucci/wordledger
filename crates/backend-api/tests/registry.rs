@@ -40,7 +40,9 @@ const TABLE: &[(&str, C, E, E)] = &[
     ("numbering.define numbering.update numbering.archive numbering.set_next settings.set_base_currency", C::Admin, E::Hidden, E::Hidden),
     ("finance.save_export", C::Export, E::Hidden, E::Hidden),
     // M5; the revision rules and keys are checked in `m5_contract.rs`.
-    ("document.list document.get document.preview document.verify issuer.get template.list template.get template.resolve template.variables", C::Read, E::Read, E::Hidden),
+    ("document.list document.get document.verify template.list template.variables", C::Read, E::Read, E::Hidden),
+    // Spec 5.1.6 names no CLI command for these; the owner kept them GUI only.
+    ("document.preview issuer.get template.get template.resolve", C::Read, E::Hidden, E::Hidden),
     ("document.export_pdf document.export_bundle", C::Export, E::Read, E::Hidden),
     ("document.regenerate", C::Write, E::Write, E::Hidden),
     ("document.capture_facts", C::Financial, E::Hidden, E::Hidden),
