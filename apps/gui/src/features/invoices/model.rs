@@ -2,14 +2,16 @@
 //! them into tagged reads and applies only the latest replies.
 
 use wl_backend_api::{
-    ClientId, DocumentStatus, InvoiceId, InvoiceQuery, InvoiceRow, JobId, Language,
+    ClientId, DocumentStatus, DocumentType, InvoiceId, InvoiceQuery, InvoiceRow, JobId, Language,
     LegacyInvoiceId, RecordKind,
 };
 
 use super::editor::{CURRENCY, Editor, JOBS, PICKER, SAVE};
-use super::operation::{ACTION, Action, COMMIT, Operation, TODAY};
+use super::operation::{ACTION, Action, CHOICES, COMMIT, Kind, Operation, TODAY};
 use super::worker::{Record, Reply, Request, Target};
 use crate::features::Context;
+use crate::features::documents::stages::Evidence;
+use crate::features::documents::{self, Ask, ReviewIntent};
 use crate::messages::Failure;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::PickerEvent;
@@ -56,6 +58,12 @@ pub enum Intent {
     AddComponent,
     RemoveComponent(usize),
     Save,
+    /// The preview of the draft shown.
+    Preview,
+    /// The archive of the document the invoice was issued with.
+    Archive,
+    /// A choice of the document of the issue review.
+    Document(ReviewIntent),
     /// Asks for the plan of an issue or a void.
     Plan,
     /// Confirms the plan shown.
@@ -78,6 +86,10 @@ pub struct Model {
     pub editor: Option<Editor>,
     pub operation: Option<Operation>,
     pub action: Action,
+    /// What the last issue left of its document; it is read, never edited.
+    pub issued: Option<(InvoiceId, Evidence)>,
+    /// The document view the shell opens in its module.
+    pub document_asked: Option<Ask>,
     language: Option<Language>,
 }
 
@@ -118,6 +130,7 @@ impl Model {
             JOBS => self.apply_jobs(tag, result),
             TODAY => self.apply_today(tag, result),
             COMMIT => self.apply_commit(tag, result),
+            CHOICES => self.apply_document_choices(tag, result),
             ACTION => self.apply_action(tag, result),
             _ => {}
         }
@@ -139,6 +152,11 @@ impl Model {
             if operation.today.needs_load() {
                 let tag = operation.today.begin(cx.tags, TODAY);
                 cx.send(Command::Invoices(tag, Request::Today));
+            }
+            if matches!(operation.kind, Kind::Issue(_)) && operation.review.choices.needs_load() {
+                let tag = operation.review.choices.begin(cx.tags, CHOICES);
+                let request = documents::worker::Request::Choices(DocumentType::Invoice);
+                cx.send(Command::Documents(tag, request));
             }
         } else if self.shown.is_none() && self.list.needs_load() {
             let filtered = self.filter.status.is_some() || self.filter.overdue_only;
@@ -193,6 +211,7 @@ impl Model {
             Intent::New => self.new_draft(),
             Intent::Edit => self.edit_draft(),
             Intent::Review | Intent::Void => self.start(&intent),
+            Intent::Preview | Intent::Archive => self.ask_document(&intent, cx),
             Intent::Discard | Intent::DecideDiscard(_) | Intent::Correct => {
                 self.action_intent(intent, cx);
             }
@@ -208,6 +227,7 @@ impl Model {
             }
             Intent::Back => {
                 self.shown = None;
+                self.issued = None;
                 self.action = Action::default();
                 self.record.invalidate();
             }

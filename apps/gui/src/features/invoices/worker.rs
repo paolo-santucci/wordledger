@@ -8,6 +8,8 @@ use wl_backend_api::{
     WorkBackend,
 };
 
+use crate::features::documents::TemplateChoice;
+use crate::features::documents::stages::Evidence;
 use crate::messages::Failure;
 
 /// An invoice of either schema; a legacy one has its own read.
@@ -52,7 +54,6 @@ pub enum Request {
     Create(Box<NewInvoiceDraft>, IdempotencyKey),
     Update(InvoiceId, i64, Box<InvoiceDraftPatch>),
     Discard(InvoiceId, i64),
-    Issue(InvoiceId, i64, Box<IssueInvoice>, IdempotencyKey, Execution),
     Void(InvoiceId, i64, VoidDocument, Execution),
     Correct(InvoiceId, i64, IdempotencyKey),
 }
@@ -70,6 +71,10 @@ pub enum Reply {
     Saved(InvoiceId),
     Discarded,
     Planned(Box<Plan>),
+    /// The invoice issued, with what the backend stored of its document.
+    Issued(InvoiceId, Box<Evidence>),
+    /// The versions the document can be made with.
+    Choices(Vec<TemplateChoice>),
 }
 
 fn page_after(cursor: Option<Cursor>) -> PageRequest {
@@ -148,14 +153,6 @@ pub fn handle(
             backend.discard_invoice_draft(id, revision)?;
             Reply::Discarded
         }
-        Request::Issue(id, revision, issue, key, execution) => outcome(backend.issue_invoice(
-            id,
-            revision,
-            &issue,
-            Some(&key),
-            execution,
-            &CancelToken::default(),
-        )?),
         Request::Void(id, revision, void, execution) => {
             outcome(backend.void_invoice(id, revision, &void, execution)?)
         }

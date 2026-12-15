@@ -8,6 +8,7 @@ use wl_backend_api::{DocumentBackend, Language};
 use wl_backend_local::GuiBackend;
 
 use crate::backup::{Action as BackupAction, BackupEvent, BackupState, Page};
+use crate::features::documents::{self, Landed};
 use crate::i18n::{self, Catalog};
 use crate::main_view::{Busy, Confirmation, DemoState, PolicyView, initial_policies};
 use crate::messages::Failure;
@@ -251,7 +252,10 @@ impl App {
             Event::Quotes(tag, reply) => features.quotes.apply(tag, reply),
             Event::Invoices(tag, reply) => {
                 use crate::features::invoices::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Discarded));
+                let wrote = matches!(
+                    reply,
+                    Ok(Reply::Saved(_) | Reply::Issued(..) | Reply::Discarded)
+                );
                 features.invoices.apply(tag, reply);
                 if wrote {
                     features.accounts.invalidate_reports();
@@ -261,7 +265,10 @@ impl App {
             Event::Accounts(tag, reply) => features.accounts.apply(tag, reply),
             Event::CreditNotes(tag, reply) => {
                 use crate::features::credit_notes::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved(..) | Reply::Discarded));
+                let wrote = matches!(
+                    reply,
+                    Ok(Reply::Saved(..) | Reply::Issued(..) | Reply::Discarded)
+                );
                 features.credit_notes.apply(tag, reply);
                 // A credit note changes the balances of its invoice and what
                 // its payments may give back.
@@ -352,7 +359,12 @@ impl App {
             }
             Event::Files(tag, reply) => features.files.apply(tag, reply),
             Event::Templates(tag, reply) => features.templates.apply(tag, reply),
-            Event::Documents(tag, reply) => features.documents.apply(tag, reply),
+            // An issue runs on the library lane; its reply goes to the module that asked.
+            Event::Documents(tag, reply) => match documents::land(tag, reply) {
+                Landed::Invoices(reply) => self.apply(Event::Invoices(tag, reply)),
+                Landed::CreditNotes(reply) => self.apply(Event::CreditNotes(tag, reply)),
+                Landed::Own(reply) => features.documents.apply(tag, reply),
+            },
             Event::Folders(tag, reply) => features.settings.folders.apply(tag, reply),
             Event::Issuer(tag, reply) => features.settings.issuer.apply(tag, reply),
             Event::DocumentSettings(tag, reply) => features.settings.documents.apply(tag, reply),
@@ -653,6 +665,10 @@ impl App {
         let features = &mut self.shell.features;
         if let Some(start) = features.credit_notes.refund_asked.take() {
             features.refunds.start_for(start);
+        }
+        let asked = features.invoices.document_asked.take();
+        if let Some(ask) = asked.or_else(|| features.credit_notes.document_asked.take()) {
+            features.documents.open(ask);
         }
         if std::mem::take(&mut features.settings.folders.relocation_asked) {
             features.files.open_relocation();

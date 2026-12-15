@@ -4,13 +4,15 @@
 
 use wl_backend_api::{
     BackendError, ClientId, CreditLineInput, CreditNoteId, CreditNotePatch, CreditScope,
-    CreditScopeView, DocumentStatus, FieldError, FieldId, FieldReason, IdempotencyKey,
-    InvoiceDetail, InvoiceId, InvoiceLineId, Language, NewCreditNoteDraft, Patch,
+    CreditScopeView, DocumentStatus, DocumentType, FieldError, FieldId, FieldReason,
+    IdempotencyKey, InvoiceDetail, InvoiceId, InvoiceLineId, Language, NewCreditNoteDraft, Patch,
 };
 
 use super::flow::Flow;
 use super::worker::{Line, Offered, Record, Reply, Request, Why};
 use crate::features::Context;
+use crate::features::documents::stages::Evidence;
+use crate::features::documents::{self, Ask, ReviewIntent};
 use crate::features::refunds::RefundStart;
 use crate::forms::input::Input;
 use crate::forms::key::new_key;
@@ -28,6 +30,7 @@ const PICKER: &str = "credit_notes_picker";
 const INVOICE: &str = "credit_notes_invoice";
 const SAVE: &str = "credit_notes_save";
 const COMMIT: &str = "credit_notes_commit";
+const CHOICES: &str = "credit_notes_choices";
 const DISCARD: &str = "credit_notes_discard";
 
 /// What the owner types for a draft. An empty amount credits nothing of its
@@ -238,6 +241,12 @@ pub enum Intent {
     Void,
     /// Records a refund of the credit note shown.
     RecordRefund,
+    /// The preview of the document of the note under review.
+    Preview,
+    /// The archive of the document the note was issued with.
+    Archive,
+    /// A choice of the document of the issue review.
+    Document(ReviewIntent),
     /// Asks for the plan of an issue or a void.
     Plan,
     /// Confirms the plan shown.
@@ -261,6 +270,10 @@ pub struct Model {
     pub operation: Option<Operation>,
     /// The refund the shell opens in its module.
     pub refund_asked: Option<RefundStart>,
+    /// What the last issue left of its document; it is read, never edited.
+    pub issued: Option<(CreditNoteId, Evidence)>,
+    /// The document view the shell opens in its module.
+    pub document_asked: Option<Ask>,
     /// Every invoice offered so far, for the request of the chosen one.
     offered: Vec<InvoiceId>,
     language: Option<Language>,
@@ -314,6 +327,15 @@ impl Model {
             SAVE => self.apply_save(tag, result),
             DISCARD => self.apply_discard(tag, result),
             COMMIT => self.apply_commit(tag, result),
+            CHOICES => {
+                let choices = result.and_then(|reply| match reply {
+                    Reply::Choices(choices) => Ok(choices),
+                    _ => Err(OTHER),
+                });
+                if let Some(operation) = &mut self.operation {
+                    operation.flow.review.choices.accept(tag, choices);
+                }
+            }
             _ => {}
         }
     }
@@ -434,10 +456,21 @@ impl Model {
                 self.list.invalidate();
                 return;
             }
+            (Ok(Reply::Issued(id, _, evidence)), None) => {
+                self.operation = None;
+                self.issued = Some((id, *evidence));
+                self.record.invalidate();
+                self.list.invalidate();
+                return;
+            }
             (Ok(Reply::Refused(failure, why)), _) => (failure, Some(why)),
             (Ok(_), _) => (Failure::BackendUnavailable, None),
             (Err(failure), _) => (failure, None),
         };
+        // The validation has its own panel, and nothing was numbered.
+        if operation.is_issue() && operation.flow.review.refused(failure) {
+            return;
+        }
         if operation.flow.refused(failure, why) {
             self.record.invalidate();
             self.list.invalidate();
@@ -452,6 +485,14 @@ impl Model {
         {
             let tag = operation.flow.today.begin(cx.tags, TODAY);
             cx.send(Command::CreditNotes(tag, Request::Today));
+        }
+        if let Some(operation) = &mut self.operation
+            && operation.is_issue()
+            && operation.flow.review.choices.needs_load()
+        {
+            let tag = operation.flow.review.choices.begin(cx.tags, CHOICES);
+            let request = documents::worker::Request::Choices(DocumentType::CreditNote);
+            cx.send(Command::Documents(tag, request));
         }
         // A new draft whose invoice was dropped by an invalidation reads it again.
         if self.shown.is_none()
@@ -504,7 +545,10 @@ impl Model {
                 self.selected = None;
                 self.list.invalidate();
             }
-            Intent::Back => self.close_record(),
+            Intent::Back => {
+                self.issued = None;
+                self.close_record();
+            }
             Intent::New => self.editor = Some(Editor::new()),
             Intent::ChooseInvoice => {
                 if let Some(editor) = &mut self.editor {
@@ -523,6 +567,8 @@ impl Model {
             Intent::DecideDiscard(accept) => self.discard_draft(accept, cx),
             Intent::Void => self.start_void(),
             Intent::RecordRefund => self.ask_refund(cx),
+            Intent::Preview | Intent::Archive => self.ask_document(&intent, cx),
+            Intent::Document(intent) => self.document_intent(intent, cx),
             Intent::Plan => self.send(false, cx),
             Intent::Commit => self.send(true, cx),
             Intent::Close if self.operation.is_some() => {
@@ -723,22 +769,77 @@ impl Model {
         } = target;
         let id = operation.id;
         let entries = &operation.flow.entries;
+        // An issue runs on the library lane; a void on the thread of the records.
         let request = match &operation.key {
-            Some(key) => entries
-                .issue(cx.language)
-                .map(|issue| Request::Issue(id, revision, invoice, issue, key.clone(), execution)),
-            None => entries
-                .void(cx.language)
-                .map(|void| Request::Void(id, revision, (client, invoice), void, execution)),
+            Some(key) => entries.issue(cx.language).map(|issue| {
+                Command::Documents(
+                    cx.tags.next(COMMIT),
+                    documents::worker::Request::IssueCreditNote {
+                        id,
+                        revision,
+                        invoice,
+                        issue: Box::new(issue),
+                        key: key.clone(),
+                        execution,
+                    },
+                )
+            }),
+            None => entries.void(cx.language).map(|void| {
+                let request = Request::Void(id, revision, (client, invoice), void, execution);
+                Command::CreditNotes(cx.tags.next(COMMIT), request)
+            }),
         };
         match request {
-            Ok(request) => {
-                let tag = cx.tags.next(COMMIT);
-                operation.flow.sent(tag, confirm);
-                cx.send(Command::CreditNotes(tag, request));
+            Ok(command) => {
+                let (Command::Documents(tag, _) | Command::CreditNotes(tag, _)) = &command else {
+                    return;
+                };
+                operation.flow.sent(*tag, confirm);
+                cx.send(command);
             }
             Err(errors) => operation.flow.unreadable(errors),
         }
+    }
+
+    fn document_intent(&mut self, intent: ReviewIntent, cx: &mut Context) {
+        let Some(operation) = &mut self.operation else {
+            return;
+        };
+        match intent {
+            ReviewIntent::Retry => self.send(true, cx),
+            ReviewIntent::ChooseOrdinary => operation.flow.review.ordinary_open = true,
+            ReviewIntent::CancelOrdinary => operation.flow.review.ordinary_open = false,
+            ReviewIntent::ConfirmOrdinary => {
+                // Another payload under the old key would be refused (AD-12).
+                operation.flow.entries.document.ordinary = true;
+                operation.flow.review.ordinary_confirmed();
+                operation.key = Some(new_key());
+                self.send(false, cx);
+            }
+        }
+    }
+
+    /// The preview of the note under review, or the archive of the document it
+    /// was issued with, in the documents module.
+    fn ask_document(&mut self, intent: &Intent, cx: &mut Context) {
+        let Some(record) = self.record.value() else {
+            return;
+        };
+        let reference = record.view.row.id.clone();
+        let ask = match (intent, &record.view.original) {
+            (Intent::Archive, Some(issued)) => Ask::Archive {
+                record: reference,
+                issued: Some(issued.clone()),
+            },
+            (Intent::Preview, _) => Ask::Preview {
+                record: reference,
+                doc_type: DocumentType::CreditNote,
+                language: cx.language,
+            },
+            _ => return,
+        };
+        self.document_asked = Some(ask);
+        cx.navigate(Route::Documents);
     }
 
     pub(super) fn drop_reads(&mut self) {

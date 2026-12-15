@@ -8,6 +8,7 @@ use wl_backend_api::{
     IssueInvoice, JobId, Language, NewInvoiceDraft, Patch, RateInput, VoidDocument,
 };
 
+use crate::features::documents::Options;
 use crate::forms::input::Input;
 pub use crate::forms::key::new_key;
 use crate::forms::pricing_editor::localized;
@@ -213,6 +214,8 @@ pub struct Entries {
     pub rate: String,
     pub rate_on: String,
     pub reason: String,
+    /// What the document of an issue is made with.
+    pub document: Options,
 }
 
 impl Entries {
@@ -227,7 +230,7 @@ impl Entries {
         let issue_on = issue_on
             .ok_or_else(|| vec![refused(FieldId::InvoiceIssueOn, FieldReason::Required)])?;
         Ok(IssueInvoice {
-            document: Default::default(),
+            document: self.document.request(),
             issue_on,
             due_on,
             rate: rate.map(|rate| RateInput {

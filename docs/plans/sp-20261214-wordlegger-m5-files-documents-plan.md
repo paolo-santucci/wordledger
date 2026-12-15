@@ -829,7 +829,7 @@ fr_tpl_04_issuer_group names each missing field; it/en key parity.
 ### TASK-21 — GUI files feature
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-03, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-38; V27, V76, V106, V127-V129
@@ -860,7 +860,7 @@ fr_file_06_delete_without_trash shows permanent-deletion C51; fr_file_04_v76 blo
 ### TASK-22 — GUI templates feature
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-16, FR-20, FR-22, FR-23, FR-24, FR-31, FR-34, FR-39; V28, V30, V91, V117-V120
@@ -891,7 +891,7 @@ fr_tpl_09_v30 conflict disables promote and keeps draft; diagnostics show file a
 ### TASK-23 — GUI documents: preview, issue review and archive
 
 **Wave**: 12
-**Status**: [ ]
+**Status**: [x]
 **Parallel**: yes
 **Depends on**: TASK-20
 **Spec refs**: FR-21, FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-35, FR-36, FR-37, FR-40; V29, V104, V105, V121-V123
@@ -1067,3 +1067,8 @@ Mirror each into apps/gui/recovery. Take the table list from 0006_documents.sql 
 - 2026-12-15 — TASK-27 done (template fonts refused): crates/documents/src/font.rs (shared check: extension ttf/otf/ttc/woff/woff2 in any case, or magic 00010000, OTTO, ttcf, true, wOFF, wOF2); refused in package.rs (name, extract, pack, bundle), application templates catalogue/versions/defaults (own copy: wl-application may not depend on wl-documents), the worker (InvalidRequest "denied: font", wire format unchanged), and backend-local renderer.rs; all with ImportUnsafeEntry except the worker. fonts_sha256 now covers only typst-assets; bundle manifest gains font_set {compiler built-in}; README uses --ignore-system-fonts with no --font-path; no fonts/ directory. Test renamed to fr_tpl_17_the_bundle_has_no_fonts_and_names_the_compiler_font_set (the §6 entry above uses the old name). RenderFileKind::Font removed from application ports. Bundle.complete is now always true and omitted always empty.
 - 2026-12-15 — Gate after TASK-27 (orchestrator, WL_ALLOW_MISSING_AGE=1 WL_ALLOW_MISSING_TYPST=1): build, clippy -D warnings, cargo test --workspace --locked --no-fail-fast (2024 passed, 0 failed, 8 ignored), check_architecture.py, fmt --check and git diff --check exit 0. TASK-24 closed. Not run: real veraPDF/Java, Typst CLI recompile (fr_tpl_17 independent compile passes vacuously, typst missing), age, Windows, macOS, Flatpak, MSRV, CI.
 - 2026-12-15 — Open from TASK-27: (a) magic check may refuse a text asset that starts with "true"; (b) worker uses InvalidRequest not a dedicated Denial::Font (wire unchanged); (c) a dev dataset holding a template version with a font would now fail at issue, resolve and bundle; (d) TASK-25 CI job must recompile an exported bundle with stock Typst 0.14.2 and compare text; fonts_sha256 does not prove equality with the stock CLI fonts.
+- 2026-12-15 — Wave 12 gate (orchestrator, tree after 433d16b, WL_ALLOW_MISSING_AGE=1 WL_ALLOW_MISSING_TYPST=1): build and clippy -D warnings exit 0; cargo test --workspace --locked --no-fail-fast 2151 passed, 0 failed, 8 ignored; check_architecture.py exit 0; msgfmt --check on every fragment .po passed; cargo fmt --all --check initially failed on 20 GUI hunks (whitespace only) and was fixed with cargo fmt --all, tests not rerun after that; git diff --check clean. Not run: any real display, real veraPDF/Java, Typst CLI recompile, age, Windows, macOS, Flatpak, MSRV, CI. TASK-21, 22, 23 done.
+- 2026-12-15 — TASK-21 done (apps/gui/src/features/files/**, files locale fragments, 192 messages): files page, associate (copy default, move/link, conflicts Keep both/Skip/Replace to trash), reconcile (relink, restore, incidents with no accept action), relocation dry run then confirm then separate clean-up, bulk rename, permanent delete behind a second C51. Widened the lane bound in files/worker.rs for FolderSettingsAdmin. Gaps: typed paths, no folder tree/Reveal/Print, no column sort, relocation plan has one row, no read lists planned clean-ups (clean-up not offered after restart), name reads capped at 200, a long rescan delays other file requests (unmeasured).
+- 2026-12-15 — TASK-22 done (apps/gui/src/features/templates/**, templates locale fragments, about 175 contexts, 46 tests): catalogue, defaults per document type, customize, editor with highlighting, import/export, legacy, history, preview via the preview thread, chooser for TASK-23 (choose_for/choice). Gaps: typed paths, defaults per type not per locale, a default's revision is not readable from the contract (changing a default never saved by this window is refused as Conflict), no New template flow, hash and manifest not shown in V118, check/promote/import not cancellable.
+- 2026-12-15 — TASK-23 done (apps/gui/src/features/documents/**, invoice and credit-note issue entry points, documents locale fragments, 133 strings): preview (V29), issue review stages (only backend evidence completes one), V121/V122, V105 result, archive (V123). Issue now runs on the library lane; Request::Issue removed from both finance modules. Outside scope (minimal): app.rs (Event::Documents routing), acceptance_tests.rs (harness arm for Command::Documents), invoice/credit-note tests and mod.rs. Gaps: typed paths, an issue in flight cannot be cancelled, bundle export builds the bundle twice, preview has no text layer, no browser-side evidence from a real display.
+- 2026-12-15 — Owner decisions pending from wave 12: record picker or per-record link into Files (Model::add_files_for); a read that lists planned relocation clean-ups; per-path relocation plan rows; a Reveal action; whether defaults become per locale and whether the contract exposes a default's revision; the CLI incomplete-bundle exit code (TASK-19); worker Denial::Font versus InvalidRequest; narrowing the font magic check ("true" prefix).

@@ -12,6 +12,7 @@ use super::Model;
 use super::worker::handle;
 use crate::features::Feature;
 use crate::features::catalog::harness::{Frame, Screen};
+use crate::features::documents::{self, Landed};
 use crate::worker::Command;
 
 fn id(n: u8) -> RecordId {
@@ -66,6 +67,14 @@ fn totals() -> InvoiceTotalsView {
     }
 }
 
+/// An issued credit note with the document it was issued with.
+pub(super) fn view_with_original(n: u8, number: &str, original: IssuedDocument) -> CreditNoteView {
+    CreditNoteView {
+        original: Some(original),
+        ..view(n, number, DocumentStatus::Issued)
+    }
+}
+
 fn view(n: u8, number: &str, status: DocumentStatus) -> CreditNoteView {
     CreditNoteView {
         original: None,
@@ -98,7 +107,7 @@ fn balance(outstanding: &str, capacity: &str) -> BalanceView {
     }
 }
 
-fn invoice(outstanding: &str, capacity: &str) -> InvoiceDetail {
+pub(super) fn invoice(outstanding: &str, capacity: &str) -> InvoiceDetail {
     InvoiceDetail {
         original: None,
         id: InvoiceId(id(5)),
@@ -193,7 +202,7 @@ fn plan(operation: OperationId, financial: FinancialPreview) -> Plan {
 }
 
 /// FIN-FX-T12: 400 credited, 700 of 1000 paid.
-fn issue_plan() -> Result<Outcome<CreditNoteView>> {
+pub(super) fn issue_plan() -> Result<Outcome<CreditNoteView>> {
     let preview = CreditIssuePreview {
         document: Default::default(),
         totals: totals(),
@@ -228,14 +237,16 @@ fn refused(rule: RuleViolation) -> Result<Outcome<CreditNoteView>> {
     Err(BackendError::Rule(rule))
 }
 
-struct Desk {
-    screen: Screen,
+pub(super) struct Desk {
+    pub(super) screen: Screen,
     model: Model,
-    backend: MockBackend,
+    pub(super) backend: MockBackend,
+    /// The calls the library lane served.
+    pub(super) lane: usize,
 }
 
 impl Desk {
-    fn with_rows(language: Language, rows: Vec<CreditNoteRow>) -> Self {
+    pub(super) fn with_rows(language: Language, rows: Vec<CreditNoteRow>) -> Self {
         let backend = MockBackend::new();
         backend
             .create_client(&client_view(), None)
@@ -245,6 +256,7 @@ impl Desk {
             screen: Screen::new(language),
             model: Model::default(),
             backend,
+            lane: 0,
         }
     }
 
@@ -257,15 +269,32 @@ impl Desk {
                 return frame;
             }
             for command in commands {
-                let Command::CreditNotes(tag, request) = command else {
-                    panic!("only credit note commands");
-                };
-                self.model.apply(tag, handle(&self.backend, request));
+                match command {
+                    Command::CreditNotes(tag, request) => {
+                        self.model.apply(tag, handle(&self.backend, request));
+                    }
+                    Command::Documents(tag, request) => {
+                        if matches!(
+                            request,
+                            documents::worker::Request::IssueInvoice { .. }
+                                | documents::worker::Request::IssueCreditNote { .. }
+                        ) {
+                            self.lane += 1;
+                        }
+                        let reply =
+                            documents::worker::handle(&self.backend, &self.backend, request);
+                        let Landed::CreditNotes(reply) = documents::land(tag, reply) else {
+                            panic!("a reply for the credit notes");
+                        };
+                        self.model.apply(tag, reply);
+                    }
+                    _ => panic!("only credit note and document commands"),
+                }
             }
         }
     }
 
-    fn press(&mut self, context: &'static str) -> Frame {
+    pub(super) fn press(&mut self, context: &'static str) -> Frame {
         let name = self.screen.tr(context);
         self.press_named(&name)
     }
@@ -276,18 +305,18 @@ impl Desk {
         self.sync()
     }
 
-    fn enter(&mut self, name: &str, text: &str) {
+    pub(super) fn enter(&mut self, name: &str, text: &str) {
         self.sync();
         self.screen.enter(&mut self.model, name, text);
         self.sync();
     }
 
-    fn read(&self, note: CreditNoteView, found: InvoiceDetail) {
+    pub(super) fn read(&self, note: CreditNoteView, found: InvoiceDetail) {
         self.backend.queue("credit_note", Ok(note));
         self.backend.queue("invoice", Ok(found));
     }
 
-    fn open(&mut self, number: &str, note: CreditNoteView) -> Frame {
+    pub(super) fn open(&mut self, number: &str, note: CreditNoteView) -> Frame {
         self.sync();
         self.read(note, invoice("300.00", "700.00"));
         self.backend
@@ -296,12 +325,12 @@ impl Desk {
         self.press("credit_notes.open")
     }
 
-    fn offers(&self, frame: &Frame, context: &'static str) -> bool {
+    pub(super) fn offers(&self, frame: &Frame, context: &'static str) -> bool {
         frame.shows(&self.screen.tr(context))
     }
 
     /// The names of every control Tab stops on.
-    fn controls(&mut self) -> BTreeSet<String> {
+    pub(super) fn controls(&mut self) -> BTreeSet<String> {
         let tab = egui::Event::Key {
             key: egui::Key::Tab,
             physical_key: None,
@@ -317,7 +346,7 @@ impl Desk {
         seen
     }
 
-    fn calls(&self, method: &str) -> Vec<String> {
+    pub(super) fn calls(&self, method: &str) -> Vec<String> {
         self.backend
             .calls()
             .into_iter()
@@ -328,7 +357,7 @@ impl Desk {
 }
 
 /// The review of the draft R-6, opened from its row.
-fn reviewing(language: Language) -> Desk {
+pub(super) fn reviewing(language: Language) -> Desk {
     let draft = view(6, "", DocumentStatus::Draft);
     let mut desk = Desk::with_rows(language, vec![row(6, "", DocumentStatus::Draft)]);
     desk.open("R-6", draft);
@@ -338,7 +367,7 @@ fn reviewing(language: Language) -> Desk {
     desk
 }
 
-fn key_in(arguments: &str) -> &str {
+pub(super) fn key_in(arguments: &str) -> &str {
     let (_, rest) = arguments.split_once("IdempotencyKey(").expect("a key");
     rest.split_once(')').expect("a key").0
 }
