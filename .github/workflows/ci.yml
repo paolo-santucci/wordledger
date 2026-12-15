@@ -121,8 +121,11 @@ jobs:
         shell: bash
         run: |
           typst --version | grep -F 'typst 0.14.2'
-          pdftotext -v 2>&1 | grep -F 'Poppler'
-          pdffonts -v 2>&1 | grep -F 'Poppler'
+          which -a pdftotext pdffonts || true
+          pdftotext -v 2>&1 | head -3 || true
+          pdffonts -v 2>&1 | head -3 || true
+          pdftotext -v 2>&1 | grep -iF 'poppler'
+          pdffonts -v 2>&1 | grep -iF 'poppler'
 
       - name: Toolchain (pinned by rust-toolchain.toml)
         shell: bash
