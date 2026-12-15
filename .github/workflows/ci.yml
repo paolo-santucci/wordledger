@@ -72,6 +72,9 @@ jobs:
           exe=$(find /c/ProgramData/chocolatey/lib/poppler/tools -name pdftotext.exe | head -1)
           test -n "$exe"
           cygpath -w "$(dirname "$exe")" >> "$GITHUB_PATH"
+          # Git's bash lists /ucrt64/bin (xpdf) before the Windows PATH; the
+          # version step below uses this to see what the test step sees.
+          echo "POPPLER_BIN=$(dirname "$exe")" >> "$GITHUB_ENV"
 
       # Distribution builds lack `.recover`; the hashes are the SHA3-256 values
       # published on https://sqlite.org/download.html.
@@ -121,9 +124,8 @@ jobs:
         shell: bash
         run: |
           typst --version | grep -F 'typst 0.14.2'
+          if [ -n "$POPPLER_BIN" ]; then export PATH="$POPPLER_BIN:$PATH"; fi
           which -a pdftotext pdffonts || true
-          pdftotext -v 2>&1 | head -3 || true
-          pdffonts -v 2>&1 | head -3 || true
           pdftotext -v 2>&1 | grep -iF 'poppler'
           pdffonts -v 2>&1 | grep -iF 'poppler'
 
