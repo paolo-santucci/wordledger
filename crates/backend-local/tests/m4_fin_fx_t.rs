@@ -2308,7 +2308,9 @@ fn fr_fin_11_fin_fx_t19_the_export_states_the_valuation_date_and_rates() {
             ] {
                 assert!(json.contains(&stated), "{stated}: {json}");
             }
-            assert!(!json.contains("0.98"), "{json}");
+            // The old rate, as a field: the export's own timestamp can contain
+            // the digits "0.98" (for example 20.986Z).
+            assert!(!json.contains("\"rate\":\"0.98\""), "{json}");
         },
     );
 }
