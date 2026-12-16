@@ -20,8 +20,8 @@ jobs:
   native:
     name: Native (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The Windows tests alone take about 35 minutes before the release build.
-    timeout-minutes: 75
+    # The Windows tests alone take about 70 minutes before the release build.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
