@@ -6,10 +6,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+serde_json.workspace = true
 wl-application = { path = "../application" }
 wl-authorization = { path = "../authorization" }
 wl-backend-api = { path = "../backend-api" }
 wl-backup = { path = "../backup" }
+wl-documents = { path = "../documents" }
 wl-domain = { path = "../domain" }
 wl-fixtures = { path = "../fixtures" }
 wl-persistence = { path = "../persistence" }

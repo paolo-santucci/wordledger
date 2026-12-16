@@ -3,8 +3,8 @@
 //! correcting a void invoice are here too.
 
 use wl_backend_api::{
-    BackendError, CivilDate, Execution, FieldError, FieldId, IdempotencyKey, InvoiceId, Plan,
-    RuleViolation,
+    BackendError, CivilDate, DocumentType, Execution, FieldError, FieldId, IdempotencyKey,
+    InvoiceId, Plan, RecordKind, RecordRef, RuleViolation,
 };
 
 use super::Model;
@@ -12,13 +12,22 @@ use super::form::{Entries, new_key, shown_date};
 use super::model::{Intent, Shown};
 use super::worker::{Record, Reply, Request, Target};
 use crate::features::Context;
+use crate::features::documents::{self, Ask, Review, ReviewIntent};
 use crate::messages::Failure;
+use crate::shell::Route;
 use crate::widgets::paged::Remote;
 use crate::worker::{Command, RequestTag};
 
 pub(super) const TODAY: &str = "invoices_today";
 pub(super) const COMMIT: &str = "invoices_commit";
 pub(super) const ACTION: &str = "invoices_action";
+pub(super) const CHOICES: &str = "invoices_choices";
+
+/// The request of an operation: an issue runs on the library lane.
+enum Sent {
+    Invoices(Request),
+    Document(documents::worker::Request),
+}
 
 pub enum Kind {
     /// The key names this commit, so a retry cannot issue twice.
@@ -43,6 +52,8 @@ pub struct Operation {
     pub focus: Option<FieldId>,
     /// The void dialog gives the focus to Cancel when it opens.
     pub opening: bool,
+    /// The document of an issue: its choices and what refused it.
+    pub review: Review,
     pub(super) today: Remote<CivilDate>,
 }
 
@@ -59,6 +70,7 @@ impl Operation {
             failure_at: None,
             focus: None,
             opening: true,
+            review: Review::default(),
             today: Remote::default(),
         }
     }
@@ -82,6 +94,7 @@ impl Operation {
     pub(super) fn invalidate(&mut self) {
         self.planned = None;
         self.today.invalidate();
+        self.review.invalidate();
         if self.pending.take().is_some() {
             self.failure = Some(Failure::BackendUnavailable);
         }
@@ -93,13 +106,24 @@ impl Operation {
         revision: i64,
         language: wl_backend_api::Language,
         execution: Execution,
-    ) -> Result<Request, Vec<FieldError>> {
+    ) -> Result<Sent, Vec<FieldError>> {
         Ok(match &self.kind {
             Kind::Issue(key) => {
                 let issue = Box::new(self.entries.issue(language)?);
-                Request::Issue(id, revision, issue, key.clone(), execution)
+                Sent::Document(documents::worker::Request::IssueInvoice {
+                    id,
+                    revision,
+                    issue,
+                    key: key.clone(),
+                    execution,
+                })
             }
-            Kind::Void => Request::Void(id, revision, self.entries.void(language)?, execution),
+            Kind::Void => Sent::Invoices(Request::Void(
+                id,
+                revision,
+                self.entries.void(language)?,
+                execution,
+            )),
         })
     }
 
@@ -159,6 +183,7 @@ impl Model {
             Intent::Plan => self.send(false, cx),
             Intent::Commit => self.send(true, cx),
             Intent::Close => self.operation = None,
+            Intent::Document(intent) => self.document_intent(intent, cx),
             Intent::Keep => {
                 if let Some(operation) = &mut self.operation {
                     operation.stale = false;
@@ -195,12 +220,16 @@ impl Model {
         operation.errors.clear();
         operation.failure = None;
         operation.failure_at = None;
+        operation.review.clear();
         match operation.request(id, revision, cx.language, execution) {
             Ok(request) => {
                 let tag = cx.tags.next(COMMIT);
                 let asked = (!confirm).then(|| operation.entries.clone());
                 operation.pending = Some((tag, asked));
-                cx.send(Command::Invoices(tag, request));
+                cx.send(match request {
+                    Sent::Invoices(request) => Command::Invoices(tag, request),
+                    Sent::Document(request) => Command::Documents(tag, request),
+                });
             }
             Err(errors) => {
                 operation.focus = errors.first().map(|error| error.field);
@@ -227,6 +256,13 @@ impl Model {
                 self.list.invalidate();
                 return;
             }
+            (Ok(Reply::Issued(id, evidence)), None) => {
+                self.operation = None;
+                self.issued = Some((id, *evidence));
+                self.record.invalidate();
+                self.list.invalidate();
+                return;
+            }
             (Ok(_), _) => Failure::BackendUnavailable,
             (Err(failure), _) => failure,
         };
@@ -241,8 +277,74 @@ impl Model {
             self.record.invalidate();
             self.list.invalidate();
         } else {
-            operation.refused(failure);
+            let issuing = matches!(operation.kind, Kind::Issue(_));
+            // The validation has its own panel, and nothing was numbered.
+            if !(issuing && operation.review.refused(failure)) {
+                operation.refused(failure);
+            }
         }
+    }
+
+    pub(super) fn apply_document_choices(
+        &mut self,
+        tag: RequestTag,
+        result: Result<Reply, Failure>,
+    ) {
+        let Some(operation) = &mut self.operation else {
+            return;
+        };
+        let choices = result.and_then(|reply| match reply {
+            Reply::Choices(choices) => Ok(choices),
+            _ => Err(Failure::BackendUnavailable),
+        });
+        operation.review.choices.accept(tag, choices);
+    }
+
+    pub(super) fn document_intent(&mut self, intent: ReviewIntent, cx: &mut Context) {
+        let Some(operation) = &mut self.operation else {
+            return;
+        };
+        match intent {
+            ReviewIntent::Retry => self.send(true, cx),
+            ReviewIntent::ChooseOrdinary => operation.review.ordinary_open = true,
+            ReviewIntent::CancelOrdinary => operation.review.ordinary_open = false,
+            ReviewIntent::ConfirmOrdinary => {
+                // Another payload under the old key would be refused (AD-12).
+                operation.entries.document.ordinary = true;
+                operation.review.ordinary_confirmed();
+                operation.kind = Kind::Issue(new_key());
+                self.send(false, cx);
+            }
+        }
+    }
+
+    /// The preview of the draft, or the archive of the document it was issued
+    /// with, in the documents module.
+    pub(super) fn ask_document(&mut self, intent: &Intent, cx: &mut Context) {
+        let Some(Record::Invoice(invoice)) = self.record.value() else {
+            return;
+        };
+        let detail = &invoice.detail;
+        let record = RecordRef {
+            kind: RecordKind::Invoice,
+            id: detail.id.0,
+            code: Some(detail.code.clone()),
+            number: detail.number.clone(),
+        };
+        let ask = match (intent, &detail.original) {
+            (Intent::Archive, Some(issued)) => Ask::Archive {
+                record,
+                issued: Some(issued.clone()),
+            },
+            (Intent::Preview, _) => Ask::Preview {
+                record,
+                doc_type: DocumentType::Invoice,
+                language: cx.language,
+            },
+            _ => return,
+        };
+        self.document_asked = Some(ask);
+        cx.navigate(Route::Documents);
     }
 
     pub(super) fn apply_today(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {

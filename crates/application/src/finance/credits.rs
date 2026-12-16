@@ -2,15 +2,17 @@
 //! balance and a refundable remainder, and void. Every figure comes from
 //! `wl_domain::finance`.
 
+use wl_backend_api::snapshot::{Decimal, Fx, InvoiceReference, Issuer, Line};
 use wl_backend_api::{
-    Availability, BackendError, BalanceChange, ConsequenceCode, CreditIssuePreview, CreditLineView,
-    CreditNoteId, CreditNotePatch, CreditNoteQuery, CreditNoteRow, CreditNoteView, CreditScope,
-    DifferenceKind, DiscardedDraft, DocumentKind, DocumentStatus, DocumentTarget, Execution,
-    FieldId, FieldReason, Fields, FinancialPreview, IdempotencyKey, InvoiceLineId,
-    InvoiceTotalsView, IssueCreditNote, LegRole, LegView, NewCreditNoteDraft, OperationId, Outcome,
-    Page, PageRequest, Patch, PlannedRecord, ProvisionalNumber, RecordKind, RecordRef, Result,
-    RuleViolation, SettlementId, SettlementKindView, SettlementPreview, SettlementView,
-    UnavailableReason, VoidDocument, VoidPreview,
+    Availability, BackendError, BalanceChange, ClientId, ConsequenceCode, CreditIssuePreview,
+    CreditLineView, CreditNoteId, CreditNotePatch, CreditNoteQuery, CreditNoteRow, CreditNoteView,
+    CreditScope, DifferenceKind, DiscardedDraft, DocumentKind, DocumentStatus, DocumentTarget,
+    Execution, FieldId, FieldReason, Fields, FinancialPreview, IdempotencyKey, InvoiceLineId,
+    InvoiceTotalsView, IssueCreditNote, IssueDocumentOptions, Language, LegRole, LegView,
+    NewCreditNoteDraft, OperationId, Outcome, Page, PageRequest, Patch, PlannedRecord,
+    ProvisionalNumber, RecordKind, RecordRef, Result, RuleViolation, SettlementId,
+    SettlementKindView, SettlementPreview, SettlementView, UnavailableReason, VoidDocument,
+    VoidPreview,
 };
 use wl_domain::finance::codes::{CreditScopeKind, ReversalCause};
 use wl_domain::finance::{
@@ -20,6 +22,9 @@ use wl_domain::finance::{
 };
 use wl_domain::{CivilDate, CodeSet, Currency, DomainError, Money, RecordId};
 
+use crate::documents::RecordKey;
+use crate::documents::facts::{self, CreditNoteParts, Printed, SnapshotCodec};
+use crate::documents::issuance::{self, Issuable, IssuancePorts, IssueTemplates, WorkingCopies};
 use crate::revision::expose;
 use crate::runner::{Ctx, PlanBody, UseCase};
 use crate::{
@@ -194,6 +199,89 @@ pub fn issue<S: BusinessStore>(
         Outcome::Planned(plan) => Outcome::Planned(plan),
         Outcome::Applied(changed) => Outcome::Applied(view_or_read(run, changed)?),
     })
+}
+
+/// As [`issue`], with the original PDF, as
+/// [`super::invoices::issue_documented`] does for an invoice.
+pub fn issue_documented<S: BusinessStore>(
+    run: &UseCase<S, impl ProfileLock, impl AccessGate, impl Fingerprinter>,
+    ports: &IssuancePorts<'_, impl SnapshotCodec, impl IssueTemplates, impl WorkingCopies>,
+    id: CreditNoteId,
+    rev: i64,
+    request: &IssueCreditNote,
+    key: Option<&IdempotencyKey>,
+    execution: Execution,
+) -> Result<Outcome<CreditNoteView>> {
+    let outcome = issuance::issue(
+        run,
+        ports,
+        OperationId::CreditNoteIssue,
+        Documented { id, rev, request },
+        &request.fields(),
+        key,
+        execution,
+        &(id, rev, request),
+    )?;
+    Ok(match outcome {
+        Outcome::Planned(plan) => Outcome::Planned(plan),
+        Outcome::Applied((changed, original)) => Outcome::Applied(CreditNoteView {
+            original,
+            ..view_or_read(run, changed)?
+        }),
+    })
+}
+
+/// The credit-note side of a documented issue.
+struct Documented<'a> {
+    id: CreditNoteId,
+    rev: i64,
+    request: &'a IssueCreditNote,
+}
+
+impl<S: BusinessStore> Issuable<S> for Documented<'_> {
+    type Done = Changed<Option<CreditNoteView>>;
+
+    fn record(&self) -> RecordKey {
+        RecordKey {
+            kind: RecordKind::CreditNote,
+            id: self.id.0,
+        }
+    }
+
+    fn options(&self) -> &IssueDocumentOptions {
+        &self.request.document
+    }
+
+    fn client(&self, tx: &mut S::Tx<'_>) -> Result<ClientId> {
+        let note = tx.credit_note(self.id)?.ok_or(BackendError::NotFound)?;
+        Ok(note.client)
+    }
+
+    fn plan(&self, tx: &mut S::Tx<'_>, ctx: &Ctx) -> Result<PlanBody> {
+        Issue::prepare(tx, self.id, self.rev, self.request.issue_on)?.plan(tx, ctx)
+    }
+
+    fn printed(&self, tx: &mut S::Tx<'_>, language: Language, issuer: Issuer) -> Result<Printed> {
+        Issue::prepare(tx, self.id, self.rev, self.request.issue_on)?.printed(tx, language, issuer)
+    }
+
+    fn commit(&self, tx: &mut S::Tx<'_>, ctx: &Ctx) -> Result<Self::Done> {
+        Issue::prepare(tx, self.id, self.rev, self.request.issue_on)?.commit(tx, ctx)?;
+        let mut changed = changed_view(tx, ctx, self.id)?;
+        changed.affected = records_of(&changed)?;
+        Ok(changed)
+    }
+
+    fn number(&self, tx: &mut S::Tx<'_>) -> Result<String> {
+        tx.credit_note(self.id)?
+            .and_then(|note| note.posting)
+            .map(|posting| posting.number.text)
+            .ok_or(BackendError::DatasetDamaged)
+    }
+
+    fn replay(&self, _: &mut S::Tx<'_>, ids: &[RecordId]) -> Result<Self::Done> {
+        replayed(RecordKind::CreditNote, ids)
+    }
 }
 
 /// Voids the latest credit note of an invoice, restoring what it reduced.
@@ -661,6 +749,19 @@ pub(crate) fn preview(
     })
 }
 
+/// What a draft credit note would print if it were issued today, for a preview.
+pub(crate) fn draft_printed(
+    tx: &mut (impl BusinessTx + InvoiceTx + CreditTx + LedgerTx + NumberingTx + RateTx),
+    id: CreditNoteId,
+    today: CivilDate,
+    language: Language,
+    issuer: Issuer,
+) -> Result<Printed> {
+    let note = tx.credit_note(id)?.ok_or(BackendError::NotFound)?;
+    let rev = expose(tx.epoch()?, note.revision)?;
+    Issue::prepare(tx, id, rev, today)?.printed(tx, language, issuer)
+}
+
 /// An issue as it would happen now.
 struct Issue {
     note: StoredCreditNote,
@@ -711,6 +812,64 @@ impl Issue {
         })
     }
 
+    /// Everything the credit note would print, with the client as frozen on the
+    /// credited invoice.
+    fn printed(
+        self,
+        tx: &mut (impl InvoiceTx + RateTx),
+        language: Language,
+        issuer: Issuer,
+    ) -> Result<Printed> {
+        let posting = &self.invoice_posting;
+        let currency = self.figures.currency;
+        let base = self.split.base_total.currency();
+        let client = self
+            .invoice
+            .client_facts
+            .as_ref()
+            .ok_or(BackendError::DatasetDamaged)?;
+        let fx = posted_rate(tx, posting)?.map(|rate| Fx {
+            base_currency: rate.base_currency,
+            rate: Decimal(rate.rate),
+            rate_on: facts::date(rate.rate_on),
+        });
+        let lines = (1..)
+            .zip(&self.figures.lines)
+            .map(|(position, (_, description, value))| Line {
+                position,
+                description: description.clone(),
+                quantity: None,
+                unit: None,
+                rate: None,
+                amount: facts::money(currency, value.minor()),
+            })
+            .collect();
+        let figures = &self.figures.calculation.calculation;
+        let parts = CreditNoteParts {
+            language,
+            number: self.number,
+            issue_on: self.issue_on,
+            client,
+            invoice: InvoiceReference {
+                number: posting.number.text.clone(),
+                issue_on: facts::date(posting.issue_on),
+            },
+            lines,
+            figures: facts::Figures {
+                currency,
+                components: &self.figures.priced.components,
+                net_minor: figures.net.minor(),
+                tax_total_minor: figures.tax_total.minor(),
+                total_minor: figures.total.minor(),
+                base_total: (currency != base)
+                    .then(|| facts::money(base, self.split.base_total.minor())),
+                fx,
+            },
+            notes: self.note.notes,
+        };
+        Ok(facts::credit_note(issuer, parts))
+    }
+
     fn difference(&self) -> Result<Difference> {
         Ok(settlement_difference(
             SettlementKindView::CreditReduction,
@@ -726,6 +885,7 @@ impl Issue {
     ) -> Result<PlanBody> {
         let as_of = ctx.today.max(self.issue_on);
         let preview = CreditIssuePreview {
+            document: Default::default(),
             totals: calculated_totals(self.figures.currency, &self.figures.priced)?,
             base_total: amount(self.split.base_total),
             reduction: amount(self.split.reduction),
@@ -1218,6 +1378,7 @@ fn view(
     }
     let posting = note.posting.as_ref();
     Ok(CreditNoteView {
+        original: None,
         row: row(tx, ctx, &note)?,
         code: note.code.as_str().to_owned(),
         number: number_text(posting),

@@ -6,7 +6,7 @@ use wl_backend_api::*;
 
 use super::invoices_tests::{Desk, day, detail, id, money, page, reference, row, settlement};
 
-fn draft() -> InvoiceDetail {
+pub(super) fn draft() -> InvoiceDetail {
     InvoiceDetail {
         number: None,
         status: DocumentStatus::Draft,
@@ -70,8 +70,9 @@ fn plan(operation: OperationId, financial: FinancialPreview) -> Plan {
     }
 }
 
-fn issue_plan() -> Result<Outcome<InvoiceDetail>> {
+pub(super) fn issue_plan() -> Result<Outcome<InvoiceDetail>> {
     let preview = IssuePreview {
+        document: Default::default(),
         totals: detail().totals,
         base_total: money("920.00", "EUR"),
         rate: detail().rate,
@@ -106,7 +107,7 @@ fn void_plan() -> Result<Outcome<InvoiceDetail>> {
     )))
 }
 
-fn applied() -> Result<Outcome<InvoiceDetail>> {
+pub(super) fn applied() -> Result<Outcome<InvoiceDetail>> {
     Ok(Outcome::Applied(detail()))
 }
 
@@ -115,14 +116,14 @@ fn refused(error: BackendError) -> Result<Outcome<InvoiceDetail>> {
 }
 
 /// The record of `found` open over the list.
-fn opened(language: Language, found: InvoiceDetail) -> Desk {
+pub(super) fn opened(language: Language, found: InvoiceDetail) -> Desk {
     let mut desk = Desk::with_rows(language, vec![row()]);
     desk.backend.queue("invoice", Ok(found));
     desk.open("2026-0005");
     desk
 }
 
-fn reviewing(language: Language) -> Desk {
+pub(super) fn reviewing(language: Language) -> Desk {
     let mut desk = opened(language, draft());
     desk.backend
         .queue("finance_today", Ok::<_, BackendError>(day("2026-03-02")));
@@ -130,7 +131,7 @@ fn reviewing(language: Language) -> Desk {
     desk
 }
 
-fn asked(desk: &Desk, method: &str) -> Vec<String> {
+pub(super) fn asked(desk: &Desk, method: &str) -> Vec<String> {
     desk.backend
         .calls()
         .into_iter()
@@ -139,7 +140,7 @@ fn asked(desk: &Desk, method: &str) -> Vec<String> {
         .collect()
 }
 
-fn key_in(arguments: &str) -> &str {
+pub(super) fn key_in(arguments: &str) -> &str {
     let (_, rest) = arguments.split_once("IdempotencyKey(").expect("a key");
     rest.split_once(')').expect("a key").0
 }

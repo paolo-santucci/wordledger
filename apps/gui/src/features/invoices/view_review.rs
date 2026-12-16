@@ -6,7 +6,8 @@
 
 use eframe::egui;
 use wl_backend_api::{
-    Consequence, ConsequenceCode, FieldId, FinancialPreview, IssuePreview, IssueWarning, Plan,
+    Consequence, ConsequenceCode, DocumentStatus, FieldId, FinancialPreview, IssuePreview,
+    IssueWarning, Plan,
 };
 
 use super::Model;
@@ -17,6 +18,7 @@ use super::view::money;
 use super::view_draft::negative_net;
 use super::view_record::{self, Page, failed};
 use super::worker::{Invoice, Record};
+use crate::features::documents;
 use crate::i18n::Catalog;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::dialog::{self, Confirmation};
@@ -120,6 +122,7 @@ pub fn show(
         language: model.language(),
         texts,
     };
+    let model_language = page.language;
     let Model {
         operation: Some(operation),
         record,
@@ -175,6 +178,7 @@ pub fn show(
             lowering(ui, invoice, texts);
         }
         conflict_panel(ui, operation, texts, intents);
+        document(ui, operation, model_language, texts, intents);
         match invoice {
             None => {
                 ui.spinner();
@@ -197,6 +201,37 @@ pub fn show(
             intents,
         );
     });
+}
+
+/// The document of the issue: what it is made with, what is known of its
+/// stages and, when the validation blocks, the way out (V104, V121, V122).
+fn document(
+    ui: &mut egui::Ui,
+    operation: &mut Operation,
+    language: wl_backend_api::Language,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
+    let mut asked = Vec::new();
+    let choices = operation
+        .review
+        .choices
+        .value()
+        .map_or(&[][..], Vec::as_slice);
+    let rows = documents::stages::review_rows(DocumentStatus::Draft, operation.plan(), choices);
+    let Operation {
+        entries, review, ..
+    } = operation;
+    documents::panel::issue(
+        ui,
+        &mut entries.document,
+        review,
+        &rows,
+        language,
+        texts,
+        &mut asked,
+    );
+    intents.extend(asked.into_iter().map(Intent::Document));
 }
 
 fn lowering(ui: &mut egui::Ui, invoice: &Invoice, texts: &'static Catalog) {

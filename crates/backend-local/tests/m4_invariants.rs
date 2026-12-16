@@ -209,11 +209,21 @@ fn draft(gui: &GuiBackend, client: ClientId, jobs: Vec<JobId>) -> Result<Invoice
 fn issue(gui: &GuiBackend, id: InvoiceId) -> Result<InvoiceDetail> {
     let revision = gui.invoice(id)?.revision;
     let request = IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(ISSUE_ON),
         due_on: None,
         rate: None,
     };
-    attempt(|ex| gui.issue_invoice(id, revision, &request, None, ex))
+    attempt(|ex| {
+        gui.issue_invoice(
+            id,
+            revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// An issued invoice of one job.
@@ -275,9 +285,19 @@ fn credit_draft(gui: &GuiBackend, invoice: InvoiceId, amount: i64) -> Result<Cre
 /// cannot be read on its own.
 fn issue_credit(gui: &GuiBackend, id: CreditNoteId, revision: i64) -> Result<CreditNoteView> {
     let request = IssueCreditNote {
+        document: profile::issuing::options(),
         issue_on: day(CREDITED_ON),
     };
-    attempt(|ex| gui.issue_credit_note(id, revision, &request, None, ex))
+    attempt(|ex| {
+        gui.issue_credit_note(
+            id,
+            revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// An issued credit note of `amount` on `invoice`.
@@ -401,19 +421,34 @@ fn numbers_have_no_gap_after_plans_refusals_and_voids() {
             let first = invoice(gui, client);
             let second = draft(gui, client, vec![job(gui, client)]).unwrap();
             let request = IssueInvoice {
+                document: profile::issuing::options(),
                 issue_on: day(ISSUE_ON),
                 due_on: None,
                 rate: None,
             };
             // A plan that is never confirmed, and a confirmation refused as
             // stale after another issue.
-            let run = |ex| gui.issue_invoice(second.id, second.revision, &request, None, ex);
+            let run = |ex| {
+                gui.issue_invoice(
+                    second.id,
+                    second.revision,
+                    &request,
+                    None,
+                    ex,
+                    &wl_backend_api::CancelToken::default(),
+                )
+            };
             let Ok(Outcome::Planned(_)) = run(Execution::DryRun) else {
                 panic!("no plan");
             };
-            let stale = gui.issue_invoice(second.id, second.revision + 1, &request, None, {
-                Execution::DryRun
-            });
+            let stale = gui.issue_invoice(
+                second.id,
+                second.revision + 1,
+                &request,
+                None,
+                Execution::DryRun,
+                &wl_backend_api::CancelToken::default(),
+            );
             assert!(stale.is_err(), "{stale:?}");
             let revision = gui.invoice(first.id).unwrap().revision;
             let void = VoidDocument {

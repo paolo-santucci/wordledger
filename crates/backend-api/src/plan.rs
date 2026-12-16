@@ -137,9 +137,16 @@ pub enum ConsequenceCode {
     MovementRecorded,
     MovementReversed,
     RateSuperseded,
+    DocumentRendered,
+    FilesCopied,
+    FilesMoved,
+    FilesLinked,
+    FoldersRenamed,
+    FilesTrashed,
+    FilesDeletedPermanently,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordKind {
     Client,
@@ -165,6 +172,13 @@ pub enum RecordKind {
     Batch,
     LegacyInvoice,
     LegacyPayment,
+    Rendition,
+    Template,
+    TemplateVersion,
+    FileEntry,
+    Issuer,
+    FsOperation,
+    LegacySource,
 }
 
 impl RecordKind {
@@ -194,6 +208,13 @@ impl RecordKind {
             Self::Batch => "batch",
             Self::LegacyInvoice => "legacy_invoice",
             Self::LegacyPayment => "legacy_payment",
+            Self::Rendition => "rendition",
+            Self::Template => "template",
+            Self::TemplateVersion => "template_version",
+            Self::FileEntry => "file_entry",
+            Self::Issuer => "issuer",
+            Self::FsOperation => "fs_operation",
+            Self::LegacySource => "legacy_source",
         }
     }
 }

@@ -18,16 +18,20 @@ pub enum Route {
     Batch,
     Accounts,
     Rates,
+    Files,
+    Templates,
+    /// The preview, issue and archive views, reached from records.
+    Documents,
     Settings,
     Protection,
 }
 
 impl Route {
-    /// In the order of the module navigation.
+    /// Every module, in the order of the module navigation.
     // <!-- CANON GAP: canon section 10 reaches batch operations and client
     // accounts from their records and exchange rates from the settings; they
     // are listed here until those links exist. -->
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 19] = [
         Self::Home,
         Self::Clients,
         Self::Catalog,
@@ -42,9 +46,18 @@ impl Route {
         Self::Batch,
         Self::Accounts,
         Self::Rates,
+        Self::Files,
+        Self::Templates,
+        Self::Documents,
         Self::Settings,
         Self::Protection,
     ];
+
+    /// Whether the module navigation names it. Canon section 10 has no
+    /// documents module.
+    pub fn is_listed(self) -> bool {
+        self != Self::Documents
+    }
 
     /// The catalog context of the module name.
     pub fn title(self) -> &'static str {
@@ -63,6 +76,9 @@ impl Route {
             Self::Batch => "batch.title",
             Self::Accounts => "accounts.title",
             Self::Rates => "rates.title",
+            Self::Files => "files.title",
+            Self::Templates => "templates.title",
+            Self::Documents => "documents.title",
             Self::Settings => "settings.title",
             Self::Protection => "app.page.protection",
         }

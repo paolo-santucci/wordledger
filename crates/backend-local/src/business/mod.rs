@@ -26,21 +26,25 @@ use wl_backend_api::{
 use wl_persistence::{Sha256Fingerprinter, SqliteBusinessStore, SqliteLocalCalendar};
 use wl_platform::RandomIdSource;
 
-use crate::{CallerGate, GuiBackend, LocalBackend, Locks, SharedClock};
+use crate::{Caller, CallerGate, GuiBackend, LocalBackend, Locks, SharedClock};
 
 mod catalog;
 mod crm;
+pub(crate) mod documents;
+pub(crate) mod files;
 mod finance;
 mod finance_settings;
 mod pricing;
 mod projects;
 mod quotes;
 mod settings;
+mod templates;
 #[cfg(test)]
 mod test_support;
 mod work;
+mod workspace;
 
-type Runner = UseCase<SqliteBusinessStore, Locks, CallerGate, Sha256Fingerprinter>;
+pub(crate) type Runner = UseCase<SqliteBusinessStore, Locks, CallerGate, Sha256Fingerprinter>;
 
 /// The use-case runner, composed for a caller that may run `op`. A refused
 /// external caller is turned away before the profile is touched.
@@ -50,6 +54,24 @@ fn runner(backend: &LocalBackend, op: OperationId) -> Result<Runner> {
         backend.store(),
         backend.locks()?,
         backend.gate(),
+        Sha256Fingerprinter,
+        Box::new(SharedClock(Arc::clone(&backend.clock))),
+        Box::new(SqliteLocalCalendar),
+        Box::new(RandomIdSource),
+        backend.actor(),
+    ))
+}
+
+/// A runner for a step the application takes by itself inside an operation that
+/// was already admitted, under the caller's audit actor.
+fn internal_runner(backend: &LocalBackend) -> Result<Runner> {
+    Ok(UseCase::new(
+        backend.store(),
+        backend.locks()?,
+        CallerGate {
+            caller: Caller::Gui,
+            policy: backend.policy_path(),
+        },
         Sha256Fingerprinter,
         Box::new(SharedClock(Arc::clone(&backend.clock))),
         Box::new(SqliteLocalCalendar),

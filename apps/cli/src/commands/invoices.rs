@@ -1,12 +1,12 @@
 use wl_backend_api::{
-    BackendError, BillableQuery, BusinessBackend, CalculateInvoice, CivilDate, ClientId,
-    InvoiceDraftPatch, InvoiceId, InvoiceQuery, IssueInvoice, LegacyInvoiceId, NewInvoiceDraft,
-    ProjectId, RateInput, RecordId, VoidDocument,
+    BackendError, BillableQuery, BusinessBackend, CalculateInvoice, CancelToken, CivilDate,
+    ClientId, InvoiceDraftPatch, InvoiceId, InvoiceQuery, IssueInvoice, LegacyInvoiceId,
+    NewInvoiceDraft, ProjectId, RateInput, RecordId, VoidDocument,
 };
 
 use crate::args::{
-    Confirmation, Create, InputFile, Key, Paging, Revised, Target, Update, Void, civil_date,
-    document_status, record_id,
+    Confirmation, Create, InputFile, Key, Original, Paging, Revised, Target, Update, Void,
+    civil_date, document_status, record_id,
 };
 use crate::exit::Failure;
 use crate::output::Reply;
@@ -80,6 +80,8 @@ pub struct Issue {
     #[arg(long, value_name = "DATE", value_parser = civil_date, requires = "rate")]
     rate_on: Option<CivilDate>,
     #[command(flatten)]
+    original: Original,
+    #[command(flatten)]
     key: Key,
     #[command(flatten)]
     confirmation: Confirmation,
@@ -90,6 +92,7 @@ impl Issue {
         // clap guarantees that the rate and its date come together.
         let rate = self.rate.clone().zip(self.rate_on);
         IssueInvoice {
+            document: self.original.options(),
             issue_on: self.issue_on,
             due_on: self.due_on,
             rate: rate.map(|(rate, rate_on)| RateInput {
@@ -138,7 +141,14 @@ pub fn run<B: BusinessBackend>(backend: &B, action: Invoices) -> Result<Reply, F
             let revision = issue.record.expected_revision;
             let key = issue.key.key();
             let execution = issue.confirmation.execution();
-            Reply::of(&backend.issue_invoice(id, revision, &request, key.as_ref(), execution)?)
+            Reply::of(&backend.issue_invoice(
+                id,
+                revision,
+                &request,
+                key.as_ref(),
+                execution,
+                &CancelToken::default(),
+            )?)
         }
         Invoices::Void(void) => {
             let request = VoidDocument {

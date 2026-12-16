@@ -222,6 +222,7 @@ fn balance(outstanding: &str, paid: &str) -> BalanceView {
 fn invoice() -> InvoiceDetail {
     let zero = || money("0.00", "USD");
     InvoiceDetail {
+        original: None,
         id: InvoiceId(id(5)),
         code: "IV-5".to_owned(),
         number: None,

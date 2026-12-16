@@ -151,7 +151,7 @@ The policy store uses rollback journaling in DELETE mode, so a restrictive updat
 
 MCP rejects startup on disabled or unreadable policy and closes a session after it observes disablement. A downgrade to read-only denies writes at once.
 
-CLI exit codes: 0 success, 1 permission, disk full, cancelled, dataset not initialized or output failure, 2 usage or invalid request, 3 access denied, 4 record not found, 5 invalid value, validation or business rule, 6 revision conflict or stale plan, 7 busy, 8 storage, schema, dataset, backup or archive failure, 9 confirmation required, 10 unsupported.
+CLI exit codes: 0 success, 1 permission, disk full, cancelled, dataset not initialized or output failure, 2 usage or invalid request, 3 access denied, 4 record not found, 5 invalid value, validation or business rule, or a source bundle written without every file (`BUNDLE_INCOMPLETE`, after its bytes), 6 revision conflict or stale plan, 7 busy, 8 storage, schema, dataset, backup or archive failure, 9 confirmation required, 10 unsupported.
 
 ## Same-user limitation
 

@@ -9,6 +9,7 @@ use wl_backend_api::{
 };
 
 use super::worker::Why;
+use crate::features::documents::{Options, Review};
 use crate::forms::input::Input;
 use crate::messages::Failure;
 use crate::widgets::paged::Remote;
@@ -19,6 +20,8 @@ use crate::worker::RequestTag;
 pub struct Entries {
     pub on: String,
     pub reason: String,
+    /// What the document of an issue is made with.
+    pub document: Options,
 }
 
 fn required(field: FieldId) -> FieldError {
@@ -38,7 +41,10 @@ impl Entries {
 
     pub fn issue(&self, language: Language) -> Result<IssueCreditNote, Vec<FieldError>> {
         let issue_on = self.date(FieldId::CreditNoteIssueOn, language)?;
-        Ok(IssueCreditNote { issue_on })
+        Ok(IssueCreditNote {
+            document: self.document.request(),
+            issue_on,
+        })
     }
 
     pub fn void(&self, language: Language) -> Result<VoidDocument, Vec<FieldError>> {
@@ -78,6 +84,8 @@ pub struct Flow {
     /// The first refused field takes the focus once.
     pub focus: Option<FieldId>,
     pub today: Remote<CivilDate>,
+    /// The document of an issue: its choices and what refused it.
+    pub review: Review,
 }
 
 impl Flow {
@@ -127,6 +135,7 @@ impl Flow {
         self.errors.clear();
         self.failure = None;
         self.why = None;
+        self.review.clear();
         self.pending = Some((tag, (!confirm).then(|| self.entries.clone())));
     }
 
@@ -176,6 +185,7 @@ impl Flow {
     pub fn invalidate(&mut self) {
         self.planned = None;
         self.today.invalidate();
+        self.review.invalidate();
         if self.pending.take().is_some() {
             self.failure = Some(Failure::BackendUnavailable);
         }

@@ -178,6 +178,10 @@ msgctxt "failure.permission_denied"
 msgid "Insufficient permissions to access the files"
 msgstr ""
 
+msgctxt "failure.blob_integrity"
+msgid "A stored file is missing or damaged"
+msgstr ""
+
 msgctxt "failure.disk_full"
 msgid "The disk is full"
 msgstr ""
@@ -1248,6 +1252,126 @@ msgctxt "failure.unsupported"
 msgid "This feature is not supported"
 msgstr ""
 
+msgctxt "failure.issuer_incomplete"
+msgid "Complete the business identity before issuing."
+msgstr ""
+
+msgctxt "failure.document_language_required"
+msgid "Choose the language of the document."
+msgstr ""
+
+msgctxt "failure.template_default_missing"
+msgid "No default template is set for this document."
+msgstr ""
+
+msgctxt "failure.template_incompatible"
+msgid "This template cannot be used for this document."
+msgstr ""
+
+msgctxt "failure.template_immutable"
+msgid "A published template version cannot be changed."
+msgstr ""
+
+msgctxt "failure.template_builtin"
+msgid "A built-in template cannot be changed."
+msgstr ""
+
+msgctxt "failure.template_invalid"
+msgid "The template did not pass the checks."
+msgstr ""
+
+msgctxt "failure.draft_conflict"
+msgid "The draft changed both here and on disk."
+msgstr ""
+
+msgctxt "failure.import_too_large"
+msgid "The package is too large to import."
+msgstr ""
+
+msgctxt "failure.import_unsafe_entry"
+msgid "The package holds an entry that is not allowed."
+msgstr ""
+
+msgctxt "failure.render_failed"
+msgid "The document could not be produced."
+msgstr ""
+
+msgctxt "failure.render_denied"
+msgid "The template asked for something that is not allowed."
+msgstr ""
+
+msgctxt "failure.render_limit"
+msgid "The document exceeds a size or time limit."
+msgstr ""
+
+msgctxt "failure.pdf_validation_failed"
+msgid "The PDF did not pass the PDF/A validation."
+msgstr ""
+
+msgctxt "failure.validation_unavailable"
+msgid "The PDF/A validation is not available."
+msgstr ""
+
+msgctxt "failure.facts_missing"
+msgid "The data printed on this document has not been recorded."
+msgstr ""
+
+msgctxt "failure.number_race"
+msgid "The document number kept changing. Try again."
+msgstr ""
+
+msgctxt "failure.original_exists"
+msgid "This record already has its original document."
+msgstr ""
+
+msgctxt "failure.path_unsafe"
+msgid "The name is not safe on every system."
+msgstr ""
+
+msgctxt "failure.path_link_escape"
+msgid "The path leads out of the folder through a link."
+msgstr ""
+
+msgctxt "failure.path_case_collision"
+msgid "Another name differs only in letter case."
+msgstr ""
+
+msgctxt "failure.path_too_long"
+msgid "The path is too long."
+msgstr ""
+
+msgctxt "failure.path_outside_root"
+msgid "The path is outside the business folder."
+msgstr ""
+
+msgctxt "failure.business_root_not_set"
+msgid "Choose the business folder first."
+msgstr ""
+
+msgctxt "failure.business_root_unavailable"
+msgid "The business folder cannot be reached."
+msgstr ""
+
+msgctxt "failure.file_protected"
+msgid "This file is protected and cannot be changed."
+msgstr ""
+
+msgctxt "failure.file_missing"
+msgid "The file is missing."
+msgstr ""
+
+msgctxt "failure.permanent_delete_not_confirmed"
+msgid "The trash is not available: confirm the permanent deletion."
+msgstr ""
+
+msgctxt "failure.fs_operation_pending"
+msgid "A file operation is waiting to be recovered."
+msgstr ""
+
+msgctxt "failure.stdout_is_terminal"
+msgid "A binary file cannot be written to a terminal."
+msgstr ""
+
 msgctxt "request.page_size"
 msgid "The page size must be between 1 and 500."
 msgstr ""
@@ -1990,6 +2114,30 @@ msgstr ""
 
 msgctxt "field.document.void_reason"
 msgid "Reason for voiding"
+msgstr ""
+
+msgctxt "field.document.template"
+msgid "Template"
+msgstr ""
+
+msgctxt "field.document.language"
+msgid "Document language"
+msgstr ""
+
+msgctxt "field.document.format"
+msgid "Document format"
+msgstr ""
+
+msgctxt "field.regenerate.template"
+msgid "Template"
+msgstr ""
+
+msgctxt "field.regenerate.language"
+msgid "Document language"
+msgstr ""
+
+msgctxt "field.regenerate.format"
+msgid "Document format"
 msgstr ""
 
 msgctxt "field.cash.client"

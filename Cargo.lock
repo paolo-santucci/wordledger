@@ -4123,6 +4123,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pixglyph"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47945e80a49d08350e4a007ac4294c6498d23956c18ea5e6ff480dc93d31643c"
+dependencies = [
+ "ttf-parser",
+]
+
+[[package]]
 name = "pkcs8"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6087,6 +6096,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "typst-render"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1baabef8c01dd7150380592811bf37af9b2498be86043834ddd629d1bcb48ccb"
+dependencies = [
+ "bytemuck",
+ "comemo",
+ "hayro",
+ "image",
+ "pixglyph",
+ "resvg",
+ "tiny-skia",
+ "ttf-parser",
+ "typst-assets",
+ "typst-library",
+ "typst-macros",
+ "typst-timing",
+]
+
+[[package]]
 name = "typst-svg"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7196,6 +7225,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "wl-application"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "wl-backend-api",
  "wl-domain",
 ]
@@ -7224,11 +7254,13 @@ name = "wl-backend-local"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "serde_json",
  "tempfile",
  "wl-application",
  "wl-authorization",
  "wl-backend-api",
  "wl-backup",
+ "wl-documents",
  "wl-domain",
  "wl-fixtures",
  "wl-persistence",
@@ -7261,6 +7293,10 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
+ "typst-syntax",
+ "zip",
 ]
 
 [[package]]
@@ -7271,6 +7307,7 @@ dependencies = [
  "rust_decimal",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -7308,10 +7345,14 @@ version = "0.1.0"
 dependencies = [
  "directories",
  "getrandom 0.4.3",
+ "libc",
+ "sha2",
  "tempfile",
+ "windows-sys 0.61.2",
  "wl-application",
  "wl-backend-api",
  "wl-domain",
+ "zbus",
 ]
 
 [[package]]
@@ -7376,10 +7417,13 @@ dependencies = [
 name = "wordlegger-render-worker"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde_json",
  "typst",
  "typst-assets",
  "typst-pdf",
+ "typst-render",
+ "windows-sys 0.61.2",
  "wl-documents",
 ]
 

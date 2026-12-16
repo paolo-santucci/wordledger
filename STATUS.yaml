@@ -1,37 +1,38 @@
 schema-version: 2
 last-updated: "2026-12-14T03:23:00Z"
-active-plan: null
+active-plan: docs/plans/sp-20261214-wordlegger-m5-files-documents-plan.md
 last-plan: docs/plans/archive/sp-20261213-wordlegger-m4-financial-lifecycle-plan.md
 
 short-plan:
-  feature: null
-  slug: null
-  auto: false
-  request-type: null      # bug-fix | feature
-  workflow: null          # quick | canonical
-  parent:                 # null fields when standalone
-    spec: null            # LP-spec path
-    plan: null            # LP-plan path
-    milestone: null       # milestone number
-    frs: null             # comma-separated FR IDs from LP milestone brief
+  feature: >-
+    M5 "Folders, documents and templates" (LP plan docs/plans/lp-20261207-wordlegger-mvp-plan.md, LP spec docs/specs/lp-20261207-wordlegger-mvp-spec.md): implement folder automation, managed/linked files and the full Typst pipeline through immutable, validated issuance. FRs in scope: FR-FILE-01..06, FR-TPL-01..18, FR-I18N-04. NFRs: NFR-01, NFR-03, NFR-08, NFR-11. Risks AR-06, AR-17. Success criteria: MC-01 an issued invoice renders from its frozen snapshot in Italian and English with identical amounts, is independently validated as PDF/A-2u, and reproduces from the stored bundle; MC-02 template sandbox escape, path traversal, network, plugin and timeout attempts are denied, with evidence; MC-03 a regeneration produces a distinct rendition and never replaces the original PDF.
+  slug: "wordlegger-m5-files-documents"
+  auto: true
+  request-type: feature
+  workflow: canonical
+  parent:
+    spec: docs/specs/lp-20261207-wordlegger-mvp-spec.md
+    plan: docs/plans/lp-20261207-wordlegger-mvp-plan.md
+    milestone: 5
+    frs: "FR-FILE-01,FR-FILE-02,FR-FILE-03,FR-FILE-04,FR-FILE-05,FR-FILE-06,FR-TPL-01,FR-TPL-02,FR-TPL-03,FR-TPL-04,FR-TPL-05,FR-TPL-06,FR-TPL-07,FR-TPL-08,FR-TPL-09,FR-TPL-10,FR-TPL-11,FR-TPL-12,FR-TPL-13,FR-TPL-14,FR-TPL-15,FR-TPL-16,FR-TPL-17,FR-TPL-18,FR-I18N-04"
   paths:
-    spec: null
-    plan: null
-    assess-dir: null
+    spec: docs/specs/sp-20261214-wordlegger-m5-files-documents-spec.md
+    plan: docs/plans/sp-20261214-wordlegger-m5-files-documents-plan.md
+    assess-dir: docs/specs/sp-20261214-wordlegger-m5-files-documents-assessment
   phases:
-    brainstorm: pending   # pending | done | skipped
-    assess: pending
-    triage: pending
-    spec: pending
-    plan: pending
+    brainstorm: skipped
+    assess: done
+    triage: done
+    spec: done
+    plan: done
     build: pending
   approvals:
-    spec: null            # null | approved | "<rejection note>"
-    plan: null
+    spec: approved
+    plan: approved
   rejection-note: null
   build-progress:
-    current-wave: null
-    waves-completed: []
+    current-wave: 9
+    waves-completed: [1, 2, 3, 4, 5, 6, 7, 8]
 
 long-plan:
   feature: >-

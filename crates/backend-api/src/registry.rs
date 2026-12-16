@@ -194,6 +194,12 @@ fields! {
     CreditNoteIssueOn => "credit_note.issue_on",
     DocumentVoidedOn => "document.voided_on",
     DocumentVoidReason => "document.void_reason",
+    DocumentTemplate => "document.template",
+    DocumentLanguage => "document.language",
+    DocumentFormat => "document.format",
+    RegenerateTemplate => "regenerate.template",
+    RegenerateLanguage => "regenerate.language",
+    RegenerateFormat => "regenerate.format",
     CashClient => "cash.client",
     CashCurrency => "cash.currency",
     CashDate => "cash.date",
@@ -440,7 +446,14 @@ mod writable {
     /// Client and currency of a draft are fixed.
     pub const INVOICE_DRAFT_PATCH: &[FieldId] =
         &[InvoiceJobs, InvoiceComponents, InvoiceNotes, InvoiceDueOn];
-    pub const INVOICE_ISSUE: &[FieldId] = &[InvoiceIssueOn, InvoiceDueOn, InvoiceRate];
+    pub const INVOICE_ISSUE: &[FieldId] = &[
+        InvoiceIssueOn,
+        InvoiceDueOn,
+        InvoiceRate,
+        DocumentTemplate,
+        DocumentLanguage,
+        DocumentFormat,
+    ];
     pub const CREDIT_DRAFT: &[FieldId] = &[
         CreditNoteInvoice,
         CreditNoteScope,
@@ -448,7 +461,13 @@ mod writable {
         CreditNoteNotes,
     ];
     pub const CREDIT_DRAFT_PATCH: &[FieldId] = &[CreditNoteScope, CreditNoteLines, CreditNoteNotes];
-    pub const CREDIT_ISSUE: &[FieldId] = &[CreditNoteIssueOn];
+    pub const CREDIT_ISSUE: &[FieldId] = &[
+        CreditNoteIssueOn,
+        DocumentTemplate,
+        DocumentLanguage,
+        DocumentFormat,
+    ];
+    pub const REGENERATE: &[FieldId] = &[RegenerateTemplate, RegenerateLanguage, RegenerateFormat];
     pub const DOCUMENT_VOID: &[FieldId] = &[DocumentVoidedOn, DocumentVoidReason];
     pub const CASH_NEW: &[FieldId] = &[
         CashClient,
@@ -618,6 +637,64 @@ operations! {
     QuoteClone "quote.clone" Draft Write Write None true NONE;
     QuoteDecide "quote.decide" Write Write Hidden Expected false QUOTE_DECISION;
     QuoteConvert "quote.convert" Write Write Write Expected true QUOTE_CONVERSION;
+
+    DocumentList "document.list" Read Read Hidden None false NONE;
+    DocumentGet "document.get" Read Read Hidden None false NONE;
+    DocumentPreview "document.preview" Read Hidden Hidden None false NONE;
+    DocumentVerify "document.verify" Read Read Hidden None false NONE;
+    IssuerGet "issuer.get" Read Hidden Hidden None false NONE;
+    TemplateList "template.list" Read Read Hidden None false NONE;
+    TemplateGet "template.get" Read Hidden Hidden None false NONE;
+    TemplateResolve "template.resolve" Read Hidden Hidden None false NONE;
+    TemplateVariables "template.variables" Read Read Hidden None false NONE;
+    DocumentExportPdf "document.export_pdf" Export Read Hidden None false NONE;
+    DocumentExportBundle "document.export_bundle" Export Read Hidden None false NONE;
+    DocumentRegenerate "document.regenerate" Write Write Hidden None true REGENERATE;
+    DocumentGenerate "document.generate" Write Hidden Hidden None true NONE;
+    DocumentCaptureFacts "document.capture_facts" Financial Hidden Hidden Expected true NONE;
+    DocumentOpen "document.open" Read Hidden Hidden None false NONE;
+    DocumentPrint "document.print" Read Hidden Hidden None false NONE;
+    FileOpen "file.open" Read Hidden Hidden None false NONE;
+    ValidatorStatus "validator.status" Read Hidden Hidden None false NONE;
+    TemplateHighlight "template.highlight" Read Hidden Hidden None false NONE;
+    TemplateCheck "template.check" Read Hidden Hidden None false NONE;
+    TemplateDraftFileGet "template.draft_file_get" Read Hidden Hidden None false NONE;
+    FilesList "files.list" Read Hidden Hidden None false NONE;
+    FileGet "file.get" Read Hidden Hidden None false NONE;
+    FoldersGet "folders.get" Read Hidden Hidden None false NONE;
+    FolderTemplateList "folder_template.list" Read Hidden Hidden None false NONE;
+    FileIncidentList "file_incident.list" Read Hidden Hidden None false NONE;
+    DocumentSaveAs "document.save_as" Export Hidden Hidden None false NONE;
+    TemplateExport "template.export" Export Hidden Hidden None false NONE;
+    TemplateDerive "template.derive" Write Hidden Hidden None false NONE;
+    TemplateCustomize "template.customize" Write Hidden Hidden None false NONE;
+    TemplateDraftFilePut "template.draft_file_put" Write Hidden Hidden Expected false NONE;
+    TemplateCheckout "template.checkout" Write Hidden Hidden Expected false NONE;
+    TemplateReload "template.reload" Write Hidden Hidden Expected false NONE;
+    TemplatePromote "template.promote" Write Hidden Hidden Expected false NONE;
+    TemplateDiscardDraft "template.discard_draft" Write Hidden Hidden Expected false NONE;
+    TemplateImport "template.import" Write Hidden Hidden None false NONE;
+    LegacyCatalogue "legacy.catalogue" Write Hidden Hidden None false NONE;
+    LegacyMap "legacy.map" Write Hidden Hidden None false NONE;
+    TemplateSetDefault "template.set_default" Admin Hidden Hidden Expected false NONE;
+    IssuerSave "issuer.save" Admin Hidden Hidden Expected false NONE;
+    ValidatorSet "validator.set" Admin Hidden Hidden None false NONE;
+    BusinessRootSet "business_root.set" Admin Hidden Hidden None false NONE;
+    FolderTemplateSave "folder_template.save" Admin Hidden Hidden Expected false NONE;
+    FoldersEnsure "folders.ensure" Write Hidden Hidden None false NONE;
+    FolderAdopt "folder.adopt" Write Hidden Hidden None false NONE;
+    FilesAssociate "files.associate" Write Hidden Hidden None false NONE;
+    FilesRescan "files.rescan" Write Hidden Hidden None false NONE;
+    FilesReconcile "files.reconcile" Write Hidden Hidden None false NONE;
+    FileRemoveReference "file.remove_reference" Write Hidden Hidden Expected false NONE;
+    FileSetBackupInclusion "file.set_backup_inclusion" Write Hidden Hidden Expected false NONE;
+    FileRestoreWorkingCopy "file.restore_working_copy" Write Hidden Hidden Expected false NONE;
+    FileDelete "file.delete" Destructive Hidden Hidden Expected false NONE;
+    RelocationCleanup "relocation.cleanup" Destructive Hidden Hidden Expected false NONE;
+    RelocationRun "relocation.run" Maintenance Hidden Hidden None true NONE;
+    FoldersBulkRename "folders.bulk_rename" Maintenance Hidden Hidden None true NONE;
+    FilesRecover "files.recover" Maintenance Hidden Hidden None false NONE;
+    FilesSweepOrphans "files.sweep_orphans" Maintenance Hidden Hidden None false NONE;
 
     FinanceToday "finance.today" Read Read Read None false NONE;
     InvoiceList "invoice.list" Read Read Read None false NONE;

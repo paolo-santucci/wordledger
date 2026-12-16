@@ -1,0 +1,708 @@
+# Messages of the templates fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 00:00+0000\n"
+"PO-Revision-Date: 2026-12-15 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "templates.action.import"
+msgid "Import template"
+msgstr "Importa modello"
+
+msgctxt "templates.action.set_default"
+msgid "Set as global default"
+msgstr "Imposta come predefinito generale"
+
+msgctxt "templates.action.versions"
+msgid "Versions"
+msgstr "Versioni"
+
+msgctxt "templates.column.default"
+msgid "Default"
+msgstr "Predefinito"
+
+msgctxt "templates.column.documents"
+msgid "Documents"
+msgstr "Documenti"
+
+msgctxt "templates.column.languages"
+msgid "Languages"
+msgstr "Lingue"
+
+msgctxt "templates.column.origin"
+msgid "Origin"
+msgstr "Origine"
+
+msgctxt "templates.column.schema"
+msgid "Schema"
+msgstr "Schema"
+
+msgctxt "templates.column.state"
+msgid "State"
+msgstr "Stato"
+
+msgctxt "templates.column.template"
+msgid "Template"
+msgstr "Modello"
+
+msgctxt "templates.column.type"
+msgid "Document type"
+msgstr "Tipo di documento"
+
+msgctxt "templates.column.validation"
+msgid "Validation"
+msgstr "Convalida"
+
+msgctxt "templates.column.version"
+msgid "Version"
+msgstr "Versione"
+
+msgctxt "templates.customize.back"
+msgid "Back to versions"
+msgstr "Torna alle versioni"
+
+msgctxt "templates.customize.colour_hint"
+msgid "Colour as #RRGGBB."
+msgstr "Colore nel formato #RRGGBB."
+
+msgctxt "templates.customize.edit_source"
+msgid "Clone and edit source"
+msgstr "Clona e modifica il sorgente"
+
+msgctxt "templates.customize.length"
+msgid "{used} of {max} characters"
+msgstr "{used} di {max} caratteri"
+
+msgctxt "templates.customize.none"
+msgid "This template declares no parameters to customize. Edit its source instead."
+msgstr "Questo modello non dichiara parametri da personalizzare. Modificane il sorgente."
+
+msgctxt "templates.customize.out_of_range"
+msgid "A value is outside the range the template declares, or the template does not compile with it. Nothing was saved and your entries are kept."
+msgstr "Un valore è fuori dall'intervallo dichiarato dal modello, oppure il modello non si compila con quel valore. Non è stato salvato nulla e le tue voci sono conservate."
+
+msgctxt "templates.customize.range"
+msgid "Allowed: {min} to {max}"
+msgstr "Consentito: da {min} a {max}"
+
+msgctxt "templates.customize.reset"
+msgid "Reset defaults"
+msgstr "Ripristina i valori predefiniti"
+
+msgctxt "templates.customize.save"
+msgid "Save new draft"
+msgstr "Salva nuova bozza"
+
+msgctxt "templates.customize.title"
+msgid "Customize template"
+msgstr "Personalizza il modello"
+
+msgctxt "templates.defaults.compatible"
+msgid "Compatible"
+msgstr "Compatibile"
+
+msgctxt "templates.defaults.incompatible"
+msgid "Not compatible"
+msgstr "Non compatibile"
+
+msgctxt "templates.defaults.newer"
+msgid "Newer version available"
+msgstr "È disponibile una versione più recente"
+
+msgctxt "templates.defaults.not_set"
+msgid "Not set"
+msgstr "Non impostato"
+
+msgctxt "templates.defaults.revision_unknown"
+msgid "This default was set before this window saved one, so its revision is not known here and a change is refused as a conflict."
+msgstr "Questo predefinito è stato impostato prima che questa finestra ne salvasse uno: la sua revisione non è nota qui e la modifica viene rifiutata come conflitto."
+
+msgctxt "templates.defaults.status"
+msgid "Compatibility"
+msgstr "Compatibilità"
+
+msgctxt "templates.defaults.template"
+msgid "Global default template and version"
+msgstr "Modello e versione predefiniti generali"
+
+msgctxt "templates.defaults.unsaved"
+msgid "Not saved"
+msgstr "Non salvato"
+
+msgctxt "templates.editor.absent"
+msgid "absent"
+msgstr "assente"
+
+msgctxt "templates.editor.back"
+msgid "Back to versions"
+msgstr "Torna alle versioni"
+
+msgctxt "templates.editor.checked_out"
+msgid "Folder: {folder}. Edit the files there, then choose Reload from folder."
+msgstr "Cartella: {folder}. Modifica i file lì, poi scegli Ricarica dalla cartella."
+
+msgctxt "templates.editor.checkout"
+msgid "Check out to folder"
+msgstr "Estrai in una cartella"
+
+msgctxt "templates.editor.checkout_again"
+msgid "Check out again"
+msgstr "Estrai di nuovo"
+
+msgctxt "templates.editor.checkout_consequence"
+msgid "A new checkout overwrites changes made in the folder that were not reloaded."
+msgstr "Una nuova estrazione sovrascrive le modifiche fatte nella cartella e non ancora ricaricate."
+
+msgctxt "templates.editor.checkout_warning"
+msgid "Check out again?"
+msgstr "Estrarre di nuovo?"
+
+msgctxt "templates.editor.conflict_app"
+msgid "This application"
+msgstr "Questa applicazione"
+
+msgctxt "templates.editor.conflict_base"
+msgid "Original"
+msgstr "Originale"
+
+msgctxt "templates.editor.conflict_file"
+msgid "File"
+msgstr "File"
+
+msgctxt "templates.editor.conflict_folder"
+msgid "Folder"
+msgstr "Cartella"
+
+msgctxt "templates.editor.conflict_keep"
+msgid "Keep"
+msgstr "Conserva"
+
+msgctxt "templates.editor.conflict_title"
+msgid "These files changed both here and in the folder. Choose which version to keep for each."
+msgstr "Questi file sono cambiati sia qui sia nella cartella. Scegli quale versione conservare per ciascuno."
+
+msgctxt "templates.editor.diagnostics"
+msgid "Diagnostics"
+msgstr "Diagnostica"
+
+msgctxt "templates.editor.discard"
+msgid "Discard draft"
+msgstr "Scarta la bozza"
+
+msgctxt "templates.editor.discard_consequence"
+msgid "The draft and its files are removed. Published versions are not affected."
+msgstr "La bozza e i suoi file vengono rimossi. Le versioni pubblicate non sono toccate."
+
+msgctxt "templates.editor.discard_title"
+msgid "Discard this draft?"
+msgstr "Scartare questa bozza?"
+
+msgctxt "templates.editor.error"
+msgid "Error"
+msgstr "Errore"
+
+msgctxt "templates.editor.files"
+msgid "Files"
+msgstr "File"
+
+msgctxt "templates.editor.highlight_failed"
+msgid "Highlighting is unavailable. The text is shown plain."
+msgstr "L'evidenziazione non è disponibile. Il testo è mostrato senza colori."
+
+msgctxt "templates.editor.keep_app"
+msgid "Keep this application's version"
+msgstr "Conserva la versione di questa applicazione"
+
+msgctxt "templates.editor.keep_folder"
+msgid "Keep the folder's version"
+msgstr "Conserva la versione della cartella"
+
+msgctxt "templates.editor.optional"
+msgid "optional"
+msgstr "facoltativa"
+
+msgctxt "templates.editor.preview"
+msgid "Preview"
+msgstr "Anteprima"
+
+msgctxt "templates.editor.reload"
+msgid "Reload from folder"
+msgstr "Ricarica dalla cartella"
+
+msgctxt "templates.editor.reread"
+msgid "Read the draft again"
+msgstr "Rileggi la bozza"
+
+msgctxt "templates.editor.resolve"
+msgid "Resolve and reload"
+msgstr "Risolvi e ricarica"
+
+msgctxt "templates.editor.save_file"
+msgid "Save file"
+msgstr "Salva il file"
+
+msgctxt "templates.editor.save_first"
+msgid "Save the file first: validation, preview, checkout and reload use the saved draft."
+msgstr "Salva prima il file: convalida, anteprima, estrazione e ricaricamento usano la bozza salvata."
+
+msgctxt "templates.editor.save_version"
+msgid "Save version"
+msgstr "Salva versione"
+
+msgctxt "templates.editor.source"
+msgid "Source"
+msgstr "Sorgente"
+
+msgctxt "templates.editor.title"
+msgid "Edit draft v{version}"
+msgstr "Modifica la bozza v{version}"
+
+msgctxt "templates.editor.valid"
+msgid "The draft compiles."
+msgstr "La bozza si compila."
+
+msgctxt "templates.editor.validate"
+msgid "Validate"
+msgstr "Convalida"
+
+msgctxt "templates.editor.variable_search"
+msgid "Search variables"
+msgstr "Cerca variabili"
+
+msgctxt "templates.editor.variables"
+msgid "Variables"
+msgstr "Variabili"
+
+msgctxt "templates.editor.warning"
+msgid "Warning"
+msgstr "Avviso"
+
+msgctxt "templates.export.back"
+msgid "Back to versions"
+msgstr "Torna alle versioni"
+
+msgctxt "templates.export.done"
+msgid "The bundle was written."
+msgstr "Il pacchetto è stato scritto."
+
+msgctxt "templates.export.path"
+msgid "Export target path"
+msgstr "Percorso di destinazione dell'esportazione"
+
+msgctxt "templates.export.run"
+msgid "Export"
+msgstr "Esporta"
+
+msgctxt "templates.export.title"
+msgid "Export version {version}"
+msgstr "Esporta la versione {version}"
+
+msgctxt "templates.filter.all"
+msgid "All document types"
+msgstr "Tutti i tipi di documento"
+
+msgctxt "templates.filter.label"
+msgid "Document type filter"
+msgstr "Filtro per tipo di documento"
+
+msgctxt "templates.history.back"
+msgid "Back to templates"
+msgstr "Torna ai modelli"
+
+msgctxt "templates.history.clone"
+msgid "Clone as draft"
+msgstr "Clona come bozza"
+
+msgctxt "templates.history.customize"
+msgid "Customize"
+msgstr "Personalizza"
+
+msgctxt "templates.history.default"
+msgid "Global default"
+msgstr "Predefinito generale"
+
+msgctxt "templates.history.edit"
+msgid "Edit source"
+msgstr "Modifica il sorgente"
+
+msgctxt "templates.history.export"
+msgid "Export bundle"
+msgstr "Esporta pacchetto"
+
+msgctxt "templates.history.files"
+msgid "Files of the selected version"
+msgstr "File della versione selezionata"
+
+msgctxt "templates.history.immutable"
+msgid "Published and built-in versions never change. Clone one as a draft to edit it."
+msgstr "Le versioni pubblicate e quelle incluse non cambiano mai. Clonane una come bozza per modificarla."
+
+msgctxt "templates.history.select"
+msgid "Select as global default"
+msgstr "Seleziona come predefinito generale"
+
+msgctxt "templates.history.unused"
+msgid "Not used by documents"
+msgstr "Non usata da documenti"
+
+msgctxt "templates.history.used"
+msgid "Used by documents"
+msgstr "Usata da documenti"
+
+msgctxt "templates.import.back"
+msgid "Back to templates"
+msgstr "Torna ai modelli"
+
+msgctxt "templates.import.fonts"
+msgid "Fonts"
+msgstr "Caratteri"
+
+msgctxt "templates.import.no_fonts"
+msgid "Fonts are not accepted: documents use only the fonts of the application. A bundle holding a font file is refused."
+msgstr "I caratteri non sono accettati: i documenti usano solo i caratteri dell'applicazione. Un pacchetto che contiene un file di caratteri viene rifiutato."
+
+msgctxt "templates.import.open_draft"
+msgid "Open draft"
+msgstr "Apri la bozza"
+
+msgctxt "templates.import.path"
+msgid "Template bundle path"
+msgstr "Percorso del pacchetto del modello"
+
+msgctxt "templates.import.title"
+msgid "Import portable template"
+msgstr "Importa modello portabile"
+
+msgctxt "templates.import.too_large"
+msgid "The bundle is too large or holds too many files. Nothing was stored."
+msgstr "Il pacchetto è troppo grande o contiene troppi file. Non è stato salvato nulla."
+
+msgctxt "templates.import.unsafe"
+msgid "The bundle holds an entry that is not allowed: a font file, a program, a link, or a path outside the bundle. Nothing was stored."
+msgstr "Il pacchetto contiene una voce non consentita: un file di caratteri, un programma, un collegamento o un percorso fuori dal pacchetto. Non è stato salvato nulla."
+
+msgctxt "templates.import.validate"
+msgid "Validate bundle"
+msgstr "Convalida pacchetto"
+
+msgctxt "templates.import.validating"
+msgid "Validating the bundle…"
+msgstr "Convalida del pacchetto in corso…"
+
+msgctxt "templates.import.validation"
+msgid "Validation"
+msgstr "Convalida"
+
+msgctxt "templates.import.warnings"
+msgid "Warnings"
+msgstr "Avvisi"
+
+msgctxt "templates.incompat.document_type"
+msgid "Not compatible: another document type."
+msgstr "Non compatibile: un altro tipo di documento."
+
+msgctxt "templates.incompat.language"
+msgid "Not compatible: the document language is not supported."
+msgstr "Non compatibile: la lingua del documento non è supportata."
+
+msgctxt "templates.incompat.schema_major"
+msgid "Not compatible: another document schema."
+msgstr "Non compatibile: un altro schema del documento."
+
+msgctxt "templates.language.en"
+msgid "English"
+msgstr "Inglese"
+
+msgctxt "templates.language.it"
+msgid "Italian"
+msgstr "Italiano"
+
+msgctxt "templates.legacy.banner"
+msgid "Catalogue a legacy RTF template or document and map it to a draft. The original file is kept unchanged."
+msgstr "Cataloga un modello o un documento RTF storico e mappalo su una bozza. Il file originale resta invariato."
+
+msgctxt "templates.legacy.catalogue"
+msgid "Catalogue file"
+msgstr "Cataloga il file"
+
+msgctxt "templates.legacy.construct"
+msgid "Construct"
+msgstr "Costrutto"
+
+msgctxt "templates.legacy.file"
+msgid "File name"
+msgstr "Nome del file"
+
+msgctxt "templates.legacy.hash"
+msgid "SHA-256"
+msgstr "SHA-256"
+
+msgctxt "templates.legacy.kept"
+msgid "The original bytes are kept exactly as they were read."
+msgstr "I byte originali sono conservati esattamente come sono stati letti."
+
+msgctxt "templates.legacy.kind_document"
+msgid "Generated document"
+msgstr "Documento generato"
+
+msgctxt "templates.legacy.kind_template"
+msgid "Template"
+msgstr "Modello"
+
+msgctxt "templates.legacy.map"
+msgid "Map to draft"
+msgstr "Mappa su una bozza"
+
+msgctxt "templates.legacy.mapped"
+msgid "Mapped"
+msgstr "Mappato"
+
+msgctxt "templates.legacy.not_lossless"
+msgid "The mapping is not a lossless conversion: review every construct that could not be mapped."
+msgstr "La mappatura non è una conversione senza perdite: controlla ogni costrutto che non è stato possibile mappare."
+
+msgctxt "templates.legacy.offset"
+msgid "Byte offset"
+msgstr "Posizione in byte"
+
+msgctxt "templates.legacy.open_draft"
+msgid "Open draft"
+msgstr "Apri la bozza"
+
+msgctxt "templates.legacy.path"
+msgid "RTF file path"
+msgstr "Percorso del file RTF"
+
+msgctxt "templates.legacy.size"
+msgid "Size in bytes"
+msgstr "Dimensione in byte"
+
+msgctxt "templates.legacy.status"
+msgid "Mapping status"
+msgstr "Stato della mappatura"
+
+msgctxt "templates.legacy.unmapped"
+msgid "Not mapped"
+msgstr "Non mappato"
+
+msgctxt "templates.notice.cloned"
+msgid "Draft {version} created."
+msgstr "Bozza {version} creata."
+
+msgctxt "templates.notice.customized"
+msgid "Draft {version} saved."
+msgstr "Bozza {version} salvata."
+
+msgctxt "templates.notice.discarded"
+msgid "The draft was discarded."
+msgstr "La bozza è stata scartata."
+
+msgctxt "templates.notice.promoted"
+msgid "Version {version} saved."
+msgstr "Versione {version} salvata."
+
+msgctxt "templates.origin.builtin"
+msgid "Built-in"
+msgstr "Incluso"
+
+msgctxt "templates.origin.derived"
+msgid "Derived"
+msgstr "Derivato"
+
+msgctxt "templates.origin.imported"
+msgid "Imported"
+msgstr "Importato"
+
+msgctxt "templates.origin.legacy"
+msgid "From legacy file"
+msgstr "Da file storico"
+
+msgctxt "templates.preview.next"
+msgid "Next page"
+msgstr "Pagina successiva"
+
+msgctxt "templates.preview.page"
+msgid "Page {page} of {count}"
+msgstr "Pagina {page} di {count}"
+
+msgctxt "templates.preview.previous"
+msgid "Previous page"
+msgstr "Pagina precedente"
+
+msgctxt "templates.preview.rendering"
+msgid "Rendering the preview…"
+msgstr "Creazione dell'anteprima…"
+
+msgctxt "templates.preview.stale"
+msgid "The preview could not be updated. The last valid page is shown."
+msgstr "Non è stato possibile aggiornare l'anteprima. È mostrata l'ultima pagina valida."
+
+msgctxt "templates.preview.title"
+msgid "Preview"
+msgstr "Anteprima"
+
+msgctxt "templates.preview.unreadable"
+msgid "The page could not be shown."
+msgstr "Non è stato possibile mostrare la pagina."
+
+msgctxt "templates.resolve.client_default"
+msgid "Client default"
+msgstr "Predefinito del cliente"
+
+msgctxt "templates.resolve.doc_type"
+msgid "Document type"
+msgstr "Tipo di documento"
+
+msgctxt "templates.resolve.explicit"
+msgid "Explicit selection"
+msgstr "Scelta per questo documento"
+
+msgctxt "templates.resolve.global_default"
+msgid "Global default"
+msgstr "Predefinito generale"
+
+msgctxt "templates.resolve.incompatible_client"
+msgid "This default is not compatible with {locale} or this document schema."
+msgstr "Questo predefinito non è compatibile con {locale} o con lo schema del documento."
+
+msgctxt "templates.resolve.locale"
+msgid "Document locale"
+msgstr "Lingua del documento"
+
+msgctxt "templates.resolve.none"
+msgid "No compatible template. Add or publish one in Templates."
+msgstr "Nessun modello compatibile. Aggiungine o pubblicane uno in Modelli."
+
+msgctxt "templates.resolve.open_catalogue"
+msgid "Open Templates"
+msgstr "Apri Modelli"
+
+msgctxt "templates.resolve.resolved"
+msgid "Resolved selection"
+msgstr "Modello applicato"
+
+msgctxt "templates.resolve.title"
+msgid "Choose document template"
+msgstr "Scegli il modello del documento"
+
+msgctxt "templates.resolve.unresolved"
+msgid "No template applies"
+msgstr "Nessun modello applicato"
+
+msgctxt "templates.resolve.use"
+msgid "Use template"
+msgstr "Usa modello"
+
+msgctxt "templates.resolve.use_global"
+msgid "Use global default ({template})"
+msgstr "Usa il predefinito generale ({template})"
+
+msgctxt "templates.source.client"
+msgid "client default"
+msgstr "predefinito del cliente"
+
+msgctxt "templates.source.explicit"
+msgid "explicit choice"
+msgstr "scelta esplicita"
+
+msgctxt "templates.source.global"
+msgid "global default"
+msgstr "predefinito generale"
+
+msgctxt "templates.state.builtin"
+msgid "Built-in · immutable"
+msgstr "Incluso · non modificabile"
+
+msgctxt "templates.state.draft"
+msgid "Draft · editable"
+msgstr "Bozza · modificabile"
+
+msgctxt "templates.state.published"
+msgid "Published · immutable"
+msgstr "Pubblicato · non modificabile"
+
+msgctxt "templates.status.not_stored"
+msgid "Built-in, not stored yet"
+msgstr "Incluso, non ancora salvato"
+
+msgctxt "templates.status.published"
+msgid "Published"
+msgstr "Pubblicato"
+
+msgctxt "templates.status.unpublished"
+msgid "No published version"
+msgstr "Nessuna versione pubblicata"
+
+msgctxt "templates.tab.defaults"
+msgid "Defaults"
+msgstr "Predefiniti"
+
+msgctxt "templates.tab.legacy"
+msgid "Legacy migration"
+msgstr "Migrazione da file storico"
+
+msgctxt "templates.tab.resolution"
+msgid "Resolution"
+msgstr "Applicazione"
+
+msgctxt "templates.tab.templates"
+msgid "Templates"
+msgstr "Modelli"
+
+msgctxt "templates.title"
+msgid "Templates"
+msgstr "Modelli"
+
+msgctxt "templates.type.account_statement"
+msgid "Client account statement"
+msgstr "Estratto conto cliente"
+
+msgctxt "templates.type.credit_note"
+msgid "Credit note"
+msgstr "Nota di credito"
+
+msgctxt "templates.type.invoice"
+msgid "Invoice"
+msgstr "Fattura"
+
+msgctxt "templates.type.job_confirmation"
+msgid "Job confirmation"
+msgstr "Conferma di incarico"
+
+msgctxt "templates.type.payment_summary"
+msgid "Payment summary"
+msgstr "Riepilogo pagamento"
+
+msgctxt "templates.type.price_list"
+msgid "Price list"
+msgstr "Listino prezzi"
+
+msgctxt "templates.type.project_confirmation"
+msgid "Project confirmation"
+msgstr "Conferma di progetto"
+
+msgctxt "templates.type.quotation"
+msgid "Quotation"
+msgstr "Preventivo"
+
+msgctxt "templates.type.refund_summary"
+msgid "Refund summary"
+msgstr "Riepilogo rimborso"
+
+msgctxt "templates.unlisted"
+msgid "Template"
+msgstr "Modello"
+
+msgctxt "templates.import.passed"
+msgid "Bundle accepted as draft {version}: {files} file."
+msgid_plural "Bundle accepted as draft {version}: {files} files."
+msgstr[0] "Pacchetto accettato come bozza {version}: {files} file."
+msgstr[1] "Pacchetto accettato come bozza {version}: {files} file."

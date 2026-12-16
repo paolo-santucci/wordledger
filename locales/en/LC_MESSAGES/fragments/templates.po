@@ -1,0 +1,708 @@
+# Messages of the templates fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 00:00+0000\n"
+"PO-Revision-Date: 2026-12-15 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "templates.action.import"
+msgid "Import template"
+msgstr "Import template"
+
+msgctxt "templates.action.set_default"
+msgid "Set as global default"
+msgstr "Set as global default"
+
+msgctxt "templates.action.versions"
+msgid "Versions"
+msgstr "Versions"
+
+msgctxt "templates.column.default"
+msgid "Default"
+msgstr "Default"
+
+msgctxt "templates.column.documents"
+msgid "Documents"
+msgstr "Documents"
+
+msgctxt "templates.column.languages"
+msgid "Languages"
+msgstr "Languages"
+
+msgctxt "templates.column.origin"
+msgid "Origin"
+msgstr "Origin"
+
+msgctxt "templates.column.schema"
+msgid "Schema"
+msgstr "Schema"
+
+msgctxt "templates.column.state"
+msgid "State"
+msgstr "State"
+
+msgctxt "templates.column.template"
+msgid "Template"
+msgstr "Template"
+
+msgctxt "templates.column.type"
+msgid "Document type"
+msgstr "Document type"
+
+msgctxt "templates.column.validation"
+msgid "Validation"
+msgstr "Validation"
+
+msgctxt "templates.column.version"
+msgid "Version"
+msgstr "Version"
+
+msgctxt "templates.customize.back"
+msgid "Back to versions"
+msgstr "Back to versions"
+
+msgctxt "templates.customize.colour_hint"
+msgid "Colour as #RRGGBB."
+msgstr "Colour as #RRGGBB."
+
+msgctxt "templates.customize.edit_source"
+msgid "Clone and edit source"
+msgstr "Clone and edit source"
+
+msgctxt "templates.customize.length"
+msgid "{used} of {max} characters"
+msgstr "{used} of {max} characters"
+
+msgctxt "templates.customize.none"
+msgid "This template declares no parameters to customize. Edit its source instead."
+msgstr "This template declares no parameters to customize. Edit its source instead."
+
+msgctxt "templates.customize.out_of_range"
+msgid "A value is outside the range the template declares, or the template does not compile with it. Nothing was saved and your entries are kept."
+msgstr "A value is outside the range the template declares, or the template does not compile with it. Nothing was saved and your entries are kept."
+
+msgctxt "templates.customize.range"
+msgid "Allowed: {min} to {max}"
+msgstr "Allowed: {min} to {max}"
+
+msgctxt "templates.customize.reset"
+msgid "Reset defaults"
+msgstr "Reset defaults"
+
+msgctxt "templates.customize.save"
+msgid "Save new draft"
+msgstr "Save new draft"
+
+msgctxt "templates.customize.title"
+msgid "Customize template"
+msgstr "Customize template"
+
+msgctxt "templates.defaults.compatible"
+msgid "Compatible"
+msgstr "Compatible"
+
+msgctxt "templates.defaults.incompatible"
+msgid "Not compatible"
+msgstr "Not compatible"
+
+msgctxt "templates.defaults.newer"
+msgid "Newer version available"
+msgstr "Newer version available"
+
+msgctxt "templates.defaults.not_set"
+msgid "Not set"
+msgstr "Not set"
+
+msgctxt "templates.defaults.revision_unknown"
+msgid "This default was set before this window saved one, so its revision is not known here and a change is refused as a conflict."
+msgstr "This default was set before this window saved one, so its revision is not known here and a change is refused as a conflict."
+
+msgctxt "templates.defaults.status"
+msgid "Compatibility"
+msgstr "Compatibility"
+
+msgctxt "templates.defaults.template"
+msgid "Global default template and version"
+msgstr "Global default template and version"
+
+msgctxt "templates.defaults.unsaved"
+msgid "Not saved"
+msgstr "Not saved"
+
+msgctxt "templates.editor.absent"
+msgid "absent"
+msgstr "absent"
+
+msgctxt "templates.editor.back"
+msgid "Back to versions"
+msgstr "Back to versions"
+
+msgctxt "templates.editor.checked_out"
+msgid "Folder: {folder}. Edit the files there, then choose Reload from folder."
+msgstr "Folder: {folder}. Edit the files there, then choose Reload from folder."
+
+msgctxt "templates.editor.checkout"
+msgid "Check out to folder"
+msgstr "Check out to folder"
+
+msgctxt "templates.editor.checkout_again"
+msgid "Check out again"
+msgstr "Check out again"
+
+msgctxt "templates.editor.checkout_consequence"
+msgid "A new checkout overwrites changes made in the folder that were not reloaded."
+msgstr "A new checkout overwrites changes made in the folder that were not reloaded."
+
+msgctxt "templates.editor.checkout_warning"
+msgid "Check out again?"
+msgstr "Check out again?"
+
+msgctxt "templates.editor.conflict_app"
+msgid "This application"
+msgstr "This application"
+
+msgctxt "templates.editor.conflict_base"
+msgid "Original"
+msgstr "Original"
+
+msgctxt "templates.editor.conflict_file"
+msgid "File"
+msgstr "File"
+
+msgctxt "templates.editor.conflict_folder"
+msgid "Folder"
+msgstr "Folder"
+
+msgctxt "templates.editor.conflict_keep"
+msgid "Keep"
+msgstr "Keep"
+
+msgctxt "templates.editor.conflict_title"
+msgid "These files changed both here and in the folder. Choose which version to keep for each."
+msgstr "These files changed both here and in the folder. Choose which version to keep for each."
+
+msgctxt "templates.editor.diagnostics"
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+msgctxt "templates.editor.discard"
+msgid "Discard draft"
+msgstr "Discard draft"
+
+msgctxt "templates.editor.discard_consequence"
+msgid "The draft and its files are removed. Published versions are not affected."
+msgstr "The draft and its files are removed. Published versions are not affected."
+
+msgctxt "templates.editor.discard_title"
+msgid "Discard this draft?"
+msgstr "Discard this draft?"
+
+msgctxt "templates.editor.error"
+msgid "Error"
+msgstr "Error"
+
+msgctxt "templates.editor.files"
+msgid "Files"
+msgstr "Files"
+
+msgctxt "templates.editor.highlight_failed"
+msgid "Highlighting is unavailable. The text is shown plain."
+msgstr "Highlighting is unavailable. The text is shown plain."
+
+msgctxt "templates.editor.keep_app"
+msgid "Keep this application's version"
+msgstr "Keep this application's version"
+
+msgctxt "templates.editor.keep_folder"
+msgid "Keep the folder's version"
+msgstr "Keep the folder's version"
+
+msgctxt "templates.editor.optional"
+msgid "optional"
+msgstr "optional"
+
+msgctxt "templates.editor.preview"
+msgid "Preview"
+msgstr "Preview"
+
+msgctxt "templates.editor.reload"
+msgid "Reload from folder"
+msgstr "Reload from folder"
+
+msgctxt "templates.editor.reread"
+msgid "Read the draft again"
+msgstr "Read the draft again"
+
+msgctxt "templates.editor.resolve"
+msgid "Resolve and reload"
+msgstr "Resolve and reload"
+
+msgctxt "templates.editor.save_file"
+msgid "Save file"
+msgstr "Save file"
+
+msgctxt "templates.editor.save_first"
+msgid "Save the file first: validation, preview, checkout and reload use the saved draft."
+msgstr "Save the file first: validation, preview, checkout and reload use the saved draft."
+
+msgctxt "templates.editor.save_version"
+msgid "Save version"
+msgstr "Save version"
+
+msgctxt "templates.editor.source"
+msgid "Source"
+msgstr "Source"
+
+msgctxt "templates.editor.title"
+msgid "Edit draft v{version}"
+msgstr "Edit draft v{version}"
+
+msgctxt "templates.editor.valid"
+msgid "The draft compiles."
+msgstr "The draft compiles."
+
+msgctxt "templates.editor.validate"
+msgid "Validate"
+msgstr "Validate"
+
+msgctxt "templates.editor.variable_search"
+msgid "Search variables"
+msgstr "Search variables"
+
+msgctxt "templates.editor.variables"
+msgid "Variables"
+msgstr "Variables"
+
+msgctxt "templates.editor.warning"
+msgid "Warning"
+msgstr "Warning"
+
+msgctxt "templates.export.back"
+msgid "Back to versions"
+msgstr "Back to versions"
+
+msgctxt "templates.export.done"
+msgid "The bundle was written."
+msgstr "The bundle was written."
+
+msgctxt "templates.export.path"
+msgid "Export target path"
+msgstr "Export target path"
+
+msgctxt "templates.export.run"
+msgid "Export"
+msgstr "Export"
+
+msgctxt "templates.export.title"
+msgid "Export version {version}"
+msgstr "Export version {version}"
+
+msgctxt "templates.filter.all"
+msgid "All document types"
+msgstr "All document types"
+
+msgctxt "templates.filter.label"
+msgid "Document type filter"
+msgstr "Document type filter"
+
+msgctxt "templates.history.back"
+msgid "Back to templates"
+msgstr "Back to templates"
+
+msgctxt "templates.history.clone"
+msgid "Clone as draft"
+msgstr "Clone as draft"
+
+msgctxt "templates.history.customize"
+msgid "Customize"
+msgstr "Customize"
+
+msgctxt "templates.history.default"
+msgid "Global default"
+msgstr "Global default"
+
+msgctxt "templates.history.edit"
+msgid "Edit source"
+msgstr "Edit source"
+
+msgctxt "templates.history.export"
+msgid "Export bundle"
+msgstr "Export bundle"
+
+msgctxt "templates.history.files"
+msgid "Files of the selected version"
+msgstr "Files of the selected version"
+
+msgctxt "templates.history.immutable"
+msgid "Published and built-in versions never change. Clone one as a draft to edit it."
+msgstr "Published and built-in versions never change. Clone one as a draft to edit it."
+
+msgctxt "templates.history.select"
+msgid "Select as global default"
+msgstr "Select as global default"
+
+msgctxt "templates.history.unused"
+msgid "Not used by documents"
+msgstr "Not used by documents"
+
+msgctxt "templates.history.used"
+msgid "Used by documents"
+msgstr "Used by documents"
+
+msgctxt "templates.import.back"
+msgid "Back to templates"
+msgstr "Back to templates"
+
+msgctxt "templates.import.fonts"
+msgid "Fonts"
+msgstr "Fonts"
+
+msgctxt "templates.import.no_fonts"
+msgid "Fonts are not accepted: documents use only the fonts of the application. A bundle holding a font file is refused."
+msgstr "Fonts are not accepted: documents use only the fonts of the application. A bundle holding a font file is refused."
+
+msgctxt "templates.import.open_draft"
+msgid "Open draft"
+msgstr "Open draft"
+
+msgctxt "templates.import.path"
+msgid "Template bundle path"
+msgstr "Template bundle path"
+
+msgctxt "templates.import.title"
+msgid "Import portable template"
+msgstr "Import portable template"
+
+msgctxt "templates.import.too_large"
+msgid "The bundle is too large or holds too many files. Nothing was stored."
+msgstr "The bundle is too large or holds too many files. Nothing was stored."
+
+msgctxt "templates.import.unsafe"
+msgid "The bundle holds an entry that is not allowed: a font file, a program, a link, or a path outside the bundle. Nothing was stored."
+msgstr "The bundle holds an entry that is not allowed: a font file, a program, a link, or a path outside the bundle. Nothing was stored."
+
+msgctxt "templates.import.validate"
+msgid "Validate bundle"
+msgstr "Validate bundle"
+
+msgctxt "templates.import.validating"
+msgid "Validating the bundle…"
+msgstr "Validating the bundle…"
+
+msgctxt "templates.import.validation"
+msgid "Validation"
+msgstr "Validation"
+
+msgctxt "templates.import.warnings"
+msgid "Warnings"
+msgstr "Warnings"
+
+msgctxt "templates.incompat.document_type"
+msgid "Not compatible: another document type."
+msgstr "Not compatible: another document type."
+
+msgctxt "templates.incompat.language"
+msgid "Not compatible: the document language is not supported."
+msgstr "Not compatible: the document language is not supported."
+
+msgctxt "templates.incompat.schema_major"
+msgid "Not compatible: another document schema."
+msgstr "Not compatible: another document schema."
+
+msgctxt "templates.language.en"
+msgid "English"
+msgstr "English"
+
+msgctxt "templates.language.it"
+msgid "Italian"
+msgstr "Italian"
+
+msgctxt "templates.legacy.banner"
+msgid "Catalogue a legacy RTF template or document and map it to a draft. The original file is kept unchanged."
+msgstr "Catalogue a legacy RTF template or document and map it to a draft. The original file is kept unchanged."
+
+msgctxt "templates.legacy.catalogue"
+msgid "Catalogue file"
+msgstr "Catalogue file"
+
+msgctxt "templates.legacy.construct"
+msgid "Construct"
+msgstr "Construct"
+
+msgctxt "templates.legacy.file"
+msgid "File name"
+msgstr "File name"
+
+msgctxt "templates.legacy.hash"
+msgid "SHA-256"
+msgstr "SHA-256"
+
+msgctxt "templates.legacy.kept"
+msgid "The original bytes are kept exactly as they were read."
+msgstr "The original bytes are kept exactly as they were read."
+
+msgctxt "templates.legacy.kind_document"
+msgid "Generated document"
+msgstr "Generated document"
+
+msgctxt "templates.legacy.kind_template"
+msgid "Template"
+msgstr "Template"
+
+msgctxt "templates.legacy.map"
+msgid "Map to draft"
+msgstr "Map to draft"
+
+msgctxt "templates.legacy.mapped"
+msgid "Mapped"
+msgstr "Mapped"
+
+msgctxt "templates.legacy.not_lossless"
+msgid "The mapping is not a lossless conversion: review every construct that could not be mapped."
+msgstr "The mapping is not a lossless conversion: review every construct that could not be mapped."
+
+msgctxt "templates.legacy.offset"
+msgid "Byte offset"
+msgstr "Byte offset"
+
+msgctxt "templates.legacy.open_draft"
+msgid "Open draft"
+msgstr "Open draft"
+
+msgctxt "templates.legacy.path"
+msgid "RTF file path"
+msgstr "RTF file path"
+
+msgctxt "templates.legacy.size"
+msgid "Size in bytes"
+msgstr "Size in bytes"
+
+msgctxt "templates.legacy.status"
+msgid "Mapping status"
+msgstr "Mapping status"
+
+msgctxt "templates.legacy.unmapped"
+msgid "Not mapped"
+msgstr "Not mapped"
+
+msgctxt "templates.notice.cloned"
+msgid "Draft {version} created."
+msgstr "Draft {version} created."
+
+msgctxt "templates.notice.customized"
+msgid "Draft {version} saved."
+msgstr "Draft {version} saved."
+
+msgctxt "templates.notice.discarded"
+msgid "The draft was discarded."
+msgstr "The draft was discarded."
+
+msgctxt "templates.notice.promoted"
+msgid "Version {version} saved."
+msgstr "Version {version} saved."
+
+msgctxt "templates.origin.builtin"
+msgid "Built-in"
+msgstr "Built-in"
+
+msgctxt "templates.origin.derived"
+msgid "Derived"
+msgstr "Derived"
+
+msgctxt "templates.origin.imported"
+msgid "Imported"
+msgstr "Imported"
+
+msgctxt "templates.origin.legacy"
+msgid "From legacy file"
+msgstr "From legacy file"
+
+msgctxt "templates.preview.next"
+msgid "Next page"
+msgstr "Next page"
+
+msgctxt "templates.preview.page"
+msgid "Page {page} of {count}"
+msgstr "Page {page} of {count}"
+
+msgctxt "templates.preview.previous"
+msgid "Previous page"
+msgstr "Previous page"
+
+msgctxt "templates.preview.rendering"
+msgid "Rendering the preview…"
+msgstr "Rendering the preview…"
+
+msgctxt "templates.preview.stale"
+msgid "The preview could not be updated. The last valid page is shown."
+msgstr "The preview could not be updated. The last valid page is shown."
+
+msgctxt "templates.preview.title"
+msgid "Preview"
+msgstr "Preview"
+
+msgctxt "templates.preview.unreadable"
+msgid "The page could not be shown."
+msgstr "The page could not be shown."
+
+msgctxt "templates.resolve.client_default"
+msgid "Client default"
+msgstr "Client default"
+
+msgctxt "templates.resolve.doc_type"
+msgid "Document type"
+msgstr "Document type"
+
+msgctxt "templates.resolve.explicit"
+msgid "Explicit selection"
+msgstr "Explicit selection"
+
+msgctxt "templates.resolve.global_default"
+msgid "Global default"
+msgstr "Global default"
+
+msgctxt "templates.resolve.incompatible_client"
+msgid "This default is not compatible with {locale} or this document schema."
+msgstr "This default is not compatible with {locale} or this document schema."
+
+msgctxt "templates.resolve.locale"
+msgid "Document locale"
+msgstr "Document locale"
+
+msgctxt "templates.resolve.none"
+msgid "No compatible template. Add or publish one in Templates."
+msgstr "No compatible template. Add or publish one in Templates."
+
+msgctxt "templates.resolve.open_catalogue"
+msgid "Open Templates"
+msgstr "Open Templates"
+
+msgctxt "templates.resolve.resolved"
+msgid "Resolved selection"
+msgstr "Resolved selection"
+
+msgctxt "templates.resolve.title"
+msgid "Choose document template"
+msgstr "Choose document template"
+
+msgctxt "templates.resolve.unresolved"
+msgid "No template applies"
+msgstr "No template applies"
+
+msgctxt "templates.resolve.use"
+msgid "Use template"
+msgstr "Use template"
+
+msgctxt "templates.resolve.use_global"
+msgid "Use global default ({template})"
+msgstr "Use global default ({template})"
+
+msgctxt "templates.source.client"
+msgid "client default"
+msgstr "client default"
+
+msgctxt "templates.source.explicit"
+msgid "explicit choice"
+msgstr "explicit choice"
+
+msgctxt "templates.source.global"
+msgid "global default"
+msgstr "global default"
+
+msgctxt "templates.state.builtin"
+msgid "Built-in · immutable"
+msgstr "Built-in · immutable"
+
+msgctxt "templates.state.draft"
+msgid "Draft · editable"
+msgstr "Draft · editable"
+
+msgctxt "templates.state.published"
+msgid "Published · immutable"
+msgstr "Published · immutable"
+
+msgctxt "templates.status.not_stored"
+msgid "Built-in, not stored yet"
+msgstr "Built-in, not stored yet"
+
+msgctxt "templates.status.published"
+msgid "Published"
+msgstr "Published"
+
+msgctxt "templates.status.unpublished"
+msgid "No published version"
+msgstr "No published version"
+
+msgctxt "templates.tab.defaults"
+msgid "Defaults"
+msgstr "Defaults"
+
+msgctxt "templates.tab.legacy"
+msgid "Legacy migration"
+msgstr "Legacy migration"
+
+msgctxt "templates.tab.resolution"
+msgid "Resolution"
+msgstr "Resolution"
+
+msgctxt "templates.tab.templates"
+msgid "Templates"
+msgstr "Templates"
+
+msgctxt "templates.title"
+msgid "Templates"
+msgstr "Templates"
+
+msgctxt "templates.type.account_statement"
+msgid "Client account statement"
+msgstr "Client account statement"
+
+msgctxt "templates.type.credit_note"
+msgid "Credit note"
+msgstr "Credit note"
+
+msgctxt "templates.type.invoice"
+msgid "Invoice"
+msgstr "Invoice"
+
+msgctxt "templates.type.job_confirmation"
+msgid "Job confirmation"
+msgstr "Job confirmation"
+
+msgctxt "templates.type.payment_summary"
+msgid "Payment summary"
+msgstr "Payment summary"
+
+msgctxt "templates.type.price_list"
+msgid "Price list"
+msgstr "Price list"
+
+msgctxt "templates.type.project_confirmation"
+msgid "Project confirmation"
+msgstr "Project confirmation"
+
+msgctxt "templates.type.quotation"
+msgid "Quotation"
+msgstr "Quotation"
+
+msgctxt "templates.type.refund_summary"
+msgid "Refund summary"
+msgstr "Refund summary"
+
+msgctxt "templates.unlisted"
+msgid "Template"
+msgstr "Template"
+
+msgctxt "templates.import.passed"
+msgid "Bundle accepted as draft {version}: {files} file."
+msgid_plural "Bundle accepted as draft {version}: {files} files."
+msgstr[0] "Bundle accepted as draft {version}: {files} file."
+msgstr[1] "Bundle accepted as draft {version}: {files} files."

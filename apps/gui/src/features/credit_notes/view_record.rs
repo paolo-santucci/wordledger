@@ -19,6 +19,7 @@ use super::model::{Intent, Model, Operation};
 use super::view::{Page, status_word};
 use super::view_review::{commit_buttons, entry, outcome};
 use super::worker::Record;
+use crate::features::documents;
 use crate::forms::pricing_editor::localized;
 use crate::widgets::amount::{available, gain_or_loss};
 use crate::widgets::form;
@@ -43,7 +44,14 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
                 ui.spinner();
                 ui.label(texts.tr("shell.state.loading"));
             }
-            Some(record) => details(ui, record, page, intents),
+            Some(record) => {
+                details(ui, record, page, intents);
+                let issued = model.issued.as_ref();
+                if let Some((_, evidence)) = issued.filter(|(id, _)| id.0 == record.view.row.id.id)
+                {
+                    documents::panel::result(ui, evidence, texts);
+                }
+            }
         });
     }
     if let Some(operation) = &mut model.operation {
@@ -97,6 +105,9 @@ fn details(ui: &mut egui::Ui, record: &Record, page: Page, intents: &mut Vec<Int
         if blocked {
             status::label(ui, Tone::Warning, texts.tr("credit_notes.void.blocked"));
         }
+    }
+    if view.original.is_some() && ui.button(texts.tr("documents.record.archive")).clicked() {
+        intents.push(Intent::Archive);
     }
     // Offered while the backend reports credit still to refund.
     // <!-- CANON GAP: V142 names no "Record refund" action; FR-34 starts from

@@ -1,6 +1,6 @@
 //! Schema-4 compatibility (M4 FR-50, NFR-05): `v4-plain.zip`, written by the M3
 //! build from `v4-rows.sql`, restores through the public backend, is upgraded to
-//! schema 5 and keeps every legacy row byte for byte.
+//! schema 6 and keeps every legacy row byte for byte.
 //!
 //! The restore runs in a child of this test binary with its own
 //! `XDG_DATA_HOME`. Where that is not honoured, the development profile it made
@@ -220,7 +220,7 @@ fn the_m3_archive_restores_reconciled_and_keeps_every_legacy_row() {
             assert_eq!(staged.summary.counts, archived_counts(AUDITED));
             assert_eq!(staged.summary.totals, archived_totals());
             assert_eq!(staged.summary.unknown_values, 7);
-            assert_eq!(profile.state(), DatasetState::Ready { schema: 5 });
+            assert_eq!(profile.state(), DatasetState::Ready { schema: 6 });
             let restored = profile.summary();
             assert_eq!(
                 restored.counts,
@@ -234,6 +234,9 @@ fn the_m3_archive_restores_reconciled_and_keeps_every_legacy_row() {
             );
             let audited = "SELECT count(*) FROM audit_event WHERE action = 'schema.migrate';";
             assert_eq!(sqlite3(&profile.database(), audited), ["1"]);
+            // The archive holds no file, so the upgrade registers no blob.
+            let blobs = "SELECT count(*) FROM blob;";
+            assert_eq!(sqlite3(&profile.database(), blobs), ["0"]);
             assert_eq!(fs::read(&archive).unwrap(), original);
         },
     );

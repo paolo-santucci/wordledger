@@ -14,8 +14,8 @@ use wl_backend_api::*;
 
 use crate::app::App;
 use crate::features::{
-    accounts, batch, catalog, clients, credit_notes, invoices, jobs, payments, prices, projects,
-    quotes, rates, refunds, settings,
+    accounts, batch, catalog, clients, credit_notes, documents, invoices, jobs, payments, prices,
+    projects, quotes, rates, refunds, settings,
 };
 use crate::shell::{Leave, Route};
 use crate::worker::{Command, Event};
@@ -1281,6 +1281,7 @@ impl Finance {
         let row = self.invoice_row();
         let issued = row.status == DocumentStatus::Issued;
         InvoiceDetail {
+            original: None,
             id: InvoiceId(id(5)),
             code: "R-5".to_owned(),
             number: issued.then(|| "2026-0001".to_owned()),
@@ -1344,6 +1345,7 @@ impl Finance {
         let row = self.credit_row();
         let issued = row.status == DocumentStatus::Issued;
         CreditNoteView {
+            original: None,
             code: "R-6".to_owned(),
             number: issued.then(|| "CN-0001".to_owned()),
             scope: CreditScopeView::Remainder,
@@ -1466,6 +1468,7 @@ impl Finance {
 
     fn issue_plan(&self) -> Plan {
         let preview = IssuePreview {
+            document: Default::default(),
             totals: self.totals(THOUSAND),
             base_total: eur(THOUSAND),
             rate: None,
@@ -1486,6 +1489,7 @@ impl Finance {
         reduction.kind = SettlementKindView::CreditReduction;
         reduction.legs = Vec::new();
         let preview = CreditIssuePreview {
+            document: Default::default(),
             totals: self.totals(CREDITED),
             base_total: eur(CREDITED),
             reduction: eur("0.00"),
@@ -1533,15 +1537,38 @@ impl Finance {
                 self.give("create_invoice_draft", self.invoice_detail());
             }
             Request::Record(_) => self.read("invoice", self.invoice_detail()),
-            Request::Issue(.., Execution::DryRun) => {
+            other => panic!("unscripted {other:?}"),
+        }
+    }
+
+    /// The issue runs on the library lane, with the choices of the review.
+    fn documents(&mut self, request: &documents::worker::Request) {
+        use documents::worker::Request;
+        match request {
+            Request::IssueInvoice {
+                execution: Execution::DryRun,
+                ..
+            } => {
                 let outcome = Outcome::<InvoiceDetail>::Planned(self.issue_plan());
                 self.give("issue_invoice", outcome);
             }
-            Request::Issue(..) => {
+            Request::IssueInvoice { .. } => {
                 self.invoice = Some(DocumentStatus::Issued);
                 let outcome = Outcome::Applied(self.invoice_detail());
                 self.give("issue_invoice", outcome);
             }
+            Request::IssueCreditNote {
+                execution: Execution::DryRun,
+                ..
+            } => {
+                let outcome = Outcome::<CreditNoteView>::Planned(self.credit_plan());
+                self.give("issue_credit_note", outcome);
+            }
+            Request::IssueCreditNote { .. } => {
+                self.credit = Some(DocumentStatus::Issued);
+                self.give("issue_credit_note", Outcome::Applied(self.credit_view()));
+            }
+            Request::Choices(_) => self.give("template_list", page(Vec::<TemplateRow>::new())),
             other => panic!("unscripted {other:?}"),
         }
     }
@@ -1595,14 +1622,6 @@ impl Finance {
                 if self.fault.is_none() {
                     self.give("invoice", self.invoice_detail());
                 }
-            }
-            Request::Issue(.., Execution::DryRun) => {
-                let outcome = Outcome::<CreditNoteView>::Planned(self.credit_plan());
-                self.give("issue_credit_note", outcome);
-            }
-            Request::Issue(..) => {
-                self.credit = Some(DocumentStatus::Issued);
-                self.give("issue_credit_note", Outcome::Applied(self.credit_view()));
             }
             other => panic!("unscripted {other:?}"),
         }
@@ -1733,6 +1752,11 @@ impl World {
             Command::Invoices(tag, request) => {
                 finance.invoices(&request);
                 Event::Invoices(tag, invoices::worker::handle(&finance.mock, request))
+            }
+            Command::Documents(tag, request) => {
+                finance.documents(&request);
+                let mock = &finance.mock;
+                Event::Documents(tag, documents::worker::handle(mock, mock, request))
             }
             Command::Payments(tag, request) => {
                 finance.payments(&request);

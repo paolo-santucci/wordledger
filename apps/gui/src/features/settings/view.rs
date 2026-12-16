@@ -38,6 +38,16 @@ impl Feature for Model {
         if self.numbering.editor.is_some() {
             return self.numbering.show(ui, cx);
         }
+        if self.folders.is_editing() {
+            return scroll::show(ui, egui::ScrollArea::vertical().id_salt("folders"), |ui| {
+                self.folders.show_editor(ui, cx);
+            });
+        }
+        if self.issuer.is_editing() {
+            return scroll::show(ui, egui::ScrollArea::vertical().id_salt("issuer"), |ui| {
+                self.issuer.show_editor(ui, cx);
+            });
+        }
         let mut intent = if self.edit.open.is_some() {
             scrolled(ui, "status-editor", |ui| editor(ui, self, texts))
         } else if self.review.is_some() {
@@ -48,6 +58,12 @@ impl Feature for Model {
             self.base_currency.show(ui, cx);
             ui.add_space(SECTION_GAP);
             self.numbering.show(ui, cx);
+            ui.add_space(SECTION_GAP);
+            self.folders.show(ui, cx);
+            ui.add_space(SECTION_GAP);
+            self.issuer.show(ui, cx);
+            ui.add_space(SECTION_GAP);
+            self.documents.show(ui, cx);
             intent
         };
         let confirmed = self
@@ -69,6 +85,9 @@ impl Feature for Model {
             || self.review.as_ref().is_some_and(ModeReview::is_dirty)
             || self.numbering.is_dirty()
             || self.base_currency.is_dirty()
+            || self.folders.is_dirty()
+            || self.issuer.is_dirty()
+            || self.documents.is_dirty()
     }
 
     fn is_saving(&self) -> bool {
@@ -76,11 +95,23 @@ impl Feature for Model {
             || self.review.as_ref().is_some_and(ModeReview::is_saving)
             || self.numbering.is_saving()
             || self.base_currency.is_saving()
+            || self.folders.is_saving()
+            || self.issuer.is_saving()
+            || self.documents.is_saving()
     }
 
     fn save(&mut self, cx: &mut Context) {
         if self.numbering.editor.is_some() {
             return self.numbering.save(cx);
+        }
+        if self.folders.is_dirty() {
+            return self.folders.save(cx);
+        }
+        if self.issuer.is_dirty() {
+            return self.issuer.save(cx);
+        }
+        if self.documents.is_dirty() {
+            return self.documents.save(cx);
         }
         // Only its confirmation changes the base currency, and only the
         // overview shows it.
@@ -101,6 +132,7 @@ impl Feature for Model {
         self.review = None;
         self.numbering.close();
         self.base_currency.close();
+        self.close_groups();
     }
 
     fn close_editor(&mut self) {
@@ -108,6 +140,15 @@ impl Feature for Model {
         self.review = None;
         self.numbering.close();
         self.base_currency.close();
+        self.close_groups();
+    }
+}
+
+impl Model {
+    fn close_groups(&mut self) {
+        self.folders.close();
+        self.issuer.close();
+        self.documents.close();
     }
 }
 

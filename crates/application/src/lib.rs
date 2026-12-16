@@ -13,6 +13,8 @@ mod crm_ports;
 mod dataset;
 mod dataset_ports;
 mod demo;
+pub mod documents;
+pub mod files;
 pub mod finance;
 pub mod health;
 mod idempotency_ports;
@@ -32,6 +34,7 @@ pub mod runner;
 pub mod schedule;
 pub mod settings;
 mod settings_ports;
+pub mod templates;
 pub mod work;
 mod work_ports;
 pub mod work_rules;
@@ -73,8 +76,8 @@ pub use finance::{
 };
 pub use idempotency_ports::{IdempotencyTx, StoredIdempotency};
 pub use ports::{
-    AccessGate, BusinessStore, BusinessTx, CodeSeries, Fingerprinter, Grant, HeldLock, LockKind,
-    ProfileLock, StoredDemo,
+    AccessGate, BusinessStore, BusinessTx, CodeSeries, DocumentStoreTx, Fingerprinter, Grant,
+    HeldLock, LockKind, ProfileLock, StoredDemo,
 };
 pub use pricing_ports::{
     PricingRef, PricingTx, StoredConversionSnapshot, StoredPrice, StoredPriceKey, StoredPricing,

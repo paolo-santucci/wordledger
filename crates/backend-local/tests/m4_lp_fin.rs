@@ -161,11 +161,21 @@ fn issue_on(
     rate: Option<&str>,
 ) -> InvoiceDetail {
     let request = IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(on),
         due_on: None,
         rate: rate.map(|rate| entered(rate, on)),
     };
-    confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// An issued EUR invoice of one flat job, dated `on`.
@@ -408,9 +418,19 @@ fn fr_fin_07_every_posted_record_reads_back_currency_scale_quantity_rate_and_fx(
             let note = gui.create_credit_note_draft(&note, None).unwrap();
             let note_id = CreditNoteId(note.row.id.id);
             let request = IssueCreditNote {
+                document: profile::issuing::options(),
                 issue_on: day("2026-02-15"),
             };
-            confirmed(|ex| gui.issue_credit_note(note_id, note.row.revision, &request, None, ex));
+            confirmed(|ex| {
+                gui.issue_credit_note(
+                    note_id,
+                    note.row.revision,
+                    &request,
+                    None,
+                    ex,
+                    &wl_backend_api::CancelToken::default(),
+                )
+            });
             let to_note = AllocationInput {
                 document: DocumentTarget::CreditNote(note_id),
                 document_amount: "625".into(),

@@ -12,13 +12,13 @@ use serde::{Deserialize, Serialize};
 use wl_domain::{CivilDate, FeeKind, InvoiceStatus, PriceSource, PricingMode, UtcTimestamp};
 
 use crate::{
-    Amount, Availability, BatchId, BatchItemStatus, BatchKind, CashQuery, ClientId, Coded,
-    ComponentKindView, CreditNoteId, CreditNoteQuery, CreditScopeView, DifferenceKind,
+    Amount, Availability, BatchId, BatchItemStatus, BatchKind, CancelToken, CashQuery, ClientId,
+    Coded, ComponentKindView, CreditNoteId, CreditNoteQuery, CreditScopeView, DifferenceKind,
     DocumentKind, DocumentStatus, ExchangeRateId, Execution, FieldId, Fields, IdempotencyKey,
-    InvoiceId, InvoiceLineId, InvoiceQuery, JobId, LegRole, LegacyInvoiceId, LegacyPaymentId,
-    NumberingId, Outcome, Page, PageRequest, Patch, PaymentId, ProjectId, RateInput, RateQuery,
-    RateSnapshotView, RecordRef, RefundId, ResetPeriod, Result, SettlementId, SettlementKindView,
-    reported,
+    InvoiceId, InvoiceLineId, InvoiceQuery, IssueDocumentOptions, IssuedDocument, JobId, LegRole,
+    LegacyInvoiceId, LegacyPaymentId, NumberingId, Outcome, Page, PageRequest, Patch, PaymentId,
+    ProjectId, RateInput, RateQuery, RateSnapshotView, RecordRef, RefundId, ResetPeriod, Result,
+    SettlementId, SettlementKindView, reported,
 };
 
 pub type Key<'a> = Option<&'a IdempotencyKey>;
@@ -157,6 +157,8 @@ pub struct IssueInvoice {
     pub issue_on: CivilDate,
     pub due_on: Option<CivilDate>,
     pub rate: Option<RateInput>,
+    #[serde(default, skip_serializing_if = "IssueDocumentOptions::is_default")]
+    pub document: IssueDocumentOptions,
 }
 
 impl Fields for IssueInvoice {
@@ -165,14 +167,17 @@ impl Fields for IssueInvoice {
             issue_on: _,
             due_on,
             rate,
+            document,
         } = self;
-        reported(
+        let mut fields = reported(
             &[FieldId::InvoiceIssueOn],
             &[
                 (due_on.is_some(), FieldId::InvoiceDueOn),
                 (rate.is_some(), FieldId::InvoiceRate),
             ],
-        )
+        );
+        fields.extend(document.fields());
+        fields
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -264,12 +269,19 @@ impl Fields for CreditNotePatch {
 pub struct IssueCreditNote {
     /// Not before the issue date of the invoice.
     pub issue_on: CivilDate,
+    #[serde(default, skip_serializing_if = "IssueDocumentOptions::is_default")]
+    pub document: IssueDocumentOptions,
 }
 
 impl Fields for IssueCreditNote {
     fn fields(&self) -> Vec<FieldId> {
-        let Self { issue_on: _ } = self;
-        vec![FieldId::CreditNoteIssueOn]
+        let Self {
+            issue_on: _,
+            document,
+        } = self;
+        let mut fields = vec![FieldId::CreditNoteIssueOn];
+        fields.extend(document.fields());
+        fields
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -813,6 +825,8 @@ pub struct InvoiceDetail {
     /// The jobs a correction draft could not take over.
     pub excluded_jobs: Vec<(JobId, ExclusionReason)>,
     pub flags: Vec<FinanceFlag>,
+    /// The issued PDF; `None` before issue and for records without documents.
+    pub original: Option<IssuedDocument>,
     pub revision: i64,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -858,6 +872,8 @@ pub struct CreditNoteView {
     pub reduction_settlement: Option<RecordRef>,
     pub refunds: Vec<RecordRef>,
     pub void: Option<VoidView>,
+    /// The issued PDF; `None` before issue and for records without documents.
+    pub original: Option<IssuedDocument>,
     pub void_blockers: Vec<RecordRef>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -1028,6 +1044,9 @@ pub struct IssuePreview {
     pub due_on: CivilDate,
     pub client_snapshot: ClientSnapshot,
     pub warnings: Vec<IssueWarning>,
+    /// The document options the confirmation is bound to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document: Option<IssueDocumentOptions>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct VoidPreview {
@@ -1043,6 +1062,9 @@ pub struct CreditIssuePreview {
     pub refundable: Amount,
     pub reduction_settlement: SettlementView,
     pub invoice_after: BalanceView,
+    /// The document options the confirmation is bound to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document: Option<IssueDocumentOptions>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CashPreview {
@@ -1402,6 +1424,7 @@ pub trait FinanceBackend: Send + Sync {
         r: &IssueInvoice,
         key: Key<'_>,
         ex: Execution,
+        cancel: &CancelToken,
     ) -> Result<Outcome<InvoiceDetail>>;
     /// `OperationId::InvoiceVoid`
     fn void_invoice(
@@ -1419,6 +1442,7 @@ pub trait FinanceBackend: Send + Sync {
         r: &IssueCreditNote,
         key: Key<'_>,
         ex: Execution,
+        cancel: &CancelToken,
     ) -> Result<Outcome<CreditNoteView>>;
     /// `OperationId::CreditNoteVoid`
     fn void_credit_note(

@@ -1,14 +1,14 @@
 //! The closed error set of the adapter contract.
 //!
 //! Every variant is payload-free apart from a nested reason, which is itself a
-//! plain code: no path, row value or secret can reach an adapter through an
-//! error. `Display` is the stable code; adapters localize.
+//! plain code, or a content digest: no path, row value or secret can reach an
+//! adapter through an error. `Display` is the stable code; adapters localize.
 
 use thiserror::Error;
 use wl_domain::DomainError;
 use wl_domain::finance::{ComponentProblem, FinanceError};
 
-use crate::FieldId;
+use crate::{FieldId, Incompatibility};
 
 /// Why an archive failed restore verification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +60,30 @@ impl ArchiveRejection {
     }
 }
 
+/// The SHA-256 that names a stored blob. A digest of content, so it discloses
+/// no path or value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlobHash([u8; 32]);
+
+impl BlobHash {
+    /// `None` unless `text` is 64 lowercase hex digits.
+    pub fn from_hex(text: &str) -> Option<Self> {
+        let lower_hex = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+        if text.len() != 64 || !text.bytes().all(lower_hex) {
+            return None;
+        }
+        let mut digest = [0; 32];
+        for (index, byte) in digest.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(&text[2 * index..2 * index + 2], 16).ok()?;
+        }
+        Some(Self(digest))
+    }
+
+    pub fn to_hex(self) -> String {
+        self.0.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+}
+
 /// Why a user-chosen path was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PathRejection {
@@ -86,6 +110,112 @@ impl PathRejection {
             Self::InsideDestination => "INSIDE_DESTINATION",
             Self::AlreadyExists => "ALREADY_EXISTS",
             Self::Duplicate => "DUPLICATE",
+        }
+    }
+}
+
+/// Which facts the issuer identity lacks (FR-19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IssuerGaps {
+    pub legal_name: bool,
+    pub address: bool,
+}
+
+impl IssuerGaps {
+    fn code(self) -> Option<&'static str> {
+        match (self.legal_name, self.address) {
+            (true, true) => Some("LEGAL_NAME_AND_ADDRESS"),
+            (true, false) => Some("LEGAL_NAME"),
+            (false, true) => Some("ADDRESS"),
+            (false, false) => None,
+        }
+    }
+}
+
+impl Incompatibility {
+    fn code(self) -> &'static str {
+        match self {
+            Self::DocumentType => "TYPE",
+            Self::SchemaMajor => "SCHEMA_MAJOR",
+            Self::Language => "LANGUAGE",
+        }
+    }
+}
+
+/// What a template tried that the worker refuses (FR-14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderDenial {
+    Plugin,
+    Package,
+    Path,
+}
+
+impl RenderDenial {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Plugin => "PLUGIN",
+            Self::Package => "PACKAGE",
+            Self::Path => "PATH",
+        }
+    }
+}
+
+/// The compilation limit that was exceeded (FR-15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderLimitKind {
+    Pages,
+    Output,
+    Memory,
+    Time,
+}
+
+impl RenderLimitKind {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Pages => "PAGES",
+            Self::Output => "OUTPUT",
+            Self::Memory => "MEMORY",
+            Self::Time => "TIME",
+        }
+    }
+}
+
+/// Why no independent PDF/A validation could be had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ValidatorProblem {
+    NotConfigured,
+    NotRunnable,
+    TimedOut,
+}
+
+impl ValidatorProblem {
+    fn code(self) -> &'static str {
+        match self {
+            Self::NotConfigured => "NOT_CONFIGURED",
+            Self::NotRunnable => "NOT_RUNNABLE",
+            Self::TimedOut => "TIMED_OUT",
+        }
+    }
+}
+
+/// Why a managed path is refused (FR-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnsafePathReason {
+    Reserved,
+    Character,
+    Trailing,
+    Length,
+    Traversal,
+}
+
+impl UnsafePathReason {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Reserved => "RESERVED",
+            Self::Character => "CHARACTER",
+            Self::Trailing => "TRAILING",
+            Self::Length => "LENGTH",
+            Self::Traversal => "TRAVERSAL",
         }
     }
 }
@@ -318,6 +448,8 @@ pub enum BackendError {
     DatasetDamaged,
     PermissionDenied,
     DiskFull,
+    /// The stored bytes of a blob are missing or differ from its name.
+    BlobIntegrity(BlobHash),
     /// A write targets a stored value this version does not know.
     NeedsReview,
     ArithmeticOverflow,
@@ -343,6 +475,41 @@ pub enum BackendError {
     /// An idempotency key was reused with a different payload.
     IdempotencyMismatch,
     Unsupported,
+    // Documents and templates.
+    IssuerIncomplete(IssuerGaps),
+    DocumentLanguageRequired,
+    TemplateDefaultMissing,
+    TemplateIncompatible(Incompatibility),
+    /// A write to a published version.
+    TemplateImmutable,
+    /// A write to a built-in version.
+    TemplateBuiltin,
+    TemplateInvalid,
+    DraftConflict,
+    ImportTooLarge,
+    ImportUnsafeEntry,
+    RenderFailed,
+    RenderDenied(RenderDenial),
+    RenderLimit(RenderLimitKind),
+    /// The independent PDF/A validation did not pass.
+    PdfValidationFailed,
+    ValidationUnavailable(ValidatorProblem),
+    FactsMissing,
+    NumberRace,
+    OriginalExists,
+    // Managed files.
+    PathUnsafe(UnsafePathReason),
+    PathLinkEscape,
+    PathCaseCollision,
+    PathTooLong,
+    PathOutsideRoot,
+    BusinessRootNotSet,
+    BusinessRootUnavailable,
+    FileProtected,
+    FileMissing,
+    PermanentDeleteNotConfirmed,
+    FsOperationPending,
+    StdoutIsTerminal,
 }
 
 impl BackendError {
@@ -362,6 +529,7 @@ impl BackendError {
             Self::DatasetDamaged => "DATASET_DAMAGED",
             Self::PermissionDenied => "PERMISSION_DENIED",
             Self::DiskFull => "DISK_FULL",
+            Self::BlobIntegrity(_) => "BLOB_INTEGRITY",
             Self::NeedsReview => "NEEDS_REVIEW_READ_ONLY",
             Self::ArithmeticOverflow => "ARITHMETIC_OVERFLOW",
             Self::UnknownCurrency => "UNKNOWN_CURRENCY",
@@ -382,6 +550,37 @@ impl BackendError {
             Self::PlanStale => "PLAN_STALE",
             Self::IdempotencyMismatch => "IDEMPOTENCY_KEY_REUSED",
             Self::Unsupported => "UNSUPPORTED_FEATURE",
+            Self::IssuerIncomplete(_) => "ISSUER_INCOMPLETE",
+            Self::DocumentLanguageRequired => "DOCUMENT_LANGUAGE_REQUIRED",
+            Self::TemplateDefaultMissing => "TEMPLATE_DEFAULT_MISSING",
+            Self::TemplateIncompatible(_) => "TEMPLATE_INCOMPATIBLE",
+            Self::TemplateImmutable => "TEMPLATE_IMMUTABLE",
+            Self::TemplateBuiltin => "TEMPLATE_BUILTIN",
+            Self::TemplateInvalid => "TEMPLATE_INVALID",
+            Self::DraftConflict => "DRAFT_CONFLICT",
+            Self::ImportTooLarge => "IMPORT_TOO_LARGE",
+            Self::ImportUnsafeEntry => "IMPORT_UNSAFE_ENTRY",
+            Self::RenderFailed => "RENDER_FAILED",
+            Self::RenderDenied(_) => "RENDER_DENIED",
+            Self::RenderLimit(_) => "RENDER_LIMIT",
+            // Told apart from a refused field by its reason.
+            Self::PdfValidationFailed => "VALIDATION_FAILED",
+            Self::ValidationUnavailable(_) => "VALIDATION_UNAVAILABLE",
+            Self::FactsMissing => "FACTS_MISSING",
+            Self::NumberRace => "NUMBER_RACE",
+            Self::OriginalExists => "ORIGINAL_EXISTS",
+            Self::PathUnsafe(_) => "PATH_UNSAFE",
+            Self::PathLinkEscape => "PATH_LINK_ESCAPE",
+            Self::PathCaseCollision => "PATH_CASE_COLLISION",
+            Self::PathTooLong => "PATH_TOO_LONG",
+            Self::PathOutsideRoot => "PATH_OUTSIDE_ROOT",
+            Self::BusinessRootNotSet => "BUSINESS_ROOT_NOT_SET",
+            Self::BusinessRootUnavailable => "BUSINESS_ROOT_UNAVAILABLE",
+            Self::FileProtected => "FILE_PROTECTED",
+            Self::FileMissing => "FILE_MISSING",
+            Self::PermanentDeleteNotConfirmed => "PERMANENT_DELETE_NOT_CONFIRMED",
+            Self::FsOperationPending => "FS_OPERATION_PENDING",
+            Self::StdoutIsTerminal => "STDOUT_IS_TERMINAL",
         }
     }
 
@@ -395,6 +594,13 @@ impl BackendError {
             Self::InvalidRequest(problem) => Some(problem.code()),
             Self::Validation(failure) => Some(failure.reason.code()),
             Self::Rule(violation) => Some(violation.code()),
+            Self::IssuerIncomplete(gaps) => gaps.code(),
+            Self::TemplateIncompatible(why) => Some(why.code()),
+            Self::RenderDenied(denial) => Some(denial.code()),
+            Self::RenderLimit(limit) => Some(limit.code()),
+            Self::PdfValidationFailed => Some("PDF_A"),
+            Self::ValidationUnavailable(problem) => Some(problem.code()),
+            Self::PathUnsafe(reason) => Some(reason.code()),
             _ => None,
         }
     }

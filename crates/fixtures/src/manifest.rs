@@ -13,10 +13,10 @@ use wl_domain::{
 use crate::attachments::sha256_hex;
 use crate::finance_totals::finance_totals;
 
-pub const GENERATOR_VERSION: u32 = 3;
+pub const GENERATOR_VERSION: u32 = 4;
 const FORMAT: &str = "wordlegger-fixture-manifest";
 const FORMAT_VERSION: u32 = 1;
-const SCHEMA_VERSION: u32 = 5;
+const SCHEMA_VERSION: u32 = 6;
 
 /// Field order is the key order of the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +133,8 @@ pub struct ManifestCounts {
     pub fin_settlement_leg: u64,
     #[serde(default, with = "text")]
     pub fin_share_adjustment: u64,
+    #[serde(default, with = "text")]
+    pub doc_issuer: u64,
 }
 
 impl From<RecordCounts> for ManifestCounts {
@@ -183,6 +185,7 @@ impl From<RecordCounts> for ManifestCounts {
             fin_settlement: counts.fin_settlement,
             fin_settlement_leg: counts.fin_settlement_leg,
             fin_share_adjustment: counts.fin_share_adjustment,
+            doc_issuer: counts.doc_issuer,
         }
     }
 }
@@ -237,6 +240,9 @@ impl From<ManifestCounts> for RecordCounts {
             fin_settlement: counts.fin_settlement,
             fin_settlement_leg: counts.fin_settlement_leg,
             fin_share_adjustment: counts.fin_share_adjustment,
+            doc_issuer: counts.doc_issuer,
+            // The generator seeds no rendition, folder or template.
+            ..Self::default()
         }
     }
 }
@@ -367,6 +373,7 @@ fn counts(batch: &FixtureBatch) -> ManifestCounts {
         fin_settlement: finance.settlements.len() as u64,
         fin_settlement_leg: finance.settlement_legs.len() as u64,
         fin_share_adjustment: finance.share_adjustments.len() as u64,
+        doc_issuer: u64::from(business.issuer.is_some()),
     }
 }
 

@@ -4,13 +4,15 @@
 use std::collections::BTreeMap;
 
 use wl_backend_api::{
-    Amount, BackendError, CivilDate, ClientId, CreditNoteId, CreditNotePatch, CreditNoteQuery,
-    CreditNoteRow, CreditNoteView, CrmBackend, Cursor, DifferenceKind, DocumentStatus, Execution,
-    FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceId, InvoiceQuery, IssueCreditNote,
-    NewCreditNoteDraft, Outcome, Page, PageRequest, Plan, RecordKind, RuleViolation, SettlementId,
-    SettlementKindView, SettlementView, VoidDocument,
+    Amount, BackendError, CancelToken, CivilDate, ClientId, CreditNoteId, CreditNotePatch,
+    CreditNoteQuery, CreditNoteRow, CreditNoteView, CrmBackend, Cursor, DifferenceKind,
+    DocumentStatus, Execution, FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceId,
+    InvoiceQuery, IssueCreditNote, NewCreditNoteDraft, Outcome, Page, PageRequest, Plan,
+    RecordKind, RuleViolation, SettlementId, SettlementKindView, SettlementView, VoidDocument,
 };
 
+use crate::features::documents::TemplateChoice;
+use crate::features::documents::stages::Evidence;
 use crate::messages::Failure;
 
 /// A list row with the name of its client.
@@ -67,14 +69,6 @@ pub enum Request {
     /// With the invoice of the draft, to explain a refusal.
     Update(CreditNoteId, i64, InvoiceId, Box<CreditNotePatch>),
     Discard(CreditNoteId, i64),
-    Issue(
-        CreditNoteId,
-        i64,
-        InvoiceId,
-        IssueCreditNote,
-        IdempotencyKey,
-        Execution,
-    ),
     /// With the client and the invoice, to find the note to void first.
     Void(
         CreditNoteId,
@@ -97,6 +91,11 @@ pub enum Reply {
     Discarded,
     Planned(Box<Plan>),
     Refused(Failure, Why),
+    /// The note issued, at its new revision, with what the backend stored of
+    /// its document.
+    Issued(CreditNoteId, i64, Box<Evidence>),
+    /// The versions the document can be made with.
+    Choices(Vec<TemplateChoice>),
 }
 
 fn page_after(cursor: Option<Cursor>) -> PageRequest {
@@ -141,7 +140,7 @@ fn limits(backend: &impl FinanceBackend, error: BackendError, invoice: InvoiceId
 }
 
 /// The reply of a draft or an issue, with the limits it ran into.
-fn explained(
+pub(crate) fn explained(
     backend: &impl FinanceBackend,
     invoice: InvoiceId,
     result: Result<Reply, BackendError>,
@@ -301,10 +300,6 @@ pub fn handle(
         Request::Discard(id, revision) => {
             backend.discard_credit_note_draft(id, revision)?;
             Reply::Discarded
-        }
-        Request::Issue(id, revision, invoice, issue, key, execution) => {
-            let issued = backend.issue_credit_note(id, revision, &issue, Some(&key), execution);
-            explained(backend, invoice, issued.map(outcome))?
         }
         Request::Void(id, revision, of, void, execution) => {
             match backend.void_credit_note(id, revision, &void, execution) {

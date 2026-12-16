@@ -177,6 +177,10 @@ msgctxt "failure.permission_denied"
 msgid "Insufficient permissions to access the files"
 msgstr "Insufficient permissions to access the files"
 
+msgctxt "failure.blob_integrity"
+msgid "A stored file is missing or damaged"
+msgstr "A stored file is missing or damaged"
+
 msgctxt "failure.disk_full"
 msgid "The disk is full"
 msgstr "The disk is full"
@@ -1247,6 +1251,126 @@ msgctxt "failure.unsupported"
 msgid "This feature is not supported"
 msgstr "This feature is not supported"
 
+msgctxt "failure.issuer_incomplete"
+msgid "Complete the business identity before issuing."
+msgstr "Complete the business identity before issuing."
+
+msgctxt "failure.document_language_required"
+msgid "Choose the language of the document."
+msgstr "Choose the language of the document."
+
+msgctxt "failure.template_default_missing"
+msgid "No default template is set for this document."
+msgstr "No default template is set for this document."
+
+msgctxt "failure.template_incompatible"
+msgid "This template cannot be used for this document."
+msgstr "This template cannot be used for this document."
+
+msgctxt "failure.template_immutable"
+msgid "A published template version cannot be changed."
+msgstr "A published template version cannot be changed."
+
+msgctxt "failure.template_builtin"
+msgid "A built-in template cannot be changed."
+msgstr "A built-in template cannot be changed."
+
+msgctxt "failure.template_invalid"
+msgid "The template did not pass the checks."
+msgstr "The template did not pass the checks."
+
+msgctxt "failure.draft_conflict"
+msgid "The draft changed both here and on disk."
+msgstr "The draft changed both here and on disk."
+
+msgctxt "failure.import_too_large"
+msgid "The package is too large to import."
+msgstr "The package is too large to import."
+
+msgctxt "failure.import_unsafe_entry"
+msgid "The package holds an entry that is not allowed."
+msgstr "The package holds an entry that is not allowed."
+
+msgctxt "failure.render_failed"
+msgid "The document could not be produced."
+msgstr "The document could not be produced."
+
+msgctxt "failure.render_denied"
+msgid "The template asked for something that is not allowed."
+msgstr "The template asked for something that is not allowed."
+
+msgctxt "failure.render_limit"
+msgid "The document exceeds a size or time limit."
+msgstr "The document exceeds a size or time limit."
+
+msgctxt "failure.pdf_validation_failed"
+msgid "The PDF did not pass the PDF/A validation."
+msgstr "The PDF did not pass the PDF/A validation."
+
+msgctxt "failure.validation_unavailable"
+msgid "The PDF/A validation is not available."
+msgstr "The PDF/A validation is not available."
+
+msgctxt "failure.facts_missing"
+msgid "The data printed on this document has not been recorded."
+msgstr "The data printed on this document has not been recorded."
+
+msgctxt "failure.number_race"
+msgid "The document number kept changing. Try again."
+msgstr "The document number kept changing. Try again."
+
+msgctxt "failure.original_exists"
+msgid "This record already has its original document."
+msgstr "This record already has its original document."
+
+msgctxt "failure.path_unsafe"
+msgid "The name is not safe on every system."
+msgstr "The name is not safe on every system."
+
+msgctxt "failure.path_link_escape"
+msgid "The path leads out of the folder through a link."
+msgstr "The path leads out of the folder through a link."
+
+msgctxt "failure.path_case_collision"
+msgid "Another name differs only in letter case."
+msgstr "Another name differs only in letter case."
+
+msgctxt "failure.path_too_long"
+msgid "The path is too long."
+msgstr "The path is too long."
+
+msgctxt "failure.path_outside_root"
+msgid "The path is outside the business folder."
+msgstr "The path is outside the business folder."
+
+msgctxt "failure.business_root_not_set"
+msgid "Choose the business folder first."
+msgstr "Choose the business folder first."
+
+msgctxt "failure.business_root_unavailable"
+msgid "The business folder cannot be reached."
+msgstr "The business folder cannot be reached."
+
+msgctxt "failure.file_protected"
+msgid "This file is protected and cannot be changed."
+msgstr "This file is protected and cannot be changed."
+
+msgctxt "failure.file_missing"
+msgid "The file is missing."
+msgstr "The file is missing."
+
+msgctxt "failure.permanent_delete_not_confirmed"
+msgid "The trash is not available: confirm the permanent deletion."
+msgstr "The trash is not available: confirm the permanent deletion."
+
+msgctxt "failure.fs_operation_pending"
+msgid "A file operation is waiting to be recovered."
+msgstr "A file operation is waiting to be recovered."
+
+msgctxt "failure.stdout_is_terminal"
+msgid "A binary file cannot be written to a terminal."
+msgstr "A binary file cannot be written to a terminal."
+
 msgctxt "request.page_size"
 msgid "The page size must be between 1 and 500."
 msgstr "The page size must be between 1 and 500."
@@ -1990,6 +2114,30 @@ msgstr "Void date"
 msgctxt "field.document.void_reason"
 msgid "Reason for voiding"
 msgstr "Reason for voiding"
+
+msgctxt "field.document.template"
+msgid "Template"
+msgstr "Template"
+
+msgctxt "field.document.language"
+msgid "Document language"
+msgstr "Document language"
+
+msgctxt "field.document.format"
+msgid "Document format"
+msgstr "Document format"
+
+msgctxt "field.regenerate.template"
+msgid "Template"
+msgstr "Template"
+
+msgctxt "field.regenerate.language"
+msgid "Document language"
+msgstr "Document language"
+
+msgctxt "field.regenerate.format"
+msgid "Document format"
+msgstr "Document format"
 
 msgctxt "field.cash.client"
 msgid "Client"

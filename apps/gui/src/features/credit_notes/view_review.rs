@@ -5,13 +5,14 @@
 // left out: M4 renders no documents. -->
 
 use eframe::egui;
-use wl_backend_api::{CreditIssuePreview, FieldId, FinancialPreview};
+use wl_backend_api::{CreditIssuePreview, DocumentStatus, FieldId, FinancialPreview};
 
 use super::flow::Flow;
 use super::model::{Intent, Model};
 use super::view::Page;
 use super::view_record::{historical_rate, lines};
 use super::worker::Record;
+use crate::features::documents;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, Field};
 use crate::widgets::scroll;
@@ -86,6 +87,9 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
     if ui.button(texts.tr("shell.commit.cancel")).clicked() {
         intents.push(Intent::Close);
     }
+    if record.value().is_some() && ui.button(texts.tr("documents.record.preview")).clicked() {
+        intents.push(Intent::Preview);
+    }
     let area = egui::ScrollArea::vertical().id_salt("credit-note-review");
     scroll::show(ui, area, |ui| {
         if let Some(failure) = record.failure()
@@ -98,6 +102,7 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
         let on = entry(flow, FieldId::CreditNoteIssueOn, label);
         form::date(ui, on, &mut flow.entries.on, texts);
         outcome(ui, flow, page, intents);
+        document(ui, flow, page, intents);
         match record.value() {
             None => {
                 ui.spinner();
@@ -123,6 +128,28 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
             intents,
         );
     });
+}
+
+/// The document of the issue: what it is made with, what is known of its
+/// stages and, when the validation blocks, the way out (V104, V121, V122).
+fn document(ui: &mut egui::Ui, flow: &mut Flow, page: Page, intents: &mut Vec<Intent>) {
+    let choices = flow.review.choices.value().map_or(&[][..], Vec::as_slice);
+    let rows = documents::stages::review_rows(DocumentStatus::Draft, flow.plan(), choices);
+    let mut asked = Vec::new();
+    let Flow {
+        entries, review, ..
+    } = flow;
+    let texts = page.texts;
+    documents::panel::issue(
+        ui,
+        &mut entries.document,
+        review,
+        &rows,
+        page.language,
+        texts,
+        &mut asked,
+    );
+    intents.extend(asked.into_iter().map(Intent::Document));
 }
 
 /// The original invoice and its historical rate.

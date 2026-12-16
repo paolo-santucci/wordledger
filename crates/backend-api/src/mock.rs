@@ -1,7 +1,7 @@
 //! In-memory test double of the external contract (FR-26, EC-32).
 //!
 //! It implements the demo, and clients and jobs: create, get, list, update and
-//! keyed replay. The finance traits are scripted: a test queues the result of a
+//! keyed replay. The finance, document, template and file traits are scripted: a test queues the result of a
 //! method with [`MockBackend::queue`] and reads the calls made back with
 //! [`MockBackend::calls`]. Every other operation, and a finance method with
 //! nothing queued, is [`BackendError::Unsupported`]. Business rules are proven
@@ -666,7 +666,7 @@ impl QuoteBackend for MockBackend {
     }
 }
 
-/// Declares finance methods that return what a test queued for them.
+/// Declares methods that return what a test queued for them.
 macro_rules! scripted {
     ($(fn $name:ident($($argument:ident: $type:ty),* $(,)?) -> $output:ty;)*) => {
         $(
@@ -678,6 +678,32 @@ macro_rules! scripted {
 }
 
 impl FinanceBackend for MockBackend {
+    /// The cancel token is not part of the recorded call.
+    fn issue_invoice(
+        &self,
+        id: InvoiceId,
+        rev: i64,
+        r: &IssueInvoice,
+        key: Key<'_>,
+        ex: Execution,
+        _cancel: &CancelToken,
+    ) -> Result<Outcome<InvoiceDetail>> {
+        self.scripted("issue_invoice", &(id, rev, r, key, ex))
+    }
+
+    /// The cancel token is not part of the recorded call.
+    fn issue_credit_note(
+        &self,
+        id: CreditNoteId,
+        rev: i64,
+        r: &IssueCreditNote,
+        key: Key<'_>,
+        ex: Execution,
+        _cancel: &CancelToken,
+    ) -> Result<Outcome<CreditNoteView>> {
+        self.scripted("issue_credit_note", &(id, rev, r, key, ex))
+    }
+
     scripted! {
         fn finance_today() -> CivilDate;
         fn billable_jobs(q: &BillableQuery, p: &PageRequest) -> Page<BillableJob>;
@@ -722,26 +748,12 @@ impl FinanceBackend for MockBackend {
             key: &IdempotencyKey,
             ex: Execution,
         ) -> Outcome<BatchReport>;
-        fn issue_invoice(
-            id: InvoiceId,
-            rev: i64,
-            r: &IssueInvoice,
-            key: Key<'_>,
-            ex: Execution,
-        ) -> Outcome<InvoiceDetail>;
         fn void_invoice(
             id: InvoiceId,
             rev: i64,
             r: &VoidDocument,
             ex: Execution,
         ) -> Outcome<InvoiceDetail>;
-        fn issue_credit_note(
-            id: CreditNoteId,
-            rev: i64,
-            r: &IssueCreditNote,
-            key: Key<'_>,
-            ex: Execution,
-        ) -> Outcome<CreditNoteView>;
         fn void_credit_note(
             id: CreditNoteId,
             rev: i64,
@@ -811,5 +823,98 @@ impl FinanceSettingsAdmin for MockBackend {
         fn base_currency() -> BaseCurrencyView;
         fn set_base_currency(currency: &str, rev: i64) -> BaseCurrencyView;
         fn save_export(r: &ExportRequest, destination: &Path) -> ExportSaved;
+    }
+}
+
+impl DocumentBackend for MockBackend {
+    scripted! {
+        fn document_list(q: &DocumentQuery) -> Page<RenditionRow>;
+        fn document_get(id: RenditionId) -> RenditionView;
+        fn document_preview(r: &PreviewRequest, cancel: &CancelToken) -> PreviewPages;
+        fn document_regenerate(id: RenditionId, r: &Regenerate, key: &IdempotencyKey, cancel: &CancelToken) -> RenditionView;
+        fn document_export_pdf(id: RenditionId) -> ExportedFile;
+        fn document_export_bundle(id: RenditionId) -> ExportedFile;
+        fn document_verify(id: RenditionId) -> IntegrityReport;
+        fn issuer_get() -> IssuerView;
+    }
+}
+
+impl DocumentSettingsAdmin for MockBackend {
+    scripted! {
+        fn document_generate(r: &GenerateDocument, key: &IdempotencyKey, cancel: &CancelToken) -> RenditionView;
+        fn document_capture_facts(record: RecordRef, expected_revision: i64, r: &CaptureFacts, exec: Execution) -> Outcome<FactsView>;
+        fn document_open(id: RenditionId, action: DesktopAction) -> DesktopOutcome;
+        fn document_save_as(id: RenditionId, what: SaveWhat, target: &UserChosenPath) -> ();
+        fn issuer_save(expected_revision: Option<i64>, r: &IssuerInput) -> IssuerView;
+        fn validator_set(executable: Option<UserChosenPath>) -> ValidatorStatus;
+        fn validator_status() -> ValidatorStatus;
+    }
+}
+
+impl TemplateBackend for MockBackend {
+    scripted! {
+        fn template_list(q: &TemplateQuery) -> Page<TemplateRow>;
+        fn template_get(id: TemplateId) -> TemplateView;
+        fn template_resolve(doc_type: DocumentType, client: Option<ClientId>, language: Language) -> Resolution;
+        fn template_variables(doc_type: DocumentType) -> VariableReference;
+    }
+}
+
+impl TemplateAdmin for MockBackend {
+    scripted! {
+        fn template_derive(from: TemplateVersionId, name: LocalizedText) -> TemplateVersionView;
+        fn template_customize(from: TemplateVersionId, params: &ParamValues) -> TemplateVersionView;
+        fn template_draft_file_get(draft: TemplateVersionId, path: &VirtualPath) -> DraftFile;
+        fn template_draft_file_put(draft: TemplateVersionId, expected_revision: i64, path: &VirtualPath, text: &str) -> TemplateVersionView;
+        fn template_highlight(text: &str) -> Vec<HighlightSpan>;
+        fn template_check(version: TemplateVersionId, cancel: &CancelToken) -> CheckReport;
+        fn template_checkout(draft: TemplateVersionId, expected_revision: i64) -> Checkout;
+        fn template_reload(draft: TemplateVersionId, expected_revision: i64, choices: &[FileChoice]) -> ReloadReport;
+        fn template_promote(draft: TemplateVersionId, expected_revision: i64, cancel: &CancelToken) -> TemplateVersionView;
+        fn template_discard_draft(draft: TemplateVersionId, expected_revision: i64) -> ();
+        fn template_set_default(scope: DefaultScope, doc_type: DocumentType, choice: Option<DefaultChoice>, expected_revision: Option<i64>) -> DefaultView;
+        fn template_import(zip: &UserChosenPath, cancel: &CancelToken) -> ImportReport;
+        fn template_export(version: TemplateVersionId, target: &UserChosenPath) -> ();
+        fn legacy_catalogue(rtf: &UserChosenPath, kind: LegacyKind) -> LegacySourceView;
+        fn legacy_map(source: LegacySourceId) -> LegacyMappingReport;
+    }
+}
+
+impl FolderSettingsAdmin for MockBackend {
+    scripted! {
+        fn folder_settings() -> FolderSettingsView;
+        fn set_create_folders_on_record_creation(create: bool) -> ();
+    }
+}
+
+impl FileBackend for MockBackend {
+    scripted! {
+        fn files_list(q: &FileQuery) -> Page<FileEntryRow>;
+        fn file_get(id: FileEntryId) -> FileEntryView;
+        fn folders_get(record: RecordRef) -> RecordFolderView;
+        fn folder_templates() -> Vec<FolderTemplateView>;
+        fn file_incidents(q: &IncidentQuery) -> Page<IncidentView>;
+    }
+}
+
+impl FileAdmin for MockBackend {
+    scripted! {
+        fn business_root_set(path: &UserChosenPath) -> RootView;
+        fn folder_template_save(kind: FolderKind, expected_revision: Option<i64>, t: &FolderTemplateInput) -> FolderTemplateView;
+        fn folders_ensure(record: RecordRef) -> RecordFolderView;
+        fn folder_adopt(record: RecordRef, folder: &UserChosenPath) -> RecordFolderView;
+        fn files_associate(r: &Associate) -> AssociateResult;
+        fn files_rescan(scope: RescanScope, cancel: &CancelToken) -> RescanReport;
+        fn files_reconcile(resolutions: &[FileResolution]) -> ReconcileReport;
+        fn file_remove_reference(id: FileEntryId, expected_revision: i64) -> ();
+        fn file_delete(id: FileEntryId, expected_revision: i64, permanent: Option<UserConfirmed>, exec: Execution) -> Outcome<DeleteReport>;
+        fn file_set_backup_inclusion(id: FileEntryId, expected_revision: i64, include: bool) -> FileEntryView;
+        fn file_restore_working_copy(id: FileEntryId, expected_revision: i64) -> FileEntryView;
+        fn file_open(id: FileEntryId, action: DesktopAction) -> DesktopOutcome;
+        fn relocation_run(target: &UserChosenPath, exec: Execution, key: &IdempotencyKey, cancel: &CancelToken) -> Outcome<FsOperationReport>;
+        fn folders_bulk_rename(r: &BulkRename, exec: Execution, key: &IdempotencyKey, cancel: &CancelToken) -> Outcome<FsOperationReport>;
+        fn relocation_cleanup(op: FsOperationId, exec: Execution) -> Outcome<CleanupReport>;
+        fn files_recover() -> Vec<FsOperationReport>;
+        fn files_sweep_orphans() -> SweepReport;
     }
 }

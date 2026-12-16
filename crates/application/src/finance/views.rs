@@ -942,6 +942,7 @@ where
         .transpose()?;
     let excluded_jobs = left_out_of(tx, &invoice, &lines)?;
     Ok(InvoiceDetail {
+        original: None,
         id: invoice.id,
         code: invoice.code.as_str().to_owned(),
         number: number_text(posting),

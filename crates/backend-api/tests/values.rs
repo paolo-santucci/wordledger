@@ -172,7 +172,7 @@ fn an_unknown_stored_code_has_no_value() {
 #[test]
 fn the_contract_is_versioned_and_reads_regional_input() {
     use input::ForLanguage;
-    assert_eq!(CONTRACT_VERSION, 2);
+    assert_eq!(CONTRACT_VERSION, 3);
     let italian = input::RegionalFormat::for_language(Language::It);
     assert_eq!(italian, input::RegionalFormat::It);
     let english = input::RegionalFormat::for_language(Language::En);

@@ -312,11 +312,21 @@ fn issued(
     };
     let draft = gui.create_invoice_draft(&draft, None).unwrap();
     let request = IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(issue_on),
         due_on: None,
         rate: rate.map(|rate| entered_rate(rate, issue_on)),
     };
-    confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// An invoice of one flat job of `total`.
@@ -683,9 +693,19 @@ fn issued_credit(gui: &GuiBackend, invoice: &InvoiceDetail, total: &Json) -> Cre
     let draft = gui.create_credit_note_draft(&draft, None).unwrap();
     let id = credit_id(&draft);
     let request = IssueCreditNote {
+        document: profile::issuing::options(),
         issue_on: day(CREDITED_ON),
     };
-    confirmed(|ex| gui.issue_credit_note(id, draft.row.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_credit_note(
+            id,
+            draft.row.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 fn credit_id(note: &CreditNoteView) -> CreditNoteId {

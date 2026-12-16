@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 mod credit_notes_tests;
+#[cfg(test)]
+mod documents_tests;
 mod flow;
 mod model;
 mod view;

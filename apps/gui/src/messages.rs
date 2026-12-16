@@ -1,7 +1,8 @@
 //! The catalog messages of the failures the GUI can show.
 
 use wl_backend_api::{
-    ArchiveRejection, BackendError, FieldReason, PathRejection, RequestProblem, RuleViolation,
+    ArchiveRejection, BackendError, FieldReason, IssuerGaps, PathRejection, RequestProblem,
+    RuleViolation,
 };
 
 use crate::i18n::Catalog;
@@ -38,6 +39,7 @@ impl Failure {
             Self::Backend(E::InvalidRequest(problem)) => request_context(problem),
             Self::Backend(E::Validation(failure)) => field_reason_context(failure.reason),
             Self::Backend(E::Rule(violation)) => rule_context(violation),
+            Self::Backend(E::IssuerIncomplete(gaps)) => issuer_context(gaps),
             _ => return None,
         };
         Some(texts.tr(context))
@@ -58,6 +60,15 @@ pub fn reason_text(code: &str, refused: bool, texts: &'static Catalog) -> String
         (text != context).then(|| text.to_owned())
     });
     found.unwrap_or_else(|| code.to_owned())
+}
+
+/// Names each field the issuer still lacks (FR-19).
+fn issuer_context(gaps: IssuerGaps) -> &'static str {
+    match (gaps.legal_name, gaps.address) {
+        (true, false) => "issuer_gaps.legal_name",
+        (false, true) => "issuer_gaps.address",
+        _ => "issuer_gaps.both",
+    }
 }
 
 fn archive_context(reason: ArchiveRejection) -> &'static str {
@@ -215,6 +226,7 @@ fn backend_context(error: BackendError) -> &'static str {
         E::DatasetDamaged => "failure.dataset_damaged",
         E::PermissionDenied => "failure.permission_denied",
         E::DiskFull => "failure.disk_full",
+        E::BlobIntegrity(_) => "failure.blob_integrity",
         E::NeedsReview => "failure.needs_review",
         E::ArithmeticOverflow => "failure.arithmetic_overflow",
         E::UnknownCurrency => "failure.unknown_currency",
@@ -235,6 +247,36 @@ fn backend_context(error: BackendError) -> &'static str {
         E::PlanStale => "failure.plan_stale",
         E::IdempotencyMismatch => "failure.idempotency_key_reused",
         E::Unsupported => "failure.unsupported",
+        E::IssuerIncomplete(_) => "failure.issuer_incomplete",
+        E::DocumentLanguageRequired => "failure.document_language_required",
+        E::TemplateDefaultMissing => "failure.template_default_missing",
+        E::TemplateIncompatible(_) => "failure.template_incompatible",
+        E::TemplateImmutable => "failure.template_immutable",
+        E::TemplateBuiltin => "failure.template_builtin",
+        E::TemplateInvalid => "failure.template_invalid",
+        E::DraftConflict => "failure.draft_conflict",
+        E::ImportTooLarge => "failure.import_too_large",
+        E::ImportUnsafeEntry => "failure.import_unsafe_entry",
+        E::RenderFailed => "failure.render_failed",
+        E::RenderDenied(_) => "failure.render_denied",
+        E::RenderLimit(_) => "failure.render_limit",
+        E::PdfValidationFailed => "failure.pdf_validation_failed",
+        E::ValidationUnavailable(_) => "failure.validation_unavailable",
+        E::FactsMissing => "failure.facts_missing",
+        E::NumberRace => "failure.number_race",
+        E::OriginalExists => "failure.original_exists",
+        E::PathUnsafe(_) => "failure.path_unsafe",
+        E::PathLinkEscape => "failure.path_link_escape",
+        E::PathCaseCollision => "failure.path_case_collision",
+        E::PathTooLong => "failure.path_too_long",
+        E::PathOutsideRoot => "failure.path_outside_root",
+        E::BusinessRootNotSet => "failure.business_root_not_set",
+        E::BusinessRootUnavailable => "failure.business_root_unavailable",
+        E::FileProtected => "failure.file_protected",
+        E::FileMissing => "failure.file_missing",
+        E::PermanentDeleteNotConfirmed => "failure.permanent_delete_not_confirmed",
+        E::FsOperationPending => "failure.fs_operation_pending",
+        E::StdoutIsTerminal => "failure.stdout_is_terminal",
     }
 }
 
@@ -243,46 +285,110 @@ mod tests {
     use super::*;
     use crate::i18n::catalog;
     use std::collections::HashSet;
-    use wl_backend_api::{FieldError, FieldId, Language};
+    use wl_backend_api::{
+        BlobHash, FieldError, FieldId, Incompatibility, Language, RenderDenial, RenderLimitKind,
+        UnsafePathReason, ValidatorProblem,
+    };
 
-    const EVERY_BACKEND_ERROR: [BackendError; 33] = [
-        BackendError::AccessDenied,
-        BackendError::Conflict,
-        BackendError::InvalidValue,
-        BackendError::Storage,
-        BackendError::Busy,
-        BackendError::DatasetNotInitialized,
-        BackendError::SchemaUpgradeRequired,
-        BackendError::SchemaTooNew,
-        BackendError::SchemaChecksumMismatch,
-        BackendError::DatasetForeign,
-        BackendError::DatasetDamaged,
-        BackendError::PermissionDenied,
-        BackendError::DiskFull,
-        BackendError::NeedsReview,
-        BackendError::ArithmeticOverflow,
-        BackendError::UnknownCurrency,
-        BackendError::CurrencyMismatch,
-        BackendError::ConfirmationRequired,
-        BackendError::PreOperationBackupFailed,
-        BackendError::SyntheticRequired,
-        BackendError::DatasetNotEmpty,
-        BackendError::ArchiveRejected(ArchiveRejection::NotAnArchive),
-        BackendError::DestinationRejected(PathRejection::Missing),
-        BackendError::IdentityLocationRejected(PathRejection::Missing),
-        BackendError::RecipientInvalid,
-        BackendError::Cancelled,
-        BackendError::NotFound,
-        BackendError::InvalidRequest(RequestProblem::PageSize),
-        BackendError::Validation(FieldError {
-            field: FieldId::ClientName,
-            reason: FieldReason::Required,
-        }),
-        BackendError::Rule(RuleViolation::NoPrice),
-        BackendError::PlanStale,
-        BackendError::IdempotencyMismatch,
-        BackendError::Unsupported,
-    ];
+    fn every_backend_error() -> [BackendError; 64] {
+        [
+            BackendError::AccessDenied,
+            BackendError::Conflict,
+            BackendError::InvalidValue,
+            BackendError::Storage,
+            BackendError::Busy,
+            BackendError::DatasetNotInitialized,
+            BackendError::SchemaUpgradeRequired,
+            BackendError::SchemaTooNew,
+            BackendError::SchemaChecksumMismatch,
+            BackendError::DatasetForeign,
+            BackendError::DatasetDamaged,
+            BackendError::PermissionDenied,
+            BackendError::DiskFull,
+            BackendError::BlobIntegrity(BlobHash::from_hex(&"ab".repeat(32)).unwrap()),
+            BackendError::NeedsReview,
+            BackendError::ArithmeticOverflow,
+            BackendError::UnknownCurrency,
+            BackendError::CurrencyMismatch,
+            BackendError::ConfirmationRequired,
+            BackendError::PreOperationBackupFailed,
+            BackendError::SyntheticRequired,
+            BackendError::DatasetNotEmpty,
+            BackendError::ArchiveRejected(ArchiveRejection::NotAnArchive),
+            BackendError::DestinationRejected(PathRejection::Missing),
+            BackendError::IdentityLocationRejected(PathRejection::Missing),
+            BackendError::RecipientInvalid,
+            BackendError::Cancelled,
+            BackendError::NotFound,
+            BackendError::InvalidRequest(RequestProblem::PageSize),
+            BackendError::Validation(FieldError {
+                field: FieldId::ClientName,
+                reason: FieldReason::Required,
+            }),
+            BackendError::Rule(RuleViolation::NoPrice),
+            BackendError::PlanStale,
+            BackendError::IdempotencyMismatch,
+            BackendError::Unsupported,
+            BackendError::IssuerIncomplete(IssuerGaps {
+                legal_name: true,
+                address: false,
+            }),
+            BackendError::DocumentLanguageRequired,
+            BackendError::TemplateDefaultMissing,
+            BackendError::TemplateIncompatible(Incompatibility::Language),
+            BackendError::TemplateImmutable,
+            BackendError::TemplateBuiltin,
+            BackendError::TemplateInvalid,
+            BackendError::DraftConflict,
+            BackendError::ImportTooLarge,
+            BackendError::ImportUnsafeEntry,
+            BackendError::RenderFailed,
+            BackendError::RenderDenied(RenderDenial::Path),
+            BackendError::RenderLimit(RenderLimitKind::Time),
+            BackendError::PdfValidationFailed,
+            BackendError::ValidationUnavailable(ValidatorProblem::NotConfigured),
+            BackendError::FactsMissing,
+            BackendError::NumberRace,
+            BackendError::OriginalExists,
+            BackendError::PathUnsafe(UnsafePathReason::Reserved),
+            BackendError::PathLinkEscape,
+            BackendError::PathCaseCollision,
+            BackendError::PathTooLong,
+            BackendError::PathOutsideRoot,
+            BackendError::BusinessRootNotSet,
+            BackendError::BusinessRootUnavailable,
+            BackendError::FileProtected,
+            BackendError::FileMissing,
+            BackendError::PermanentDeleteNotConfirmed,
+            BackendError::FsOperationPending,
+            BackendError::StdoutIsTerminal,
+        ]
+    }
+
+    #[test]
+    fn fr_tpl_04_an_incomplete_issuer_names_each_missing_field() {
+        let detail = |legal_name, address, texts| {
+            let gaps = IssuerGaps {
+                legal_name,
+                address,
+            };
+            Failure::from(BackendError::IssuerIncomplete(gaps))
+                .detail(texts)
+                .expect("the missing fields")
+        };
+        for language in [Language::It, Language::En] {
+            let texts = catalog(language);
+            let (name, address) = (
+                texts.tr("settings.issuer.legal_name"),
+                texts.tr("settings.issuer.address"),
+            );
+            assert!(detail(true, false, texts).contains(name));
+            assert!(!detail(true, false, texts).contains(address));
+            assert!(detail(false, true, texts).contains(address));
+            let both = detail(true, true, texts);
+            assert!(both.contains(name) && both.contains(address), "{both}");
+        }
+    }
 
     #[test]
     fn every_path_rejection_has_a_distinct_bilingual_reason() {
@@ -491,7 +597,7 @@ mod tests {
 
     #[test]
     fn every_failure_has_a_distinct_bilingual_message() {
-        let failures: Vec<Failure> = EVERY_BACKEND_ERROR
+        let failures: Vec<Failure> = every_backend_error()
             .into_iter()
             .map(Failure::from)
             .chain([Failure::BackendUnavailable])

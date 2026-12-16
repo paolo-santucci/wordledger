@@ -9,14 +9,19 @@ use wl_application::{
     SnapshotInfo,
 };
 use wl_application::{AuditEntry, BusinessStore, BusinessTx};
+use wl_application::{BackupWorkspace, FixtureArtifacts};
 use wl_backend_api::{
     AddDestination, BackupAdmin, BackupHealth, BackupRunId, BackupTrigger, BuildInfo, CopyFailure,
     CopyStatus, DestinationKind, DestinationStatus, EncryptionSetting, FixtureAdmin, FixtureSize,
     OnboardingState, OperationStage, PathRejection, PreOperationBackup, RunOutcome,
 };
+use wl_backend_api::{RestoreAdmin, StageRestore};
 use wl_backup::{FolderPublisher, ZipAgeCodec};
 use wl_domain::FixedClock;
-use wl_persistence::SqliteDatasetFiles;
+use wl_persistence::{SqliteDatasetFiles, sha256_hex};
+use wl_platform::ProfileLayout;
+
+use crate::{artifacts::ProfileArtifacts, backups::ProfileWorkspace};
 
 const HOUR: i64 = 3_600_000;
 
@@ -646,4 +651,144 @@ fn a_synthetic_dataset_is_archived_with_its_files_and_fixture_manifest() {
     ] {
         assert!(entries.contains(&expected), "{expected}");
     }
+}
+
+/// The committed schema-5 archive: two identical file rows over one blob.
+const V5_ARCHIVE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../tests/fixtures/archives/v5-plain.zip"
+);
+const V5_FILE_ROWS: u64 = 61;
+const V5_BLOBS: usize = 60;
+
+fn restore(profile: &Profile, archive: PathBuf, identity: Option<PathBuf>) -> u64 {
+    let gui = profile.gui();
+    let staged = gui
+        .stage_restore(
+            StageRestore { archive, identity },
+            &quiet(),
+            &CancelToken::default(),
+        )
+        .unwrap();
+    gui.activate_restore(staged.id, UserConfirmed::by_owner(), &quiet())
+        .unwrap();
+    staged.summary.files.count
+}
+
+fn active(profile: &Profile) -> DatasetLocation {
+    let found = SqliteProfileCatalog::new(profile.root()).active();
+    found.unwrap().unwrap().location
+}
+
+/// The v5 data with a recipient and one destination, chosen after the restore.
+fn with_v5_data() -> Profile {
+    let profile = Profile::new();
+    assert_eq!(restore(&profile, V5_ARCHIVE.into(), None), V5_FILE_ROWS);
+    profile.add("first");
+    profile.identity();
+    profile
+}
+
+fn blob_names(directory: &Path) -> Vec<String> {
+    let mut names: Vec<String> = tree(directory)
+        .iter()
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A blob no row refers to, as a file added after the snapshot is.
+fn add_unreferenced_blob(dataset: &Path) -> String {
+    let bytes = b"synthetic content without a row";
+    let sha256 = sha256_hex(bytes);
+    let shard = dataset.join("files").join(&sha256[..2]);
+    fs::create_dir_all(&shard).unwrap();
+    fs::write(shard.join(&sha256), bytes).unwrap();
+    sha256
+}
+
+#[test]
+fn fr_file_06_backup_restores_duplicate_orphan_and_partial_files() {
+    let profile = with_v5_data();
+    let dataset = active(&profile).directory().to_path_buf();
+    let referenced = blob_names(&dataset.join("files"));
+    assert_eq!(referenced.len(), V5_BLOBS);
+    add_unreferenced_blob(&dataset);
+    fs::create_dir_all(dataset.join("blob-tmp")).unwrap();
+    fs::write(dataset.join("blob-tmp/partial"), b"interrupted").unwrap();
+
+    assert_eq!(profile.run().unwrap().outcome, RunOutcome::Succeeded);
+    let archive = profile.files("first").remove(0);
+    let rows = restore(&profile, archive, Some(profile.path("keys/identity.txt")));
+
+    assert_eq!(rows, V5_FILE_ROWS);
+    let restored = active(&profile).directory().to_path_buf();
+    assert_ne!(restored, dataset);
+    assert_eq!(blob_names(&restored.join("files")), referenced);
+    assert!(!restored.join("blob-tmp").exists());
+}
+
+#[test]
+fn fr_file_06_altered_blob_fails_backup_naming_the_hash() {
+    let profile = with_v5_data();
+    profile.run().unwrap();
+    let published = profile.files("first");
+    let earlier = fs::read(&published[0]).unwrap();
+    let blob = tree(&active(&profile).directory().join("files")).remove(0);
+    let sha256 = blob.file_name().unwrap().to_str().unwrap().to_owned();
+    let original = fs::read(&blob).unwrap();
+    profile.clock.advance(HOUR).unwrap();
+
+    for damaged in [Some(&original[..original.len() - 1]), None] {
+        match damaged {
+            Some(bytes) => fs::write(&blob, bytes).unwrap(),
+            None => fs::remove_file(&blob).unwrap(),
+        }
+
+        let error = profile.run().unwrap_err();
+
+        assert_eq!(error.code(), "BLOB_INTEGRITY");
+        let BackendError::BlobIntegrity(named) = error else {
+            panic!("{error} does not name a blob");
+        };
+        assert_eq!(named.to_hex(), sha256);
+        assert_eq!(profile.files("first"), published);
+        assert_eq!(fs::read(&published[0]).unwrap(), earlier);
+        assert!(profile.staging_is_empty());
+    }
+    let overview = profile.gui().backup_overview().unwrap();
+    assert_eq!(overview.health, BackupHealth::Failing);
+}
+
+#[test]
+fn fr_file_06_a_file_added_after_the_snapshot_is_not_staged() {
+    let profile = with_v5_data();
+    let dataset = active(&profile);
+    let workspace =
+        ProfileWorkspace::new(ProfileLayout::open(profile.root(), profile.clock.clone()).unwrap());
+    let staging = tempfile::tempdir().unwrap();
+    let database = workspace.database_target(staging.path()).unwrap();
+    SqliteDatasetFiles.snapshot(&dataset, &database).unwrap();
+    let added = add_unreferenced_blob(dataset.directory());
+
+    workspace
+        .stage_files(&dataset, staging.path(), true)
+        .unwrap();
+
+    let staged = blob_names(&staging.path().join("files"));
+    assert_eq!(staged.len(), V5_BLOBS);
+    assert!(!staged.contains(&added));
+}
+
+#[test]
+fn content_of_a_real_dataset_is_never_cleared() {
+    let profile = Profile::new();
+    let dataset = active(&profile);
+    add_unreferenced_blob(dataset.directory());
+
+    let refused = ProfileArtifacts.clear(&dataset);
+
+    assert_eq!(refused, Err(BackendError::SyntheticRequired));
+    assert_eq!(tree(&dataset.directory().join("files")).len(), 1);
 }

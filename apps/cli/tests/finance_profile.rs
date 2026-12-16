@@ -17,6 +17,11 @@ use wl_platform::{DEVELOPMENT_PROFILE_ENV, development_profile_dir};
 
 #[path = "../../../tests/support/executable.rs"]
 mod executable;
+#[path = "../../../crates/backend-local/tests/support/issuing.rs"]
+mod issuing;
+
+/// An issue without a validator, for a client with no locale.
+const ORIGINAL: [&str; 3] = ["--ordinary-pdf", "--language", "en"];
 
 pub struct Profile {
     name: String,
@@ -54,6 +59,7 @@ impl Profile {
             .gui
             .create_dataset(UserConfirmed::by_owner())
             .unwrap();
+        issuing::ready(&profile.gui);
         profile.access(AccessMode::ReadWrite);
         profile
     }
@@ -181,6 +187,7 @@ impl Profile {
         if let Some(rate) = rate {
             args.extend(["--rate", rate, "--rate-on", issue_on]);
         }
+        args.extend(ORIGINAL);
         self.confirmed(&args)
     }
 }

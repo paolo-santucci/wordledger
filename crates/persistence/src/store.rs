@@ -19,6 +19,8 @@ enum Source {
     Legacy(PathBuf),
     /// Whatever dataset the registry names when the transaction starts.
     Registered(SqliteProfileCatalog),
+    /// A copy of a dataset at the current schema, only ever read.
+    Snapshot(PathBuf),
 }
 
 /// The business repository. It never creates the file: every transaction opens
@@ -42,6 +44,14 @@ impl SqliteBusinessStore {
         }
     }
 
+    /// A staged copy of a dataset at the current schema. Every transaction is
+    /// read-only, so a write fails.
+    pub fn snapshot(path: PathBuf) -> Self {
+        Self {
+            source: Source::Snapshot(path),
+        }
+    }
+
     /// The active dataset of a profile.
     pub fn registered(catalog: SqliteProfileCatalog) -> Self {
         Self {
@@ -57,6 +67,11 @@ impl SqliteBusinessStore {
                 audited: false,
             }),
             Source::Registered(catalog) => open_active(catalog, access),
+            Source::Snapshot(path) => Ok(Opened {
+                connection: inspection::open_read_only(path)?,
+                epoch: 0,
+                audited: false,
+            }),
         }
     }
 

@@ -286,6 +286,7 @@ impl Op {
         match self.kind {
             Kind::IssueInvoice => {
                 let request = IssueInvoice {
+                    document: profile::issuing::options(),
                     issue_on: day(ISSUE_ON),
                     due_on: None,
                     rate: Some(rate("0.3333", ISSUE_ON)),
@@ -297,6 +298,7 @@ impl Op {
             }
             Kind::IssueCredit => {
                 let request = IssueCreditNote {
+                    document: profile::issuing::options(),
                     issue_on: day(CREDITED_ON),
                 };
                 credits::issue(run, CreditNoteId(id), at, &request, key, execution).map(shown)
@@ -663,11 +665,21 @@ fn draft(gui: &GuiBackend, client: ClientId, currency: &str) -> InvoiceDetail {
 fn invoice(gui: &GuiBackend, client: ClientId, currency: &str) -> RecordId {
     let draft = draft(gui, client, currency);
     let request = IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(ISSUE_ON),
         due_on: None,
         rate: (currency != "EUR").then(|| rate("0.3333", ISSUE_ON)),
     };
-    let issued = confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex));
+    let issued = confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    });
     issued.id.0
 }
 
@@ -764,9 +776,19 @@ fn an_interrupted_credit_void_keeps_the_credit() {
         let (credit, at) = credit_draft(gui);
         let id = CreditNoteId(credit);
         let request = IssueCreditNote {
+            document: profile::issuing::options(),
             issue_on: day(CREDITED_ON),
         };
-        confirmed(|ex| gui.issue_credit_note(id, at, &request, None, ex));
+        confirmed(|ex| {
+            gui.issue_credit_note(
+                id,
+                at,
+                &request,
+                None,
+                ex,
+                &wl_backend_api::CancelToken::default(),
+            )
+        });
         let at = gui.credit_note(id).unwrap().row.revision;
         let op = Op::new(Kind::VoidCredit, &[credit], at);
 

@@ -16,12 +16,12 @@ use std::{
 use profile::{Profile, isolated};
 use samples::{Call, Refusal, World, sample, unknown};
 use wl_backend_api::{
-    AccessMode, Amount, ArchivedFilter, Backend, BackendError, CatalogQuery, ClientPatch,
-    ClientQuery, ContactQuery, CrmBackend, Cursor, Execution, Exposure, ExternalInterface,
-    HistoryQuery, IdempotencyKey, InvoicePeriod, JobQuery, MinimumFee, MinimumFeeScope,
-    OperationId, Outcome, Page, PageRequest, Patch, PlanToken, PricePatch, PriceQuery,
-    PricingBackend, ProjectQuery, QuoteBackend, QuoteQuery, RequestProblem, Result, ServiceQuery,
-    UserConfirmed, WorkBackend,
+    AccessMode, Amount, ArchivedFilter, Backend, BackendError, CapabilityClass, CatalogQuery,
+    ClientPatch, ClientQuery, ContactQuery, CrmBackend, Cursor, Execution, Exposure,
+    ExternalInterface, HistoryQuery, IdempotencyKey, InvoicePeriod, JobQuery, MinimumFee,
+    MinimumFeeScope, OperationId, Outcome, Page, PageRequest, Patch, PlanToken, PricePatch,
+    PriceQuery, PricingBackend, ProjectQuery, QuoteBackend, QuoteQuery, RequestProblem, Result,
+    ServiceQuery, UserConfirmed, WorkBackend,
 };
 use wl_backend_local::LocalBackend;
 
@@ -44,7 +44,13 @@ fn exposure(op: OperationId, interface: ExternalInterface) -> Exposure {
 fn operations() -> impl Iterator<Item = OperationId> {
     let first = OperationId::SettingsSetBaseCurrency;
     let others = OperationId::ALL.iter().copied();
-    std::iter::once(first).chain(others.filter(move |op| *op != first))
+    let sampled = others.filter(move |op| *op != first && !samples::is_exempt(*op));
+    std::iter::once(first).chain(sampled)
+}
+
+/// Whether the interface offers the operation to a caller in `mode`.
+fn offered(op: OperationId, interface: ExternalInterface, mode: AccessMode) -> bool {
+    exposure(op, interface).permits(mode)
 }
 
 fn caller(interface: ExternalInterface) -> LocalBackend {
@@ -125,6 +131,15 @@ fn every_operation_has_a_success_and_a_refusal() {
                         | OperationId::FxRateSuggest
                         | OperationId::NumberingList
                         | OperationId::SettingsGetBaseCurrency
+                        | OperationId::IssuerGet
+                        | OperationId::TemplateVariables
+                        | OperationId::TemplateResolve
+                        | OperationId::ValidatorStatus
+                        | OperationId::ValidatorSet
+                        | OperationId::FolderTemplateList
+                        | OperationId::FilesRecover
+                        | OperationId::FilesReconcile
+                        | OperationId::FilesSweepOrphans
                 )),
                 Refusal::Request(Call::External(run), expected) => {
                     refused(profile, expected, code, || run(&profile.gui));
@@ -187,6 +202,41 @@ fn attempt(
         assert_eq!(run(), Ok(()), "{case}");
     } else {
         refused(profile, BackendError::AccessDenied, case, run);
+    }
+}
+
+/// No operation is offered to a caller whose interface is Disabled, and none
+/// that changes anything to one that is Read-only. This covers the operations
+/// that have no external method at all, which the two tests above cannot call.
+#[test]
+fn nothing_is_offered_when_disabled_and_no_write_when_read_only() {
+    for op in OperationId::ALL.iter().copied() {
+        let reads = matches!(
+            op.spec().capability,
+            CapabilityClass::Read | CapabilityClass::Export
+        );
+        for interface in INTERFACES {
+            let case = format!("{} for {interface:?}", op.code());
+            assert!(!offered(op, interface, AccessMode::Disabled), "{case}");
+            assert!(
+                reads || !offered(op, interface, AccessMode::ReadOnly),
+                "{case} is a change offered Read-only"
+            );
+        }
+    }
+}
+
+/// An exempt operation has no sample, so no external interface may offer it.
+#[test]
+fn an_exempt_operation_is_offered_to_no_external_interface() {
+    assert!(!samples::EXEMPT.is_empty());
+    for (op, reason) in samples::EXEMPT {
+        for interface in INTERFACES {
+            for mode in MODES {
+                let case = format!("{} ({reason:?}) for {interface:?} in {mode:?}", op.code());
+                assert!(!offered(*op, interface, mode), "{case}");
+            }
+        }
     }
 }
 

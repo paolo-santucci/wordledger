@@ -24,6 +24,7 @@ pub mod clients;
 pub mod contacts;
 pub mod credit_notes;
 pub mod demo;
+pub mod documents;
 pub mod finance;
 pub mod history;
 pub mod invoices;
@@ -33,12 +34,16 @@ pub mod quotes;
 pub mod rates;
 pub mod refunds;
 pub mod settlements;
+pub mod templates;
 pub mod work;
 
-use wl_backend_api::{BusinessBackend, ExportFormat, ExportRequest, FinanceBackend, ReportKind};
+use wl_backend_api::{
+    BackendError, BusinessBackend, DocumentBackend, ExportFormat, ExportRequest, ExportedFile,
+    FinanceBackend, RenditionId, ReportKind, SaveWhat, TemplateBackend,
+};
 
 use crate::args::Command;
-use crate::exit::Failure;
+use crate::exit::{Failure, INCOMPLETE_BUNDLE_STATUS};
 use crate::output::{Format, Reply};
 
 /// What a command leaves to print.
@@ -50,6 +55,59 @@ pub enum Answer<'a> {
         backend: &'a dyn FinanceBackend,
         report: ReportKind,
     },
+    /// The stored bytes of a document, asked for only when stdout can take
+    /// them.
+    File {
+        backend: &'a dyn DocumentBackend,
+        id: RenditionId,
+        what: SaveWhat,
+    },
+}
+
+/// What one command writes.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Printed {
+    pub stdout: Vec<u8>,
+    /// The line for stderr about an answer that is not complete. The bytes
+    /// are still written; the exit status says that something is missing.
+    pub incomplete: Option<String>,
+}
+
+impl Printed {
+    fn text(text: String) -> Self {
+        Self {
+            stdout: text.into_bytes(),
+            incomplete: None,
+        }
+    }
+
+    fn file(file: ExportedFile) -> Self {
+        let incomplete = (!file.complete).then(|| {
+            serde_json::json!({
+                "error": {
+                    "code": "BUNDLE_INCOMPLETE",
+                    "reason": null,
+                    "field": null,
+                    "omitted": file.omitted,
+                },
+                "exit": INCOMPLETE_BUNDLE_STATUS,
+            })
+            .to_string()
+        });
+        Self {
+            stdout: file.bytes,
+            incomplete,
+        }
+    }
+
+    /// Exit status of the command once its output is written.
+    pub fn status(&self) -> u8 {
+        if self.incomplete.is_some() {
+            INCOMPLETE_BUNDLE_STATUS
+        } else {
+            0
+        }
+    }
 }
 
 impl std::fmt::Debug for Answer<'_> {
@@ -57,6 +115,9 @@ impl std::fmt::Debug for Answer<'_> {
         match self {
             Self::Reply(reply) => reply.fmt(formatter),
             Self::Export { report, .. } => formatter.debug_tuple("Export").field(report).finish(),
+            Self::File { id, what, .. } => {
+                formatter.debug_tuple("File").field(id).field(what).finish()
+            }
         }
     }
 }
@@ -66,16 +127,25 @@ impl<'a> Answer<'a> {
         Self::Export { backend, report }
     }
 
-    /// The complete text for stdout.
-    pub fn render(&self, format: Format) -> Result<String, Failure> {
+    /// Everything for stdout. `terminal` says that stdout is one, which
+    /// refuses the bytes of a document.
+    pub fn render(&self, format: Format, terminal: bool) -> Result<Printed, Failure> {
         match self {
-            Self::Reply(reply) => reply.render(format),
+            Self::Reply(reply) => reply.render(format).map(Printed::text),
             Self::Export { backend, report } => {
                 let request = ExportRequest {
                     report: report.clone(),
                     format: export_format(format)?,
                 };
-                Ok(backend.export_report(&request)?.content)
+                Ok(Printed::text(backend.export_report(&request)?.content))
+            }
+            Self::File { .. } if terminal => Err(BackendError::StdoutIsTerminal.into()),
+            Self::File { backend, id, what } => {
+                let file = match what {
+                    SaveWhat::Pdf => backend.document_export_pdf(*id),
+                    SaveWhat::Bundle => backend.document_export_bundle(*id),
+                };
+                Ok(Printed::file(file?))
             }
         }
     }
@@ -86,11 +156,14 @@ fn export_format(format: Format) -> Result<ExportFormat, Failure> {
     match format {
         Format::Csv => Ok(ExportFormat::Csv),
         Format::Json => Ok(ExportFormat::Json),
-        Format::Table => Err(Failure::Usage),
+        _ => Err(Failure::Usage),
     }
 }
 
-pub fn run<B: BusinessBackend>(backend: &B, command: Command) -> Result<Answer<'_>, Failure> {
+pub fn run<B: BusinessBackend + DocumentBackend + TemplateBackend>(
+    backend: &B,
+    command: Command,
+) -> Result<Answer<'_>, Failure> {
     let reply = match command {
         Command::Clients { action } => clients::run(backend, action),
         Command::Contacts { action } => contacts::run(backend, action),
@@ -117,6 +190,8 @@ pub fn run<B: BusinessBackend>(backend: &B, command: Command) -> Result<Answer<'
         Command::Rates { action } => rates::run(backend, action),
         Command::Numbering { action } => rates::numbering(backend, action),
         Command::Demo { action } => demo::run(backend, action),
+        Command::Document { action } => return documents::run(backend, action),
+        Command::Template { action } => templates::run(backend, action),
     };
     reply.map(Answer::Reply)
 }
@@ -166,6 +241,8 @@ mod tests {
             batch::Invoices::OPERATIONS,
             batch::Payments::OPERATIONS,
             demo::Demo::OPERATIONS,
+            documents::Documents::OPERATIONS,
+            templates::Templates::OPERATIONS,
         ]
         .concat()
         .into_iter()
@@ -179,7 +256,15 @@ mod tests {
     }
 
     fn run_on_mock(arguments: &[&str]) -> Result<String, Failure> {
-        parse_and_run(&MockBackend::new(), arguments)?.render(Format::Json)
+        text(
+            &parse_and_run(&MockBackend::new(), arguments)?,
+            Format::Json,
+        )
+    }
+
+    fn text(answer: &Answer<'_>, format: Format) -> Result<String, Failure> {
+        let printed = answer.render(format, false)?;
+        Ok(String::from_utf8(printed.stdout).unwrap())
     }
 
     #[test]
@@ -207,7 +292,7 @@ mod tests {
     fn call_of(arguments: &[&str]) -> String {
         let mock = MockBackend::new();
         let failure = parse_and_run(&mock, arguments)
-            .and_then(|answer| answer.render(Format::Json))
+            .and_then(|answer| text(&answer, Format::Json))
             .unwrap_err();
         assert_eq!(failure.status(), 10, "nothing is queued on the mock");
         match mock.calls().as_slice() {
@@ -523,7 +608,7 @@ mod tests {
 
     fn json_of(mock: &MockBackend, arguments: &[&str]) -> String {
         let answer = parse_and_run(mock, arguments).unwrap();
-        answer.render(Format::Json).unwrap()
+        text(&answer, Format::Json).unwrap()
     }
 
     #[test]
@@ -636,7 +721,7 @@ mod tests {
             }),
         );
         let answer = parse_and_run(&mock, &SUMMARY_EXPORT).unwrap();
-        assert_eq!(answer.render(Format::Csv).unwrap(), content);
+        assert_eq!(text(&answer, Format::Csv).unwrap(), content);
         assert!(mock.calls()[0].arguments.contains("format: Csv"));
     }
 
@@ -644,8 +729,149 @@ mod tests {
     fn an_export_has_no_table_form() {
         let mock = MockBackend::new();
         let answer = parse_and_run(&mock, &SUMMARY_EXPORT).unwrap();
-        assert_eq!(answer.render(Format::Table).unwrap_err().status(), 2);
+        assert_eq!(text(&answer, Format::Table).unwrap_err().status(), 2);
         assert!(mock.calls().is_empty());
+    }
+
+    fn exported_file(bytes: Vec<u8>, omitted: Vec<String>) -> ExportedFile {
+        ExportedFile {
+            file_name: "synthetic.zip".to_owned(),
+            media_type: "application/zip".to_owned(),
+            sha256: "0".repeat(64),
+            complete: omitted.is_empty(),
+            bytes,
+            omitted,
+        }
+    }
+
+    const EXPORTS: [(&str, &str); 2] = [
+        ("export-pdf", "document_export_pdf"),
+        ("export-bundle", "document_export_bundle"),
+    ];
+
+    #[test]
+    fn fr_tpl_17_export_to_pipe_gives_exact_bytes() {
+        // Every byte value, so no text conversion can pass.
+        let bytes: Vec<u8> = (0..=255).collect();
+        for (command, method) in EXPORTS {
+            let mock = MockBackend::new();
+            mock.queue(method, Ok(exported_file(bytes.clone(), Vec::new())));
+            let answer = parse_and_run(&mock, &["document", command, ID]).unwrap();
+
+            let printed = answer.render(Format::Json, false).unwrap();
+
+            assert_eq!(printed.stdout, bytes, "{command}");
+            assert_eq!(printed.incomplete, None);
+            assert_eq!(printed.status(), 0);
+        }
+    }
+
+    #[test]
+    fn fr_tpl_17_export_to_a_terminal_is_refused_before_anything_is_read() {
+        for (command, _) in EXPORTS {
+            let mock = MockBackend::new();
+            let answer = parse_and_run(&mock, &["document", command, ID]).unwrap();
+
+            let failure = answer.render(Format::Json, true).unwrap_err();
+
+            assert_eq!(failure.status(), 2);
+            assert!(failure.line().contains(r#""code":"STDOUT_IS_TERMINAL""#));
+            assert!(mock.calls().is_empty());
+        }
+    }
+
+    #[test]
+    fn fr_tpl_17_an_incomplete_bundle_is_disclosed_on_stderr_and_exits_5() {
+        let mock = MockBackend::new();
+        let file = exported_file(b"PK".to_vec(), vec!["fonts/synthetic.ttf".to_owned()]);
+        mock.queue("document_export_bundle", Ok(file));
+        let answer = parse_and_run(&mock, &["document", "export-bundle", ID]).unwrap();
+
+        let printed = answer.render(Format::Json, false).unwrap();
+
+        // The bytes are still written; only the status and stderr tell.
+        assert_eq!(printed.stdout, b"PK");
+        assert_eq!(printed.status(), 5);
+        let line: serde_json::Value =
+            serde_json::from_str(printed.incomplete.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            line,
+            serde_json::json!({
+                "error": {
+                    "code": "BUNDLE_INCOMPLETE",
+                    "reason": null,
+                    "field": null,
+                    "omitted": ["fonts/synthetic.ttf"],
+                },
+                "exit": 5,
+            })
+        );
+    }
+
+    #[test]
+    fn each_document_and_template_read_calls_its_method() {
+        let record = format!("invoice:{ID}");
+        let cases: [(&[&str], &str); 5] = [
+            (&["document", "list", "--record", &record], "document_list("),
+            (&["document", "get", ID], "document_get("),
+            (&["document", "verify", ID], "document_verify("),
+            (&["template", "list"], "template_list("),
+            (
+                &["template", "variables", "credit_note"],
+                "template_variables(",
+            ),
+        ];
+        for (arguments, method) in cases {
+            let call = call_of(arguments);
+            assert!(call.starts_with(method), "{arguments:?}: {call}");
+        }
+    }
+
+    #[test]
+    fn a_regeneration_takes_the_archive_format_and_its_key() {
+        let regenerate = ["document", "regenerate", ID, "--key", "K"];
+        let cases: [(&[&str], &[&str], &str); 4] = [
+            (&[], &[], "format: None"),
+            (&[], &["--format", "pdfa"], "format: Some(PdfA2u)"),
+            (
+                &["--format", "csv"],
+                &["--format", "pdf"],
+                "format: Some(Pdf)",
+            ),
+            // The output form, given before the command, asks for no format.
+            (&["--format", "table"], &[], "format: None"),
+        ];
+        for (before, after, format) in cases {
+            let call = call_of(&[before, &regenerate[..], after].concat());
+            assert!(call.starts_with("document_regenerate("), "{call}");
+            assert!(call.contains(format), "{format}: {call}");
+            assert!(call.contains(r#"IdempotencyKey("K")"#), "{call}");
+        }
+    }
+
+    #[test]
+    fn a_document_command_refuses_what_it_does_not_define() {
+        let cases: [&[&str]; 7] = [
+            &["document", "regenerate", ID],
+            &[
+                "document",
+                "regenerate",
+                ID,
+                "--key",
+                "K",
+                "--format",
+                "json",
+            ],
+            &["document", "export-pdf", ID, "--output", "file.pdf"],
+            &["document", "export-bundle", ID, "file.zip"],
+            &["document", "list", "--record", ID],
+            &["document", "list", "--record", "unknown:1"],
+            &["--format", "pdfa", "document", "list"],
+        ];
+        for arguments in cases {
+            let failure = parse_and_run(&MockBackend::new(), arguments).unwrap_err();
+            assert_eq!(failure.status(), 2, "{arguments:?}");
+        }
     }
 
     /// The arguments of one command line, given in parts.

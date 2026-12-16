@@ -1,6 +1,8 @@
 //! The invoices module: the list (V18), one invoice (V20), the draft editor
 //! (V19), the issue review (V63) and the void confirmation (V90).
 
+#[cfg(test)]
+mod documents_tests;
 mod editor;
 mod form;
 #[cfg(test)]

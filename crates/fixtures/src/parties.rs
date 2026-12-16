@@ -1,7 +1,7 @@
 //! Clients and their jobs.
 
 use wl_domain::{
-    ClientRow, CurrencyTable, DomainError, HumanCode, JobRow, Money, Quantity, extend,
+    ClientRow, CurrencyTable, DomainError, HumanCode, IssuerRow, JobRow, Money, Quantity, extend,
 };
 
 use crate::rng::{SplitMix64, Stamps};
@@ -9,6 +9,20 @@ use crate::sizes::{Plan, Planted};
 
 pub const UNKNOWN_STATUS: &str = "LEGACY_STATUS_7";
 pub const UNKNOWN_CURRENCY: &str = "ZZQ";
+
+/// The demo issuer: invented data, under a reserved example domain.
+pub fn issuer() -> IssuerRow {
+    IssuerRow {
+        legal_name: "Synthetic Translations Studio".to_owned(),
+        address: "Via degli Esempi 1, 00100 Roma".to_owned(),
+        country: Some("IT".to_owned()),
+        vat_id: None,
+        tax_code: None,
+        email: Some("billing@example.invalid".to_owned()),
+        phone: None,
+        payment_details: Some("Synthetic payment details".to_owned()),
+    }
+}
 
 /// The first clients take one of each, so every currency is always present and
 /// KWD belongs to exactly one client.

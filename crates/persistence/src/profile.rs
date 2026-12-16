@@ -31,6 +31,8 @@ use crate::{
     migrations, profile_backup,
 };
 
+mod settings;
+
 const DATASETS: &str = "datasets";
 const SNAPSHOT_MANIFEST: &str = "snapshot.json";
 /// How the profile root itself, home of a version-1 store, is recorded.

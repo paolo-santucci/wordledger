@@ -181,6 +181,9 @@ fn an_issue_is_planned_then_confirmed_and_takes_the_first_number() {
         &at,
         "--issue-on",
         "2027-01-10",
+        "--ordinary-pdf",
+        "--language",
+        "en",
     ];
     assert_eq!(
         profile.failure(&issue),

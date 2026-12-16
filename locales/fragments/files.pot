@@ -1,0 +1,782 @@
+# Messages of the files fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 00:00+0000\n"
+"PO-Revision-Date: 2026-12-15 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "files.title"
+msgid "Files"
+msgstr ""
+
+msgctxt "files.tab.files"
+msgid "Files"
+msgstr ""
+
+msgctxt "files.tab.reconcile"
+msgid "Changes outside the application"
+msgstr ""
+
+msgctxt "files.tab.relocate"
+msgid "Relocate and rename folders"
+msgstr ""
+
+msgctxt "files.root.label"
+msgid "Business root"
+msgstr ""
+
+msgctxt "files.root.unavailable"
+msgid "The Business root cannot be reached. Files stay where they are and nothing is changed."
+msgstr ""
+
+msgctxt "files.no_root"
+msgid "No Business root is set yet."
+msgstr ""
+
+msgctxt "files.no_root.explain"
+msgid "Choose the folder that holds the client, project and job folders before adding files."
+msgstr ""
+
+msgctxt "files.no_root.action"
+msgid "Choose the Business root"
+msgstr ""
+
+msgctxt "files.filter.all"
+msgid "All storage"
+msgstr ""
+
+msgctxt "files.filter.managed"
+msgid "Managed only"
+msgstr ""
+
+msgctxt "files.filter.linked"
+msgid "Linked only"
+msgstr ""
+
+msgctxt "files.filter.any_state"
+msgid "All states"
+msgstr ""
+
+msgctxt "files.filter.missing"
+msgid "Missing only"
+msgstr ""
+
+msgctxt "files.filter.incident"
+msgid "Incidents only"
+msgstr ""
+
+msgctxt "files.filter.record"
+msgid "Showing the files of {record}"
+msgstr ""
+
+msgctxt "files.col.name"
+msgid "Name"
+msgstr ""
+
+msgctxt "files.col.association"
+msgid "Association"
+msgstr ""
+
+msgctxt "files.col.storage"
+msgid "Storage"
+msgstr ""
+
+msgctxt "files.col.location"
+msgid "Location"
+msgstr ""
+
+msgctxt "files.col.availability"
+msgid "Availability"
+msgstr ""
+
+msgctxt "files.location.external"
+msgid "Outside the Business root"
+msgstr ""
+
+msgctxt "files.ownership.managed"
+msgid "Managed"
+msgstr ""
+
+msgctxt "files.ownership.linked"
+msgid "Linked"
+msgstr ""
+
+msgctxt "files.ownership.linked_content"
+msgid "Linked, content in backups"
+msgstr ""
+
+msgctxt "files.ownership.protected"
+msgid "Managed, protected"
+msgstr ""
+
+msgctxt "files.state.present"
+msgid "Present"
+msgstr ""
+
+msgctxt "files.state.modified"
+msgid "Modified"
+msgstr ""
+
+msgctxt "files.state.missing"
+msgid "Missing"
+msgstr ""
+
+msgctxt "files.state.incident"
+msgid "Integrity incident"
+msgstr ""
+
+msgctxt "files.state.removed"
+msgid "Removed"
+msgstr ""
+
+msgctxt "files.backup.included"
+msgid "Included in backups"
+msgstr ""
+
+msgctxt "files.backup.content"
+msgid "Reference and content included in backups"
+msgstr ""
+
+msgctxt "files.backup.reference_only"
+msgid "Only the reference is in backups"
+msgstr ""
+
+msgctxt "files.record.client"
+msgid "Client"
+msgstr ""
+
+msgctxt "files.record.project"
+msgid "Project"
+msgstr ""
+
+msgctxt "files.record.job"
+msgid "Job"
+msgstr ""
+
+msgctxt "files.record.quote"
+msgid "Quote"
+msgstr ""
+
+msgctxt "files.record.invoice"
+msgid "Invoice"
+msgstr ""
+
+msgctxt "files.record.credit_note"
+msgid "Credit note"
+msgstr ""
+
+msgctxt "files.record.payment"
+msgid "Payment"
+msgstr ""
+
+msgctxt "files.record.refund"
+msgid "Refund"
+msgstr ""
+
+msgctxt "files.detail.backup"
+msgid "Backup coverage"
+msgstr ""
+
+msgctxt "files.detail.checksum"
+msgid "Checksum (SHA-256)"
+msgstr ""
+
+msgctxt "files.detail.size"
+msgid "Size"
+msgstr ""
+
+msgctxt "files.detail.bytes"
+msgid "{n} bytes"
+msgstr ""
+
+msgctxt "files.detail.captured"
+msgid "Last version captured"
+msgstr ""
+
+msgctxt "files.detail.protected"
+msgid "This is a protected copy of an issued document. It cannot be deleted or overwritten here."
+msgstr ""
+
+msgctxt "files.action.add"
+msgid "Add files"
+msgstr ""
+
+msgctxt "files.add.needs_record"
+msgid "Show the files of one record to add files to it."
+msgstr ""
+
+msgctxt "files.action.open"
+msgid "Open"
+msgstr ""
+
+msgctxt "files.action.only_record"
+msgid "Show only this record's files"
+msgstr ""
+
+msgctxt "files.action.all_records"
+msgid "Show all records"
+msgstr ""
+
+msgctxt "files.action.include_content"
+msgid "Include the content in backups"
+msgstr ""
+
+msgctxt "files.action.remove_reference"
+msgid "Remove reference…"
+msgstr ""
+
+msgctxt "files.action.delete"
+msgid "Delete file…"
+msgstr ""
+
+msgctxt "files.notice.added"
+msgid "Files added: {n}"
+msgstr ""
+
+msgctxt "files.notice.reference_removed"
+msgid "The reference was removed. The file itself was not touched."
+msgstr ""
+
+msgctxt "files.notice.trashed"
+msgid "The file was moved to the trash."
+msgstr ""
+
+msgctxt "files.notice.deleted"
+msgid "The file was deleted permanently."
+msgstr ""
+
+msgctxt "files.notice.open_unavailable"
+msgid "The file could not be opened: no application or portal is available."
+msgstr ""
+
+msgctxt "files.remove.title"
+msgid "Remove the reference"
+msgstr ""
+
+msgctxt "files.remove.effect_linked"
+msgid "Only the association is removed. The original file outside the Business root stays where it is, unchanged."
+msgstr ""
+
+msgctxt "files.remove.effect_managed"
+msgid "Only the association is removed. The copy in the Business root stays where it is, unchanged."
+msgstr ""
+
+msgctxt "files.remove.delete_is_separate"
+msgid "Deleting the file is a separate action and is never done here."
+msgstr ""
+
+msgctxt "files.remove.accept"
+msgid "Remove reference"
+msgstr ""
+
+msgctxt "files.delete.title"
+msgid "Delete the file"
+msgstr ""
+
+msgctxt "files.delete.effect"
+msgid "The file moves to the trash and the association is removed."
+msgstr ""
+
+msgctxt "files.delete.accept"
+msgid "Move to trash"
+msgstr ""
+
+msgctxt "files.delete.permanent_title"
+msgid "Delete permanently?"
+msgstr ""
+
+msgctxt "files.delete.permanent_effect"
+msgid "The trash is not available. The file will be deleted permanently and cannot be recovered."
+msgstr ""
+
+msgctxt "files.delete.permanent_accept"
+msgid "Delete permanently"
+msgstr ""
+
+msgctxt "files.add.title"
+msgid "Add files to a record"
+msgstr ""
+
+msgctxt "files.add.record"
+msgid "Target association"
+msgstr ""
+
+msgctxt "files.add.sources"
+msgid "Files or folders to add (one path per line)"
+msgstr ""
+
+msgctxt "files.add.mode.copy"
+msgid "Copy into managed storage (default)"
+msgstr ""
+
+msgctxt "files.add.mode.move"
+msgid "Move into managed storage"
+msgstr ""
+
+msgctxt "files.add.mode.link"
+msgid "Link and keep in place"
+msgstr ""
+
+msgctxt "files.add.include_content"
+msgid "Include the content in backups"
+msgstr ""
+
+msgctxt "files.add.subfolder"
+msgid "Subfolder of the record folder (optional)"
+msgstr ""
+
+msgctxt "files.add.effect.copy"
+msgid "The files are copied into the record folder. The originals stay where they are."
+msgstr ""
+
+msgctxt "files.add.effect.move"
+msgid "The originals are moved into the record folder and no longer exist in their old place."
+msgstr ""
+
+msgctxt "files.add.effect.link"
+msgid "Only a reference is stored. The files stay where they are and are not in backups unless you include their content."
+msgstr ""
+
+msgctxt "files.add.effect.backup"
+msgid "Managed files are included in backups. Linked content is included only when you choose it."
+msgstr ""
+
+msgctxt "files.add.submit"
+msgid "Add to record"
+msgstr ""
+
+msgctxt "files.add.move_title"
+msgid "Move the files"
+msgstr ""
+
+msgctxt "files.add.move_accept"
+msgid "Move files"
+msgstr ""
+
+msgctxt "files.conflict.title"
+msgid "Some names already exist. Nothing was added."
+msgstr ""
+
+msgctxt "files.conflict.line"
+msgid "{name} would replace {target}"
+msgstr ""
+
+msgctxt "files.conflict.keep_both"
+msgid "Keep both"
+msgstr ""
+
+msgctxt "files.conflict.skip"
+msgid "Skip"
+msgstr ""
+
+msgctxt "files.conflict.replace"
+msgid "Replace (existing goes to trash)"
+msgstr ""
+
+msgctxt "files.conflict.cancel"
+msgid "Cancel and change nothing"
+msgstr ""
+
+msgctxt "files.replace.title"
+msgid "Replace the existing files"
+msgstr ""
+
+msgctxt "files.replace.effect"
+msgid "The existing files move to the trash and the new ones take their place."
+msgstr ""
+
+msgctxt "files.replace.accept"
+msgid "Replace"
+msgstr ""
+
+msgctxt "files.adopt.title"
+msgid "Adopt an existing folder"
+msgstr ""
+
+msgctxt "files.adopt.effect"
+msgid "The folder stays where it is, its content is not moved, and it is marked as linked."
+msgstr ""
+
+msgctxt "files.adopt.folder"
+msgid "Existing folder to adopt"
+msgstr ""
+
+msgctxt "files.adopt.submit"
+msgid "Adopt folder"
+msgstr ""
+
+msgctxt "files.unsafe.reserved"
+msgid "The name is reserved on Windows."
+msgstr ""
+
+msgctxt "files.unsafe.character"
+msgid "The name contains a character that is not allowed."
+msgstr ""
+
+msgctxt "files.unsafe.trailing"
+msgid "The name ends with a dot or a space."
+msgstr ""
+
+msgctxt "files.unsafe.length"
+msgid "The name is too long."
+msgstr ""
+
+msgctxt "files.unsafe.traversal"
+msgid "The path leaves the folder it must stay in."
+msgstr ""
+
+msgctxt "files.reconcile.title"
+msgid "Changes outside the application"
+msgstr ""
+
+msgctxt "files.reconcile.intro"
+msgid "A scan only reports. Nothing changes until you decide about a finding."
+msgstr ""
+
+msgctxt "files.reconcile.rescan"
+msgid "Rescan"
+msgstr ""
+
+msgctxt "files.reconcile.scanning"
+msgid "Scanning the Business root…"
+msgstr ""
+
+msgctxt "files.reconcile.cancel_scan"
+msgid "Cancel scan"
+msgstr ""
+
+msgctxt "files.reconcile.not_scanned"
+msgid "No scan result yet. Rescan to look for changes."
+msgstr ""
+
+msgctxt "files.reconcile.nothing"
+msgid "Nothing changed outside the application."
+msgstr ""
+
+msgctxt "files.reconcile.unnamed"
+msgid "a file that is no longer listed"
+msgstr ""
+
+msgctxt "files.reconcile.new"
+msgid "New"
+msgstr ""
+
+msgctxt "files.reconcile.new_unassigned"
+msgid "Not in the folder of any record."
+msgstr ""
+
+msgctxt "files.reconcile.adopt"
+msgid "Associate"
+msgstr ""
+
+msgctxt "files.reconcile.modified"
+msgid "Modified"
+msgstr ""
+
+msgctxt "files.reconcile.modified_note"
+msgid "A new version was captured and the previous one is kept."
+msgstr ""
+
+msgctxt "files.reconcile.missing"
+msgid "Missing"
+msgstr ""
+
+msgctxt "files.reconcile.missing_note"
+msgid "The association is kept."
+msgstr ""
+
+msgctxt "files.reconcile.relink"
+msgid "Relink…"
+msgstr ""
+
+msgctxt "files.reconcile.keep_missing"
+msgid "Keep as missing"
+msgstr ""
+
+msgctxt "files.reconcile.restore_store"
+msgid "Restore from the store"
+msgstr ""
+
+msgctxt "files.reconcile.moved"
+msgid "Possible move"
+msgstr ""
+
+msgctxt "files.reconcile.moved_to"
+msgid "Same content found at {found}"
+msgstr ""
+
+msgctxt "files.reconcile.accept_move"
+msgid "Accept move"
+msgstr ""
+
+msgctxt "files.reconcile.relink_title"
+msgid "New location of {name}"
+msgstr ""
+
+msgctxt "files.reconcile.relink_path"
+msgid "Path of the file now"
+msgstr ""
+
+msgctxt "files.reconcile.relink_apply"
+msgid "Relink"
+msgstr ""
+
+msgctxt "files.reconcile.relink_cancel"
+msgid "Cancel relink"
+msgstr ""
+
+msgctxt "files.reconcile.incidents"
+msgid "Integrity incidents"
+msgstr ""
+
+msgctxt "files.reconcile.incident"
+msgid "Integrity incident"
+msgstr ""
+
+msgctxt "files.reconcile.stored_copy"
+msgid "A stored copy"
+msgstr ""
+
+msgctxt "files.reconcile.expected"
+msgid "Expected checksum: {hash}"
+msgstr ""
+
+msgctxt "files.reconcile.observed"
+msgid "Found: {hash}"
+msgstr ""
+
+msgctxt "files.reconcile.observed_missing"
+msgid "The file is missing."
+msgstr ""
+
+msgctxt "files.reconcile.restore_copy"
+msgid "Restore working copy"
+msgstr ""
+
+msgctxt "files.reconcile.more_incidents"
+msgid "More incidents are open than are shown."
+msgstr ""
+
+msgctxt "files.reconcile.refused"
+msgid "The backend refused the change. Nothing was applied."
+msgstr ""
+
+msgctxt "files.recovery.restore_archive"
+msgid "Recovery: restore the archive that holds the original."
+msgstr ""
+
+msgctxt "files.recovery.restore_working_copy"
+msgid "Recovery: restore the working copy from the stored original."
+msgstr ""
+
+msgctxt "files.recovery.relink"
+msgid "Recovery: link the file again."
+msgstr ""
+
+msgctxt "files.relocate.title"
+msgid "Relocate the Business root"
+msgstr ""
+
+msgctxt "files.relocate.intro"
+msgid "Preview first. The originals stay where they are until every copy is verified, and clean-up is a later step."
+msgstr ""
+
+msgctxt "files.relocate.target"
+msgid "New location of the Business root"
+msgstr ""
+
+msgctxt "files.relocate.preview"
+msgid "Preview relocation"
+msgstr ""
+
+msgctxt "files.relocate.start"
+msgid "Start relocation"
+msgstr ""
+
+msgctxt "files.relocate.col_current"
+msgid "Current path"
+msgstr ""
+
+msgctxt "files.relocate.col_proposed"
+msgid "Proposed path"
+msgstr ""
+
+msgctxt "files.relocate.col_validation"
+msgid "Collision / validation"
+msgstr ""
+
+msgctxt "files.relocate.col_rollback"
+msgid "Rollback status"
+msgstr ""
+
+msgctxt "files.relocate.valid"
+msgid "No collision found."
+msgstr ""
+
+msgctxt "files.relocate.count"
+msgid "Files to copy: {n}"
+msgstr ""
+
+msgctxt "files.relocate.blocked"
+msgid "Blocked"
+msgstr ""
+
+msgctxt "files.relocate.not_started"
+msgid "Cannot start. Nothing was changed."
+msgstr ""
+
+msgctxt "files.relocate.rollback"
+msgid "Originals are kept until every copy is verified."
+msgstr ""
+
+msgctxt "files.relocate.confirm_title"
+msgid "Start the relocation"
+msgstr ""
+
+msgctxt "files.relocate.confirm_effect"
+msgid "The files are copied to the new location and checked. The originals stay in place until you clean them up."
+msgstr ""
+
+msgctxt "files.relocate.accept"
+msgid "Start relocation"
+msgstr ""
+
+msgctxt "files.relocate.running"
+msgid "Working…"
+msgstr ""
+
+msgctxt "files.relocate.cancel"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "files.relocate.done"
+msgid "Relocation finished: {done} of {total} steps."
+msgstr ""
+
+msgctxt "files.relocate.rolled_back"
+msgid "The operation was rolled back: {done} of {total} steps were done."
+msgstr ""
+
+msgctxt "files.relocate.failed"
+msgid "The operation failed after {done} of {total} steps."
+msgstr ""
+
+msgctxt "files.relocate.interrupted"
+msgid "The operation was interrupted after {done} of {total} steps."
+msgstr ""
+
+msgctxt "files.relocate.originals_kept"
+msgid "The originals were kept. Recover the operation to finish or take it back."
+msgstr ""
+
+msgctxt "files.cleanup.title"
+msgid "Clean up the old location"
+msgstr ""
+
+msgctxt "files.cleanup.explain"
+msgid "The originals are still in the old location. Moving them to the trash is a separate step."
+msgstr ""
+
+msgctxt "files.cleanup.preview"
+msgid "Preview clean-up"
+msgstr ""
+
+msgctxt "files.cleanup.count"
+msgid "Originals to move to the trash: {n}"
+msgstr ""
+
+msgctxt "files.cleanup.start"
+msgid "Move originals to trash"
+msgstr ""
+
+msgctxt "files.cleanup.confirm_title"
+msgid "Move the originals to the trash"
+msgstr ""
+
+msgctxt "files.cleanup.confirm_effect"
+msgid "Only files that are unchanged since they were copied move to the trash. The others are kept."
+msgstr ""
+
+msgctxt "files.cleanup.accept"
+msgid "Move to trash"
+msgstr ""
+
+msgctxt "files.cleanup.result"
+msgid "Moved to the trash: {removed}. Kept: {kept}."
+msgstr ""
+
+msgctxt "files.rename.title"
+msgid "Rename existing folders"
+msgstr ""
+
+msgctxt "files.rename.intro"
+msgid "Applies a name pattern to the folders that already exist. Saving a pattern alone never renames them."
+msgstr ""
+
+msgctxt "files.rename.client"
+msgid "Client folders"
+msgstr ""
+
+msgctxt "files.rename.project"
+msgid "Project folders"
+msgstr ""
+
+msgctxt "files.rename.job"
+msgid "Job folders"
+msgstr ""
+
+msgctxt "files.rename.pattern"
+msgid "Name pattern"
+msgstr ""
+
+msgctxt "files.rename.preview"
+msgid "Preview rename"
+msgstr ""
+
+msgctxt "files.rename.valid"
+msgid "No collision found."
+msgstr ""
+
+msgctxt "files.rename.count"
+msgid "Folders to rename: {n}"
+msgstr ""
+
+msgctxt "files.rename.start"
+msgid "Rename folders"
+msgstr ""
+
+msgctxt "files.rename.confirm_title"
+msgid "Rename the folders"
+msgstr ""
+
+msgctxt "files.rename.confirm_effect"
+msgid "The folders are renamed in one journaled operation that can be taken back if it is interrupted."
+msgstr ""
+
+msgctxt "files.rename.accept"
+msgid "Rename folders"
+msgstr ""
+
+msgctxt "files.rename.done"
+msgid "Rename finished: {done} of {total} steps."
+msgstr ""
+
+msgctxt "files.recover.pending"
+msgid "A folder operation was interrupted and is waiting."
+msgstr ""
+
+msgctxt "files.recover.action"
+msgid "Recover the interrupted operation"
+msgstr ""
+
+msgctxt "files.recover.result"
+msgid "Operations recovered: {n}"
+msgstr ""

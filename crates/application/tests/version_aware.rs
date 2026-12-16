@@ -1,6 +1,9 @@
 //! The schema version a backup and a restore pass to the dataset port (FR-38,
 //! FR-39). Fake ports only: no build yet has a store older than it supports.
 
+#[path = "support/no_documents.rs"]
+mod no_documents;
+
 #[macro_use]
 #[path = "support/unused_ports.rs"]
 mod unused_ports;
@@ -407,6 +410,8 @@ impl ProgressSink for Fake {
 
 /// The store of an older schema takes no writes.
 struct NoTx;
+
+no_documents::no_document_store!(NoTx);
 
 impl BusinessTx for NoTx {
     fn epoch(&mut self) -> Result<u32> {

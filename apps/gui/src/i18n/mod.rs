@@ -10,7 +10,7 @@ use std::{collections::HashMap, sync::LazyLock};
 use wl_backend_api::Language;
 
 /// The features that own a fragment, so that each edits only its own files.
-const FEATURES: [&str; 15] = [
+const FEATURES: [&str; 18] = [
     "shell",
     "clients",
     "catalog",
@@ -26,6 +26,9 @@ const FEATURES: [&str; 15] = [
     "batch",
     "accounts",
     "rates",
+    "files",
+    "templates",
+    "documents",
 ];
 
 /// The shared catalog, then the fragment of each of [`FEATURES`] in that order.
@@ -46,6 +49,9 @@ const ITALIAN: [&str; 1 + FEATURES.len()] = [
     include_str!("../../../../locales/it/LC_MESSAGES/fragments/batch.po"),
     include_str!("../../../../locales/it/LC_MESSAGES/fragments/accounts.po"),
     include_str!("../../../../locales/it/LC_MESSAGES/fragments/rates.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/files.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/templates.po"),
+    include_str!("../../../../locales/it/LC_MESSAGES/fragments/documents.po"),
 ];
 const ENGLISH: [&str; 1 + FEATURES.len()] = [
     include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po"),
@@ -64,6 +70,9 @@ const ENGLISH: [&str; 1 + FEATURES.len()] = [
     include_str!("../../../../locales/en/LC_MESSAGES/fragments/batch.po"),
     include_str!("../../../../locales/en/LC_MESSAGES/fragments/accounts.po"),
     include_str!("../../../../locales/en/LC_MESSAGES/fragments/rates.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/files.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/templates.po"),
+    include_str!("../../../../locales/en/LC_MESSAGES/fragments/documents.po"),
 ];
 
 pub struct Catalog {

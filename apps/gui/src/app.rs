@@ -4,13 +4,15 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
 
 use eframe::egui;
-use wl_backend_api::Language;
+use wl_backend_api::{DocumentBackend, Language};
 use wl_backend_local::GuiBackend;
 
-use crate::backup::{Action as BackupAction, BackupState, Page};
+use crate::backup::{Action as BackupAction, BackupEvent, BackupState, Page};
+use crate::features::documents::{self, Landed};
 use crate::i18n::{self, Catalog};
 use crate::main_view::{Busy, Confirmation, DemoState, PolicyView, initial_policies};
 use crate::messages::Failure;
+use crate::preview_thread::{DEBOUNCE, Previews};
 use crate::restore::{Effect, RestoreState};
 use crate::shell::{Leave, Route, Shell};
 use crate::startup::{Action, CloseDecision, CopyEnd, Job, Startup};
@@ -23,6 +25,7 @@ use crate::{backup_model, backup_view, manual, restore_view};
 pub struct Worker {
     pub commands: Sender<Command>,
     events: Receiver<Event>,
+    previews: Previews,
 }
 
 /// A screen opened over the startup check or the main window.
@@ -55,6 +58,10 @@ pub struct App {
     overlay: Overlay,
     /// The overlay's safe default still has to receive the initial focus.
     overlay_entered: bool,
+    /// The last record whose folders could not be created, until dismissed.
+    folder_failure: Option<Failure>,
+    /// Selected linked files the last backup found missing.
+    linked_missing: usize,
 }
 
 impl App {
@@ -100,6 +107,8 @@ impl App {
             shown_page: None,
             overlay: Overlay::None,
             overlay_entered: false,
+            folder_failure: None,
+            linked_missing: 0,
         }
     }
 
@@ -113,7 +122,11 @@ impl App {
         Self::assemble(
             ctx.clone(),
             Startup::new(),
-            Worker { commands, events },
+            Worker {
+                commands,
+                events,
+                previews: Previews::default(),
+            },
             None,
         )
     }
@@ -128,6 +141,8 @@ impl App {
         self.busy = None;
         self.confirmation = None;
         self.notice = None;
+        self.folder_failure = None;
+        self.linked_missing = 0;
         // A run of the replaced worker must not go on unseen.
         self.backup.close_requested();
         self.backup = BackupState::default();
@@ -186,6 +201,14 @@ impl App {
     }
 
     fn send(&mut self, command: Command) {
+        let command = match command {
+            // Past the worker: a new preview must not wait for it.
+            Command::Preview(tag, request) => {
+                return self.worker.previews.submit(tag, *request);
+            }
+            Command::CancelPreview => return self.worker.previews.cancel(),
+            other => other,
+        };
         if self.worker.commands.send(command).is_err() {
             self.close_overlay();
             self.startup.unavailable(Failure::BackendUnavailable);
@@ -229,7 +252,10 @@ impl App {
             Event::Quotes(tag, reply) => features.quotes.apply(tag, reply),
             Event::Invoices(tag, reply) => {
                 use crate::features::invoices::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Discarded));
+                let wrote = matches!(
+                    reply,
+                    Ok(Reply::Saved(_) | Reply::Issued(..) | Reply::Discarded)
+                );
                 features.invoices.apply(tag, reply);
                 if wrote {
                     features.accounts.invalidate_reports();
@@ -239,7 +265,10 @@ impl App {
             Event::Accounts(tag, reply) => features.accounts.apply(tag, reply),
             Event::CreditNotes(tag, reply) => {
                 use crate::features::credit_notes::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved(..) | Reply::Discarded));
+                let wrote = matches!(
+                    reply,
+                    Ok(Reply::Saved(..) | Reply::Issued(..) | Reply::Discarded)
+                );
                 features.credit_notes.apply(tag, reply);
                 // A credit note changes the balances of its invoice and what
                 // its payments may give back.
@@ -328,6 +357,26 @@ impl App {
                     features.invoices.record.invalidate();
                 }
             }
+            Event::Files(tag, reply) => features.files.apply(tag, reply),
+            Event::Templates(tag, reply) => features.templates.apply(tag, reply),
+            // An issue runs on the library lane; its reply goes to the module that asked.
+            Event::Documents(tag, reply) => match documents::land(tag, reply) {
+                Landed::Invoices(reply) => self.apply(Event::Invoices(tag, reply)),
+                Landed::CreditNotes(reply) => self.apply(Event::CreditNotes(tag, reply)),
+                Landed::Own(reply) => features.documents.apply(tag, reply),
+            },
+            Event::Folders(tag, reply) => features.settings.folders.apply(tag, reply),
+            Event::Issuer(tag, reply) => features.settings.issuer.apply(tag, reply),
+            Event::DocumentSettings(tag, reply) => features.settings.documents.apply(tag, reply),
+            Event::Preview(tag, reply) => {
+                if tag.view.starts_with("templates") {
+                    features.templates.apply_preview(tag, reply);
+                } else {
+                    features.documents.apply_preview(tag, reply);
+                }
+            }
+            Event::Rescanned(result) => features.files.rescanned(result),
+            Event::FolderNotCreated(failure) => self.folder_failure = Some(failure),
             Event::Loaded {
                 generation,
                 language,
@@ -352,6 +401,9 @@ impl App {
             }
             Event::State { snapshot, notice } => self.apply_state(snapshot, notice),
             Event::Backup(event) => {
+                if let BackupEvent::Finished(Ok(report)) = &event {
+                    self.linked_missing = report.linked_content_missing.len();
+                }
                 if self.backup.apply(event) {
                     self.close_window();
                 }
@@ -559,6 +611,7 @@ impl App {
         {
             self.leave(Leave::To(Route::Protection));
         }
+        self.show_file_banners(ui);
         match route {
             Route::Home => {
                 self.shown_page = Some(Page::Home);
@@ -570,6 +623,28 @@ impl App {
             Route::Protection => self.show_protection(ui),
             _ => self.show_feature(ui),
         }
+    }
+
+    /// C50: what went wrong with files while the owner did something else.
+    fn show_file_banners(&mut self, ui: &mut egui::Ui) {
+        let texts = self.texts();
+        let color = ui.visuals().warn_fg_color;
+        if self.linked_missing > 0 {
+            let count = self.linked_missing.to_string();
+            let text = texts.tr_args("shell.linked_content_missing", &[("count", &count)]);
+            ui.colored_label(color, format!("⚠ {text}"));
+        }
+        let Some(failure) = self.folder_failure else {
+            return;
+        };
+        ui.horizontal_wrapped(|ui| {
+            let text = texts.tr("shell.folder_not_created");
+            let why = failure.message(texts);
+            ui.colored_label(color, format!("⚠ {text} {why}"));
+            if ui.button(texts.tr("shell.dismiss")).clicked() {
+                self.folder_failure = None;
+            }
+        });
     }
 
     fn show_feature(&mut self, ui: &mut egui::Ui) {
@@ -590,6 +665,13 @@ impl App {
         let features = &mut self.shell.features;
         if let Some(start) = features.credit_notes.refund_asked.take() {
             features.refunds.start_for(start);
+        }
+        let asked = features.invoices.document_asked.take();
+        if let Some(ask) = asked.or_else(|| features.credit_notes.document_asked.take()) {
+            features.documents.open(ask);
+        }
+        if std::mem::take(&mut features.settings.folders.relocation_asked) {
+            features.files.open_relocation();
         }
     }
 
@@ -661,15 +743,30 @@ impl App {
 fn spawn_worker(ctx: &egui::Context, startup: &mut Startup) -> Worker {
     let (commands, command_rx) = mpsc::channel();
     let (event_tx, events) = mpsc::channel();
+    let previews = Previews::default();
     let generation = startup.generation();
     let ctx = ctx.clone();
+    let served = previews.clone();
     let spawned = thread::Builder::new()
         .name("wordlegger-gui-backend".to_owned())
-        .spawn(move || run_worker(ctx, generation, command_rx, event_tx));
+        .spawn(move || run_worker(ctx, generation, command_rx, event_tx, &served));
     if spawned.is_err() {
         startup.unavailable(Failure::BackendUnavailable);
     }
-    Worker { commands, events }
+    Worker {
+        commands,
+        events,
+        previews,
+    }
+}
+
+/// Ends the preview thread however the worker ends.
+struct Closing<'a>(&'a Previews);
+
+impl Drop for Closing<'_> {
+    fn drop(&mut self) {
+        self.0.close();
+    }
 }
 
 fn run_worker(
@@ -677,6 +774,7 @@ fn run_worker(
     generation: u64,
     commands: Receiver<Command>,
     events: Sender<Event>,
+    previews: &Previews,
 ) {
     let emit = move |event| {
         // A closed window no longer listens; the job still completes.
@@ -688,13 +786,76 @@ fn run_worker(
             let records = Records {
                 business: &backend,
                 settings: &backend,
+                library: &backend,
             };
-            worker::run(&backend, records, generation, &commands, &emit);
+            thread::scope(|scope| {
+                scope.spawn(|| {
+                    previews.serve(
+                        DEBOUNCE,
+                        |request, cancel| backend.document_preview(request, cancel),
+                        |tag, result| emit(Event::Preview(tag, result)),
+                    );
+                });
+                let _closing = Closing(previews);
+                worker::run(&backend, records, generation, &commands, &emit);
+            });
         }
         Err(error) => emit(Event::Loaded {
             generation,
             language: None,
             status: Err(Failure::from(error)),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wl_backend_api::{BackendError, PreviewRequest, PreviewSource};
+
+    use super::*;
+    use crate::worker::RequestTag;
+
+    fn window() -> (App, Receiver<Command>, Sender<Event>) {
+        let (command_tx, commands) = mpsc::channel();
+        let (events, event_rx) = mpsc::channel();
+        let app = App::headless(&egui::Context::default(), command_tx, event_rx);
+        (app, commands, events)
+    }
+
+    #[test]
+    fn fr_tpl_10_a_preview_never_queues_behind_the_backend_worker() {
+        let (mut app, commands, _events) = window();
+        let tag = RequestTag {
+            view: "templates_preview",
+            seq: 1,
+        };
+        let request = PreviewRequest {
+            source: PreviewSource::Sample(wl_backend_api::DocumentType::Invoice),
+            doc_type: Some(wl_backend_api::DocumentType::Invoice),
+            period: None,
+            template: None,
+            params: None,
+            language: Language::En,
+            first_page: 0,
+            last_page: 0,
+            pixels_per_pt: "1".to_owned(),
+        };
+
+        app.send(Command::Preview(tag, Box::new(request)));
+        app.send(Command::CancelPreview);
+
+        assert!(commands.try_recv().is_err());
+    }
+
+    #[test]
+    fn fr_file_01_a_failed_folder_creation_is_reported_until_the_next_reload() {
+        let (mut app, _commands, _events) = window();
+        let failure = Failure::Backend(BackendError::Busy);
+
+        app.apply(Event::FolderNotCreated(failure));
+
+        assert_eq!(app.folder_failure, Some(failure));
+        app.retry();
+        assert_eq!(app.folder_failure, None);
     }
 }

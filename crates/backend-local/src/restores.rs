@@ -31,7 +31,7 @@ const ZIP_MAGIC: &[u8] = b"PK";
 
 impl LocalBackend {
     pub(crate) fn restores(&self) -> Result<Restores> {
-        self.restores_with(ProfileWorkspace(self.layout()?))
+        self.restores_with(ProfileWorkspace::new(self.layout()?))
     }
 
     pub(crate) fn restores_with(
@@ -72,10 +72,10 @@ impl LocalBackend {
 impl RestoreWorkspace for ProfileWorkspace {
     fn promote(&self, staged: &DatasetLocation, instance: RecordId) -> Result<DatasetLocation> {
         // The profile root, where the legacy store lives, holds the datasets.
-        let datasets = self.0.legacy().directory().join("datasets");
+        let datasets = self.layout.legacy().directory().join("datasets");
         if !datasets.is_dir() {
             create_directory(&datasets)?;
-            sync_directory(self.0.root())?;
+            sync_directory(self.layout.root())?;
         }
         let target = datasets.join(instance.to_string());
         // Same file system; the name is new, so nothing is replaced.

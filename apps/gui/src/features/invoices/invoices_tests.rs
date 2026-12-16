@@ -11,6 +11,7 @@ use wl_backend_api::*;
 use super::model::{Intent, Model};
 use super::worker::handle;
 use crate::features::catalog::harness::{Frame, Screen};
+use crate::features::documents::{self, Landed};
 use crate::features::{Context, Feature};
 use crate::worker::Command;
 
@@ -74,6 +75,7 @@ fn legacy_row() -> InvoiceRow {
 pub(super) fn detail() -> InvoiceDetail {
     let usd = |amount| money(amount, "USD");
     InvoiceDetail {
+        original: None,
         id: InvoiceId(id(5)),
         code: "IV-5".to_owned(),
         number: Some("2026-0005".to_owned()),
@@ -200,6 +202,8 @@ pub(super) struct Desk {
     pub(super) screen: Screen,
     pub(super) model: Model,
     pub(super) backend: MockBackend,
+    /// The calls the library lane served.
+    pub(super) lane: usize,
 }
 
 impl Desk {
@@ -208,6 +212,7 @@ impl Desk {
             screen: Screen::new(language),
             model: Model::default(),
             backend: MockBackend::new(),
+            lane: 0,
         }
     }
 
@@ -226,10 +231,27 @@ impl Desk {
                 return frame;
             }
             for command in commands {
-                let Command::Invoices(tag, request) = command else {
-                    panic!("only invoice commands");
-                };
-                self.model.apply(tag, handle(&self.backend, request));
+                match command {
+                    Command::Invoices(tag, request) => {
+                        self.model.apply(tag, handle(&self.backend, request));
+                    }
+                    Command::Documents(tag, request) => {
+                        if matches!(
+                            request,
+                            documents::worker::Request::IssueInvoice { .. }
+                                | documents::worker::Request::IssueCreditNote { .. }
+                        ) {
+                            self.lane += 1;
+                        }
+                        let reply =
+                            documents::worker::handle(&self.backend, &self.backend, request);
+                        let Landed::Invoices(reply) = documents::land(tag, reply) else {
+                            panic!("a reply for the invoices");
+                        };
+                        self.model.apply(tag, reply);
+                    }
+                    _ => panic!("only invoice and document commands"),
+                }
             }
         }
     }

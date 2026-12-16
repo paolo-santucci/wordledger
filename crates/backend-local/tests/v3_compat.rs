@@ -7,6 +7,9 @@
 //! `XDG_DATA_HOME`. Where that is not honoured, the development profile it made
 //! is removed at the end.
 
+#[path = "support/issuing.rs"]
+mod issuing;
+
 use std::{
     env, fs,
     io::Write,
@@ -291,10 +294,17 @@ fn m2_archive_restores_on_the_m2_build() {
         // REG-9: the staged copy was migrated and verified at 5.
         assert_eq!(
             profile.state(),
-            DatasetState::Ready { schema: 5 },
+            DatasetState::Ready { schema: 6 },
             "the restored copy"
         );
         assert_eq!(fs::read(&archive).unwrap(), original);
+        assert_eq!(
+            sqlite3(&profile.database(), "SELECT sha256, byte_len FROM blob;"),
+            sqlite3(
+                &profile.database(),
+                "SELECT DISTINCT sha256, byte_len FROM file;"
+            )
+        );
         assert_legacy_invoices_are_read_only(&gui, &profile);
     });
 }
@@ -360,11 +370,21 @@ fn planned_issue(gui: &GuiBackend) -> impl Fn() -> Result<Outcome<InvoiceDetail>
     };
     let draft = gui.create_invoice_draft(&draft, None).unwrap();
     let request = IssueInvoice {
+        document: issuing::options(),
         issue_on: CivilDate::parse("2026-01-10").unwrap(),
         due_on: None,
         rate: None,
     };
-    move || gui.issue_invoice(draft.id, draft.revision, &request, None, Execution::DryRun)
+    move || {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            Execution::DryRun,
+            &wl_backend_api::CancelToken::default(),
+        )
+    }
 }
 
 #[test]
@@ -399,6 +419,7 @@ fn fr_fin_03_a_legacy_code_is_kept_and_no_new_number_collides_with_it() {
                 reset: ResetPeriod::Never,
             };
             let defined = gui.define_numbering(&like_the_codes).unwrap();
+            issuing::ready(&gui);
             let issue = planned_issue(&gui);
 
             let refused = issue().map(drop);
@@ -544,12 +565,12 @@ fn a_schema_3_store_is_archived_at_3_then_upgraded_keeping_every_row() {
 
             let report = upgrade().unwrap();
 
-            assert_eq!((report.from, report.to), (3, 5));
+            assert_eq!((report.from, report.to), (3, 6));
             assert!(matches!(
                 report.pre_operation,
                 PreOperationBackup::Archive(_)
             ));
-            assert_eq!(profile.state(), DatasetState::Ready { schema: 5 });
+            assert_eq!(profile.state(), DatasetState::Ready { schema: 6 });
             assert_eq!(old_rows(&profile.database()), before);
             assert_eq!(
                 sqlite3(

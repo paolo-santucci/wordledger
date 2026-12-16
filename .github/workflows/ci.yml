@@ -20,8 +20,8 @@ jobs:
   native:
     name: Native (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The Windows tests alone take about 35 minutes before the release build.
-    timeout-minutes: 75
+    # The Windows tests alone take about 70 minutes before the release build.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -30,10 +30,16 @@ jobs:
             python: python3
             sqlite_zip: sqlite-tools-linux-x64-3550000.zip
             sqlite_sha3: e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
+            typst_asset: typst-x86_64-unknown-linux-musl.tar.xz
+            typst_dir: typst-x86_64-unknown-linux-musl
+            typst_sha256: a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
           - os: windows-2022
             python: python
             sqlite_zip: sqlite-tools-win-x64-3550000.zip
             sqlite_sha3: 44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890
+            typst_asset: typst-x86_64-pc-windows-msvc.zip
+            typst_dir: typst-x86_64-pc-windows-msvc
+            typst_sha256: 51353994ac83218c3497052e89b2c432c53b9d4439cdc1b361e2ea4798ebfc13
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -46,7 +52,7 @@ jobs:
             libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
             libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \
             libudev-dev libdbus-1-dev libxcb-render0-dev libxcb-shape0-dev \
-            libxcb-xfixes0-dev age unzip gettext
+            libxcb-xfixes0-dev age unzip gettext poppler-utils
 
       - name: Windows recovery tools
         if: runner.os == 'Windows'
@@ -54,6 +60,21 @@ jobs:
         run: |
           choco install age.portable --version=1.4.0 -y --no-progress
           choco install unzip --version=6.0.0.20250209 -y --no-progress
+
+      # Test tool only (pdftotext and pdffonts read the generated PDFs); never shipped.
+      - name: Windows poppler (test tool)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          choco install poppler --version=26.9.0 -y --no-progress
+          # The runner image already carries the xpdf tools of the same names
+          # (their -v exits 99); put the poppler directory first on the PATH.
+          exe=$(find /c/ProgramData/chocolatey/lib/poppler/tools -name pdftotext.exe | head -1)
+          test -n "$exe"
+          cygpath -w "$(dirname "$exe")" >> "$GITHUB_PATH"
+          # Git's bash lists /ucrt64/bin (xpdf) before the Windows PATH; the
+          # version step below uses this to see what the test step sees.
+          echo "POPPLER_BIN=$(dirname "$exe")" >> "$GITHUB_ENV"
 
       # Distribution builds lack `.recover`; the hashes are the SHA3-256 values
       # published on https://sqlite.org/download.html.
@@ -69,6 +90,27 @@ jobs:
           unzip -q -o "$SQLITE_ZIP" -d sqlite-tools
           echo "$RUNNER_TEMP/sqlite-tools" >> "$GITHUB_PATH"
 
+      # Test tool only, never shipped: the stock Typst CLI recompiles an exported
+      # bundle (FR-TPL-17). The hashes are the SHA-256 values of the official
+      # release assets of https://github.com/typst/typst/releases/tag/v0.14.2,
+      # read from the release metadata and equal to the hash of a download.
+      - name: Typst CLI 0.14.2 (official release, checksum-pinned)
+        shell: bash
+        env:
+          TYPST_ASSET: ${{ matrix.typst_asset }}
+          TYPST_DIR: ${{ matrix.typst_dir }}
+          TYPST_SHA256: ${{ matrix.typst_sha256 }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --proto '=https' --retry 3 -o "$TYPST_ASSET" "https://github.com/typst/typst/releases/download/v0.14.2/$TYPST_ASSET"
+          ${{ matrix.python }} -I -c 'import hashlib, sys; data = open(sys.argv[1], "rb").read(); sys.exit(hashlib.sha256(data).hexdigest() != sys.argv[2])' "$TYPST_ASSET" "$TYPST_SHA256"
+          mkdir typst-cli
+          case "$TYPST_ASSET" in
+            *.zip) unzip -q -o "$TYPST_ASSET" -d typst-cli ;;
+            *) tar -xJf "$TYPST_ASSET" -C typst-cli ;;
+          esac
+          echo "$RUNNER_TEMP/typst-cli/$TYPST_DIR" >> "$GITHUB_PATH"
+
       - name: Recovery tool versions
         shell: bash
         run: |
@@ -76,6 +118,16 @@ jobs:
           sqlite3 --version
           sqlite3 :memory: "SELECT count(*) FROM sqlite_dbpage"
           unzip -v
+
+      # The tests fail, and never skip, when one of these is missing in CI.
+      - name: Test tool versions
+        shell: bash
+        run: |
+          typst --version | grep -F 'typst 0.14.2'
+          if [ -n "$POPPLER_BIN" ]; then export PATH="$POPPLER_BIN:$PATH"; fi
+          which -a pdftotext pdffonts || true
+          pdftotext -v 2>&1 | grep -iF 'poppler'
+          pdffonts -v 2>&1 | grep -iF 'poppler'
 
       - name: Toolchain (pinned by rust-toolchain.toml)
         shell: bash

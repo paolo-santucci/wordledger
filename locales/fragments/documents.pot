@@ -1,0 +1,542 @@
+# Messages of the documents fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 00:00+0000\n"
+"PO-Revision-Date: 2026-12-15 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "documents.title"
+msgid "Documents"
+msgstr ""
+
+msgctxt "documents.back"
+msgid "Back"
+msgstr ""
+
+msgctxt "documents.nothing"
+msgid "No document is open. Open one from an invoice or a credit note."
+msgstr ""
+
+msgctxt "documents.record.preview"
+msgid "Preview document"
+msgstr ""
+
+msgctxt "documents.record.archive"
+msgid "Open document archive"
+msgstr ""
+
+msgctxt "documents.review.title"
+msgid "Document"
+msgstr ""
+
+msgctxt "documents.review.template"
+msgid "Template"
+msgstr ""
+
+msgctxt "documents.review.language"
+msgid "Document language"
+msgstr ""
+
+msgctxt "documents.review.format"
+msgid "Format"
+msgstr ""
+
+msgctxt "documents.review.stages"
+msgid "Before the issue"
+msgstr ""
+
+msgctxt "documents.template.default"
+msgid "Default template"
+msgstr ""
+
+msgctxt "documents.template.unavailable"
+msgid "The templates of the library could not be read; the default template is used."
+msgstr ""
+
+msgctxt "documents.language.client"
+msgid "Language of the client"
+msgstr ""
+
+msgctxt "documents.language.it"
+msgid "Italian"
+msgstr ""
+
+msgctxt "documents.language.en"
+msgid "English"
+msgstr ""
+
+msgctxt "documents.format.pdfa"
+msgid "PDF/A-2u archive format"
+msgstr ""
+
+msgctxt "documents.format.ordinary"
+msgid "Ordinary PDF, for this document only"
+msgstr ""
+
+msgctxt "documents.format.pdf"
+msgid "PDF"
+msgstr ""
+
+msgctxt "documents.format.pdfa_short"
+msgid "PDF/A-2u"
+msgstr ""
+
+msgctxt "documents.stage.draft"
+msgid "Draft"
+msgstr ""
+
+msgctxt "documents.stage.template"
+msgid "Template"
+msgstr ""
+
+msgctxt "documents.stage.locale"
+msgid "Document language"
+msgstr ""
+
+msgctxt "documents.stage.snapshot"
+msgid "Snapshot of the data"
+msgstr ""
+
+msgctxt "documents.stage.financial"
+msgid "Financial check"
+msgstr ""
+
+msgctxt "documents.stage.render"
+msgid "PDF rendering"
+msgstr ""
+
+msgctxt "documents.stage.archive_result"
+msgid "Archive"
+msgstr ""
+
+msgctxt "documents.stage.document_id"
+msgid "Document number"
+msgstr ""
+
+msgctxt "documents.stage.issuance"
+msgid "Issue"
+msgstr ""
+
+msgctxt "documents.stage.pdf"
+msgid "PDF"
+msgstr ""
+
+msgctxt "documents.stage.validation"
+msgid "Validation"
+msgstr ""
+
+msgctxt "documents.stage.archive_status"
+msgid "Archive copy"
+msgstr ""
+
+msgctxt "documents.stage.next"
+msgid "Next step"
+msgstr ""
+
+msgctxt "documents.outcome.not_run"
+msgid "Not done"
+msgstr ""
+
+msgctxt "documents.outcome.pending"
+msgid "Pending"
+msgstr ""
+
+msgctxt "documents.outcome.done"
+msgid "Done"
+msgstr ""
+
+msgctxt "documents.outcome.failed"
+msgid "Failed"
+msgstr ""
+
+msgctxt "documents.outcome.unavailable"
+msgid "Not available"
+msgstr ""
+
+msgctxt "documents.outcome.not_requested"
+msgid "Not requested for this document"
+msgstr ""
+
+msgctxt "documents.reason.not_configured"
+msgid "No validator is configured"
+msgstr ""
+
+msgctxt "documents.reason.not_runnable"
+msgid "The validator cannot be run"
+msgstr ""
+
+msgctxt "documents.reason.version_unreadable"
+msgid "The version of the validator cannot be read"
+msgstr ""
+
+msgctxt "documents.reason.timed_out"
+msgid "The validator did not answer in time"
+msgstr ""
+
+msgctxt "documents.reason.failed"
+msgid "The PDF does not conform to PDF/A-2u"
+msgstr ""
+
+msgctxt "documents.reason.unknown"
+msgid "The validation could not be completed"
+msgstr ""
+
+msgctxt "documents.reason.unread"
+msgid "The stored document could not be read"
+msgstr ""
+
+msgctxt "documents.reason.no_root"
+msgid "No business folder is set"
+msgstr ""
+
+msgctxt "documents.reason.root_unavailable"
+msgid "The business folder is not available"
+msgstr ""
+
+msgctxt "documents.reason.path_refused"
+msgid "The path of the copy was refused"
+msgstr ""
+
+msgctxt "documents.reason.write_failed"
+msgid "The copy could not be written"
+msgstr ""
+
+msgctxt "documents.result.title"
+msgid "Result of the issue"
+msgstr ""
+
+msgctxt "documents.next.open_archive"
+msgid "Open the document archive."
+msgstr ""
+
+msgctxt "documents.next.validation"
+msgid "Retry the validation, or choose an ordinary PDF for this document."
+msgstr ""
+
+msgctxt "documents.next.template"
+msgid "Check the template, then issue again."
+msgstr ""
+
+msgctxt "documents.next.retry"
+msgid "Nothing was issued. Fix the cause and try again."
+msgstr ""
+
+msgctxt "documents.validation.title"
+msgid "The PDF could not be validated"
+msgstr ""
+
+msgctxt "documents.validation.requested"
+msgid "Requested format"
+msgstr ""
+
+msgctxt "documents.validation.compilation"
+msgid "Compilation"
+msgstr ""
+
+msgctxt "documents.validation.validator"
+msgid "Validator"
+msgstr ""
+
+msgctxt "documents.validation.conformance"
+msgid "Conformance"
+msgstr ""
+
+msgctxt "documents.validation.alternative"
+msgid "Alternative"
+msgstr ""
+
+msgctxt "documents.validation.issue_status"
+msgid "Issue"
+msgstr ""
+
+msgctxt "documents.validation.retry"
+msgid "Retry validation"
+msgstr ""
+
+msgctxt "documents.validation.choose_ordinary"
+msgid "Use an ordinary PDF"
+msgstr ""
+
+msgctxt "documents.value.pdfa"
+msgid "PDF/A-2u"
+msgstr ""
+
+msgctxt "documents.value.passed"
+msgid "Passed"
+msgstr ""
+
+msgctxt "documents.value.unverified"
+msgid "Not verified"
+msgstr ""
+
+msgctxt "documents.value.not_issued"
+msgid "Not issued and not numbered"
+msgstr ""
+
+msgctxt "documents.value.ordinary"
+msgid "Ordinary PDF"
+msgstr ""
+
+msgctxt "documents.value.ordinary_alternative"
+msgid "An ordinary PDF, for this document only"
+msgstr ""
+
+msgctxt "documents.ordinary.title"
+msgid "Issue with an ordinary PDF"
+msgstr ""
+
+msgctxt "documents.ordinary.original"
+msgid "Format requested"
+msgstr ""
+
+msgctxt "documents.ordinary.alternative"
+msgid "Format of this document"
+msgstr ""
+
+msgctxt "documents.ordinary.reason"
+msgid "Why"
+msgstr ""
+
+msgctxt "documents.ordinary.claim"
+msgid "Conformance"
+msgstr ""
+
+msgctxt "documents.ordinary.output"
+msgid "Output"
+msgstr ""
+
+msgctxt "documents.ordinary.scope"
+msgid "Applies to"
+msgstr ""
+
+msgctxt "documents.ordinary.no_claim"
+msgid "No PDF/A claim is made"
+msgstr ""
+
+msgctxt "documents.ordinary.not_generated"
+msgid "No PDF/A file is generated"
+msgstr ""
+
+msgctxt "documents.ordinary.this_document"
+msgid "This document only; the next one uses PDF/A-2u again"
+msgstr ""
+
+msgctxt "documents.ordinary.consequence"
+msgid "The review is asked again with the new format, and nothing is issued until you confirm it."
+msgstr ""
+
+msgctxt "documents.ordinary.cancel"
+msgid "Keep PDF/A-2u"
+msgstr ""
+
+msgctxt "documents.ordinary.confirm"
+msgid "Confirm the ordinary PDF"
+msgstr ""
+
+msgctxt "documents.preview.title"
+msgid "Preview of the draft"
+msgstr ""
+
+msgctxt "documents.preview.draft"
+msgid "Draft: this is not a document and has no number"
+msgstr ""
+
+msgctxt "documents.preview.stale"
+msgid "The last page shown is out of date: the new preview failed"
+msgstr ""
+
+msgctxt "documents.preview.rendering"
+msgid "Rendering the preview"
+msgstr ""
+
+msgctxt "documents.preview.template"
+msgid "Template of the preview"
+msgstr ""
+
+msgctxt "documents.preview.language"
+msgid "Language of the preview"
+msgstr ""
+
+msgctxt "documents.preview.no_export"
+msgid "A draft has no PDF to print or export. Issue the document to get one."
+msgstr ""
+
+msgctxt "documents.preview.previous"
+msgid "Previous page"
+msgstr ""
+
+msgctxt "documents.preview.next"
+msgid "Next page"
+msgstr ""
+
+msgctxt "documents.preview.zoom_in"
+msgid "Zoom in"
+msgstr ""
+
+msgctxt "documents.preview.zoom_out"
+msgid "Zoom out"
+msgstr ""
+
+msgctxt "documents.preview.zoom"
+msgid "Zoom {percent}%"
+msgstr ""
+
+msgctxt "documents.preview.fit"
+msgid "Fit the page"
+msgstr ""
+
+msgctxt "documents.preview.alt"
+msgid "Page {page} of {count} of the preview. The text is in the PDF of the issued document."
+msgstr ""
+
+msgctxt "documents.archive.title"
+msgid "Document archive"
+msgstr ""
+
+msgctxt "documents.archive.renditions"
+msgid "Renditions"
+msgstr ""
+
+msgctxt "documents.archive.provenance"
+msgid "Provenance"
+msgstr ""
+
+msgctxt "documents.archive.document"
+msgid "Document"
+msgstr ""
+
+msgctxt "documents.archive.format"
+msgid "Format and validation"
+msgstr ""
+
+msgctxt "documents.archive.template"
+msgid "Template version"
+msgstr ""
+
+msgctxt "documents.archive.snapshot"
+msgid "Language of the snapshot"
+msgstr ""
+
+msgctxt "documents.archive.captured_after"
+msgid "captured after the issue"
+msgstr ""
+
+msgctxt "documents.archive.hash"
+msgid "SHA-256 of the PDF"
+msgstr ""
+
+msgctxt "documents.archive.compiler"
+msgid "Compiler and fonts"
+msgstr ""
+
+msgctxt "documents.archive.bundle"
+msgid "Source bundle"
+msgstr ""
+
+msgctxt "documents.archive.open"
+msgid "Open the original"
+msgstr ""
+
+msgctxt "documents.archive.open_rendition"
+msgid "Open this rendition"
+msgstr ""
+
+msgctxt "documents.archive.print"
+msgid "Print"
+msgstr ""
+
+msgctxt "documents.archive.regenerate"
+msgid "Regenerate in the other language"
+msgstr ""
+
+msgctxt "documents.archive.regenerated"
+msgid "A new rendition was added. The original is unchanged."
+msgstr ""
+
+msgctxt "documents.archive.target"
+msgid "Path of the file to write"
+msgstr ""
+
+msgctxt "documents.archive.export_pdf"
+msgid "Export the PDF"
+msgstr ""
+
+msgctxt "documents.archive.export_bundle"
+msgid "Export the source bundle"
+msgstr ""
+
+msgctxt "documents.archive.saved_pdf"
+msgid "The PDF was written."
+msgstr ""
+
+msgctxt "documents.role.original"
+msgid "Original"
+msgstr ""
+
+msgctxt "documents.role.regeneration"
+msgid "Regeneration"
+msgstr ""
+
+msgctxt "documents.role.generated"
+msgid "Generated copy"
+msgstr ""
+
+msgctxt "documents.integrity.intact"
+msgid "intact"
+msgstr ""
+
+msgctxt "documents.integrity.altered"
+msgid "altered"
+msgstr ""
+
+msgctxt "documents.integrity.missing"
+msgid "missing"
+msgstr ""
+
+msgctxt "documents.desktop.done"
+msgid "Handed to the system."
+msgstr ""
+
+msgctxt "documents.desktop.no_handler"
+msgid "No application is set to open PDF files."
+msgstr ""
+
+msgctxt "documents.desktop.portal_missing"
+msgid "The desktop portal is not available."
+msgstr ""
+
+msgctxt "documents.desktop.cancelled"
+msgid "The action was cancelled."
+msgstr ""
+
+msgctxt "documents.desktop.export_offered"
+msgid "You can export the PDF instead. The hash is unchanged."
+msgstr ""
+
+msgctxt "documents.bundle.unchecked"
+msgid "Completeness is known when the bundle is exported."
+msgstr ""
+
+msgctxt "documents.bundle.complete"
+msgid "The source bundle was written and is complete."
+msgstr ""
+
+msgctxt "documents.bundle.incomplete"
+msgid "The source bundle was written but is not complete: resources left out because of their licence."
+msgstr ""
+
+msgctxt "documents.bundle.fonts"
+msgid "Fonts are not part of a template: the documents use the fonts of the compiler."
+msgstr ""
+
+msgctxt "documents.archive.target_required"
+msgid "Type the path of the file first."
+msgstr ""

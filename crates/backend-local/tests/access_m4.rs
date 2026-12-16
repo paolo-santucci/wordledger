@@ -105,6 +105,7 @@ fn billable_job(profile: &Profile) -> NewInvoiceDraft {
 
 fn issue_request() -> IssueInvoice {
     IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: date(),
         due_on: None,
         rate: None,
@@ -143,7 +144,14 @@ fn a_refused_caller_learns_nothing_about_the_records() {
                     let denied = Err(BackendError::AccessDenied);
                     assert_eq!(
                         external
-                            .issue_invoice(unknown, 0, &issue_request(), None, Execution::DryRun)
+                            .issue_invoice(
+                                unknown,
+                                0,
+                                &issue_request(),
+                                None,
+                                Execution::DryRun,
+                                &wl_backend_api::CancelToken::default()
+                            )
                             .map(drop),
                         denied
                     );
@@ -177,7 +185,14 @@ fn a_read_only_caller_simulates_but_cannot_plan_an_issue() {
             let other = billable_job(profile);
             let other = gui.create_invoice_draft(&other, None).unwrap();
             let issued = confirmed(|ex| {
-                gui.issue_invoice(other.id, other.revision, &issue_request(), None, ex)
+                gui.issue_invoice(
+                    other.id,
+                    other.revision,
+                    &issue_request(),
+                    None,
+                    ex,
+                    &wl_backend_api::CancelToken::default(),
+                )
             });
             profile.set_mode(ExternalInterface::Cli, AccessMode::ReadOnly);
             let cli = caller(ExternalInterface::Cli);
@@ -188,6 +203,7 @@ fn a_read_only_caller_simulates_but_cannot_plan_an_issue() {
                 &issue_request(),
                 None,
                 Execution::DryRun,
+                &wl_backend_api::CancelToken::default(),
             );
             let proposal = SettlementProposal::Allocate {
                 cash: wl_backend_api::CashSource::ProposedPayment(Box::new(payment(
@@ -238,7 +254,14 @@ fn a_draft_issued_and_paid_through_the_cli_is_settled() {
                 .unwrap();
             let issued = confirmed(|ex| {
                 let key = key("issue");
-                cli.issue_invoice(draft.id, draft.revision, &issue_request(), Some(&key), ex)
+                cli.issue_invoice(
+                    draft.id,
+                    draft.revision,
+                    &issue_request(),
+                    Some(&key),
+                    ex,
+                    &wl_backend_api::CancelToken::default(),
+                )
             });
             let paid = confirmed(|ex| {
                 let key = key("payment");
@@ -336,6 +359,7 @@ fn a_definitive_operation_takes_no_owner_shortcut() {
                 &issue_request(),
                 None,
                 Execution::Owner(UserConfirmed::by_owner()),
+                &wl_backend_api::CancelToken::default(),
             );
 
             assert_eq!(
@@ -375,12 +399,18 @@ fn sqlite3(profile: &Profile, input: &str) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
-/// Every file of the profile but its databases: whatever could act as a log.
+/// Every file of the profile but its databases and stored documents: whatever
+/// could act as a log.
 fn loose_files(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            loose_files(&path, found);
+            // The content-addressed store of a dataset holds business data.
+            if !(path.ends_with("files")
+                && folder.parent().is_some_and(|p| p.ends_with("datasets")))
+            {
+                loose_files(&path, found);
+            }
         } else if !path.to_string_lossy().contains(".sqlite") {
             found.push(path);
         }
@@ -445,8 +475,16 @@ fn provoke_refusals(profile: &Profile) {
     let client = request.client;
     let gui = &profile.gui;
     let draft = gui.create_invoice_draft(&request, None).unwrap();
-    let issued =
-        confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &issue_request(), None, ex));
+    let issued = confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &issue_request(),
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    });
     let reason = format!("{SENTINEL} reason'); DROP TABLE fin_invoice;--");
     let void = VoidDocument {
         voided_on: date(),

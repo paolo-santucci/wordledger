@@ -106,11 +106,21 @@ fn issued_invoice(gui: &GuiBackend, total: &str) -> InvoiceDetail {
     };
     let draft = gui.create_invoice_draft(&draft, None).unwrap();
     let request = IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(ISSUE_ON),
         due_on: None,
         rate: None,
     };
-    confirmed(|ex| gui.issue_invoice(draft.id, draft.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_invoice(
+            draft.id,
+            draft.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 fn lines(invoice: &InvoiceDetail, amount: &str) -> CreditScope {
@@ -135,14 +145,25 @@ fn id(note: &CreditNoteView) -> CreditNoteId {
 
 fn issue(gui: &GuiBackend, note: &CreditNoteView) -> CreditNoteView {
     let request = IssueCreditNote {
+        document: profile::issuing::options(),
         issue_on: day(CREDITED_ON),
     };
-    confirmed(|ex| gui.issue_credit_note(id(note), note.row.revision, &request, None, ex))
+    confirmed(|ex| {
+        gui.issue_credit_note(
+            id(note),
+            note.row.revision,
+            &request,
+            None,
+            ex,
+            &wl_backend_api::CancelToken::default(),
+        )
+    })
 }
 
 /// Both the plan and the confirmation of an issue answer `rule`.
 fn assert_issue_refused(gui: &GuiBackend, note: &CreditNoteView, rule: RuleViolation) {
     let request = IssueCreditNote {
+        document: profile::issuing::options(),
         issue_on: day(CREDITED_ON),
     };
     let refused = gui.issue_credit_note(
@@ -151,6 +172,7 @@ fn assert_issue_refused(gui: &GuiBackend, note: &CreditNoteView, rule: RuleViola
         &request,
         None,
         Execution::DryRun,
+        &wl_backend_api::CancelToken::default(),
     );
     assert_eq!(refused.unwrap_err(), BackendError::Rule(rule));
 }
@@ -277,13 +299,21 @@ fn assert_draft_without_its_minimum_fee_reads(gui: &GuiBackend, remove_fee: Clie
 
     let refused = BackendError::Rule(RuleViolation::NegativeNet);
     let request = IssueInvoice {
+        document: profile::issuing::options(),
         issue_on: day(ISSUE_ON),
         due_on: None,
         rate: None,
     };
     let calculated = gui.calculate_invoice(&CalculateInvoice::Draft(id));
     assert_eq!(calculated.unwrap_err(), refused);
-    let issued = gui.issue_invoice(id, stale.revision, &request, None, Execution::DryRun);
+    let issued = gui.issue_invoice(
+        id,
+        stale.revision,
+        &request,
+        None,
+        Execution::DryRun,
+        &wl_backend_api::CancelToken::default(),
+    );
     assert_eq!(issued.unwrap_err(), refused);
     let renoted = InvoiceDraftPatch {
         notes: Patch::Set("kept".into()),
@@ -335,11 +365,21 @@ fn fr_fin_02_a_correction_that_no_longer_calculates_stores_nothing() {
             let draft = gui.create_invoice_draft(&draft, None).unwrap();
             let id = InvoiceId(draft.id.0);
             let request = IssueInvoice {
+                document: profile::issuing::options(),
                 issue_on: day(ISSUE_ON),
                 due_on: None,
                 rate: None,
             };
-            let issued = confirmed(|ex| gui.issue_invoice(id, draft.revision, &request, None, ex));
+            let issued = confirmed(|ex| {
+                gui.issue_invoice(
+                    id,
+                    draft.revision,
+                    &request,
+                    None,
+                    ex,
+                    &wl_backend_api::CancelToken::default(),
+                )
+            });
             let void = VoidDocument {
                 voided_on: day(CREDITED_ON),
                 reason: "Synthetic".into(),

@@ -95,8 +95,8 @@ fn chain_with(step: usize, sql: String) -> [Migration; SUPPORTED_SCHEMA as usize
 #[test]
 fn chain_is_contiguous_and_starts_with_the_m1_schema() {
     let versions: Vec<u32> = CHAIN.iter().map(|step| step.version).collect();
-    assert_eq!(versions, [1, 2, 3, 4, 5]);
-    assert_eq!(SUPPORTED_SCHEMA, 5);
+    assert_eq!(versions, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(SUPPORTED_SCHEMA, 6);
     assert!(M1.starts_with(CHAIN[0].sql));
 }
 
@@ -115,10 +115,10 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
     let outcome = SqliteDatasetFiles
         .migrate(&location, upgrade_audit())
         .unwrap();
-    assert_eq!(outcome, MigrationOutcome { from: 1, to: 5 });
+    assert_eq!(outcome, MigrationOutcome { from: 1, to: 6 });
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 5);
+    assert_eq!(number(&c, "PRAGMA user_version"), 6);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(
         rows(
@@ -130,7 +130,8 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
             format!("2 {NOW}"),
             format!("3 {NOW}"),
             format!("4 {NOW}"),
-            format!("5 {NOW}")
+            format!("5 {NOW}"),
+            format!("6 {NOW}")
         ]
     );
     assert_eq!(
@@ -165,7 +166,7 @@ fn create_builds_a_fresh_current_schema() {
     SqliteDatasetFiles.create(&location, new_info()).unwrap();
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 5);
+    assert_eq!(number(&c, "PRAGMA user_version"), 6);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(rows(&c, "PRAGMA journal_mode"), ["wal"]);
     assert_eq!(
@@ -173,7 +174,7 @@ fn create_builds_a_fresh_current_schema() {
             &c,
             "SELECT count(*) FROM schema_migration WHERE applied_at IS NOT NULL"
         ),
-        5
+        6
     );
     assert_eq!(
         rows(
@@ -268,7 +269,7 @@ fn a_kill_before_commit_leaves_a_schema_3_store_that_can_be_upgraded() {
 
         assert_eq!(identity(&raw(&location)), before, "{point}");
         let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
-        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 5 }), "{point}");
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 6 }), "{point}");
     }
 }
 
@@ -293,7 +294,7 @@ fn a_kill_during_migration_5_leaves_a_schema_4_store_that_can_be_upgraded() {
 
         assert_eq!(identity(&raw(&location)), before, "{point}");
         let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
-        assert_eq!(outcome, Ok(MigrationOutcome { from: 4, to: 5 }), "{point}");
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 4, to: 6 }), "{point}");
     }
 }
 
@@ -398,10 +399,73 @@ fn a_failed_creation_leaves_no_file() {
     assert!(!location.database().exists());
 }
 
+/// A schema-5 store with two file rows over one digest, of `lengths`.
+fn v5_store_with_two_file_rows(lengths: [i64; 2]) -> (tempfile::TempDir, DatasetLocation) {
+    let (directory, location) = v4_store();
+    migrate_chain(&location, &CHAIN[..5], upgrade_audit()).unwrap();
+    let c = raw(&location);
+    for (index, byte_len) in lengths.into_iter().enumerate() {
+        c.execute(
+            "INSERT INTO file(id, sha256, byte_len, media_type, original_name, created_at)
+                VALUES (printf('%032d', ?1), ?2, ?3, 'text/plain', 'a.txt', ?4)",
+            (
+                index as i64 + 900,
+                "e".repeat(64),
+                byte_len,
+                format!("2027-01-0{}T00:00:00.000Z", 2 - index),
+            ),
+        )
+        .unwrap();
+    }
+    (directory, location)
+}
+
+#[test]
+fn fr_file_06_the_upgrade_registers_one_blob_per_digest() {
+    let (_directory, location) = v5_store_with_two_file_rows([4, 4]);
+
+    let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
+
+    assert_eq!(outcome, Ok(MigrationOutcome { from: 5, to: 6 }));
+    let c = raw(&location);
+    let registered = "SELECT byte_len || ' ' || created_at FROM blob WHERE sha256 GLOB 'e*'";
+    assert_eq!(rows(&c, registered), ["4 2027-01-01T00:00:00.000Z"]);
+    assert_eq!(
+        number(&c, "SELECT count(*) FROM blob"),
+        number(&c, "SELECT count(DISTINCT sha256) FROM file")
+    );
+}
+
+#[test]
+fn fr_file_06_conflicting_blob_length_aborts() {
+    let (_directory, location) = v5_store_with_two_file_rows([4, 5]);
+    let before = identity(&raw(&location));
+
+    let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
+
+    assert_eq!(outcome, Err(BackendError::DatasetDamaged));
+    assert_eq!(identity(&raw(&location)), before);
+    assert_eq!(identity(&raw(&location)).0, 5);
+}
+
+#[test]
+fn a_kill_during_migration_6_leaves_a_schema_5_store_that_can_be_upgraded() {
+    for point in ["after-step-6", "before-commit"] {
+        let (directory, location) = v5_store_with_two_file_rows([4, 4]);
+        let before = identity(&raw(&location));
+
+        kill_migration_at(point, directory.path());
+
+        assert_eq!(identity(&raw(&location)), before, "{point}");
+        let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 5, to: 6 }), "{point}");
+    }
+}
+
 #[test]
 fn migrate_refuses_stores_it_must_not_touch() {
     let cases = [
-        ("PRAGMA user_version=6", BackendError::SchemaTooNew),
+        ("PRAGMA user_version=7", BackendError::SchemaTooNew),
         ("PRAGMA user_version=0", BackendError::DatasetForeign),
         ("PRAGMA application_id=99", BackendError::DatasetForeign),
     ];

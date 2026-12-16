@@ -112,6 +112,7 @@ fn issued(fake: &Fake, currency: &str, amount_minor: i64, rate: Option<&str>) ->
     fake.edit(|data| data.jobs.push(job(n, currency, amount_minor)));
     let draft = draft(fake, currency, n);
     let request = IssueInvoice {
+        document: Default::default(),
         issue_on: date("2027-01-10"),
         due_on: None,
         rate: rate.map(rate_input),
@@ -201,6 +202,7 @@ fn invoice(fake: &Fake, invoice: &InvoiceDetail) -> InvoiceDetail {
 fn credited(fake: &Fake, billed: &InvoiceDetail, scope: CreditScope) -> CreditNoteView {
     let note = credit_draft(fake, billed, scope);
     let request = IssueCreditNote {
+        document: Default::default(),
         issue_on: date("2027-01-10"),
     };
     confirmed(|execution| {

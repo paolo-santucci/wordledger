@@ -18,7 +18,7 @@ EXPECTED_INTERNAL = {
     "wl-backend-api": {"wl-domain"},
     "wl-backend-local": {
         "wl-application", "wl-authorization", "wl-backend-api",
-        "wl-backup", "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
+        "wl-backup", "wl-documents", "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
     },
     "wl-backup": {"wl-application", "wl-backend-api", "wl-domain"},
     "wl-design-system": set(),
@@ -41,21 +41,48 @@ ALLOWED_EXTERNAL = {
     "wordlegger-cli": {"clap", "serde_json"},
     "wordlegger-diagnostics": {"clap", "serde_json"},
     "wordlegger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
-    "wordlegger-render-worker": {"serde_json", "typst", "typst-assets", "typst-pdf"},
+    "wordlegger-render-worker": {
+        "libc", "serde_json", "typst", "typst-assets", "typst-pdf", "typst-render", "windows-sys",
+    },
     "wl-authorization": {"rusqlite"},
+    "wl-backend-local": {"serde_json"},
     "wl-backend-api": {"serde", "thiserror"},
     "wl-backup": {"age", "serde", "serde_json", "sha2", "zip"},
-    "wl-documents": {"serde", "serde_json"},
-    "wl-domain": {"rust_decimal", "serde"},
+    "wl-documents": {"serde", "serde_json", "sha2", "typst-syntax", "zip"},
+    "wl-domain": {"rust_decimal", "serde", "unicode-normalization"},
     "wl-fixtures": {"serde", "serde_json", "sha2"},
     "wl-persistence": {"csv", "rusqlite", "serde", "serde_json", "sha2"},
-    "wl-platform": {"directories", "getrandom"},
+    "wl-platform": {"directories", "getrandom", "libc", "sha2", "windows-sys", "zbus"},
 }
 PURE_CRATES = ("wl-domain", "wl-backend-api", "wl-application", "wl-fixtures")
 BANNED_IN_PURE_CLOSURES = {
     "age", "clap", "directories", "eframe", "egui", "libsqlite3-sys", "rmcp",
     "rusqlite", "tokio", "typst", "wgpu", "winit", "zip",
 }
+# FR-12: the GUI, the CLI and MCP render nothing themselves. Their closures hold
+# no Typst compiler crate and no WebAssembly engine; only the render worker does.
+COMPILER_FREE_CRATES = ("wordlegger", "wordlegger-cli", "wordlegger-mcp")
+# The parser (template highlighting, manifests) and its two helpers are not a
+# compiler: they cannot evaluate, lay out or export a document.
+TYPST_PARSER_CRATES = {"typst-syntax", "typst-timing", "typst-utils"}
+COMPILER_CRATE = re.compile(r"^(?:typst(?:-[a-z0-9-]+)?|wasmi(?:[-_][a-z0-9_-]+)?)$")
+# AD-09, NFR-M5-05: the render worker has no persistence and no network edge.
+WORKER_CRATE = "wordlegger-render-worker"
+BANNED_IN_WORKER_CLOSURE = {
+    "h2", "hyper", "libsqlite3-sys", "mio", "native-tls", "openssl", "reqwest",
+    "rusqlite", "rustls", "socket2", "tokio", "ureq",
+}
+INVENTORY = "docs/traceability/licence-inventory.md"
+INVENTORY_CRATES_HEADING = "## Crates linked into the render worker"
+INVENTORY_FONTS_HEADING = "## Fonts"
+INVENTORY_ASSETS_HEADING = "## Assets"
+SAMPLE_SOURCE = "crates/backend-local/tests/support/samples.rs"
+# A placeholder that leaves an operation out of the mode matrix without a reason.
+SAMPLE_PLACEHOLDER = re.compile(r"m5_pending|has no sample yet")
+SAMPLE_EXEMPTIONS = re.compile(
+    r"pub const EXEMPT:\s*&\[\(OperationId,\s*Exemption\)\]\s*=\s*&\[(?P<body>.*?)\n\];",
+    re.DOTALL)
+SAMPLE_EXEMPTION_ENTRY = re.compile(r"\(\s*OperationId::\w+,\s*Exemption::\w+,?\s*\)")
 TEST_DIRECTORIES = {"tests", "benches", "examples", "target"}
 FLOAT_FREE_CRATES = (
     "domain", "application", "backend-api", "fixtures", "persistence", "backup",
@@ -118,9 +145,21 @@ def check_metadata(metadata):
         errors += check_direct_dependencies(name, package, members.keys())
     graph = normal_graph(metadata["resolve"]["nodes"])
     for key in metadata["workspace_members"]:
-        if by_id[key]["name"] in PURE_CRATES:
-            errors += check_closure(key, graph, by_id)
+        for roots, banned, reason in CLOSURE_RULES:
+            if by_id[key]["name"] in roots:
+                errors += check_closure(key, graph, by_id, banned, reason)
     return errors
+
+
+def is_compiler_crate(name):
+    return COMPILER_CRATE.match(name) is not None and name not in TYPST_PARSER_CRATES
+
+
+CLOSURE_RULES = (
+    (PURE_CRATES, BANNED_IN_PURE_CLOSURES.__contains__, ""),
+    (COMPILER_FREE_CRATES, is_compiler_crate, " (no compiler outside the render worker)"),
+    ((WORKER_CRATE,), BANNED_IN_WORKER_CLOSURE.__contains__, " (no persistence or network in the render worker)"),
+)
 
 
 def check_direct_dependencies(name, package, members):
@@ -148,7 +187,7 @@ def normal_graph(nodes):
     }
 
 
-def check_closure(root_id, graph, by_id):
+def check_closure(root_id, graph, by_id, is_banned, reason=""):
     root_name = by_id[root_id]["name"]
     paths = {root_id: [root_name]}
     pending = [root_id]
@@ -161,8 +200,94 @@ def check_closure(root_id, graph, by_id):
             name = by_id[child]["name"]
             paths[child] = paths[parent] + [name]
             pending.append(child)
-            if name in BANNED_IN_PURE_CLOSURES:
-                errors.append(f"{root_name}: banned transitive dependency {name} ({' -> '.join(paths[child])})")
+            if is_banned(name):
+                chain = " -> ".join(paths[child])
+                errors.append(f"{root_name}: banned transitive dependency {name} ({chain}){reason}")
+    return errors
+
+
+def check_licence_inventory(metadata, text):
+    """Return the differences between the render worker's third-party crates and the inventory."""
+    by_id = {package["id"]: package for package in metadata["packages"]}
+    members = {by_id[key]["name"] for key in metadata["workspace_members"]}
+    graph = normal_graph(metadata["resolve"]["nodes"])
+    start = next(key for key in metadata["workspace_members"] if by_id[key]["name"] == WORKER_CRATE)
+    linked = {}
+    for key in reachable(start, graph):
+        package = by_id[key]
+        if package["name"] not in members:
+            linked[(package["name"], package.get("version", "?"))] = package.get("license")
+    errors = []
+    listed = {}
+    for cells in inventory_rows(text, INVENTORY_CRATES_HEADING, errors):
+        listed[(cells[0], cells[1])] = cells[2]
+    for (name, version), licence in sorted(linked.items()):
+        if licence is None:
+            errors.append(f"{INVENTORY}: {name} {version} declares no licence in Cargo metadata")
+        elif (name, version) not in listed:
+            errors.append(f"{INVENTORY}: {name} {version} ({licence}) is not inventoried")
+        elif listed[(name, version)] != licence:
+            errors.append(f"{INVENTORY}: {name} {version} is {licence} in Cargo metadata, {listed[(name, version)]} here")
+    errors += [
+        f"{INVENTORY}: {name} {version} is listed but the render worker no longer links it"
+        for name, version in sorted(set(listed) - set(linked))
+    ]
+    for heading, kind in ((INVENTORY_FONTS_HEADING, "font"), (INVENTORY_ASSETS_HEADING, "asset")):
+        for cells in inventory_rows(text, heading, errors):
+            if cells[2] in ("", "-"):
+                errors.append(f"{INVENTORY}: {kind} {cells[0]} has no licence")
+    return errors
+
+
+def reachable(start, graph):
+    seen, pending = {start}, [start]
+    while pending:
+        for child in graph.get(pending.pop(), []):
+            if child not in seen:
+                seen.add(child)
+                pending.append(child)
+    return seen
+
+
+def inventory_rows(text, heading, errors):
+    """Return the body rows of the first pipe table under `heading` as cell lists."""
+    lines = [line.strip() for line in text.splitlines()]
+    if heading not in lines:
+        errors.append(f"{INVENTORY}: section '{heading}' not found")
+        return []
+    table = []
+    for line in lines[lines.index(heading) + 1:]:
+        if line.startswith("|"):
+            table.append([cell.strip() for cell in line.strip("|").split("|")])
+        elif table or line.startswith("#"):
+            break
+    return [cells for cells in table[2:] if len(cells) >= 3]
+
+
+def check_conformance_samples(root):
+    """Every registry operation has a sample or a typed, explicit exemption.
+
+    The Rust match over the operations has no wildcard, so a new operation does
+    not compile without an arm. This check keeps that arm from being a silent
+    placeholder: no pending list, and each exemption names its reason.
+    """
+    path = root / SAMPLE_SOURCE
+    if not path.is_file():
+        return [f"{SAMPLE_SOURCE}: missing"]
+    text = path.read_text(encoding="utf-8")
+    errors = []
+    if SAMPLE_PLACEHOLDER.search(text):
+        errors.append(
+            f"{SAMPLE_SOURCE}: an operation is left with a placeholder; add a sample or a "
+            "typed exemption with its reason")
+    found = SAMPLE_EXEMPTIONS.search(text)
+    if found is None:
+        return errors + [f"{SAMPLE_SOURCE}: cannot find the typed exemption table"]
+    # rustfmt may wrap an entry over several lines.
+    rest = SAMPLE_EXEMPTION_ENTRY.sub("", found["body"]).replace(",", "").strip()
+    if rest:
+        errors.append(f"{SAMPLE_SOURCE}: an exemption must be (OperationId::X, "
+                      f"Exemption::Y), not: {' '.join(rest.split())}")
     return errors
 
 
@@ -301,7 +426,11 @@ def check_package_lists(root):
 
 def main():
     metadata = read_metadata(ROOT)
-    errors = check_metadata(metadata) + check_sources(ROOT)
+    inventory = (ROOT / INVENTORY).read_text(encoding="utf-8")
+    errors = (
+        check_metadata(metadata) + check_sources(ROOT)
+        + check_licence_inventory(metadata, inventory) + check_conformance_samples(ROOT)
+    )
     if errors:
         raise SystemExit("\n".join(errors))
     count = len(metadata["workspace_members"])

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "account_statement.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "formatter", "document", "issuer", "client", "period", "entries", "balances"],
+  "properties": {
+    "schema": { "description": "Schema identity.", "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "major"],
+      "properties": {
+        "type": { "description": "Document type of the schema.", "const": "account_statement" },
+        "major": { "description": "Major version of the schema.", "const": 1 }
+      } },
+    "formatter": { "description": "Version of the display formatter.", "type": "integer", "minimum": 0 },
+    "document": { "description": "Document head.", "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "draft", "display"],
+      "properties": {
+        "language": { "description": "Document language, `it` or `en`.", "type": "string" },
+        "draft": { "description": "True in the preview of a draft.", "type": "boolean" },
+        "number": { "description": "Legal number; `null` in a draft and in unnumbered documents.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "issue_on": { "description": "Issue date.", "anyOf": [{ "type": "null" }, { "type": "string", "format": "date" }] },
+        "due_on": { "description": "Due date.", "anyOf": [{ "type": "null" }, { "type": "string", "format": "date" }] },
+        "display": { "description": "Printed forms of the dates.", "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "issue_on": { "description": "Issue date as printed.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+            "due_on": { "description": "Due date as printed.", "anyOf": [{ "type": "null" }, { "type": "string" }] }
+          } }
+      } },
+    "issuer": { "description": "The business.", "type": "object",
+      "additionalProperties": false,
+      "required": ["legal_name", "address"],
+      "properties": {
+        "legal_name": { "description": "Legal name of the business.", "type": "string" },
+        "address": { "description": "Postal address.", "type": "string" },
+        "country": { "description": "Country code.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "vat_id": { "description": "VAT number.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "tax_code": { "description": "Tax code.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "email": { "description": "Email address.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "phone": { "description": "Telephone number.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "payment_details": { "description": "How to pay.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "logo": { "description": "Path of the logo inside the render bundle.", "anyOf": [{ "type": "null" }, { "type": "string" }] }
+      } },
+    "client": { "description": "The client.", "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "description": "Name of the client.", "type": "string" },
+        "company": { "description": "Company name.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "address": { "description": "Postal address.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "country": { "description": "Country code.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "vat_id": { "description": "VAT number.", "anyOf": [{ "type": "null" }, { "type": "string" }] },
+        "tax_code": { "description": "Tax code.", "anyOf": [{ "type": "null" }, { "type": "string" }] }
+      } },
+    "period": { "description": "Period of the statement.", "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "description": "First day.", "type": "object",
+          "additionalProperties": false,
+          "required": ["date", "display"],
+          "properties": {
+            "date": { "description": "The date.", "type": "string", "format": "date" },
+            "display": { "description": "The date as printed.", "type": "string" }
+          } },
+        "to": { "description": "Last day.", "type": "object",
+          "additionalProperties": false,
+          "required": ["date", "display"],
+          "properties": {
+            "date": { "description": "The date.", "type": "string", "format": "date" },
+            "display": { "description": "The date as printed.", "type": "string" }
+          } }
+      } },
+    "entries": { "description": "Movements of the period.", "type": "array", "items": { "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "kind", "reference", "amount"],
+      "properties": {
+        "date": { "description": "Effective date.", "type": "object",
+          "additionalProperties": false,
+          "required": ["date", "display"],
+          "properties": {
+            "date": { "description": "The date.", "type": "string", "format": "date" },
+            "display": { "description": "The date as printed.", "type": "string" }
+          } },
+        "kind": { "description": "Stable entry code.", "type": "string" },
+        "reference": { "description": "Document number or movement code.", "type": "string" },
+        "amount": { "description": "Signed amount.", "type": "object",
+          "additionalProperties": false,
+          "required": ["amount", "currency", "display"],
+          "properties": {
+            "amount": { "description": "Canonical decimal amount.", "type": "string", "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$" },
+            "currency": { "description": "ISO 4217 code.", "type": "string" },
+            "display": { "description": "The amount as printed.", "type": "string" }
+          } }
+      } } },
+    "balances": { "description": "Balances, one per currency.", "type": "array", "items": { "type": "object",
+      "additionalProperties": false,
+      "required": ["opening", "closing"],
+      "properties": {
+        "opening": { "description": "Balance at the start of the period.", "type": "object",
+          "additionalProperties": false,
+          "required": ["amount", "currency", "display"],
+          "properties": {
+            "amount": { "description": "Canonical decimal amount.", "type": "string", "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$" },
+            "currency": { "description": "ISO 4217 code.", "type": "string" },
+            "display": { "description": "The amount as printed.", "type": "string" }
+          } },
+        "closing": { "description": "Balance at its end.", "type": "object",
+          "additionalProperties": false,
+          "required": ["amount", "currency", "display"],
+          "properties": {
+            "amount": { "description": "Canonical decimal amount.", "type": "string", "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$" },
+            "currency": { "description": "ISO 4217 code.", "type": "string" },
+            "display": { "description": "The amount as printed.", "type": "string" }
+          } }
+      } } }
+  }
+}

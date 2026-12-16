@@ -1,14 +1,16 @@
 //! Invoices: drafts, their calculation, issue, void and correction. Every
 //! figure comes from `wl_domain::finance`.
 
+use wl_backend_api::snapshot::{Decimal, Fx, Issuer};
 use wl_backend_api::{
     BackendError, CalculateInvoice, ClientId, ClientSnapshot, ComponentInput, ComponentValue,
     Consequence, ConsequenceCode, DiscardedDraft, DocumentKind, DocumentStatus, DocumentTarget,
     ExchangeRateId, Execution, FieldId, FieldReason, Fields, FinancialPreview, IdempotencyKey,
     InvoiceDetail, InvoiceDraftPatch, InvoiceId, InvoiceLineId, InvoiceQuery, InvoiceRow,
-    InvoiceTotalsView, IssueInvoice, IssuePreview, IssueWarning, JobId, LegacyInvoiceId,
-    NewInvoiceDraft, OperationId, Outcome, Page, PageRequest, Patch, PlannedRecord,
-    ProvisionalNumber, RecordKind, RecordRef, Result, RuleViolation, VoidDocument, VoidPreview,
+    InvoiceTotalsView, IssueDocumentOptions, IssueInvoice, IssuePreview, IssueWarning, JobId,
+    Language, LegacyInvoiceId, NewInvoiceDraft, OperationId, Outcome, Page, PageRequest, Patch,
+    PlannedRecord, ProvisionalNumber, RecordKind, RecordRef, Result, RuleViolation, VoidDocument,
+    VoidPreview,
 };
 use wl_domain::finance::codes::{ComponentKind, RateDirection};
 use wl_domain::finance::{FinanceError, Percent, RateSnapshot, base_amount};
@@ -16,6 +18,9 @@ use wl_domain::{
     CivilDate, CodeSet, Currency, DomainError, Money, PriceSource, RecordId, UtcTimestamp,
 };
 
+use crate::documents::RecordKey;
+use crate::documents::facts::{self, InvoiceParts, Printed, SnapshotCodec};
+use crate::documents::issuance::{self, Issuable, IssuancePorts, IssueTemplates, WorkingCopies};
 use crate::query::Keyset;
 use crate::revision::expose;
 use crate::runner::{Ctx, PlanBody, UseCase};
@@ -42,7 +47,7 @@ const MAX_JOBS: usize = 500;
 const MAX_COMPONENTS: usize = 20;
 const LABEL_CHARS: usize = 120;
 /// The payment terms of a client that has none (FR-06).
-const DEFAULT_TERMS_DAYS: u16 = 30;
+pub(crate) const DEFAULT_TERMS_DAYS: u16 = 30;
 
 pub fn list<S: BusinessStore>(
     run: &UseCase<S, impl ProfileLock, impl AccessGate, impl Fingerprinter>,
@@ -339,6 +344,88 @@ pub fn issue<S: BusinessStore>(
         Outcome::Planned(plan) => Outcome::Planned(plan),
         Outcome::Applied(changed) => Outcome::Applied(view_or_read(run, changed)?),
     })
+}
+
+/// Issues with the original PDF: the plan also binds the document options, and
+/// the document renders with nothing held before number, facts and original
+/// are committed together (AD-12).
+pub fn issue_documented<S: BusinessStore>(
+    run: &UseCase<S, impl ProfileLock, impl AccessGate, impl Fingerprinter>,
+    ports: &IssuancePorts<'_, impl SnapshotCodec, impl IssueTemplates, impl WorkingCopies>,
+    id: InvoiceId,
+    rev: i64,
+    request: &IssueInvoice,
+    key: Option<&IdempotencyKey>,
+    execution: Execution,
+) -> Result<Outcome<InvoiceDetail>> {
+    let outcome = issuance::issue(
+        run,
+        ports,
+        OperationId::InvoiceIssue,
+        Documented { id, rev, request },
+        &request.fields(),
+        key,
+        execution,
+        &(id, rev, request),
+    )?;
+    Ok(match outcome {
+        Outcome::Planned(plan) => Outcome::Planned(plan),
+        Outcome::Applied((changed, original)) => Outcome::Applied(InvoiceDetail {
+            original,
+            ..view_or_read(run, changed)?
+        }),
+    })
+}
+
+/// The invoice side of a documented issue.
+struct Documented<'a> {
+    id: InvoiceId,
+    rev: i64,
+    request: &'a IssueInvoice,
+}
+
+impl<S: BusinessStore> Issuable<S> for Documented<'_> {
+    type Done = Changed<Option<InvoiceDetail>>;
+
+    fn record(&self) -> RecordKey {
+        RecordKey {
+            kind: RecordKind::Invoice,
+            id: self.id.0,
+        }
+    }
+
+    fn options(&self) -> &IssueDocumentOptions {
+        &self.request.document
+    }
+
+    fn client(&self, tx: &mut S::Tx<'_>) -> Result<ClientId> {
+        let invoice = tx.invoice(self.id)?.ok_or(BackendError::NotFound)?;
+        Ok(invoice.client)
+    }
+
+    fn plan(&self, tx: &mut S::Tx<'_>, ctx: &Ctx) -> Result<PlanBody> {
+        Issue::prepare(tx, self.id, self.rev, self.request)?.plan(tx, ctx.now)
+    }
+
+    fn printed(&self, tx: &mut S::Tx<'_>, language: Language, issuer: Issuer) -> Result<Printed> {
+        Issue::prepare(tx, self.id, self.rev, self.request)?.printed(language, issuer)
+    }
+
+    fn commit(&self, tx: &mut S::Tx<'_>, ctx: &Ctx) -> Result<Self::Done> {
+        Issue::prepare(tx, self.id, self.rev, self.request)?.commit(tx, ctx)?;
+        changed_detail(tx, ctx, self.id)
+    }
+
+    fn number(&self, tx: &mut S::Tx<'_>) -> Result<String> {
+        tx.invoice(self.id)?
+            .and_then(|invoice| invoice.posting)
+            .map(|posting| posting.number.text)
+            .ok_or(BackendError::DatasetDamaged)
+    }
+
+    fn replay(&self, _: &mut S::Tx<'_>, ids: &[RecordId]) -> Result<Self::Done> {
+        replayed(RecordKind::Invoice, ids)
+    }
 }
 
 /// Voids an issued invoice that nothing settles, keeping it and its number and
@@ -942,6 +1029,7 @@ impl Issue {
                 consequence(ConsequenceCode::NumberAllocated, 1)?,
             ],
             financial: Some(FinancialPreview::InvoiceIssue(Box::new(IssuePreview {
+                document: Default::default(),
                 totals: calculated_totals(self.currency, &self.priced)?,
                 base_total: super::views::amount(self.base_total),
                 rate,
@@ -952,6 +1040,40 @@ impl Issue {
             }))),
             provisional,
         })
+    }
+
+    /// Everything the invoice would print, from the figures it would post.
+    fn printed(self, language: Language, issuer: Issuer) -> Result<Printed> {
+        let figures = &self.priced.figures;
+        let currency = self.currency;
+        let base_total =
+            (currency != self.base).then(|| facts::money(self.base, self.base_total.minor()));
+        let fx = self.rate.map(|(rate, _)| Fx {
+            base_currency: rate.base().code().as_str().to_owned(),
+            rate: Decimal(rate.rate().to_canonical_string()),
+            rate_on: facts::date(rate.rate_on()),
+        });
+        facts::invoice(
+            issuer,
+            InvoiceParts {
+                language,
+                number: self.number,
+                issue_on: self.issue_on,
+                due_on: self.due_on,
+                client: &self.facts,
+                lines: &self.lines,
+                figures: facts::Figures {
+                    currency,
+                    components: &self.priced.components,
+                    net_minor: figures.net.minor(),
+                    tax_total_minor: figures.tax_total.minor(),
+                    total_minor: figures.total.minor(),
+                    base_total,
+                    fx,
+                },
+                notes: self.invoice.notes,
+            },
+        )
     }
 
     fn commit(

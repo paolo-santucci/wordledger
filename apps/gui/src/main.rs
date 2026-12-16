@@ -15,6 +15,8 @@ mod i18n;
 mod main_view;
 mod manual;
 mod messages;
+#[allow(dead_code, reason = "the document and template views use these")]
+mod preview_thread;
 #[cfg(test)]
 mod recovery_guide_tests;
 mod restore;

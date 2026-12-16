@@ -355,6 +355,21 @@ fn manifest_bytes_are_pinned_per_size_and_repeatable() {
 }
 
 #[test]
+fn nfr08_fixture_manifest_v4_is_byte_identical() {
+    assert_eq!(crate::GENERATOR_VERSION, 4);
+    let first = fixture(FixtureSize::Small);
+    let again = generate(FixtureSize::Small, SEED).expect("again");
+    assert_eq!(
+        again.manifest.to_bytes().expect("bytes"),
+        first.manifest.to_bytes().expect("bytes")
+    );
+    assert_eq!(first.manifest.counts.doc_issuer, 1);
+    let issuer = first.batch.business.issuer.as_ref().expect("an issuer");
+    assert!(issuer.legal_name.contains("Synthetic"), "{issuer:?}");
+    manifest_bytes_are_pinned_per_size_and_repeatable();
+}
+
+#[test]
 fn a_second_run_is_identical_and_another_seed_differs() {
     let first = fixture(FixtureSize::Small);
     assert_eq!(&generate(FixtureSize::Small, SEED).expect("again"), first);
@@ -367,7 +382,7 @@ fn a_second_run_is_identical_and_another_seed_differs() {
 }
 
 /// The legacy finance tables, and what only later operations write.
-const NOT_GENERATED: [&str; 9] = [
+const NOT_GENERATED: [&str; 24] = [
     "invoice",
     "invoice_line",
     "payment",
@@ -377,6 +392,22 @@ const NOT_GENERATED: [&str; 9] = [
     "fin_cash_reversal",
     "fin_reversal",
     "fin_share_adjustment",
+    // The documents, files and templates of schema 6.
+    "doc_facts",
+    "doc_issue_journal",
+    "doc_rendition",
+    "fs_entry",
+    "fs_entry_version",
+    "fs_folder_template",
+    "fs_incident",
+    "fs_operation",
+    "fs_operation_step",
+    "fs_record_folder",
+    "tpl_default",
+    "tpl_legacy_source",
+    "tpl_template",
+    "tpl_version",
+    "tpl_version_file",
 ];
 
 #[test]

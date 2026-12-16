@@ -1,8 +1,8 @@
 //! The view of one invoice (V20): the frozen facts, lines, totals, rate,
 //! balance, settlements and linked documents, with the actions its status
 //! allows. Nothing here writes: each action is an intent.
-// <!-- CANON GAP: V20 names "Preview document" as primary action and an archived
-// original; M4 renders no documents, so neither is offered. Linked records are
+// <!-- CANON GAP: V20 names "Preview document" as primary action; it opens the
+// documents module, as does the archived original. Linked records are
 // shown as text, not as links. The V20 line grid and settlement breakdown are
 // read-only fields (C29): the shared grid selects and opens rows. -->
 
@@ -18,6 +18,7 @@ use super::model::Intent;
 use super::view::{date, flag_word, money, state_text, status_word};
 use super::view_draft::exclusion_word;
 use super::worker::{Invoice, Record};
+use crate::features::documents;
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
@@ -95,6 +96,10 @@ pub fn show(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: 
         Some(Record::Invoice(invoice)) => {
             let busy = model.action.pending.is_some();
             actions(ui, &page, &invoice.detail, busy, intents);
+            let issued = model.issued.as_ref();
+            if let Some((_, evidence)) = issued.filter(|(id, _)| *id == invoice.detail.id) {
+                documents::panel::result(ui, evidence, texts);
+            }
             record(ui, &page, client, invoice);
         }
         Some(Record::Legacy(invoice)) => legacy(ui, &page, client, invoice),
@@ -138,6 +143,25 @@ fn actions(
         for (name, intent) in offered {
             let button = egui::Button::new(page.texts.tr(name));
             if ui.add_enabled(!busy && !blocked, button).clicked() {
+                intents.push(*intent);
+            }
+        }
+        // V20: the preview of a draft, and the archive of an issued original.
+        let documents: &[(&str, Intent, bool)] = &[
+            (
+                "documents.record.preview",
+                Intent::Preview,
+                detail.status == DocumentStatus::Draft,
+            ),
+            (
+                "documents.record.archive",
+                Intent::Archive,
+                detail.original.is_some(),
+            ),
+        ];
+        for (name, intent, offered) in documents {
+            let button = egui::Button::new(page.texts.tr(name));
+            if *offered && ui.add_enabled(!busy, button).clicked() {
                 intents.push(*intent);
             }
         }

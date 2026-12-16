@@ -80,7 +80,7 @@ pub(crate) fn hang_activation(root: &Path, committed: bool) {
         Point::Promoted
     };
     let gui = GuiBackend::initialize(root, Arc::new(SystemClock)).unwrap();
-    let real = ProfileWorkspace(gui.0.layout().unwrap());
+    let real = ProfileWorkspace::new(gui.0.layout().unwrap());
     let restores = gui
         .0
         .restores_with(HangingWorkspace { real, point })

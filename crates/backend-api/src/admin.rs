@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use wl_domain::{RecordId, UtcTimestamp};
 
 use crate::Result;
@@ -137,10 +137,12 @@ pub enum AccessProblem {
     Io,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
     #[default]
+    #[serde(alias = "it")]
     It,
+    #[serde(alias = "en")]
     En,
 }
 

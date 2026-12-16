@@ -79,7 +79,7 @@ impl DiagnosticsBackend {
         self.require_restorable_target()?;
         let local = self.local();
         let codec = SyntheticOnly(ZipAgeCodec::new(SharedClock(Arc::clone(&self.clock))));
-        let restores = local.restores_from(codec, ProfileWorkspace(local.layout()?))?;
+        let restores = local.restores_from(codec, ProfileWorkspace::new(local.layout()?))?;
         let request = StageRestore {
             archive: archive.to_path_buf(),
             identity: identity.map(Path::to_path_buf),
@@ -139,6 +139,7 @@ impl DiagnosticsBackend {
             caller: Caller::Diagnostics,
             clock: Arc::clone(&self.clock),
             reviews: Arc::default(),
+            worker: None,
         }
     }
 

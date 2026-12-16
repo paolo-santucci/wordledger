@@ -19,6 +19,24 @@ use wl_persistence::{SqliteBusinessStore, SqliteDatasetFiles, SqliteProfileCatal
 
 const NAME: &str = "Zeta Sintetica àè 東京";
 const HUGE: i64 = i64::MAX - 7;
+const DOCUMENT_TABLES: [&str; 16] = [
+    "doc_facts",
+    "doc_issue_journal",
+    "doc_issuer",
+    "doc_rendition",
+    "fs_entry",
+    "fs_entry_version",
+    "fs_folder_template",
+    "fs_incident",
+    "fs_operation",
+    "fs_operation_step",
+    "fs_record_folder",
+    "tpl_default",
+    "tpl_legacy_source",
+    "tpl_template",
+    "tpl_version",
+    "tpl_version_file",
+];
 const FINANCE_TABLES: [&str; 21] = [
     "fin_bank_fee",
     "fin_batch_item",
@@ -421,6 +439,11 @@ fn summary_is_exact_over_unknown_currencies_and_huge_values() {
     });
     // The finance tables of schema 5 hold nothing here.
     for table in FINANCE_TABLES {
+        counts[table] = "0".into();
+    }
+    // Nor do the documents, files and templates tables of schema 6, but for the
+    // blobs, which are not counted.
+    for table in DOCUMENT_TABLES {
         counts[table] = "0".into();
     }
     assert_eq!(json["counts"], counts);

@@ -31,6 +31,12 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 typst = "=0.14.2"
 typst-pdf = "=0.14.2"
 typst-assets = { version = "=0.14.2", features = ["fonts"] }
+typst-render = "=0.14.2"
+typst-syntax = "=0.14.2"
+libc = "=0.2.191"
+windows-sys = "=0.61.2"
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+unicode-normalization = "=0.1.26"
 
 [profile.dev]
 debug = 0
