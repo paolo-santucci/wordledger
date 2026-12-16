@@ -228,6 +228,14 @@ UNIX_ONLY_RUST_REFS = frozenset({
     "composition_tests::database_files_are_owner_only",
     "process_tests::a_denied_snapshot_stops_the_upgrade_before_any_migration",
     "profile_tests::unix::a_permissive_umask_still_yields_owner_only_modes",
+    # M5: symbolic links, process kills and the XDG portal exist on Unix only.
+    "managed_fs_tests::fr_file_03_links_refused",
+    "managed_fs_tests::fr_file_03_listing_does_not_follow_links",
+    "fr_tpl_15_killed_after_the_journal_is_prepared",
+    "fr_tpl_15_killed_after_the_render",
+    "fr_tpl_15_killed_before_the_copy_is_published",
+    "fr_tpl_15_two_processes_on_one_sequence_print_their_own_numbers",
+    "desktop::portal::tests::fr_tpl_18_portal_responses_are_typed_outcomes",
 })
 LINUX_ONLY_RUST_REFS = frozenset({
     "a_small_fixture_survives_backup_and_restore",
