@@ -4,8 +4,8 @@ One image has every tool that may be redistributed to develop WordLegger on
 Linux and cross-build it for Windows: the pinned Rust toolchain with the MSVC
 target and cargo-xwin, LLVM/Clang, the GUI build dependencies, Wine with
 Lavapipe (CPU Vulkan) to run the Windows binaries, flatpak-builder with the
-Freedesktop 25.08 runtimes, `age` for backup recovery, and the command-line
-tools. The Microsoft SDK/CRT
+Freedesktop 25.08 runtimes, `age` for backup recovery, the Typst CLI the
+tests use, and the command-line tools. The Microsoft SDK/CRT
 that cargo-xwin needs cannot ship in an image: its terms must be accepted by
 each developer, so the bootstrap downloads it into your home, and only after
 your explicit acceptance.
@@ -47,6 +47,7 @@ sandbox.
 | Packaging | `flatpak`, `flatpak-builder` and, system-wide, `org.freedesktop.Platform//25.08`, `org.freedesktop.Sdk//25.08`, `org.freedesktop.Sdk.Extension.rust-stable//25.08`; `elfutils`, `gettext` |
 | Diagnostics | Xvfb, D-Bus, `x11-utils`, `wayland-info`, Poppler, qpdf, SQLite tools, GDB |
 | Recovery | `age` and `age-keygen`, with `sqlite3` and `unzip`: the standard tools that recover a backup without WordLegger |
+| Test tools | Typst CLI 0.14.2 in `/opt/typst` (official release, checksum-verified; recompiles an exported document bundle, never shipped) and PyYAML (`python3-yaml`) |
 | Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `just`, `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
 | Seed | A crate cache for `Cargo.lock`, Linux and Windows targets (`/opt/cargo-seed`); the bootstrap copies it into `~/.cargo`, so builds and tests work offline |
 | User | `dev`, uid/gid 1000, **no sudo** |
@@ -220,7 +221,7 @@ check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
 | --- | --- |
-| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `sqlite3`, `unzip`, `age`, `age-keygen`, `cargo`, `rustc`, `cargo-xwin`, `clang`, `clang-cl`, `lld`, `cmake`, `ninja`, `pkg-config`, `gdb`, `wine`, `vulkaninfo`, `qpdf`, `pdfinfo`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint, an `age` encryption round trip). `rustc` is the pinned toolchain with rustfmt, Clippy, rust-analyzer and the MSVC target; cargo-xwin is 0.23.1; `cargo` builds and runs a crate offline. `pkg-config` finds the GUI dependencies; Lavapipe exposes a CPU Vulkan device; `wine --version` runs; the three Flatpak refs are installed; Xvfb and a private D-Bus start. The crate seed and its copy in your home. The per-user environment (`env.sh`, Wine prefix, licence record), warnings if missing. Host: display, GPU render node, session bus |
+| *(default)* image | Non-root user, writable home, image environment, UTF-8 locale. `git`, `gh`, `git-filter-repo`, `vim`, `rg`, `just`, `curl`, `jq`, `shellcheck`, `python3`, `sqlite3`, `unzip`, `age`, `age-keygen`, `typst`, `cargo`, `rustc`, `cargo-xwin`, `clang`, `clang-cl`, `lld`, `cmake`, `ninja`, `pkg-config`, `gdb`, `wine`, `vulkaninfo`, `qpdf`, `pdfinfo`, `flatpak`, `flatpak-builder`, `xvfb-run`, `dbus-run-session`, each one found and the main ones exercised (commit, history rewrite, search, headless edit, a recipe, lint, an `age` encryption round trip). Typst is 0.14.2 and compiles a document; Python imports `yaml`. `rustc` is the pinned toolchain with rustfmt, Clippy, rust-analyzer and the MSVC target; cargo-xwin is 0.23.1; `cargo` builds and runs a crate offline. `pkg-config` finds the GUI dependencies; Lavapipe exposes a CPU Vulkan device; `wine --version` runs; the three Flatpak refs are installed; Xvfb and a private D-Bus start. The crate seed and its copy in your home. The per-user environment (`env.sh`, Wine prefix, licence record), warnings if missing. Host: display, GPU render node, session bus |
 | `--project` | Also: the per-user environment is required; the checkout is readable by git and writable; its pinned toolchain is installed; `Cargo.lock` is committed and resolves offline for both targets; `scripts/doctor.sh linux`, `cargo fmt --check`, `tests/check_architecture.py`, `scripts/dev-smoke.sh check-native` and `cargo check --workspace --all-targets --locked` pass |
 | `--full` | Also what the native Linux CI job runs: `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, the release build and its four executables. With the Microsoft licence accepted, also `scripts/doctor.sh windows` and `scripts/build.sh windows` |
 
@@ -330,6 +331,8 @@ arguments:
 | Argument | Default |
 | --- | --- |
 | `XWIN_VERSION` | `0.23.1` (what `scripts/setup-dev.sh` expects) |
+| `TYPST_VERSION` | `0.14.2` (what the tests expect; `ci.yml` pins the same) |
+| `TYPST_SHA256` | The SHA-256 of the official `x86_64-unknown-linux-musl` archive of that version |
 
 The Rust channel comes from `rust-toolchain.toml`. Only the Cargo manifests,
 `Cargo.lock`, `rust-toolchain.toml`, the files in `container/` and the common

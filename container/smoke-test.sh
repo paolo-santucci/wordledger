@@ -9,7 +9,8 @@
 #
 #   (default)   image: the pinned Rust toolchain with rustfmt, Clippy,
 #               rust-analyzer, the MSVC target and cargo-xwin (a crate is
-#               built and run), age (an encryption round trip), the native GUI
+#               built and run), age (an encryption round trip), the pinned Typst
+#               CLI (a document is compiled), PyYAML, the native GUI
 #               build dependencies, Lavapipe
 #               (a CPU Vulkan device), Wine, the Flatpak runtimes, Xvfb, D-Bus,
 #               the crate cache seed, the per-user environment if
@@ -28,7 +29,7 @@
 
 CC_PROJECT=wordlegger
 CC_ENV_VARS=(RUSTUP_HOME WL_PREBUILT_DEV)
-CC_EXTRA_TOOLS=(curl jq shellcheck python3 sqlite3 unzip age age-keygen cargo rustc cargo-xwin clang clang-cl lld cmake ninja pkg-config gdb wine vulkaninfo qpdf pdfinfo flatpak flatpak-builder xvfb-run dbus-run-session bash)
+CC_EXTRA_TOOLS=(curl jq shellcheck python3 sqlite3 unzip age age-keygen typst cargo rustc cargo-xwin clang clang-cl lld cmake ninja pkg-config gdb wine vulkaninfo qpdf pdfinfo flatpak flatpak-builder xvfb-run dbus-run-session bash)
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {
@@ -43,6 +44,7 @@ cc_is_checkout() {
 
 WL_DEV_DIR="${WL_DEV_DIR:-$HOME/.local/share/wordlegger-dev}"
 WL_XWIN_VERSION=0.23.1
+WL_TYPST_VERSION=0.14.2
 
 shellcheck_works() {
     printf '#!/usr/bin/env bash\necho "ok"\n' > "$CC_WORK/s.sh" && shellcheck "$CC_WORK/s.sh"
@@ -57,6 +59,12 @@ age_works() {
         && [[ "$(age -d -i "$CC_WORK/age.key" "$CC_WORK/age.enc")" == smoke ]]
 }
 
+typst_works() {
+    printf '= Smoke\n' >"$CC_WORK/smoke.typ" \
+        && typst compile "$CC_WORK/smoke.typ" "$CC_WORK/smoke.pdf" \
+        && [[ -s "$CC_WORK/smoke.pdf" ]]
+}
+
 lavapipe_works() {
     local out
     # No display: this checks the driver, and vulkaninfo exits non-zero when
@@ -67,9 +75,17 @@ lavapipe_works() {
 }
 
 cc_smoke_image() {
-    local xv pc lavapipe ref prefix
+    local xv tv pc lavapipe ref prefix
     cc_check "shellcheck lints a script" shellcheck_works
     cc_check "age encrypts and decrypts with a generated identity" age_works
+    tv=$(typst --version 2>/dev/null)
+    if [[ "$tv" == "typst $WL_TYPST_VERSION "* ]]; then
+        cc_ok "$tv (the version the CI tests expect)"
+    else
+        cc_bad "typst" "typst is '${tv:-missing}', the tests expect $WL_TYPST_VERSION"
+    fi
+    cc_check "typst compiles a document to PDF" typst_works
+    cc_check "python3 imports yaml (PyYAML)" python3 -c 'import yaml'
     cc_rust_smoke rustfmt clippy rust-analyzer --target x86_64-pc-windows-msvc
     xv=$(cargo-xwin --version 2>/dev/null)
     if [[ "$xv" == "cargo-xwin $WL_XWIN_VERSION" ]]; then
