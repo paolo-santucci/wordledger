@@ -165,7 +165,9 @@ RUN archive="sqlite-tools-linux-x64-${SQLITE_TOOLS_VERSION}.zip" \
 
 # ---------------------------------------------------------------------------
 # Seed: every crate in Cargo.lock for both targets, fetched against a stub of
-# the workspace (the manifests only; no source enters the image).
+# the workspace (the manifests only; no source enters the image). Declared
+# [[test]], [[bench]] and [[example]] targets are dropped from the copies:
+# cargo refuses a manifest whose target file is missing, and fetching needs none.
 # wordlegger-bootstrap copies it into ~/.cargo.
 # ---------------------------------------------------------------------------
 COPY --chown=1000:1000 container/common/stacks/rust/cargo-seed.sh /tmp/cargo-seed.sh
@@ -174,7 +176,8 @@ RUN --mount=type=bind,source=.,target=/inputs,ro \
  && cp /inputs/Cargo.toml /inputs/Cargo.lock /inputs/rust-toolchain.toml "${stage}/" \
  && for manifest in /inputs/apps/*/Cargo.toml /inputs/crates/*/Cargo.toml; do \
         relative=${manifest#/inputs/}; directory="${stage}/${relative%/Cargo.toml}"; \
-        mkdir -p "${directory}/src"; cp "${manifest}" "${directory}/Cargo.toml"; \
+        mkdir -p "${directory}/src"; \
+        awk '/^\[/ { skip = /^\[\[(test|bench|example)\]\]/ } !skip' "${manifest}" > "${directory}/Cargo.toml"; \
         case "${relative}" in \
             apps/*)   printf 'fn main() {}\n' > "${directory}/src/main.rs" ;; \
             crates/*) touch "${directory}/src/lib.rs" ;; \
