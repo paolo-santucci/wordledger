@@ -19,7 +19,11 @@
 #   - Wine64 and Lavapipe (CPU Vulkan) to run the Windows test binaries
 #   - flatpak-builder with the Freedesktop 25.08 Platform, SDK and Rust
 #     extension, installed system-wide
-#   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, age, GDB
+#   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, age, GDB, PyYAML
+#   - the official sqlite3 command-line tool, checksum-verified, in /opt/sqlite:
+#     the distribution build lacks the sqlite_dbpage table that .recover needs
+#   - the Typst CLI, pinned and checksum-verified, in /opt/typst (a test tool:
+#     never shipped with WordLegger)
 #   - a crate cache seed for Cargo.lock (Linux and Windows targets), copied
 #     into the user's ~/.cargo by wordlegger-bootstrap
 #   - a non-root user `dev` (uid/gid 1000), without sudo
@@ -44,6 +48,17 @@ FROM docker.io/library/ubuntu:24.04
 # cargo-xwin, the version scripts/setup-dev.sh expects.
 ARG XWIN_VERSION=0.23.1
 
+# Typst CLI, the version and checksum .github/workflows/ci.yml pins: change
+# both together. The tests use it to recompile an exported document bundle.
+ARG TYPST_VERSION=0.14.2
+ARG TYPST_SHA256=a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
+
+# Official sqlite3 command-line tool, the version and SHA3-256 (published on
+# https://sqlite.org/download.html) ci.yml pins: change them together.
+ARG SQLITE_YEAR=2026
+ARG SQLITE_TOOLS_VERSION=3550000
+ARG SQLITE_TOOLS_SHA3=e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
+
 LABEL org.opencontainers.image.title="wordlegger" \
       org.opencontainers.image.description="WordLegger x86-64 development environment (no application sources or Microsoft SDK)" \
       org.opencontainers.image.source="https://github.com/paolo-santucci/wordlegger"
@@ -65,13 +80,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #   Windows:  Wine64, Lavapipe (mesa-vulkan-drivers), vulkan-tools
 #   other:    flatpak flatpak-builder, sqlite3, age (independent backup
 #             recovery; unzip is in the common set), poppler-utils, qpdf,
-#             Xvfb, D-Bus, x11-utils, wayland-utils
+#             Xvfb, D-Bus, x11-utils, wayland-utils, python3-yaml (to
+#             parse the workflow files)
 # then a clang-cl shim if LLVM has none, and the user and the directories
-# Rust and the crate seed go into.
+# Rust, Typst, SQLite and the crate seed go into.
 # ---------------------------------------------------------------------------
 COPY container/common/install/ /usr/local/lib/common-container/install/
 RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
-        sqlite3 age \
+        sqlite3 age python3-yaml \
         build-essential clang cmake elfutils gdb gettext lld llvm ninja-build \
         pkg-config \
         libdbus-1-dev libfontconfig1-dev libssl-dev libudev-dev libvulkan-dev \
@@ -85,7 +101,7 @@ RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
         chmod 755 /usr/local/bin/clang-cl; \
     fi \
  && /usr/local/lib/common-container/install/user.sh \
-        --dir /opt/rustup --dir /opt/cargo --dir /opt/cargo-seed
+        --dir /opt/rustup --dir /opt/cargo --dir /opt/cargo-seed --dir /opt/typst --dir /opt/sqlite
 
 # ---------------------------------------------------------------------------
 # Flatpak runtimes, system-wide: the Freedesktop 25.08 Platform, SDK and
@@ -97,7 +113,7 @@ RUN flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo
         org.freedesktop.Sdk.Extension.rust-stable//25.08
 
 ENV RUSTUP_HOME=/opt/rustup \
-    PATH=/opt/cargo/bin:${PATH} \
+    PATH=/opt/cargo/bin:/opt/typst:/opt/sqlite:${PATH} \
     WL_PREBUILT_DEV=1 \
     CARGO_TERM_COLOR=always
 
@@ -122,8 +138,36 @@ RUN /tmp/rust-install.sh --toolchain-file /tmp/rust-toolchain.toml \
  && cargo-xwin --version
 
 # ---------------------------------------------------------------------------
+# Typst CLI from the official release, with its licence and notice.
+# ---------------------------------------------------------------------------
+RUN archive=typst-x86_64-unknown-linux-musl \
+ && cd "$(mktemp -d)" \
+ && curl -sSfL --proto '=https' --retry 3 -o "${archive}.tar.xz" \
+        "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/${archive}.tar.xz" \
+ && echo "${TYPST_SHA256}  ${archive}.tar.xz" | sha256sum -c \
+ && tar -xJf "${archive}.tar.xz" \
+ && install -m 0755 "${archive}/typst" /opt/typst/typst \
+ && install -m 0644 "${archive}/LICENSE" "${archive}/NOTICE" /opt/typst/ \
+ && rm -rf "$PWD" \
+ && typst --version
+
+# ---------------------------------------------------------------------------
+# sqlite3 from sqlite.org, ahead of the distribution one on PATH.
+# ---------------------------------------------------------------------------
+RUN archive="sqlite-tools-linux-x64-${SQLITE_TOOLS_VERSION}.zip" \
+ && cd "$(mktemp -d)" \
+ && curl -sSfL --proto '=https' --retry 3 -O "https://sqlite.org/${SQLITE_YEAR}/${archive}" \
+ && [[ "$(openssl dgst -r -sha3-256 "${archive}" | cut -d' ' -f1)" == "${SQLITE_TOOLS_SHA3}" ]] \
+ && unzip -q "${archive}" sqlite3 \
+ && install -m 0755 sqlite3 /opt/sqlite/sqlite3 \
+ && rm -rf "$PWD" \
+ && /opt/sqlite/sqlite3 :memory: "SELECT count(*) FROM sqlite_dbpage"
+
+# ---------------------------------------------------------------------------
 # Seed: every crate in Cargo.lock for both targets, fetched against a stub of
-# the workspace (the manifests only; no source enters the image).
+# the workspace (the manifests only; no source enters the image). Declared
+# [[test]], [[bench]] and [[example]] targets are dropped from the copies:
+# cargo refuses a manifest whose target file is missing, and fetching needs none.
 # wordlegger-bootstrap copies it into ~/.cargo.
 # ---------------------------------------------------------------------------
 COPY --chown=1000:1000 container/common/stacks/rust/cargo-seed.sh /tmp/cargo-seed.sh
@@ -132,7 +176,8 @@ RUN --mount=type=bind,source=.,target=/inputs,ro \
  && cp /inputs/Cargo.toml /inputs/Cargo.lock /inputs/rust-toolchain.toml "${stage}/" \
  && for manifest in /inputs/apps/*/Cargo.toml /inputs/crates/*/Cargo.toml; do \
         relative=${manifest#/inputs/}; directory="${stage}/${relative%/Cargo.toml}"; \
-        mkdir -p "${directory}/src"; cp "${manifest}" "${directory}/Cargo.toml"; \
+        mkdir -p "${directory}/src"; \
+        awk '/^\[/ { skip = /^\[\[(test|bench|example)\]\]/ } !skip' "${manifest}" > "${directory}/Cargo.toml"; \
         case "${relative}" in \
             apps/*)   printf 'fn main() {}\n' > "${directory}/src/main.rs" ;; \
             crates/*) touch "${directory}/src/lib.rs" ;; \
