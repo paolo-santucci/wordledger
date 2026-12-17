@@ -5,6 +5,7 @@ use eframe::egui;
 
 use super::Route;
 use crate::features::{Context, Feature};
+use crate::forms::records::DraftId;
 use crate::i18n::Catalog;
 
 /// What would take the owner away from a form.
@@ -19,6 +20,36 @@ pub enum Leave {
     /// Opening the profile again.
     Retry,
     Restore,
+    /// Out of one open record (Ctrl+W, or its close button), staying in the
+    /// window.
+    Record(Route, DraftId),
+}
+
+/// What the V43 dialog is about: one form, one record, or several.
+pub trait Subject {
+    /// The records the question names; none for a form that is not a record.
+    fn names(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+    fn is_dirty(&mut self) -> bool;
+    fn is_saving(&mut self) -> bool;
+    fn save(&mut self, cx: &mut Context);
+    fn discard(&mut self);
+}
+
+impl<F: Feature + ?Sized> Subject for F {
+    fn is_dirty(&mut self) -> bool {
+        Feature::is_dirty(self)
+    }
+    fn is_saving(&mut self) -> bool {
+        Feature::is_saving(self)
+    }
+    fn save(&mut self, cx: &mut Context) {
+        Feature::save(self, cx);
+    }
+    fn discard(&mut self) {
+        Feature::discard(self);
+    }
 }
 
 struct Question {
@@ -68,7 +99,7 @@ impl Guard {
     pub fn show(
         &mut self,
         ctx: &egui::Context,
-        editor: &mut dyn Feature,
+        editor: &mut dyn Subject,
         cx: &mut Context,
     ) -> Option<Leave> {
         let question = self.question.as_mut()?;
@@ -79,7 +110,8 @@ impl Guard {
         }
         question.saving |= editor.is_saving();
         let focus = std::mem::take(&mut question.focus_keep);
-        let answer = ask(ctx, question.saving, focus, cx.texts);
+        let names = editor.names();
+        let answer = ask(ctx, &names, question.saving, focus, cx.texts);
         if focus {
             ctx.request_repaint();
         }
@@ -103,10 +135,34 @@ impl Guard {
     }
 }
 
-fn ask(ctx: &egui::Context, saving: bool, focus: bool, texts: &'static Catalog) -> Option<Answer> {
+/// The V43 sentence: it names the record, or each of them, when it has a name.
+fn say_what_is_lost(ui: &mut egui::Ui, names: &[String], texts: &'static Catalog) {
+    match names {
+        [] => {
+            ui.label(texts.tr("shell.unsaved.body"));
+        }
+        [one] => {
+            ui.label(texts.tr_args("shell.unsaved.body_record", &[("record", one)]));
+        }
+        many => {
+            ui.label(texts.tr("shell.unsaved.body_many"));
+            for name in many {
+                ui.label(format!("• {name}"));
+            }
+        }
+    }
+}
+
+fn ask(
+    ctx: &egui::Context,
+    names: &[String],
+    saving: bool,
+    focus: bool,
+    texts: &'static Catalog,
+) -> Option<Answer> {
     let modal = egui::Modal::new(egui::Id::new("unsaved-changes")).show(ctx, |ui| {
         ui.strong(texts.tr("shell.unsaved.title"));
-        ui.label(texts.tr("shell.unsaved.body"));
+        say_what_is_lost(ui, names, texts);
         if saving {
             ui.label(texts.tr("shell.commit.saving"));
         }

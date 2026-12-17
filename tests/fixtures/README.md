@@ -37,3 +37,15 @@ How the archive was produced, on Linux with `XDG_DATA_HOME` set to a temporary d
 ## Generated fixtures
 
 `expected-manifests.json` pins the SHA-256 of the manifest of each size at seed 20261212; change it only together with `GENERATOR_VERSION`. From generator version 3 the finance rows are written to the `fin_*` tables only, and the legacy invoice, payment and allocation tables stay empty. The generator's own arithmetic is not an oracle for the financial rules: the hand-written files in `financial/` are.
+
+## TO3000 synthetic set (M6)
+
+`to3000/` holds the synthetic 5D-shaped source files of the import engine (spec AD-44, FR-97, FR-98). They are written by `crates/fixtures/src/to3000/`, a generator that `generate()` never calls, so `GENERATOR_VERSION` and the three SHA-256 values of `expected-manifests.json` are untouched. Table and column names are invented; no value comes from private data. Every name is built from synthetic lists, every email ends in `.example.invalid`, and the credential and access-policy tables hold placeholders (`NOT-A-SECRET-...`).
+
+- `source/`: 14 files, nine mapped tables (clients, contacts, jobs, quotes, invoices with posted totals, payments, payment links, price lists, price items), three opaque tables (custom fields, saved filters, knowledge base) and two tables the import must skip (mail accounts, access policy). Encodings are CP1252 (no BOM), UTF-16LE with BOM and UTF-8 with BOM; delimiter, line ending and number and date spelling (`1.234,56` and `dd/mm/yyyy`, or `1234.56` and `yyyy-mm-dd`) differ per file. The cells hold `NULL`, empty and unknown (`?`, unknown codes) values, and the invoices and payments carry complete, missing and conflicting FX evidence.
+- `edge/`: two small inputs that break one rule each (UTF-16LE without BOM, CP1252 with undefined bytes); they are not part of the 14.
+- `manifest.json`: name, class, encoding, delimiter, line ending, rows, length and SHA-256 of every file. `expected.json`: the hand-written oracle (counts, per-currency posted totals in minor units, skipped counts, the evidence and the legacy FX difference of every link, and cells that must stay NULL, empty or unknown). The oracle is not produced by the generator; the test `nfr_m6_10_regenerate` re-derives each figure from the bytes with its own reader.
+- `financial/fin_fx_t.json` entry `FIN-FX-T06` is the hand-written import case over five rows of this set.
+- `.gitattributes` marks `to3000/` as binary so a checkout never converts the encodings or the line endings.
+
+`cargo test --locked -p wl-fixtures to3000` regenerates the set in memory and compares it with the committed bytes. After a deliberate change of the generator, rewrite the files with `cargo test -p wl-fixtures to3000 -- --ignored write_the_committed_files`, review the diff of `expected.json` by hand, and update `MANIFEST_SHA256` in `crates/fixtures/src/to3000/tests.rs`.

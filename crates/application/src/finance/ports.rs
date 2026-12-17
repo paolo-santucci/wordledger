@@ -10,7 +10,10 @@ use wl_backend_api::{
 };
 use wl_domain::{CivilDate, HumanCode, UtcTimestamp};
 
-use crate::{AuditActor, AuditSeq, StoredJob, query::Keyset};
+use crate::{
+    AuditActor, AuditSeq, StoredJob,
+    query::{Keyset, ListAfter, Listing},
+};
 
 // Documents.
 
@@ -186,6 +189,13 @@ pub struct CreditVoidStamp {
     pub void: StoredVoid,
 }
 
+/// An invoice of a sorted list, whichever schema holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListedInvoice {
+    New(InvoiceId),
+    Legacy(LegacyInvoiceId),
+}
+
 pub trait InvoiceTx {
     fn invoice(&mut self, id: InvoiceId) -> Result<Option<StoredInvoice>>;
     /// In position order.
@@ -198,6 +208,17 @@ pub trait InvoiceTx {
         after: Option<&Keyset>,
         limit: u16,
     ) -> Result<Vec<StoredInvoice>>;
+    /// The invoices of both schemas that `filter` selects, in the order of its
+    /// sort, search text and date range applied by the store, after the
+    /// position `after`, with the count of every invoice it selects. Creation
+    /// order breaks every tie, ascending. A schema-3 invoice has no due date and no
+    /// legal number; the status of one is read as a document status.
+    fn list_invoices_sorted(
+        &mut self,
+        filter: &InvoiceQuery,
+        after: Option<&ListAfter>,
+        limit: u16,
+    ) -> Result<Listing<ListedInvoice>>;
     fn insert_invoice_draft(&mut self, draft: &StoredInvoice) -> Result<()>;
     fn replace_draft_lines(
         &mut self,

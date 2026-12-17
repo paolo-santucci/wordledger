@@ -5,6 +5,7 @@ mod args;
 mod commands;
 mod exit;
 mod output;
+mod sha256;
 
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;

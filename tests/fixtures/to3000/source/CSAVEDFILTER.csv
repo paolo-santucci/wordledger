@@ -1,0 +1,7 @@
+﻿ID,NAME,QUERY,OWNER
+SF-001,Filtro sintetico 1,STATUS = 'A',owner-sintetico
+SF-002,Filtro sintetico 2,"STATUS IN ('A','S')",owner-sintetico
+SF-003,Filtro sintetico 3,COUNTRY = 'IT' AND STATUS = 'A',owner-sintetico
+SF-004,Filtro sintetico 4,CURRENCY <> 'EUR',owner-sintetico
+SF-005,Filtro sintetico 5,CREATED >= '2024-01-01',owner-sintetico
+SF-006,Filtro sintetico 6,NOTES IS NULL,owner-sintetico

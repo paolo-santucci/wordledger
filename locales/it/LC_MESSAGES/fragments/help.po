@@ -1,0 +1,228 @@
+# Messages of the help fragment of WordLegger.
+# Native Italian review: pending (FR-57, OQ-02). The strings are complete; no
+# native speaker has checked them yet.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-17 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "help.topic.home"
+msgid "The overview of your work. Use the module menu to open clients, jobs, quotes and invoices."
+msgstr "La panoramica del tuo lavoro. Usa il menu dei moduli per aprire clienti, commesse, preventivi e fatture."
+
+msgctxt "help.topic.clients"
+msgid "Clients and prospects, with their contacts and history. Open a client to edit it, or create a new one."
+msgstr "Clienti e potenziali clienti, con i loro contatti e la cronologia. Apri un cliente per modificarlo oppure creane uno nuovo."
+
+msgctxt "help.topic.catalog"
+msgid "The service catalog: the groups, services, units and unit ratios that jobs and quotes use."
+msgstr "Il catalogo dei servizi: i gruppi, i servizi, le unità e i rapporti tra unità usati da commesse e preventivi."
+
+msgctxt "help.topic.prices"
+msgid "Prices for services and clients. Open a price to review or change it."
+msgstr "I prezzi di servizi e clienti. Apri un prezzo per controllarlo o modificarlo."
+
+msgctxt "help.topic.projects"
+msgid "Projects group the jobs of a client. Open a project to see its jobs."
+msgstr "I progetti raggruppano le commesse di un cliente. Apri un progetto per vederne le commesse."
+
+msgctxt "help.topic.jobs"
+msgid "Jobs are the work you do for a client, with their pricing and status. Create a job, or open one to edit, complete or cancel it."
+msgstr "Le commesse sono il lavoro che svolgi per un cliente, con tariffa e stato. Crea una commessa oppure aprine una per modificarla, completarla o annullarla."
+
+msgctxt "help.topic.quotes"
+msgid "Quotes offer work to a client before it starts. Create a quote, record the decision and convert an accepted quote."
+msgstr "I preventivi propongono un lavoro a un cliente prima che inizi. Crea un preventivo, registra la decisione e converti quello accettato."
+
+msgctxt "help.topic.invoices"
+msgid "Invoices bill finished jobs. Prepare a draft, review the plan, then issue or void it."
+msgstr "Le fatture addebitano le commesse concluse. Prepara una bozza, controlla il piano, poi emettila o annullala."
+
+msgctxt "help.topic.credit_notes"
+msgid "Credit notes correct an issued invoice. Open one to review it, or create a new one."
+msgstr "Le note di credito correggono una fattura emessa. Aprine una per controllarla oppure creane una nuova."
+
+msgctxt "help.topic.payments"
+msgid "Payments record the money received for invoices."
+msgstr "I pagamenti registrano il denaro ricevuto per le fatture."
+
+msgctxt "help.topic.refunds"
+msgid "Refunds record the money returned to a client after a credit note."
+msgstr "I rimborsi registrano il denaro restituito a un cliente dopo una nota di credito."
+
+msgctxt "help.topic.batch"
+msgid "Batch operations apply one action to several records at once. Review what changes before you confirm."
+msgstr "Le operazioni multiple applicano un'azione a più record insieme. Controlla cosa cambia prima di confermare."
+
+msgctxt "help.topic.accounts"
+msgid "Client accounts show what each client was billed, has paid and still owes."
+msgstr "Gli estratti conto mostrano per ogni cliente quanto è stato fatturato, pagato e resta da pagare."
+
+msgctxt "help.topic.rates"
+msgid "Exchange rates convert amounts between currencies. Each rate keeps its date and source."
+msgstr "I tassi di cambio convertono gli importi tra le valute. Ogni tasso conserva data e fonte."
+
+msgctxt "help.topic.files"
+msgid "The files linked to your records and the folders where they are kept. A linked file stays where it is."
+msgstr "I file collegati ai tuoi record e le cartelle in cui sono conservati. Un file collegato resta dove si trova."
+
+msgctxt "help.topic.templates"
+msgid "Templates shape the documents you issue. Import, review and choose them here."
+msgstr "I modelli danno forma ai documenti che emetti. Importali, controllali e scegli quali usare qui."
+
+msgctxt "help.topic.documents"
+msgid "Preview, issue and archive documents. A preview changes nothing until you issue the document."
+msgstr "Anteprima, emissione e archiviazione dei documenti. Un'anteprima non cambia nulla finché non emetti il documento."
+
+msgctxt "help.topic.proposals"
+msgid "Proposals are changes left by the command line or an assistant. Nothing changes until you accept one."
+msgstr "Le proposte sono modifiche lasciate dalla riga di comando o da un assistente. Nulla cambia finché non ne accetti una."
+
+msgctxt "help.topic.dashboard"
+msgid "What is open, due and owed, with a link to each record."
+msgstr "Cosa è aperto, in scadenza e da incassare, con un link a ogni record."
+
+msgctxt "help.topic.search"
+msgid "The results of the search across your records. Open a result to see the record."
+msgstr "I risultati della ricerca tra i tuoi record. Apri un risultato per vedere il record."
+
+msgctxt "help.topic.calendar"
+msgid "Due dates, reminders and follow-ups on a calendar."
+msgstr "Scadenze, promemoria e ricontatti su un calendario."
+
+msgctxt "help.topic.time"
+msgid "The timer and the time entries you record against jobs."
+msgstr "Il timer e le voci di tempo che registri sulle commesse."
+
+msgctxt "help.topic.knowledge"
+msgid "Your knowledgebase of articles. Write in Markdown; the articles stay on this computer."
+msgstr "La tua base di conoscenza di articoli. Scrivi in Markdown; gli articoli restano su questo computer."
+
+msgctxt "help.topic.migration"
+msgid "Bring the data of the previous program into a separate dataset and compare it with the source before you switch."
+msgstr "Porta i dati del programma precedente in un insieme di dati separato e confrontalo con l'origine prima di passare."
+
+msgctxt "help.topic.transfer"
+msgid "Export your records to files and import them from files. Review the report before anything is applied."
+msgstr "Esporta i tuoi record in file e importali da file. Controlla il rapporto prima che venga applicato qualcosa."
+
+msgctxt "help.topic.settings"
+msgid "Language, regional formats, folders, numbering, document settings and the access of the command line and assistants."
+msgstr "Lingua, formati regionali, cartelle, numerazione, impostazioni dei documenti e accesso della riga di comando e degli assistenti."
+
+msgctxt "help.topic.protection"
+msgid "Backups and restore of your data. Check the last verified backup here."
+msgstr "Backup e ripristino dei tuoi dati. Qui controlli l'ultimo backup verificato."
+
+msgctxt "help.title"
+msgid "Help"
+msgstr "Guida"
+
+msgctxt "help.close"
+msgid "Close"
+msgstr "Chiudi"
+
+msgctxt "help.shortcuts.heading"
+msgid "Keyboard shortcuts"
+msgstr "Scorciatoie da tastiera"
+
+msgctxt "help.shortcut.help"
+msgid "Open the help of this screen"
+msgstr "Apri la guida di questa schermata"
+
+msgctxt "help.shortcut.save"
+msgid "Save the open form"
+msgstr "Salva il modulo aperto"
+
+msgctxt "help.shortcut.close_record"
+msgid "Close the open record"
+msgstr "Chiudi il record aperto"
+
+msgctxt "help.shortcut.back"
+msgid "Go back to the previous module"
+msgstr "Torna al modulo precedente"
+
+msgctxt "help.guided.heading"
+msgid "Guided creation"
+msgstr "Creazione guidata"
+
+msgctxt "help.guided.intro"
+msgid "Each guide opens the same form as the module and saves with the same checks."
+msgstr "Ogni guida apre lo stesso modulo della sezione e salva con gli stessi controlli."
+
+msgctxt "help.flow.client"
+msgid "New client"
+msgstr "Nuovo cliente"
+
+msgctxt "help.flow.contact"
+msgid "New contact"
+msgstr "Nuovo contatto"
+
+msgctxt "help.flow.service"
+msgid "New service"
+msgstr "Nuovo servizio"
+
+msgctxt "help.flow.quote"
+msgid "New quote"
+msgstr "Nuovo preventivo"
+
+msgctxt "help.flow.job"
+msgid "New job"
+msgstr "Nuova commessa"
+
+msgctxt "help.flow.invoice"
+msgid "New invoice"
+msgstr "Nuova fattura"
+
+msgctxt "help.step.choose_client"
+msgid "Open the client"
+msgstr "Apri il cliente"
+
+msgctxt "help.step.client"
+msgid "Fill in the client"
+msgstr "Compila il cliente"
+
+msgctxt "help.step.contact"
+msgid "Fill in the contact"
+msgstr "Compila il contatto"
+
+msgctxt "help.step.service"
+msgid "Fill in the service"
+msgstr "Compila il servizio"
+
+msgctxt "help.step.quote"
+msgid "Fill in the quote"
+msgstr "Compila il preventivo"
+
+msgctxt "help.step.job"
+msgid "Fill in the job"
+msgstr "Compila la commessa"
+
+msgctxt "help.step.invoice"
+msgid "Fill in the invoice"
+msgstr "Compila la fattura"
+
+msgctxt "help.guide.progress"
+msgid "Step {n} of {total}: {step}"
+msgstr "Passo {n} di {total}: {step}"
+
+msgctxt "help.guide.next"
+msgid "Next step"
+msgstr "Passo successivo"
+
+msgctxt "help.guide.next_blocked"
+msgid "Open a client in the list to continue."
+msgstr "Apri un cliente dall'elenco per continuare."
+
+msgctxt "help.guide.end"
+msgid "End the guide"
+msgstr "Termina la guida"

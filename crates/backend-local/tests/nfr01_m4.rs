@@ -196,6 +196,7 @@ fn measure_invoices(report: &mut Report, gui: &GuiBackend, client: ClientId) -> 
             client,
             status,
             overdue_only,
+            ..Default::default()
         };
         report.list(&format!("invoices {name}"), None, |p| {
             gui.list_invoices(&query, p)

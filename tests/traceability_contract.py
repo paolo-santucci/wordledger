@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LP_SPEC = ROOT / "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
 LP_PLAN = ROOT / "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
 PRODUCT_SPEC = ROOT / "docs/wordlegger-product-spec-v0.18.md"
+M6_SPEC = ROOT / "docs/specs/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-spec.md"
+CI_WORKFLOW = ".github/workflows/ci.yml"
 CANON_BIBLE = ROOT / "docs/canon/ui-design-bible.md"
 # The view inventory is the first ```json block under this heading of CANON_BIBLE:
 # a list of {"id": "V01", "title": ...}.
@@ -224,26 +226,45 @@ STATUSES = ("PASS", "PARTIAL", "FAIL", "PLANNED")
 TEST_REF_PREFIXES = ("rust:", "script:", "ci:", "manual:", "planned:")
 # Tests that are compiled on Unix or on Linux only, so `--list` cannot name them
 # elsewhere. The Linux run still requires every one of them.
-UNIX_ONLY_RUST_REFS = frozenset({
-    "composition_tests::database_files_are_owner_only",
-    "process_tests::a_denied_snapshot_stops_the_upgrade_before_any_migration",
-    "profile_tests::unix::a_permissive_umask_still_yields_owner_only_modes",
+# Each exemption maps the test name to the reason it is not built elsewhere
+# (OQ-41); a blank reason, or a name in two tables, fails the check.
+UNIX_ONLY_RUST_REFS = {
+    "composition_tests::database_files_are_owner_only":
+        "owner-only file modes: Unix permission bits",
+    "process_tests::a_denied_snapshot_stops_the_upgrade_before_any_migration":
+        "compiled under cfg(unix): relies on Unix file permissions",
+    "profile_tests::unix::a_permissive_umask_still_yields_owner_only_modes":
+        "umask exists on Unix only",
     # M5: symbolic links, process kills and the XDG portal exist on Unix only.
-    "managed_fs_tests::fr_file_03_links_refused",
-    "managed_fs_tests::fr_file_03_listing_does_not_follow_links",
-    "fr_tpl_15_killed_after_the_journal_is_prepared",
-    "fr_tpl_15_killed_after_the_render",
-    "fr_tpl_15_killed_before_the_copy_is_published",
-    "fr_tpl_15_two_processes_on_one_sequence_print_their_own_numbers",
-    "desktop::portal::tests::fr_tpl_18_portal_responses_are_typed_outcomes",
-})
-LINUX_ONLY_RUST_REFS = frozenset({
-    "a_small_fixture_survives_backup_and_restore",
-    "an_oracle_mismatch_exits_20_and_names_the_oracle",
-    "backup_and_restore_report_names_and_counts_but_no_paths",
-    "benchmark_output_describes_the_run_and_the_build",
-    "seed_check_and_info_succeed_with_fixed_key_order",
-})
+    "managed_fs_tests::fr_file_03_links_refused":
+        "symlink escape: symbolic links are a Unix test",
+    "managed_fs_tests::fr_file_03_listing_does_not_follow_links":
+        "symlink escape: symbolic links are a Unix test",
+    "fr_tpl_15_killed_after_the_journal_is_prepared":
+        "process kill: Unix test",
+    "fr_tpl_15_killed_after_the_render":
+        "process kill: Unix test",
+    "fr_tpl_15_killed_before_the_copy_is_published":
+        "process kill: Unix test",
+    "fr_tpl_15_two_processes_on_one_sequence_print_their_own_numbers":
+        "two-process run: Unix test",
+    "desktop::portal::tests::fr_tpl_18_portal_responses_are_typed_outcomes":
+        "the XDG desktop portal exists on Linux only",
+}
+# Windows-only tests (for example an installer or registry test written in Rust).
+# The installer itself is proved by the windows-installer CI job, which is a CI
+# reference and needs no exemption; no M6 Rust test is Windows-only today.
+WINDOWS_ONLY_RUST_REFS = {}
+LINUX_ONLY_RUST_REFS = {
+    name: "cited for the Linux run only: not built or not run on Windows"
+    for name in (
+        "a_small_fixture_survives_backup_and_restore",
+        "an_oracle_mismatch_exits_20_and_names_the_oracle",
+        "backup_and_restore_report_names_and_counts_but_no_paths",
+        "benchmark_output_describes_the_run_and_the_build",
+        "seed_check_and_info_succeed_with_fixed_key_order",
+    )
+}
 # Never cite these as requirement evidence (assessment I4): they test the
 # harness, not product code.
 FORBIDDEN_RUST_REFS = frozenset({
@@ -252,6 +273,36 @@ FORBIDDEN_RUST_REFS = frozenset({
 })
 # Never cite as evidence (canon review I2): its claims are not reproducible.
 FORBIDDEN_EVIDENCE_SUBSTRINGS = ("static-verification.md",)
+
+# M6 evidence rules (FR-105, FR-22; NFR-M6-13).
+# Rust test names carry the lower-case parent row ID: these are the stems of the
+# parent-row table at the top of section 7.1 of the M6 spec (OQ-38). The row of a
+# stem is its upper-case spelling with "-" for "_", for example fr_prop_01 is
+# FR-PROP-01. A test with a stem proves that row (or a row in PROOF_NAME_IDS).
+M6_TEST_STEMS = (
+    "fr_mcp_01", "fr_cap_01", "fr_mcp_02", "fr_prop_01", "fr_prop_02", "fr_cli_01",
+    "fr_arch_06", "fr_arch_05", "fr_test_03", "fr_ux_02", "fr_ux_05", "fr_ux_04",
+    "fr_ux_03", "fr_ux_01", "fr_i18n_01", "fr_i18n_02", "fr_i18n_03", "fr_i18n_04",
+    "fr_i18n_05", "fr_other_01", "fr_other_02", "fr_other_03", "fr_other_04",
+    "fr_other_05", "fr_other_06", "fr_mig_01", "fr_mig_02", "fr_mig_03", "fr_mig_05",
+    "fr_build_02", "fr_build_03", "mc_01",
+)
+# Stems of rows that are gates, not requirement rows.
+GATE_STEM_ROWS = frozenset({"MC-01"})
+# Rows whose proof needs a packaged or native run (installer, Flatpak, offline
+# session, desktop notification, Windows): the CI jobs that can prove each. A
+# PASS needs a CI run id; a PARTIAL names one of the jobs in Result, Command or
+# Environment. PLANNED and FAIL rows are not constrained. NFR-01 and NFR-05 join
+# when their rows name native-perf and native-a11y.
+GATE_ROW_JOBS = {
+    "FR-ARCH-05": ("offline",),
+    "FR-BUILD-02": ("windows-installer", "packaged-gates"),
+    "FR-BUILD-03": ("flatpak", "packaged-gates"),
+    "NFR-09": ("packaged-gates", "windows-installer", "flatpak"),
+    "FR-OTHER-05": ("packaged-gates", "native-a11y"),
+}
+# A CI run id: "CI run <n>", "gh run view <n>" or an actions/runs/<n> URL.
+CI_RUN_ID = re.compile(r"(?:CI run|gh run view|actions/runs/)\s*#?\d{6,}")
 
 # Commit cell: 7-40 lowercase hex, or "unrecorded", or EMPTY_CELL.
 COMMIT = re.compile(r"^[0-9a-f]{7,40}$")

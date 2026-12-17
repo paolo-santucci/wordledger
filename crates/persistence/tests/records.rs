@@ -37,6 +37,26 @@ const DOCUMENT_TABLES: [&str; 16] = [
     "tpl_version",
     "tpl_version_file",
 ];
+const M6_TABLES: [&str; 18] = [
+    "act_proposal",
+    "act_proposal_target",
+    "ui_saved_view",
+    "time_session",
+    "time_interval",
+    "time_entry",
+    "time_entry_correction",
+    "kb_article",
+    "kb_attachment",
+    "cal_reminder",
+    "imp_run",
+    "imp_row",
+    "mig_run",
+    "mig_source_file",
+    "mig_id_map",
+    "mig_payload",
+    "mig_skipped",
+    "mig_signoff",
+];
 const FINANCE_TABLES: [&str; 21] = [
     "fin_bank_fee",
     "fin_batch_item",
@@ -444,6 +464,10 @@ fn summary_is_exact_over_unknown_currencies_and_huge_values() {
     // Nor do the documents, files and templates tables of schema 6, but for the
     // blobs, which are not counted.
     for table in DOCUMENT_TABLES {
+        counts[table] = "0".into();
+    }
+    // Nor do the tables of schema 7.
+    for table in M6_TABLES {
         counts[table] = "0".into();
     }
     assert_eq!(json["counts"], counts);

@@ -1,10 +1,12 @@
 """Negative and positive self-tests for check_architecture (synthetic inputs only)."""
 
 from pathlib import Path
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -12,6 +14,7 @@ import check_architecture as architecture  # noqa: E402
 
 
 EXTERNAL = {
+    "wl-application": ["serde_json"],
     "wl-domain": ["serde"],
     "wl-persistence": ["rusqlite"],
     "wl-authorization": ["rusqlite"],
@@ -98,6 +101,12 @@ class MetadataRules(unittest.TestCase):
         metadata = document()
         add_direct(metadata, "wl-domain", "egui")
         self.assert_single_error(metadata, "wl-domain", "egui")
+
+    def test_application_may_use_serde_json_but_no_other_unlisted_crate(self):
+        metadata = document()
+        self.assertEqual(architecture.check_metadata(metadata), [])
+        add_direct(metadata, "wl-application", "serde")
+        self.assert_single_error(metadata, "wl-application", "serde")
 
     def test_build_dependency_outside_allowlist_fails(self):
         metadata = document()
@@ -211,11 +220,14 @@ class WorkerClosureRules(unittest.TestCase):
 
 def inventory_text(rows, heading=architecture.INVENTORY_CRATES_HEADING):
     lines = [heading, "", "| Crate | Version | Licence | Role |", "| --- | --- | --- | --- |"]
+    rows = FIXTURE_ROWS + tuple(rows)
     lines += [f"| {name} | {version} | {licence} | worker |" for name, version, licence in rows]
     return "\n".join(lines) + "\n\n" + SECTIONS
 
 
+ADDED_TABLE = "| Crate | Version | Licence | Role |\n| --- | --- | --- | --- |\n"
 SECTIONS = (
+    f"{architecture.INVENTORY_ADDED_HEADING}\n\n{ADDED_TABLE}\n"
     f"{architecture.INVENTORY_FONTS_HEADING}\n\n| Font | Files | Licence | Source |\n| --- | --- | --- | --- |\n"
     "| Libertinus Serif | LibertinusSerif-*.otf | OFL-1.1 | typst-assets 0.14.2 |\n\n"
     f"{architecture.INVENTORY_ASSETS_HEADING}\n\n| Asset | Where | Licence | Source |\n| --- | --- | --- | --- |\n"
@@ -223,8 +235,18 @@ SECTIONS = (
 )
 
 
+# The synthetic third-party crates of document(), linked by the worker so that only the
+# crate under test is a difference.
+FIXTURE_ROWS = tuple(
+    sorted({(entry, "1.0.0", "MIT") for names in EXTERNAL.values() for entry in names}))
+
+
 def inventoried_document():
     metadata = document()
+    for name, version, licence in FIXTURE_ROWS:
+        add_resolved(metadata, "wordlegger-render-worker", name)
+        next(entry for entry in metadata["packages"] if entry["name"] == name).update(
+            version=version, license=licence)
     add_resolved(metadata, "wordlegger-render-worker", "typst")
     package = next(entry for entry in metadata["packages"] if entry["name"] == "typst")
     package.update(version="0.14.2", license="Apache-2.0", source="registry+x")
@@ -276,6 +298,42 @@ class LicenceInventoryRules(unittest.TestCase):
         errors = self.errors(text=text)
         self.assertTrue(any("Libertinus" in e and "licence" in e for e in errors), errors)
 
+    def added_document(self):
+        metadata = inventoried_document()
+        add_resolved(metadata, "wl-application", "pulldown-cmark")
+        package = next(entry for entry in metadata["packages"] if entry["name"] == "pulldown-cmark")
+        package.update(version="0.13.6", license="MIT", source="registry+x")
+        return metadata
+
+    def with_added_row(self, row):
+        text = inventory_text(self.ROWS)
+        marker = architecture.INVENTORY_ADDED_HEADING + "\n\n" + ADDED_TABLE
+        return text.replace(marker, marker + row + "\n", 1)
+
+    def test_an_m6_crate_outside_the_worker_must_be_inventoried(self):
+        errors = self.errors(metadata=self.added_document())
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("pulldown-cmark 0.13.6", errors[0])
+
+    def test_an_inventoried_m6_crate_passes(self):
+        text = self.with_added_row("| pulldown-cmark | 0.13.6 | MIT | direct |")
+        self.assertEqual(self.errors(metadata=self.added_document(), text=text), [])
+
+    def test_an_m6_crate_with_a_different_licence_fails(self):
+        text = self.with_added_row("| pulldown-cmark | 0.13.6 | Apache-2.0 | direct |")
+        errors = self.errors(metadata=self.added_document(), text=text)
+        self.assertTrue(any("pulldown-cmark" in e and "MIT" in e and "Apache-2.0" in e for e in errors), errors)
+
+    def test_a_stale_m6_row_fails(self):
+        text = self.with_added_row("| gone | 1.0.0 | MIT | direct |")
+        errors = self.errors(text=text)
+        self.assertTrue(any("gone" in e and "no longer" in e for e in errors), errors)
+
+    def test_the_added_section_is_required(self):
+        text = inventory_text(self.ROWS).replace(architecture.INVENTORY_ADDED_HEADING, "## Other")
+        errors = self.errors(text=text)
+        self.assertTrue(any(architecture.INVENTORY_ADDED_HEADING in e for e in errors), errors)
+
     def test_current_inventory_is_complete(self):
         text = (architecture.ROOT / architecture.INVENTORY).read_text(encoding="utf-8")
         self.assertEqual(
@@ -284,8 +342,8 @@ class LicenceInventoryRules(unittest.TestCase):
 
 SAMPLE_SOURCE = """
 pub const EXEMPT: &[(OperationId, Exemption)] = &[
-    (OperationId::DocumentOpen, Exemption::DesktopApplication),
-    (OperationId::FileOpen, Exemption::DesktopApplication),
+    (OperationId::DocumentOpen, exempt(ExemptionReason::DesktopAction)),
+    (OperationId::FileOpen, exempt(ExemptionReason::DesktopAction)),
 ];
 """
 
@@ -325,7 +383,7 @@ class ConformanceSampleRules(unittest.TestCase):
 
     def test_an_exemption_without_its_reason_is_reported(self):
         self.write(SAMPLE_SOURCE.replace(
-            "    (OperationId::FileOpen, Exemption::DesktopApplication),\n",
+            "    (OperationId::FileOpen, exempt(ExemptionReason::DesktopAction)),\n",
             "    OperationId::FileOpen,\n"))
         errors = architecture.check_conformance_samples(self.root)
         self.assertEqual(len(errors), 1, errors)
@@ -333,8 +391,8 @@ class ConformanceSampleRules(unittest.TestCase):
 
     def test_an_entry_wrapped_over_lines_passes(self):
         self.write(SAMPLE_SOURCE.replace(
-            "    (OperationId::FileOpen, Exemption::DesktopApplication),\n",
-            "    (\n        OperationId::FileOpen,\n        Exemption::DesktopApplication,\n    ),\n"))
+            "    (OperationId::FileOpen, exempt(ExemptionReason::DesktopAction)),\n",
+            "    (\n        OperationId::FileOpen,\n        exempt(ExemptionReason::DesktopAction),\n    ),\n"))
         self.assertEqual(architecture.check_conformance_samples(self.root), [])
 
     def test_a_source_without_the_table_fails_closed(self):
@@ -523,6 +581,58 @@ class SourceRules(unittest.TestCase):
         self.write(path, 'const SQL: &str = "UPDATE t SET at = CURRENT_TIMESTAMP";\n')
         self.assert_single_error(path, "CURRENT_TIMESTAMP")
 
+    def test_fr_i18n_02_a_sentence_in_domain_code_fails_with_file_and_line(self):
+        path = "crates/domain/src/lib.rs"
+        self.write(path, 'fn a() {}\nconst MESSAGE: &str = "Invoice not found";\n')
+        self.assert_single_error(f"{path}:2:", "Invoice not found")
+
+    def test_fr_i18n_02_a_sentence_in_persistence_code_fails(self):
+        path = "crates/persistence/src/repo.rs"
+        self.write(path, 'fn a() -> String { "Cannot open the file".into() }\n')
+        self.assert_single_error(f"{path}:1:", "Cannot open the file")
+
+    def test_fr_i18n_02_sql_text_is_not_a_sentence(self):
+        self.write("crates/persistence/src/repo.rs", 'const Q: &str = "SELECT id FROM job";\n')
+        self.assert_clean()
+
+    def test_fr_i18n_02_identifiers_and_single_words_are_not_sentences(self):
+        self.write("crates/domain/src/lib.rs", 'const A: &str = "Invoice";\nconst B: &str = "job.created";\n')
+        self.assert_clean()
+
+    def test_fr_i18n_02_an_allowlisted_literal_with_a_reason_passes(self):
+        path = "crates/domain/src/lib.rs"
+        self.write(path, 'const A: &str = "Technical text here";\n')
+        allowed = {"crates/domain/src/": "wire format, never shown"}
+        with unittest.mock.patch.object(architecture, "SENTENCE_ALLOWLIST", allowed):
+            self.assert_clean()
+
+    def test_fr_i18n_02_an_allowlist_entry_without_a_reason_fails(self):
+        path = "crates/domain/src/lib.rs"
+        self.write(path, 'const A: &str = "Technical text here";\n')
+        with unittest.mock.patch.object(architecture, "SENTENCE_ALLOWLIST", {"crates/domain/src/": " "}):
+            errors = architecture.check_sources(self.root)
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(any("has no reason" in error for error in errors), errors)
+        self.assertTrue(any("Technical text here" in error for error in errors), errors)
+
+    def test_fr_i18n_02_every_real_allowlist_entry_states_a_reason(self):
+        self.assertEqual(architecture.check_sentence_allowlist(), [])
+
+    def test_fr_i18n_02_a_sentence_inside_cfg_test_passes(self):
+        self.write(
+            "crates/domain/src/lib.rs",
+            '#[cfg(test)]\nmod tests {\n    const A: &str = "Invoice not found";\n}\n',
+        )
+        self.assert_clean()
+
+    def test_fr_i18n_02_a_sentence_in_a_comment_passes(self):
+        self.write("crates/domain/src/lib.rs", '// "Invoice not found"\nfn a() {}\n')
+        self.assert_clean()
+
+    def test_fr_i18n_02_a_sentence_in_another_crate_passes(self):
+        self.write("crates/application/src/lib.rs", 'const A: &str = "Invoice not found";\n')
+        self.assert_clean()
+
     def test_diagnostics_in_a_package_list_fails(self):
         for package_list in architecture.PACKAGE_LISTS:
             with self.subTest(package_list=package_list):
@@ -533,6 +643,205 @@ class SourceRules(unittest.TestCase):
     def test_missing_package_list_fails(self):
         (self.root / architecture.PACKAGE_LISTS[0]).unlink()
         self.assert_single_error(architecture.PACKAGE_LISTS[0], "missing")
+
+# A literal copy of the spec list (AD-46), so that dropping a ban from the check fails here.
+NETWORK_CRATE_NAMES = (
+    "reqwest", "hyper", "h2", "rustls", "native-tls", "openssl", "ureq", "socket2",
+)
+
+
+class FrArch05DependencyRules(unittest.TestCase):
+    """AD-46: the M6 crate edges, their allowlists and the network-crate ban (FR-20)."""
+
+    def errors(self, metadata):
+        return architecture.check_metadata(metadata)
+
+    def test_fr_arch_05_the_network_ban_is_the_spec_list(self):
+        self.assertEqual(set(architecture.NETWORK_CRATES), set(NETWORK_CRATE_NAMES))
+
+    def test_fr_arch_05_a_network_crate_in_any_product_closure_fails_naming_the_crate(self):
+        for crate in NETWORK_CRATE_NAMES:
+            for member in ("wl-application", "wl-backend-local", "wl-tabular", "wl-migration"):
+                with self.subTest(crate=crate, member=member):
+                    metadata = document()
+                    add_resolved(metadata, member, crate)
+                    errors = self.errors(metadata)
+                    self.assertTrue(
+                        any(f"banned transitive dependency {crate} " in error
+                            and error.startswith(f"{member}: ") for error in errors),
+                        errors,
+                    )
+
+    def test_fr_arch_05_a_direct_reqwest_dependency_fails_naming_the_crate(self):
+        metadata = document()
+        add_direct(metadata, "wl-migration", "reqwest")
+        add_resolved(metadata, "wl-migration", "reqwest")
+        errors = self.errors(metadata)
+        self.assertTrue(any("wl-migration" in e and "reqwest" in e for e in errors), errors)
+
+    def test_fr_arch_05_tokio_outside_the_mcp_closure_fails(self):
+        for member in ("wl-backend-local", "wl-persistence", "wl-tabular"):
+            with self.subTest(member=member):
+                metadata = document()
+                add_resolved(metadata, member, "tokio")
+                errors = self.errors(metadata)
+                self.assertTrue(
+                    any(e.startswith(f"{member}: banned transitive dependency tokio") for e in errors),
+                    errors,
+                )
+                self.assertTrue(
+                    any(e.startswith("wordlegger-cli: banned transitive dependency tokio") for e in errors),
+                    errors,
+                )
+                self.assertFalse(any(e.startswith("wordlegger-mcp:") for e in errors), errors)
+
+    def test_fr_arch_05_tokio_in_the_mcp_closure_alone_passes(self):
+        metadata = document()
+        add_direct(metadata, "wordlegger-mcp", "tokio")
+        add_resolved(metadata, "wordlegger-mcp", "tokio")
+        self.assertEqual(self.errors(metadata), [])
+
+    def test_fr_arch_05_a_third_internal_crate_in_an_adapter_fails(self):
+        for adapter in ("wordlegger", "wordlegger-cli", "wordlegger-mcp", "wordlegger-diagnostics"):
+            for crate in ("wl-tabular", "wl-migration", "wl-persistence"):
+                with self.subTest(adapter=adapter, crate=crate):
+                    metadata = document()
+                    add_direct(metadata, adapter, crate)
+                    errors = self.errors(metadata)
+                    self.assertTrue(
+                        any(f"{adapter}: unexpected internal edges" in e and crate in e for e in errors),
+                        errors,
+                    )
+
+    def test_fr_arch_05_the_ad46_edges_are_pinned(self):
+        edges = architecture.EXPECTED_INTERNAL
+        self.assertEqual(edges["wl-tabular"], set())
+        self.assertEqual(
+            edges["wl-migration"], {"wl-domain", "wl-backend-api", "wl-application", "wl-tabular"})
+        self.assertIn("wl-tabular", edges["wl-persistence"])
+        self.assertTrue({"wl-migration", "wl-tabular"} <= edges["wl-backend-local"])
+
+    def test_fr_arch_05_a_missing_or_extra_ad46_edge_fails(self):
+        metadata = document()
+        add_direct(metadata, "wl-tabular", "wl-domain")
+        self.assertTrue(any("wl-tabular: unexpected internal edges" in e for e in self.errors(metadata)))
+        metadata = document()
+        add_direct(metadata, "wl-application", "wl-tabular")
+        self.assertTrue(any("wl-application: unexpected internal edges" in e for e in self.errors(metadata)))
+
+    def test_fr_arch_05_tokio_own_dependencies_are_not_walked_from_the_mcp_closure(self):
+        metadata = document()
+        add_direct(metadata, "wordlegger-mcp", "tokio")
+        add_resolved(metadata, "wordlegger-mcp", "tokio")
+        add_resolved(metadata, "tokio", "socket2")
+        errors = self.errors(metadata)
+        self.assertFalse(any(e.startswith("wordlegger-mcp:") for e in errors), errors)
+
+    def test_fr_arch_05_a_network_crate_beside_tokio_in_the_mcp_closure_fails(self):
+        metadata = document()
+        add_resolved(metadata, "wordlegger-mcp", "tokio")
+        add_resolved(metadata, "wordlegger-mcp", "hyper")
+        errors = self.errors(metadata)
+        self.assertTrue(any(e.startswith("wordlegger-mcp: banned transitive dependency hyper") for e in errors), errors)
+
+    def test_fr_arch_05_tabular_may_use_only_csv_zip_and_quick_xml(self):
+        for crate in ("csv", "zip", "quick-xml"):
+            with self.subTest(crate=crate):
+                metadata = document()
+                add_direct(metadata, "wl-tabular", crate)
+                self.assertEqual(self.errors(metadata), [])
+
+    def test_fr_arch_05_tabular_depending_on_serde_json_fails(self):
+        metadata = document()
+        add_direct(metadata, "wl-tabular", "serde_json")
+        errors = self.errors(metadata)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("wl-tabular", errors[0])
+        self.assertIn("serde_json", errors[0])
+
+    def test_fr_arch_05_tabular_stays_off_sqlite(self):
+        metadata = document()
+        add_direct(metadata, "wl-tabular", "rusqlite")
+        errors = self.errors(metadata)
+        self.assertTrue(any("wl-tabular: SQLite" in e for e in errors), errors)
+
+    def test_fr_arch_05_migration_may_use_serde_serde_json_and_sha2_only(self):
+        for crate in ("serde", "serde_json", "sha2"):
+            with self.subTest(crate=crate):
+                metadata = document()
+                add_direct(metadata, "wl-migration", crate)
+                self.assertEqual(self.errors(metadata), [])
+        metadata = document()
+        add_direct(metadata, "wl-migration", "csv")
+        self.assertTrue(any("wl-migration" in e and "csv" in e for e in self.errors(metadata)))
+
+    def test_fr_arch_05_application_may_use_pulldown_cmark(self):
+        metadata = document()
+        add_direct(metadata, "wl-application", "pulldown-cmark")
+        self.assertEqual(self.errors(metadata), [])
+
+    def test_fr_arch_05_the_real_tree_passes(self):
+        metadata = architecture.read_metadata(architecture.ROOT)
+        self.assertEqual(architecture.check_metadata(metadata), [])
+
+    def test_fr_arch_05_the_real_tree_has_the_new_crates(self):
+        metadata = architecture.read_metadata(architecture.ROOT)
+        members = {p["name"] for p in metadata["packages"] if p["id"] in metadata["workspace_members"]}
+        self.assertIn("wl-tabular", members)
+
+
+OFFLINE_SESSIONS = ("m6_proposals", "m6_views")
+SESSION_PACKAGE = "wl-backend-local"
+
+
+def offline_prefix():
+    """The command prefix that removes the network, or None when the host forbids it."""
+    for prefix in (["unshare", "-n"], ["unshare", "-rn"]):
+        probe = subprocess.run(prefix + ["true"], capture_output=True, check=False)
+        if probe.returncode == 0:
+            return prefix
+    return None
+
+
+def session_executable(name):
+    """Build the named test binary of the local backend and return its path."""
+    output = subprocess.run(
+        ["cargo", "test", "--locked", "--no-run", "-p", SESSION_PACKAGE, "--test", name,
+         "--message-format=json"],
+        cwd=architecture.ROOT, capture_output=True, encoding="utf-8", check=True,
+    ).stdout
+    for line in output.splitlines():
+        if not line.startswith("{"):
+            continue
+        message = json.loads(line)
+        if message.get("reason") == "compiler-artifact" and message.get("executable") \
+                and message["target"]["name"] == name:
+            return message["executable"]
+    raise AssertionError(f"no test executable for {name}")
+
+
+class FrArch05OfflineSession(unittest.TestCase):
+    """The M6 workflows run through the local backend with no network (NFR-M6-16, OQ-42)."""
+
+    def test_fr_arch_05_offline_session(self):
+        prefix = offline_prefix()
+        if prefix is None:
+            message = "not run: unshare unavailable"
+            print(message, file=sys.stderr)
+            self.skipTest(message)
+        interfaces = subprocess.run(
+            prefix + ["cat", "/proc/net/dev"], capture_output=True, encoding="utf-8", check=True)
+        names = [line.split(":")[0].strip() for line in interfaces.stdout.splitlines() if ":" in line]
+        self.assertEqual(names, ["lo"], "the session must see only the loopback interface")
+        for name in OFFLINE_SESSIONS:
+            with self.subTest(session=name):
+                executable = session_executable(name)
+                result = subprocess.run(
+                    prefix + [executable, "--test-threads=1"],
+                    cwd=architecture.ROOT, capture_output=True, encoding="utf-8", check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertRegex(result.stdout, r"test result: ok\. [1-9]\d* passed")
 
 
 class RepositoryTests(unittest.TestCase):

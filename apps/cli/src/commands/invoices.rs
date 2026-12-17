@@ -111,6 +111,7 @@ pub fn run<B: BusinessBackend>(backend: &B, action: Invoices) -> Result<Reply, F
                 client: list.client.map(ClientId),
                 status: list.status,
                 overdue_only: list.overdue,
+                ..Default::default()
             };
             Reply::of(&backend.list_invoices(&query, &list.page.request())?)
         }

@@ -78,6 +78,7 @@ fn loaded(language: Language, rows: Vec<PriceRow>) -> (Screen, Model) {
             Request::List { .. } => Reply::Page(Page {
                 rows: rows.clone(),
                 next: None,
+                total: None,
             }),
             Request::Names => Reply::Names(names()),
             _ => panic!("nothing else is loaded"),
@@ -235,6 +236,7 @@ fn general_prices_are_copied_to_a_client_after_a_preview() {
     let page = Page {
         rows: vec![choice],
         next: None,
+        total: None,
     };
     model.apply(tag, Ok(Reply::Clients(page)));
     screen.press(&mut model, "Aster · CL-1");
@@ -316,10 +318,12 @@ fn a_stale_list_is_dropped_and_invalidation_keeps_the_draft() {
     let late = RequestTag {
         view: "prices_list",
         seq: 1,
+        draft: None,
     };
     let page = Page {
         rows: vec![price(1, None, false)],
         next: None,
+        total: None,
     };
     model.apply(late, Ok(Reply::Page(page)));
     assert!(model.rows().is_empty());
@@ -376,6 +380,7 @@ fn the_filters_single_copy_and_form_client_work_from_the_keyboard() {
                     Reply::Page(Page {
                         rows: vec![price(1, None, false)],
                         next: None,
+                        total: None,
                     })
                 }
                 Request::Names => Reply::Names(names()),
@@ -398,6 +403,7 @@ fn the_filters_single_copy_and_form_client_work_from_the_keyboard() {
     let page = Page {
         rows: vec![(ClientId(id(9)), "Aster".to_owned(), "CL-1".to_owned())],
         next: None,
+        total: None,
     };
     model.apply(tag, Ok(Reply::Clients(page)));
     screen.press(&mut model, "Aster · CL-1");

@@ -1,0 +1,6 @@
+﻿ID,NAME,CURRENCY,CLIENT_ID
+PL-001,Listino standard (synthetic),EUR,NULL
+PL-002,Listino legale (synthetic),EUR,C-0007
+PL-003,Listino tecnico (synthetic),USD,C-0014
+PL-004,Listino editoriale (synthetic),GBP,C-0021
+PL-005,Cennik łódzki (synthetic),EUR,C-0028

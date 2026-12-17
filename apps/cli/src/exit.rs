@@ -97,9 +97,27 @@ fn backend_status(error: BackendError) -> u8 {
         | E::PathOutsideRoot
         | E::BusinessRootNotSet
         | E::BusinessRootUnavailable
-        | E::FileProtected => 5,
-        E::Conflict | E::PlanStale | E::DraftConflict | E::NumberRace => 6,
-        E::Busy | E::FsOperationPending => 7,
+        | E::FileProtected
+        | E::CursorMismatch
+        | E::ViewNameTaken
+        | E::ViewDefinitionInvalid(_)
+        | E::SearchQueryInvalid
+        | E::TimerActive
+        | E::TimerNotActive
+        | E::TimerRecoveryRequired
+        | E::UnitNotTime
+        | E::KbTitleTaken
+        | E::ImportEncodingUnsupported
+        | E::ImportMappingInvalid(_) => 5,
+        E::Conflict
+        | E::PlanStale
+        | E::DraftConflict
+        | E::NumberRace
+        | E::KbExternalEdit
+        | E::MigrationSourceChanged
+        | E::MigrationReportStale => 6,
+        // The index is not ready: the same retry-later status as a busy dataset.
+        E::Busy | E::FsOperationPending | E::SearchIndexRebuilding => 7,
         E::Storage
         | E::SchemaUpgradeRequired
         | E::SchemaTooNew
@@ -109,7 +127,7 @@ fn backend_status(error: BackendError) -> u8 {
         | E::PreOperationBackupFailed
         | E::ArchiveRejected(_)
         | E::BlobIntegrity(_) => 8,
-        E::ConfirmationRequired | E::PermanentDeleteNotConfirmed => 9,
+        E::ConfirmationRequired | E::PermanentDeleteNotConfirmed | E::MigrationSignoffRequired => 9,
         E::Unsupported => 10,
     }
 }
@@ -118,8 +136,8 @@ fn backend_status(error: BackendError) -> u8 {
 mod tests {
     use super::*;
     use wl_backend_api::{
-        ArchiveRejection, FieldError, FieldId, FieldReason, PathRejection, RequestProblem,
-        RuleViolation,
+        ArchiveRejection, FieldError, FieldId, FieldReason, MappingProblem, PathRejection,
+        RequestProblem, RuleViolation,
     };
 
     #[test]
@@ -156,6 +174,20 @@ mod tests {
             (E::NotFound, 4),
             (E::RenderFailed, 1),
             (E::StdoutIsTerminal, 2),
+            (E::CursorMismatch, 5),
+            (E::SearchQueryInvalid, 5),
+            (E::SearchIndexRebuilding, 7),
+            (E::TimerActive, 5),
+            (E::TimerNotActive, 5),
+            (E::TimerRecoveryRequired, 5),
+            (E::UnitNotTime, 5),
+            (E::KbTitleTaken, 5),
+            (E::KbExternalEdit, 6),
+            (E::ImportEncodingUnsupported, 5),
+            (E::ImportMappingInvalid(MappingProblem::UnknownColumn), 5),
+            (E::MigrationSourceChanged, 6),
+            (E::MigrationReportStale, 6),
+            (E::MigrationSignoffRequired, 9),
             (E::FileMissing, 4),
             (E::TemplateInvalid, 5),
             (E::DraftConflict, 6),

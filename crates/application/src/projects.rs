@@ -52,7 +52,11 @@ pub fn list_projects<S: BusinessStore>(
             .into_iter()
             .map(|project| project_row(project, epoch))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

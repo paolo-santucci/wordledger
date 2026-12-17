@@ -1,7 +1,7 @@
-//! The main window of a ready dataset: demo counter and external access policy.
+//! The main window of a ready dataset: the external access policy.
 
 use eframe::egui;
-use wl_backend_api::{AccessMode, DemoRecord, ExternalInterface, PolicyRecord};
+use wl_backend_api::{AccessMode, ExternalInterface, PolicyRecord};
 
 use crate::app::App;
 use crate::messages::Failure;
@@ -12,18 +12,10 @@ use crate::worker::{Command, Notice, Snapshot};
 /// needs to know which action is in flight to avoid duplicate writes.
 #[derive(Clone, Copy)]
 pub enum Busy {
-    Demo,
     Policy {
         interface: ExternalInterface,
         desired: AccessMode,
     },
-}
-
-#[derive(Clone)]
-pub enum DemoState {
-    Loading,
-    Loaded(DemoRecord),
-    Failed(Failure),
 }
 
 pub struct PolicyView {
@@ -73,8 +65,6 @@ pub fn initial_policies() -> [PolicyView; 2] {
 
 impl App {
     pub fn show_main(&mut self, ui: &mut egui::Ui) {
-        self.show_demo(ui);
-        ui.separator();
         self.show_policies(ui);
         self.show_notice(ui);
     }
@@ -104,10 +94,6 @@ impl App {
 
     pub fn apply_state(&mut self, snapshot: Snapshot, notice: Option<Notice>) {
         self.busy = None;
-        self.demo = match snapshot.demo {
-            Ok(record) => DemoState::Loaded(record),
-            Err(error) => DemoState::Failed(error),
-        };
         self.policies[0].apply(snapshot.cli);
         self.policies[1].apply(snapshot.mcp);
         self.notice = notice;
@@ -124,52 +110,6 @@ impl App {
             self.confirmation = None;
             false
         }
-    }
-
-    fn show_demo(&mut self, ui: &mut egui::Ui) {
-        match self.demo.clone() {
-            DemoState::Loading => {
-                ui.label(self.tr("main.counter.loading"));
-            }
-            DemoState::Failed(error) => {
-                ui.label(self.tr("main.counter.unavailable"));
-                let color = ui.visuals().error_fg_color;
-                ui.colored_label(color, error.message(self.texts()));
-                if ui
-                    .add_enabled(
-                        self.busy.is_none(),
-                        egui::Button::new(self.tr("main.counter.retry")),
-                    )
-                    .clicked()
-                {
-                    self.leave(Leave::Retry);
-                }
-            }
-            DemoState::Loaded(record) => {
-                let value = record.value.to_string();
-                let args = [("value", value.as_str())];
-                ui.label(self.texts().tr_args("main.counter.value", &args));
-                let revision = record.revision.to_string();
-                let args = [("revision", revision.as_str())];
-                ui.label(self.texts().tr_args("main.counter.revision", &args));
-                let updating = matches!(self.busy, Some(Busy::Demo));
-                let label = if updating {
-                    self.tr("main.counter.updating")
-                } else {
-                    self.tr("main.counter.increment")
-                };
-                if ui
-                    .add_enabled(self.busy.is_none(), egui::Button::new(label))
-                    .clicked()
-                {
-                    self.increment(record.revision);
-                }
-            }
-        }
-    }
-
-    fn increment(&mut self, expected_revision: i64) {
-        self.enqueue(Command::Increment { expected_revision }, Busy::Demo);
     }
 
     fn show_policies(&mut self, ui: &mut egui::Ui) {
@@ -343,9 +283,6 @@ impl App {
         match notice {
             Notice::Saved => {
                 ui.label(self.tr("notice.saved"));
-            }
-            Notice::DemoConflict => {
-                ui.label(self.tr("notice.demo_conflict"));
             }
             Notice::PolicyConflict => {
                 ui.label(self.tr("notice.policy_conflict"));

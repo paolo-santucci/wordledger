@@ -1,6 +1,6 @@
 {
   "_format": [
-    "Hand-written oracle for FIN-FX-T01-T05 and T07-T20. Never regenerate or recompute these values with code. FIN-FX-T06 (import) belongs to M6.",
+    "Hand-written oracle for FIN-FX-T01 to T20. Never regenerate or recompute these values with code. FIN-FX-T06 (import) refers to the synthetic TO3000 set in tests/fixtures/to3000 and is run by M6.",
     "Each top-level key other than _format is a test id with source, inputs, expected and an optional note.",
     "Amounts and rates are decimal strings at the currency scale. JSON integers appear only for counts and sequence positions.",
     "Base currency is EUR. Rates are base units per one document unit. FX is signed: gains positive, losses negative.",
@@ -59,6 +59,45 @@
         "a3": {"invoice_share": "0.30", "payment_share": "0.32", "realized_fx": "0.02", "outstanding": "0.00", "unallocated": "1.34", "fx_net": "0.03"}
       },
       "final": {"invoice_base": "0.92", "consumed_base": "0.92", "payment_base": "1.90", "allocated_payment_base": "0.63", "unallocated_base": "1.27", "written_off": "0.34", "fx_net": "0.03"}
+    }
+  },
+  "FIN-FX-T06": {
+    "source": ["product v0.18 5.4 FIN-FX-T06", "SP FR-97", "SP AD-43", "SP AD-44", "tests/fixtures/to3000/expected.json"],
+    "note": "Fixture choice: the five cases are rows of the synthetic TO3000 set in tests/fixtures/to3000/source (source keys given), imported as posted history. Rates are euro per one document unit as written in the source; the source posted base (TOTAL_B) is kept exactly as written. Legacy FX is payment share minus invoice share, each share rounded half away from zero at its own posted rate; it is evidence shown beside the posted amounts and never changes them. A conflict means the posted base differs from total times rate; missing means the rate or the posted base is empty, NULL or unknown in the source.",
+    "inputs": {
+      "cases": [
+        {"id": "traceable_gain", "invoice": {"source_key": "INV-0007", "number": "A-7", "currency": "USD", "total": "1000.00", "rate": "0.9200", "posted_base": "920.00"}, "payment": {"source_key": "PAY-0007", "currency": "USD", "gross": "1000.00", "rate": "0.9500", "posted_base": "950.00"}, "link": {"source_key": "LNK-0003", "amount": "1000.00"}},
+        {"id": "traceable_partial", "invoice": {"source_key": "INV-0008", "number": "A-8", "currency": "GBP", "total": "500.00", "rate": "1.1700", "posted_base": "585.00"}, "payment": {"source_key": "PAY-0008", "currency": "GBP", "gross": "300.00", "rate": "1.2000", "posted_base": "360.00"}, "link": {"source_key": "LNK-0004", "amount": "300.00"}},
+        {"id": "traceable_loss_no_decimals", "invoice": {"source_key": "INV-0010", "number": "A-10", "currency": "JPY", "total": "100000", "rate": "0.0061", "posted_base": "610.00"}, "payment": {"source_key": "PAY-0010", "currency": "JPY", "gross": "100000", "rate": "0.0059", "posted_base": "590.00"}, "link": {"source_key": "LNK-0006", "amount": "100000"}},
+        {"id": "missing_invoice_rate", "invoice": {"source_key": "INV-0009", "number": "A-9", "currency": "USD", "total": "600.00", "rate": {"unavailable": "empty in the source"}, "posted_base": {"unavailable": "NULL in the source"}}, "payment": {"source_key": "PAY-0009", "currency": "USD", "gross": "600.00", "rate": "0.9500", "posted_base": "570.00"}, "link": {"source_key": "LNK-0005", "amount": "600.00"}},
+        {"id": "conflicting_invoice_base", "invoice": {"source_key": "INV-0017", "number": "A-17", "currency": "USD", "total": "400.00", "rate": "0.9600", "posted_base": "385.00"}, "payment": {"source_key": "PAY-0017", "currency": "USD", "gross": "400.00", "rate": "0.9500", "posted_base": "380.00"}, "link": {"source_key": "LNK-0008", "amount": "400.00"}}
+      ],
+      "set": {"links": 24, "invoices": 60, "payments": 22}
+    },
+    "expected": {
+      "cases": {
+        "traceable_gain": {"evidence": "traceable", "invoice_share": "920.00", "payment_share": "950.00", "legacy_fx": "30.00"},
+        "traceable_partial": {"evidence": "traceable", "invoice_share": "351.00", "payment_share": "360.00", "legacy_fx": "9.00", "invoice_outstanding": "200.00"},
+        "traceable_loss_no_decimals": {"evidence": "traceable", "invoice_share": "610.00", "payment_share": "590.00", "legacy_fx": "-20.00"},
+        "missing_invoice_rate": {"evidence": "evidence missing", "legacy_fx": {"unavailable": "evidence missing"}, "flag": "evidence missing"},
+        "conflicting_invoice_base": {"evidence": "evidence conflicting", "legacy_fx": {"unavailable": "evidence conflicting"}, "flag": "evidence conflicting", "base_from_rate": "384.00"}
+      },
+      "posted_unchanged": {
+        "INV-0007": {"total": "1000.00", "posted_base": "920.00"},
+        "INV-0008": {"total": "500.00", "posted_base": "585.00"},
+        "INV-0010": {"total": "100000", "posted_base": "610.00"},
+        "INV-0009": {"total": "600.00", "posted_base": {"unavailable": "NULL in the source"}},
+        "INV-0017": {"total": "400.00", "posted_base": "385.00"},
+        "PAY-0009": {"gross": "600.00", "posted_base": "570.00"}
+      },
+      "set": {
+        "evidence_counts": {"traceable": 20, "missing": 2, "conflicting": 2},
+        "traceable_zero": "16 links (15 euro links and LNK-0018) are traceable with legacy_fx 0.00 because the base currency or equal rates give no difference; that zero is a value from evidence, never a default for missing or conflicting evidence",
+        "posted_invoice_totals": {"EUR": "1234.56", "USD": "5546.51", "GBP": "2040.90", "JPY": "372400"},
+        "payment_gross": {"EUR": "536.25", "USD": "3580.44", "GBP": "300.00", "JPY": "100000"},
+        "after_backup_and_restore": "every figure above, the reporting totals per currency and the authorized CSV export are identical to the figures before the backup"
+      },
+      "no_fabricated_zero": "missing and conflicting evidence have no legacy_fx amount; a report shows them as unavailable with the flag, and a total over them is marked incomplete"
     }
   },
   "FIN-FX-T07": {

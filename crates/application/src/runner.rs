@@ -325,6 +325,11 @@ pub struct UseCase<S, L, G, F> {
 }
 
 impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> UseCase<S, L, G, F> {
+    /// The fingerprint port, for the digests a use case binds into a cursor.
+    pub fn fingerprinter(&self) -> &F {
+        &self.fingerprinter
+    }
+
     /// `actor` is the interface this runner serves; it is never a request value.
     #[expect(
         clippy::too_many_arguments,

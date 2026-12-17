@@ -1,0 +1,188 @@
+# Messages of the calendar fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "calendar.title"
+msgid "Calendar"
+msgstr "Calendar"
+
+msgctxt "calendar.today"
+msgid "Today"
+msgstr "Today"
+
+msgctxt "calendar.previous"
+msgid "Previous period"
+msgstr "Previous period"
+
+msgctxt "calendar.next"
+msgid "Next period"
+msgstr "Next period"
+
+msgctxt "calendar.mode.day"
+msgid "Day"
+msgstr "Day"
+
+msgctxt "calendar.mode.week"
+msgid "Week"
+msgstr "Week"
+
+msgctxt "calendar.mode.month"
+msgid "Month"
+msgstr "Month"
+
+msgctxt "calendar.mode.timeline"
+msgid "Timeline"
+msgstr "Timeline"
+
+msgctxt "calendar.filter.label"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "calendar.filter.all"
+msgid "All"
+msgstr "All"
+
+msgctxt "calendar.status.open"
+msgid "Open"
+msgstr "Open"
+
+msgctxt "calendar.status.overdue"
+msgid "Overdue"
+msgstr "Overdue"
+
+msgctxt "calendar.status.done"
+msgid "Done"
+msgstr "Done"
+
+msgctxt "calendar.kind.job_deadline"
+msgid "Job deadline"
+msgstr "Job deadline"
+
+msgctxt "calendar.kind.job_assigned"
+msgid "Job assigned"
+msgstr "Job assigned"
+
+msgctxt "calendar.kind.quote_requested"
+msgid "Quote requested"
+msgstr "Quote requested"
+
+msgctxt "calendar.kind.invoice_due"
+msgid "Invoice due"
+msgstr "Invoice due"
+
+msgctxt "calendar.kind.follow_up"
+msgid "Follow-up"
+msgstr "Follow-up"
+
+msgctxt "calendar.kind.reminder"
+msgid "Reminder"
+msgstr "Reminder"
+
+msgctxt "calendar.zone"
+msgid "Times are shown in UTC."
+msgstr "Times are shown in UTC."
+
+msgctxt "calendar.period"
+msgid "{from} to {to}"
+msgstr "{from} to {to}"
+
+msgctxt "calendar.agenda"
+msgid "Agenda"
+msgstr "Agenda"
+
+msgctxt "calendar.empty"
+msgid "No dated entries in this period."
+msgstr "No dated entries in this period."
+
+msgctxt "calendar.weekday.mon"
+msgid "Mon"
+msgstr "Mon"
+
+msgctxt "calendar.weekday.tue"
+msgid "Tue"
+msgstr "Tue"
+
+msgctxt "calendar.weekday.wed"
+msgid "Wed"
+msgstr "Wed"
+
+msgctxt "calendar.weekday.thu"
+msgid "Thu"
+msgstr "Thu"
+
+msgctxt "calendar.weekday.fri"
+msgid "Fri"
+msgstr "Fri"
+
+msgctxt "calendar.weekday.sat"
+msgid "Sat"
+msgstr "Sat"
+
+msgctxt "calendar.weekday.sun"
+msgid "Sun"
+msgstr "Sun"
+
+msgctxt "calendar.reminders.title"
+msgid "Reminders"
+msgstr "Reminders"
+
+msgctxt "calendar.reminders.none"
+msgid "No pending reminders."
+msgstr "No pending reminders."
+
+msgctxt "calendar.reminder.new"
+msgid "New reminder"
+msgstr "New reminder"
+
+msgctxt "calendar.reminder.add"
+msgid "Add reminder"
+msgstr "Add reminder"
+
+msgctxt "calendar.reminder.dismiss"
+msgid "Dismiss"
+msgstr "Dismiss"
+
+msgctxt "calendar.reminder.for"
+msgid "For {record}"
+msgstr "For {record}"
+
+msgctxt "calendar.reminder.due"
+msgid "Due {when} UTC"
+msgstr "Due {when} UTC"
+
+msgctxt "calendar.reminder.utc"
+msgid "Typed in UTC."
+msgstr "Typed in UTC."
+
+msgctxt "calendar.banner.due"
+msgid "{n} reminder is due"
+msgid_plural "{n} reminders are due"
+msgstr[0] "{n} reminder is due"
+msgstr[1] "{n} reminders are due"
+
+msgctxt "calendar.notice.desktop"
+msgid "Desktop notifications are not available on this system. Reminders that fall due are shown in the application."
+msgstr "Desktop notifications are not available on this system. Reminders that fall due are shown in the application."
+
+msgctxt "calendar.notice.dismiss"
+msgid "Understood"
+msgstr "Understood"
+
+msgctxt "calendar.toast.reminder"
+msgid "Reminder due: {text}"
+msgstr "Reminder due: {text}"
+
+msgctxt "calendar.toast.close"
+msgid "Close"
+msgstr "Close"

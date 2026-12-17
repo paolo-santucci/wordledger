@@ -266,8 +266,10 @@ fn fr_tpl_03_external_callers_read_templates_only_as_their_policy_allows() {
 
             assert!(!cli.template_list(&invoices()).unwrap().rows.is_empty());
             cli.template_variables(DocumentType::Invoice).unwrap();
-            // Spec 5.1.6 names no CLI command for template.resolve: GUI only.
-            let hidden = cli.template_resolve(DocumentType::Invoice, None, Language::It);
+            // M6 FR-CLI-01: template.resolve is a CLI read; MCP still has none.
+            let resolved = cli.template_resolve(DocumentType::Invoice, None, Language::It);
+            assert!(resolved.is_ok(), "{resolved:?}");
+            let hidden = mcp.template_resolve(DocumentType::Invoice, None, Language::It);
             assert!(hidden.is_err(), "{hidden:?}");
             assert!(mcp.template_list(&invoices()).is_err());
         },

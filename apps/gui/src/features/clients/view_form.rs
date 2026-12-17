@@ -6,7 +6,7 @@
 // one scroll area. -->
 
 use eframe::egui;
-use wl_backend_api::{BackendError, FieldId, FieldReason, RuleViolation};
+use wl_backend_api::{BackendError, FieldId, RuleViolation};
 
 use super::Model;
 use super::form::{Channels, DONE, Form};

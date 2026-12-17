@@ -4,28 +4,47 @@
 use rusqlite::{Row, params, params_from_iter, types::FromSql, types::Value};
 use wl_application::{
     StatusOwner, StoredConversionSnapshot, StoredJob, StoredJobPricing, StoredMembershipChange,
-    StoredPricing, StoredProject, StoredSpecialStatus, StoredUnitSnapshot, WorkTx, query::Keyset,
+    StoredPricing, StoredProject, StoredSpecialStatus, StoredUnitSnapshot, WorkTx,
+    query::{Keyset, ListAfter, Listing},
 };
 use wl_backend_api::{
-    ArchivedFilter, BackendError, CatalogQuery, ClientId, ContactId, JobId, JobQuery,
-    MembershipFilter, PriceId, ProjectId, ProjectQuery, QuoteId, QuoteItemId, Result,
+    ArchivedFilter, BackendError, CatalogQuery, ClientId, ContactId, JobDateField, JobId, JobQuery,
+    JobSortKey, MembershipFilter, PriceId, ProjectId, ProjectQuery, QuoteId, QuoteItemId, Result,
     ServiceGroupId, ServiceId, SpecialStatusId, UnitId,
 };
 use wl_domain::{
     CivilDateTime, CodeSet, DomainError, HumanCode, JobStatus, RecordId, UtcTimestamp, WorkStatus,
 };
 
+use super::list_query::{self, Column, Filter, Order, Source};
 use crate::{SqliteBusinessTx, error::sql};
 
 const PROJECT: &str = "SELECT id, code, client_id, name, description, start_at, deadline_at,
     completed_at, cancelled_at, status, origin_quote_id, created_at, revision FROM project";
 
-const JOB: &str = "SELECT id, code, client_id, project_id, contact_id, title, client_reference,
+/// The columns of a job row, which `job_row` reads by name.
+macro_rules! job_columns {
+    () => {
+        "id, code, client_id, project_id, contact_id, title, client_reference,
     po_number, service_group_id, service_id, currency, pricing_mode, rate, quantity, unit_id,
     unit_kind, unit_name, source_quantity, source_unit_id, source_unit_kind, source_unit_name,
     conversion_ratio, price_source, price_id, minimum_fee_minor, unit_price_minor, amount_minor,
     assigned_at, deadline_at, completed_at, cancelled_at, status, work_notes, instructions,
-    origin_quote_id, origin_quote_item_id, created_at, revision FROM job";
+    origin_quote_id, origin_quote_item_id, created_at, revision"
+    };
+}
+
+const JOB: &str = concat!("SELECT ", job_columns!(), " FROM job");
+
+const JOB_SOURCE: Source = Source {
+    table: "job",
+    columns: job_columns!(),
+    id: "id",
+    tie: "rowid",
+};
+
+/// Where the search text of a job list looks.
+const JOB_SEARCH: [&str; 4] = ["title", "code", "client_reference", "po_number"];
 
 const SPECIAL_STATUS: &str = "SELECT id, name, colour, applies_to, archived_at, created_at,
     revision FROM special_status";
@@ -473,6 +492,28 @@ impl WorkTx for SqliteBusinessTx<'_> {
         )
     }
 
+    fn list_jobs_sorted(
+        &mut self,
+        query: &JobQuery,
+        after: Option<&ListAfter>,
+        limit: u16,
+    ) -> Result<Listing<StoredJob>> {
+        let order = Order {
+            group: query.sort.group.map(job_sort_column),
+            key: job_sort_column(query.sort.key),
+            direction: query.sort.direction,
+        };
+        list_query::list(
+            self.connection(),
+            &JOB_SOURCE,
+            &job_filter(query),
+            &order,
+            after,
+            limit,
+            job_row,
+        )
+    }
+
     fn insert_job(&mut self, job: &StoredJob) -> Result<()> {
         self.insert_work_row("job", job_columns(job))
     }
@@ -574,6 +615,59 @@ impl WorkTx for SqliteBusinessTx<'_> {
 }
 
 /// Jobs keep the schema-3 codes, where `delivered` means completed.
+/// The expression a job list sorts by. A missing date is the empty text, which
+/// precedes every date; names compare in ASCII lower case.
+fn job_sort_column(key: JobSortKey) -> Column {
+    match key {
+        JobSortKey::Code => Column::text("code"),
+        JobSortKey::Name => Column::text("lower(title)"),
+        JobSortKey::Client => {
+            Column::text("(SELECT lower(display_name) FROM client WHERE client.id = job.client_id)")
+        }
+        JobSortKey::Status => Column::text("status"),
+        JobSortKey::AssignedAt => Column::text("COALESCE(assigned_at, '')"),
+        JobSortKey::DeadlineAt => Column::text("COALESCE(deadline_at, '')"),
+        JobSortKey::Amount => Column::integer("amount_minor"),
+    }
+}
+
+fn job_date_column(field: JobDateField) -> &'static str {
+    match field {
+        JobDateField::DeadlineAt => "deadline_at",
+        JobDateField::AssignedAt => "assigned_at",
+        JobDateField::CompletedAt => "completed_at",
+    }
+}
+
+/// The conditions of a job query other than its sort, with the values bound.
+fn job_filter(query: &JobQuery) -> Filter {
+    let mut filter = Filter::default();
+    if let Some(client) = query.client {
+        filter.equals("client_id", client.0.to_string());
+    }
+    if let Some(status) = query.status {
+        filter.equals("status", job_status_code(status).to_owned());
+    }
+    match query.membership {
+        Some(MembershipFilter::Project(project)) => {
+            filter.equals("project_id", project.0.to_string());
+        }
+        Some(MembershipFilter::Independent) => filter.fixed("project_id IS NULL"),
+        None => {}
+    }
+    if let Some(text) = &query.search {
+        filter.search(&JOB_SEARCH, text);
+    }
+    if let Some(range) = &query.date {
+        filter.date_range(
+            job_date_column(range.field),
+            range.from.map(|date| date.to_string()),
+            range.to.map(|date| date.to_string()),
+        );
+    }
+    filter
+}
+
 fn job_status_code(status: WorkStatus) -> &'static str {
     match status {
         WorkStatus::Open => JobStatus::Open,
@@ -914,6 +1008,153 @@ mod tests {
             key: created_at.to_rfc3339(),
             id: id(byte),
         }
+    }
+
+    /// Thirty jobs whose sort keys repeat, so every order has ties to break.
+    fn seed_sortable_jobs(tx: &mut SqliteBusinessTx<'_>) -> Result<()> {
+        for byte in 40..70_u8 {
+            let mut stored = bare(job(tx, byte)?);
+            let n = u32::from(byte);
+            stored.name = ["Delta", "alpha", "Charlie", "bravo", "Echo"][(n % 5) as usize].into();
+            stored.status = ["open", "delivered", "cancelled"][(n % 3) as usize].into();
+            stored.pricing = StoredJobPricing::Legacy {
+                quantity: "1".into(),
+                unit_price_minor: 0,
+                amount_minor: i64::from(n * 7 % 4) * 100,
+            };
+            stored.deadline_at =
+                [None, civil("2026-03-01T08:00"), civil("2026-03-01T09:30")][(n % 3) as usize];
+            stored.assigned_at = [civil("2026-02-01T08:00"), None][(n % 2) as usize];
+            stored.created_at = at(u8::try_from(n % 50).unwrap());
+            tx.insert_job(&stored)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn jobs_that_tie_on_every_sort_key_page_in_creation_order() {
+        use wl_application::query::ListAfter;
+
+        let (_root, store) = prepared();
+        // Ids out of order, one creation instant, no deadline: only insertion
+        // order tells the jobs apart.
+        let bytes = [90_u8, 41, 77, 42, 60];
+        store
+            .write(|tx| {
+                for byte in bytes {
+                    let mut stored = bare(job(tx, byte)?);
+                    stored.created_at = at(1);
+                    tx.insert_job(&stored)?;
+                }
+                let query = JobQuery::default();
+                let mut walked = Vec::new();
+                let mut after: Option<ListAfter> = None;
+                loop {
+                    let page = tx.list_jobs_sorted(&query, after.as_ref(), 2)?;
+                    let Some(last) = page.rows.last() else { break };
+                    after = Some(ListAfter {
+                        id: last.id,
+                        position: Some(last.position.clone()),
+                    });
+                    walked.extend(page.rows.iter().map(|listed| listed.id));
+                }
+                assert_eq!(walked, bytes.map(id));
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn a_sorted_list_pages_to_the_unpaged_order_for_every_key_direction_and_group() {
+        use wl_application::query::ListAfter;
+        use wl_backend_api::{Direction, JobSortKey, SortSpec};
+
+        let keys = [
+            JobSortKey::Code,
+            JobSortKey::Name,
+            JobSortKey::Client,
+            JobSortKey::Status,
+            JobSortKey::AssignedAt,
+            JobSortKey::DeadlineAt,
+            JobSortKey::Amount,
+        ];
+        let (_root, store) = prepared();
+        store
+            .write(|tx| {
+                seed_sortable_jobs(tx)?;
+                let mut order_of = |sort: SortSpec<JobSortKey>, page: u16, by_row: bool| {
+                    let query = JobQuery {
+                        sort,
+                        ..JobQuery::default()
+                    };
+                    let mut found = Vec::new();
+                    let mut after: Option<ListAfter> = None;
+                    loop {
+                        let listing = tx.list_jobs_sorted(&query, after.as_ref(), page)?;
+                        assert_eq!(listing.total, 30);
+                        let last = listing.rows.last().map(|listed| ListAfter {
+                            id: listed.id,
+                            position: (!by_row).then(|| listed.position.clone()),
+                        });
+                        let full = listing.rows.len() == usize::from(page);
+                        found.extend(listing.rows.into_iter().map(|listed| listed.id));
+                        match last {
+                            Some(last) if full => after = Some(last),
+                            _ => return Ok::<_, wl_backend_api::BackendError>(found),
+                        }
+                    }
+                };
+                for key in keys {
+                    for direction in [Direction::Asc, Direction::Desc] {
+                        for group in [None, Some(JobSortKey::Status)] {
+                            let sort = SortSpec {
+                                group,
+                                key,
+                                direction,
+                            };
+                            let unpaged = order_of(sort, 100, false)?;
+                            let mut distinct = unpaged.clone();
+                            distinct.sort();
+                            distinct.dedup();
+                            assert_eq!(distinct.len(), 30, "{sort:?}");
+                            for (page, by_row) in [(1, false), (4, true), (7, false), (11, true)] {
+                                assert_eq!(
+                                    order_of(sort, page, by_row)?,
+                                    unpaged,
+                                    "{sort:?} {page}"
+                                );
+                            }
+                        }
+                    }
+                }
+                // Amount descending, the id ascending within an amount: the oracle is
+                // this module's own vector, not the list.
+                let query = JobQuery {
+                    sort: SortSpec {
+                        group: None,
+                        key: JobSortKey::Amount,
+                        direction: Direction::Desc,
+                    },
+                    ..JobQuery::default()
+                };
+                let mut expected: Vec<(std::cmp::Reverse<u32>, wl_domain::RecordId)> = (40..70_u8)
+                    .map(|byte| (std::cmp::Reverse(u32::from(byte) * 7 % 4), id(byte)))
+                    .collect();
+                expected.sort_by(|a, b| {
+                    a.0.cmp(&b.0)
+                        .then_with(|| a.1.to_string().cmp(&b.1.to_string()))
+                });
+                let listed: Vec<_> = tx
+                    .list_jobs_sorted(&query, None, 100)?
+                    .rows
+                    .into_iter()
+                    .map(|row| row.id)
+                    .collect();
+                let expected: Vec<_> = expected.into_iter().map(|row| row.1).collect();
+                assert_eq!(listed, expected);
+                Ok(())
+            })
+            .unwrap();
     }
 
     #[test]

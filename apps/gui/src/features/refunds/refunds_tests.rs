@@ -147,6 +147,7 @@ fn notes() -> Result<Page<CreditNoteRow>> {
     Ok(Page {
         rows: vec![note_row()],
         next: None,
+        total: None,
     })
 }
 
@@ -231,7 +232,11 @@ impl Desk {
         };
         desk.backend.queue(
             "list_refunds",
-            Ok::<_, BackendError>(Page { rows, next: None }),
+            Ok::<_, BackendError>(Page {
+                rows,
+                next: None,
+                total: None,
+            }),
         );
         desk
     }
@@ -268,11 +273,6 @@ impl Desk {
         self.sync();
         self.screen.enter(&mut self.model, name, text);
         self.sync();
-    }
-
-    fn enter(&mut self, context: &'static str, text: &str) {
-        let name = self.screen.tr(context);
-        self.type_into(&name, text);
     }
 
     fn enter_required(&mut self, context: &'static str, text: &str) {
@@ -462,6 +462,7 @@ fn a_confirmed_refund_is_sent_with_its_token_and_opened() {
         Ok::<_, BackendError>(Page::<CashRow> {
             rows: vec![row()],
             next: None,
+            total: None,
         }),
     );
     let frame = desk.press("refunds.record.confirm");

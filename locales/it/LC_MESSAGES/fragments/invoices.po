@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-13 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -191,7 +191,7 @@ msgstr "Pagato in valuta base"
 
 msgctxt "invoices.field.credited"
 msgid "Credited"
-msgstr "Accreditato"
+msgstr "Da note di credito"
 
 msgctxt "invoices.field.adjusted"
 msgid "Adjusted"
@@ -211,7 +211,7 @@ msgstr "Residuo storico in valuta base"
 
 msgctxt "invoices.field.realized_fx"
 msgid "Realized exchange difference"
-msgstr "Differenza cambio realizzata"
+msgstr "Differenza di cambio realizzata"
 
 msgctxt "invoices.field.rounding_residual"
 msgid "Rounding residual"
@@ -351,7 +351,7 @@ msgstr "Conferma annullamento"
 
 msgctxt "invoices.void.blocked"
 msgid "Void is not possible while these records settle the invoice."
-msgstr "Non è possibile annullare finché questi dati saldano la fattura."
+msgstr "Non è possibile annullare la fattura finché questi record la saldano."
 
 msgctxt "invoices.correct"
 msgid "Create a correction"
@@ -371,7 +371,7 @@ msgstr "Scegli un cliente per vedere i suoi lavori."
 
 msgctxt "invoices.excluded_jobs"
 msgid "Jobs not taken over"
-msgstr "Lavori non ripresi"
+msgstr "Lavori non inclusi"
 
 msgctxt "invoices.components"
 msgid "Discounts, taxes and expenses"
@@ -467,7 +467,7 @@ msgstr "Appartiene a un altro cliente"
 
 msgctxt "invoices.exclusion.currency_mismatch"
 msgid "Priced in another currency"
-msgstr "Prezzato in un'altra valuta"
+msgstr "Con prezzo in un'altra valuta"
 
 msgctxt "invoices.exclusion.amount_required"
 msgid "An amount is required"
@@ -487,15 +487,15 @@ msgstr "Data del cambio"
 
 msgctxt "invoices.field.blockers"
 msgid "Blocking records"
-msgstr "Dati che bloccano"
+msgstr "Record che bloccano"
 
 msgctxt "invoices.field.turnover_removed"
 msgid "Turnover removed"
-msgstr "Fatturato rimosso"
+msgstr "Fatturato stornato"
 
 msgctxt "invoices.field.base_removed"
 msgid "Turnover removed in base currency"
-msgstr "Fatturato rimosso in valuta base"
+msgstr "Fatturato stornato in valuta base"
 
 msgctxt "invoices.consequence.issued"
 msgid "Invoices issued: {count}"
@@ -511,7 +511,7 @@ msgstr "Numeri di fattura assegnati: {count}"
 
 msgctxt "invoices.consequence.jobs_released"
 msgid "Jobs released: {count}"
-msgstr "Lavori liberati: {count}"
+msgstr "Lavori rilasciati: {count}"
 
 msgctxt "invoices.warning.backdated"
 msgid "The issue date is earlier than that of the last numbered invoice."
@@ -520,3 +520,51 @@ msgstr "La data di emissione precede quella dell'ultima fattura numerata."
 msgctxt "invoices.warning.rate_date"
 msgid "The rate date is after the issue date."
 msgstr "La data del cambio è successiva alla data di emissione."
+
+msgctxt "invoices.filter.on_issue"
+msgid "Filter by issue date"
+msgstr "Filtra per data di emissione"
+
+msgctxt "invoices.filter.on_due"
+msgid "Filter by due date"
+msgstr "Filtra per data di scadenza"
+
+msgctxt "invoices.filter.clear"
+msgid "Clear filters"
+msgstr "Azzera i filtri"
+
+msgctxt "invoices.search.label"
+msgid "Search invoices"
+msgstr "Cerca fatture"
+
+msgctxt "invoices.search.apply"
+msgid "Search"
+msgstr "Cerca"
+
+msgctxt "invoices.search.invalid"
+msgid "The search text must have 1 to 256 characters and at most 16 words."
+msgstr "Il testo di ricerca deve avere da 1 a 256 caratteri e al massimo 16 parole."
+
+msgctxt "invoices.date.invalid"
+msgid "Enter dates as DD/MM/YYYY."
+msgstr "Inserisci le date come GG/MM/AAAA."
+
+msgctxt "invoices.date.reversed"
+msgid "The first date is after the last one."
+msgstr "La prima data è successiva all'ultima."
+
+msgctxt "invoices.date.open_end"
+msgid "no limit"
+msgstr "nessun limite"
+
+msgctxt "invoices.date.range"
+msgid "{from} to {to}"
+msgstr "da {from} a {to}"
+
+msgctxt "invoices.bulk.settle"
+msgid "Record payments"
+msgstr "Registra i pagamenti"
+
+msgctxt "invoices.bulk.settle_unavailable"
+msgid "Only issued invoices with an amount outstanding can be settled in a batch."
+msgstr "Solo le fatture emesse con un importo residuo possono essere saldate in blocco."

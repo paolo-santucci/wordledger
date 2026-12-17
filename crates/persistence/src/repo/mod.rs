@@ -5,12 +5,20 @@ mod documents;
 mod files;
 mod finance;
 mod idempotency;
+mod knowledge;
+mod list_query;
+mod migration;
 mod pricing;
+mod proposals;
 mod quotes;
 mod reference;
+mod reminders;
 mod row;
 mod settings;
 mod templates;
+mod time;
+mod transfer;
+mod views;
 mod work;
 
 /// A registered schema-4 store on a temporary profile.

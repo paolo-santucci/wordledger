@@ -182,3 +182,39 @@ msgstr ""
 msgctxt "issuer_gaps.both"
 msgid "Missing in Business settings: Legal name and Address."
 msgstr ""
+
+msgctxt "shell.unsaved.body_record"
+msgid "Your edits to “{record}” have not been saved."
+msgstr ""
+
+msgctxt "shell.unsaved.body_many"
+msgid "These records have edits that have not been saved:"
+msgstr ""
+
+msgctxt "shell.conflict.title_record"
+msgid "“{record}” was changed elsewhere"
+msgstr ""
+
+msgctxt "shell.strip.unsaved"
+msgid "unsaved changes"
+msgstr ""
+
+msgctxt "shell.strip.conflict"
+msgid "changed elsewhere"
+msgstr ""
+
+msgctxt "shell.strip.other_dataset"
+msgid "kept from the previous data"
+msgstr ""
+
+msgctxt "shell.strip.close"
+msgid "Close {record}"
+msgstr ""
+
+msgctxt "shell.record.dataset_changed"
+msgid "The data changed while saving: saves in progress failed and nothing was written. Your drafts are kept and cannot be saved into the data now open."
+msgstr ""
+
+msgctxt "shell.record.dataset_refused"
+msgid "This draft belongs to data that is no longer open and cannot be saved here."
+msgstr ""

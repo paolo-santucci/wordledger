@@ -14,8 +14,10 @@ wl-backup = { path = "../backup" }
 wl-documents = { path = "../documents" }
 wl-domain = { path = "../domain" }
 wl-fixtures = { path = "../fixtures" }
+wl-migration = { path = "../migration" }
 wl-persistence = { path = "../persistence" }
 wl-platform = { path = "../platform" }
+wl-tabular = { path = "../tabular" }
 
 [dev-dependencies]
 proptest.workspace = true

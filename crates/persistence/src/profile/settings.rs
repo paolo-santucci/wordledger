@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use wl_application::files::ProfileSettings;
-use wl_backend_api::{BackendError, Result};
+use wl_backend_api::{BackendError, FormatRegion, Result};
 
 use super::SqliteProfileCatalog;
-use crate::error::sql;
+use crate::{error::sql, migrations::REGISTRY_VERSION};
 
 const BUSINESS_ROOT: &str = "business_root";
 const VALIDATOR_PATH: &str = "validator_path";
@@ -68,6 +68,47 @@ fn has_table(database: &Connection) -> Result<bool> {
 }
 
 impl SqliteProfileCatalog {
+    /// The regional format of the profile: `it` until one is set. A registry
+    /// written before the setting existed holds the default.
+    pub fn format_region(&self) -> Result<FormatRegion> {
+        let code = self.read(|database| {
+            let version: i64 = database
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .map_err(sql)?;
+            if version < REGISTRY_VERSION {
+                return Ok(None);
+            }
+            database
+                .query_row(
+                    "SELECT format_region FROM backup_settings WHERE id=1",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()
+                .map_err(sql)
+        })?;
+        match code {
+            None => Ok(FormatRegion::default()),
+            Some(code) => FormatRegion::from_code(&code).ok_or(BackendError::DatasetDamaged),
+        }
+    }
+
+    /// Writes only the region: the language, backup settings and every business
+    /// record keep their values.
+    pub fn set_format_region(&self, region: FormatRegion) -> Result<()> {
+        self.write(|transaction| {
+            transaction
+                .execute(
+                    "INSERT INTO backup_settings(id, encryption, onboarding, format_region, revision)
+                        VALUES (1, 'unset', 'not_started', ?1, 0)
+                        ON CONFLICT(id) DO UPDATE SET format_region = excluded.format_region",
+                    [region.code()],
+                )
+                .map_err(sql)?;
+            Ok(())
+        })
+    }
+
     fn setting(&self, key: &str) -> Result<Option<String>> {
         self.read(|database| {
             if !has_table(database)? {

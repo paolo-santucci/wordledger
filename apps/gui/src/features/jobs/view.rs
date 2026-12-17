@@ -1,24 +1,31 @@
-//! The jobs views: the list (V01), the picker and the C51 cancellation. The
-//! record and the form have their own files. Views draw what the model holds
-//! and return what the owner asked for.
-// <!-- CANON GAP: V01 billing column and billing/date filters belong to M4;
-// multi-selection and column tools have no M3 backend. -->
+//! The jobs views: the list (V01) on the shared grid, the picker and the C51
+//! cancellation. The record and the form have their own files. Views draw what
+//! the model holds and return what the owner asked for.
+// <!-- CANON GAP: V01 billing column and the billing and project filters are
+// not offered: the job row carries billing as a typed state with no catalog
+// text, and the list query takes no billing or project filter yet. -->
+// <!-- CANON GAP: C23 proposes a 250 ms debounce; the search applies on Enter or
+// on the Search button, which keeps one query for one decision. -->
+// <!-- CANON GAP: V01 "select multiple for eligible completion or invoice
+// preview" has no bulk operation behind it yet, so the grid offers no bulk
+// action; its export menu answers that export is not available. -->
 
 use eframe::egui;
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_date_time};
-use wl_backend_api::{CivilDateTime, Coded, Language, WorkStatus};
+use wl_backend_api::{CivilDateTime, Coded, JobId, Language, WorkStatus};
 
-use super::model::{Intent, Panel, Pick};
-use super::worker::Listed;
+use super::grid::{self, DateProblem, Rows};
+use super::model::{Front, Intent, Notice, Panel, Pick};
 use super::{Model, view_form, view_record};
-use crate::features::catalog::editing::EditIntent;
-use crate::features::{Context, Feature};
-use crate::forms::pricing_editor::localized;
+use crate::features::{Context, Feature, RecordHost};
 use crate::i18n::Catalog;
 use crate::widgets::dialog::{self, Confirmation};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::grid::view::{self as grid_view, DateChip, GridAction, GridSpec};
+use crate::widgets::state::{self, Panel as ListState, PanelAction};
 use crate::widgets::status::Tone;
+
+/// What C23 lets the search entry take; the backend refuses more.
+const SEARCH_LIMIT: usize = 256;
 
 const STATUSES: [(Option<WorkStatus>, &str); 4] = [
     (None, "jobs.filter.any"),
@@ -33,12 +40,15 @@ impl Feature for Model {
         let texts = cx.texts;
         let mut intents = Vec::new();
         ui.heading(texts.tr("jobs.title"));
-        if self.edit.open.is_some() {
-            view_form::show(ui, self, texts, &mut intents);
-        } else if self.shown.is_some() {
-            view_record::show(ui, self, texts, &mut intents);
-        } else {
-            list(ui, self, texts, &mut intents);
+        notice(ui, self.notice, texts);
+        match self.front {
+            Front::Editor if self.editors.active().is_some() => {
+                view_form::show(ui, self, texts, &mut intents);
+            }
+            Front::Record if self.shown.is_some() => {
+                view_record::show(ui, self, texts, &mut intents);
+            }
+            _ => list(ui, self, texts, &mut intents),
         }
         cancellation(ui.ctx(), self, texts, &mut intents);
         if let Some(pick) = self.pick
@@ -59,23 +69,51 @@ impl Feature for Model {
     }
 
     fn is_dirty(&self) -> bool {
-        self.edit.is_dirty()
+        self.editors.is_dirty()
     }
 
     fn is_saving(&self) -> bool {
-        self.edit.is_saving()
+        self.editors.is_saving()
     }
 
     fn save(&mut self, cx: &mut Context) {
-        self.act(Intent::Editor(EditIntent::Save), cx);
+        if let Some(draft) = self.editors.active_id() {
+            self.save_draft(draft, cx);
+        }
     }
 
     fn discard(&mut self) {
-        self.edit.discard();
+        if let Some(draft) = self.editors.active_id() {
+            self.editors.discard(draft);
+        }
     }
 
     fn close_editor(&mut self) {
-        self.edit.close();
+        if let Some(draft) = self.editors.active_id() {
+            self.editors.close(draft);
+            self.settle_front();
+        }
+    }
+
+    fn records(&mut self) -> Option<&mut dyn RecordHost> {
+        Some(self)
+    }
+}
+
+/// Why something asked for did not happen (C50).
+fn notice(ui: &mut egui::Ui, notice: Option<Notice>, texts: &'static Catalog) {
+    let Some(notice) = notice else {
+        return;
+    };
+    let (context, warn) = match notice {
+        Notice::EditorsFull => ("jobs.notice.editors_full", true),
+        Notice::ExportUnavailable => ("jobs.notice.export", false),
+    };
+    if warn {
+        let color = ui.visuals().warn_fg_color;
+        ui.colored_label(color, format!("⚠ {}", texts.tr(context)));
+    } else {
+        ui.weak(texts.tr(context));
     }
 }
 
@@ -113,9 +151,11 @@ pub fn when(at: Option<CivilDateTime>, language: Language) -> String {
         .unwrap_or_default()
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
     actions(ui, model, texts, intents);
     filters(ui, model, texts, intents);
+    search(ui, model, texts, intents);
+    table(ui, model, texts, intents);
     if let Some(panel) = model.list.panel() {
         let create = Some(texts.tr("jobs.new"));
         match state::show(ui, panel, create, texts) {
@@ -123,28 +163,28 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut
             Some(PanelAction::Retry) => intents.push(Intent::Retry),
             None => {}
         }
-        return;
-    }
-    if let Some(failure) = model.list.failure()
+    } else if let Some(failure) = model.list.failure()
         && state::error(ui, failure, texts).is_some()
     {
         intents.push(Intent::More);
     }
-    table(ui, model, texts, intents);
 }
 
 fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let selected = model
-        .selected
-        .and_then(|index| model.list.rows().get(index));
+    let selection = model.browse.grid.selection();
+    let only: Option<JobId> = selection
+        .ids()
+        .next()
+        .copied()
+        .filter(|_| selection.len() == 1);
     ui.horizontal_wrapped(|ui| {
         if ui.button(texts.tr("jobs.new")).clicked() {
             intents.push(Intent::New);
         }
-        if let Some(listed) = selected
+        if let Some(id) = only
             && ui.button(texts.tr("jobs.open")).clicked()
         {
-            intents.push(Intent::Open(listed.row.id));
+            intents.push(Intent::Open(id));
         }
     });
 }
@@ -152,14 +192,14 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &
 fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
     ui.horizontal_wrapped(|ui| {
         for (status, name) in STATUSES {
-            let chosen = model.filter.status == status;
+            let chosen = model.browse.query().status == status;
             if ui.radio(chosen, texts.tr(name)).clicked() {
                 intents.push(Intent::Status(status));
             }
         }
     });
     ui.horizontal_wrapped(|ui| {
-        let client = model.filter.client.as_ref();
+        let client = model.browse.client.as_ref();
         if ui
             .radio(client.is_none(), texts.tr("jobs.filter.all_clients"))
             .clicked()
@@ -176,46 +216,72 @@ fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &
     });
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let columns = [
-        Column::text(texts.tr("jobs.column.code"), 120.0),
-        Column::text(texts.tr("field.job.name"), 220.0),
-        Column::text(texts.tr("field.job.client"), 200.0),
-        Column::text(texts.tr("field.job.deadline_at"), 150.0),
-        Column::number(texts.tr("pricing.total"), 120.0),
-        Column::text(texts.tr("jobs.column.status"), 160.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| job_row(&rows[index], model.language(), texts);
-    let event = grid::show(
-        ui,
-        "jobs",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
-        texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(rows[index].row.id),
-        GridEvent::More => Intent::More,
-    }));
+/// C23: a persistent label, the entry, and what it asks for or clears.
+fn search(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        let label = ui.label(texts.tr("jobs.search"));
+        let entry = egui::TextEdit::singleline(&mut model.browse.search)
+            .char_limit(SEARCH_LIMIT)
+            .desired_width(280.0);
+        let entry = ui.add(entry).labelled_by(label.id);
+        let by_enter = entry.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+        if ui.button(texts.tr("jobs.search.apply")).clicked() || by_enter {
+            intents.push(Intent::Search);
+        }
+        if ui.button(texts.tr("jobs.search.clear")).clicked() {
+            intents.push(Intent::ClearSearch);
+        }
+    });
+    if model.browse.search_refused {
+        let color = ui.visuals().error_fg_color;
+        ui.colored_label(color, format!("⚠ {}", texts.tr("jobs.search.invalid")));
+    }
 }
 
-fn job_row(listed: &Listed, language: Language, texts: &'static Catalog) -> Row {
-    let job = &listed.row;
-    let (tone, status) = status_text(&job.status, texts);
-    let total = localized(language, &job.total.amount);
-    Row::new([
-        job.code.clone(),
-        job.name.clone(),
-        listed.client.clone(),
-        when(job.deadline_at, language),
-        format!("{total} {}", job.total.currency),
-    ])
-    .status(tone, status)
+/// The grid (C38 to C42, C73) over the rows the backend ordered. It stays
+/// drawn while a page is on its way, so that the header keeps the focus.
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let language = model.language();
+    let infos = grid::infos(texts);
+    let dates = model.browse.dates_text(language);
+    let problem = model.browse.date_problem.map(|problem| match problem {
+        DateProblem::Malformed => texts.tr("jobs.date.malformed"),
+        DateProblem::Inverted => texts.tr("jobs.date.inverted"),
+    });
+    let spec = GridSpec {
+        id_salt: "jobs",
+        columns: &infos,
+        has_more: model.list.has_more(),
+        loading: matches!(model.list.panel(), Some(ListState::Loading)),
+        date: Some(DateChip {
+            field: texts.tr("field.job.deadline_at"),
+            shown: dates.as_deref(),
+            error: problem,
+        }),
+        bulk: &[],
+        texts,
+    };
+    let group = model.browse.grid.group().cloned();
+    let rows = Rows {
+        rows: model.list.rows(),
+        language,
+        texts,
+        group: group.as_ref(),
+    };
+    let found = grid_view::show(ui, &mut model.browse.grid, &rows, &spec);
+    intents.extend(found.into_iter().filter_map(|action| match action {
+        GridAction::Query(_) => Some(Intent::Requery),
+        GridAction::Open(id) => Some(Intent::Open(id)),
+        GridAction::More => Some(Intent::More),
+        GridAction::Export(_) => Some(Intent::Export),
+        GridAction::DateRange(typed) => Some(Intent::Dates(typed)),
+        GridAction::Bulk(_) => None,
+    }));
 }
 
 /// C51: cancelling keeps the record and cannot be undone in M3.

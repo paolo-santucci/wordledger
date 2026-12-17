@@ -3,9 +3,12 @@
 
 mod guard;
 mod navigation;
+mod records;
 mod routes;
+mod search_box;
 #[cfg(test)]
 mod shell_tests;
+mod strip;
 
 use eframe::egui;
 use wl_backend_api::Language;
@@ -14,6 +17,7 @@ pub use guard::{Guard, Leave};
 pub use routes::{Route, Routes};
 
 use crate::features::{Context, Feature, Features};
+use crate::forms::records::DraftId;
 use crate::i18n::Catalog;
 use crate::worker::Command;
 pub use crate::worker::Tags;
@@ -24,8 +28,8 @@ pub struct Shell {
     pub features: Features,
     pub tags: Tags,
     guard: Guard,
-    /// The module whose form the guard is asking about.
-    guarded: Option<Route>,
+    /// The records, or the forms, the guard is asking about.
+    guarded: Vec<records::Guarded>,
     drawer_open: bool,
 }
 
@@ -42,9 +46,9 @@ impl Shell {
             return None;
         }
         if !self.guard.is_open() {
-            self.guarded = self.features.dirty();
+            self.guarded = records::dirty(&mut self.features, leave);
         }
-        self.guard.request(leave, self.guarded.is_some())
+        self.guard.request(leave, !self.guarded.is_empty())
     }
 
     /// Draws the V43 dialog, if open, and returns what may now happen.
@@ -54,9 +58,12 @@ impl Shell {
         language: Language,
         commands: &mut Vec<Command>,
     ) -> Option<Leave> {
-        let editor = self.features.get(self.guarded?)?;
+        if self.guarded.is_empty() {
+            return None;
+        }
+        let mut subject = records::Dirty::new(&mut self.features, &self.guarded);
         let mut cx = Context::new(language, &mut self.tags, commands);
-        self.guard.show(ctx, editor, &mut cx)
+        self.guard.show(ctx, &mut subject, &mut cx)
     }
 
     /// Changes the route, or closes the editor, once a leave may happen.
@@ -69,16 +76,39 @@ impl Shell {
                     feature.close_editor();
                 }
             }
+            Leave::Record(route, draft) => self.close_record(route, draft),
             Leave::Close | Leave::Retry | Leave::Restore => {}
         }
+    }
+
+    fn close_record(&mut self, route: Route, draft: DraftId) {
+        if let Some(host) = self.features.get(route).and_then(|module| module.records()) {
+            host.close_record(draft);
+        }
+    }
+
+    /// The record shown by the current module, which Ctrl+W closes.
+    fn active_record(&mut self) -> Option<Leave> {
+        let route = self.routes.current();
+        let host = self.features.get(route)?.records()?;
+        let active = host
+            .summaries()
+            .into_iter()
+            .find(|summary| summary.active)?;
+        Some(Leave::Record(route, active.id))
     }
 
     /// The module navigation, and Alt+Left back through the route stack.
     pub fn navigation(&mut self, ui: &mut egui::Ui, texts: &'static Catalog) -> Option<Leave> {
         let back =
             ui.input_mut(|input| input.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft));
+        let close = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::W));
         let chosen = navigation::show(ui, self.routes.current(), &mut self.drawer_open, texts);
-        chosen.map(Leave::To).or(back.then_some(Leave::Back))
+        let record = if close { self.active_record() } else { None };
+        chosen
+            .map(Leave::To)
+            .or(back.then_some(Leave::Back))
+            .or(record)
     }
 
     /// Draws the current feature and returns where it asks to go.
@@ -88,9 +118,28 @@ impl Shell {
         language: Language,
         commands: &mut Vec<Command>,
     ) -> Option<Leave> {
+        let strip = self.strip(ui, language);
+        self.search_box(ui, language, commands);
         let feature: &mut dyn Feature = self.features.get(self.routes.current())?;
         let mut cx = Context::new(language, &mut self.tags, commands);
         feature.show(ui, &mut cx);
-        cx.requested()
+        strip.or(cx.requested())
+    }
+
+    /// The C66 strip, when more than one record is open. Choosing a record
+    /// shows it without asking: every draft stays where it is.
+    fn strip(&mut self, ui: &mut egui::Ui, language: Language) -> Option<Leave> {
+        let entries = records::open(&mut self.features);
+        let texts = crate::i18n::catalog(language);
+        match strip::show(ui, &entries, self.routes.current(), texts)? {
+            strip::Action::Close(route, draft) => Some(Leave::Record(route, draft)),
+            strip::Action::Show(route, draft) => {
+                self.routes.go(route);
+                if let Some(host) = self.features.get(route).and_then(|module| module.records()) {
+                    host.show_record(draft);
+                }
+                None
+            }
+        }
     }
 }

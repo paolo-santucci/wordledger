@@ -1,0 +1,242 @@
+# Messages of the time fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "time.title"
+msgid "Time"
+msgstr "Time"
+
+msgctxt "time.col.job"
+msgid "Job"
+msgstr "Job"
+
+msgctxt "time.state"
+msgid "State"
+msgstr "State"
+
+msgctxt "time.state.running"
+msgid "Running"
+msgstr "Running"
+
+msgctxt "time.state.paused"
+msgid "Paused"
+msgstr "Paused"
+
+msgctxt "time.state.recovery"
+msgid "Interrupted"
+msgstr "Interrupted"
+
+msgctxt "time.elapsed"
+msgid "Elapsed"
+msgstr "Elapsed"
+
+msgctxt "time.started"
+msgid "Started (UTC)"
+msgstr "Started (UTC)"
+
+msgctxt "time.clock_back"
+msgid "The clock moved back during an interval: that interval counts for 0 seconds."
+msgstr "The clock moved back during an interval: that interval counts for 0 seconds."
+
+msgctxt "time.choose_job"
+msgid "Choose the job to track"
+msgstr "Choose the job to track"
+
+msgctxt "time.no_jobs"
+msgid "No open job to track."
+msgstr "No open job to track."
+
+msgctxt "time.start"
+msgid "Start timer"
+msgstr "Start timer"
+
+msgctxt "time.pause"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "time.resume"
+msgid "Resume"
+msgstr "Resume"
+
+msgctxt "time.stop"
+msgid "Stop"
+msgstr "Stop"
+
+msgctxt "time.busy"
+msgid "A timer is already running on {job}. Stop it before starting another."
+msgstr "A timer is already running on {job}. Stop it before starting another."
+
+msgctxt "time.recovery.title"
+msgid "The timer was interrupted"
+msgstr "The timer was interrupted"
+
+msgctxt "time.recovery.body"
+msgid "The app closed while the timer was running on {job}. Elapsed so far: {elapsed}. Choose what counts."
+msgstr "The app closed while the timer was running on {job}. Elapsed so far: {elapsed}. Choose what counts."
+
+msgctxt "time.recovery.keep"
+msgid "Keep running"
+msgstr "Keep running"
+
+msgctxt "time.recovery.stop_at"
+msgid "Stop at (UTC)"
+msgstr "Stop at (UTC)"
+
+msgctxt "time.stop_at.hint"
+msgid "YYYY-MM-DD HH:MM, not later than now"
+msgstr "YYYY-MM-DD HH:MM, not later than now"
+
+msgctxt "time.recovery.stop"
+msgid "Stop at this time"
+msgstr "Stop at this time"
+
+msgctxt "time.entries"
+msgid "Recorded sessions"
+msgstr "Recorded sessions"
+
+msgctxt "time.entries.empty"
+msgid "No time recorded yet."
+msgstr "No time recorded yet."
+
+msgctxt "time.col.date"
+msgid "Date"
+msgstr "Date"
+
+msgctxt "time.col.duration"
+msgid "Duration"
+msgstr "Duration"
+
+msgctxt "time.col.source"
+msgid "Source"
+msgstr "Source"
+
+msgctxt "time.col.corrections"
+msgid "Corrections"
+msgstr "Corrections"
+
+msgctxt "time.col.applied"
+msgid "Applied"
+msgstr "Applied"
+
+msgctxt "time.source.timer"
+msgid "Timer"
+msgstr "Timer"
+
+msgctxt "time.source.manual"
+msgid "Manual"
+msgstr "Manual"
+
+msgctxt "time.applied.yes"
+msgid "Yes"
+msgstr "Yes"
+
+msgctxt "time.applied.no"
+msgid "No"
+msgstr "No"
+
+msgctxt "time.more"
+msgid "Load more"
+msgstr "Load more"
+
+msgctxt "time.correct"
+msgid "Correct"
+msgstr "Correct"
+
+msgctxt "time.correct.title"
+msgid "Correct a time entry"
+msgstr "Correct a time entry"
+
+msgctxt "time.correct.recorded"
+msgid "Recorded duration"
+msgstr "Recorded duration"
+
+msgctxt "time.correct.proposed"
+msgid "Proposed duration"
+msgstr "Proposed duration"
+
+msgctxt "time.correct.hint"
+msgid "H:MM or H:MM:SS"
+msgstr "H:MM or H:MM:SS"
+
+msgctxt "time.correct.reason"
+msgid "Reason"
+msgstr "Reason"
+
+msgctxt "time.correct.review"
+msgid "Review correction"
+msgstr "Review correction"
+
+msgctxt "time.correct.confirm_title"
+msgid "Confirm the correction"
+msgstr "Confirm the correction"
+
+msgctxt "time.correct.confirm"
+msgid "Correct"
+msgstr "Correct"
+
+msgctxt "time.correct.line_job"
+msgid "Job: {job}"
+msgstr "Job: {job}"
+
+msgctxt "time.correct.line_recorded"
+msgid "Recorded: {duration}"
+msgstr "Recorded: {duration}"
+
+msgctxt "time.correct.line_proposed"
+msgid "Proposed: {duration}"
+msgstr "Proposed: {duration}"
+
+msgctxt "time.correct.line_reason"
+msgid "Reason: {reason}"
+msgstr "Reason: {reason}"
+
+msgctxt "time.correct.history"
+msgid "The previous value stays in the history of the entry."
+msgstr "The previous value stays in the history of the entry."
+
+msgctxt "time.apply"
+msgid "Apply to job"
+msgstr "Apply to job"
+
+msgctxt "time.apply.title"
+msgid "Apply time to the job line"
+msgstr "Apply time to the job line"
+
+msgctxt "time.apply.adds"
+msgid "Adds {quantity} to the quantity of {job}."
+msgstr "Adds {quantity} to the quantity of {job}."
+
+msgctxt "time.apply.adds_duration"
+msgid "Adds the duration {duration} to the quantity of {job}."
+msgstr "Adds the duration {duration} to the quantity of {job}."
+
+msgctxt "time.apply.current"
+msgid "Quantity now: {quantity}"
+msgstr "Quantity now: {quantity}"
+
+msgctxt "time.apply.no_invoice"
+msgid "Nothing is invoiced automatically."
+msgstr "Nothing is invoiced automatically."
+
+msgctxt "time.apply.confirm"
+msgid "Apply to job line"
+msgstr "Apply to job line"
+
+msgctxt "time.apply.done"
+msgid "Added to {job}. New quantity: {quantity}."
+msgstr "Added to {job}. New quantity: {quantity}."
+
+msgctxt "time.unit.hours"
+msgid "h"
+msgstr "h"

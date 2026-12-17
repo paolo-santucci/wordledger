@@ -186,13 +186,7 @@ fn child_operation() {
         }
         "read-mcp" => {
             let mcp = LocalBackend::external(root, ExternalInterface::Mcp);
-            assert_eq!(
-                mcp.read_demo().unwrap(),
-                DemoRecord {
-                    value: 0,
-                    revision: 0
-                }
-            );
+            assert_eq!(probe::read(&mcp), Ok(()));
         }
         "denied-write" => {
             let cli = LocalBackend::external(root, ExternalInterface::Cli);
@@ -611,7 +605,7 @@ fn a_restrictive_policy_change_commits_during_a_slow_migration() {
         // Refused by policy before the lock is asked for (AD-12); a caller that
         // is still allowed finds the dataset busy.
         assert_eq!(cli.increment_demo(0), Err(BackendError::AccessDenied));
-        assert_eq!(mcp.read_demo(), Err(BackendError::Busy));
+        assert_eq!(probe::read(&mcp), Err(BackendError::Busy));
     });
 
     upgrade(&gui, &slowed).unwrap();

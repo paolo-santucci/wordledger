@@ -7,7 +7,9 @@ use wl_application::{
     NewDatasetInfo, ProfileCatalog, ProfileLock, ProtectionRecord, ReplacedDataset, ReplacedState,
     SnapshotInfo,
 };
-use wl_backend_api::{BackendError, DemoRecord, FieldId, Language, OperationId, Result};
+use wl_backend_api::{
+    BackendError, DemoRecord, FieldId, FormatRegion, Language, OperationId, Result,
+};
 use wl_domain::{FixedClock, RecordId, UtcTimestamp};
 
 const NOW: &str = "2026-12-12T10:00:00.000Z";
@@ -161,7 +163,7 @@ fn set_language_on_a_fresh_profile_creates_the_registry_without_a_dataset() {
     let database = registry(root.path());
     assert_eq!(count(&database, "SELECT count(*) FROM dataset"), 0);
     assert_eq!(count(&database, "PRAGMA application_id"), 1_464_619_090);
-    assert_eq!(count(&database, "PRAGMA user_version"), 1);
+    assert_eq!(count(&database, "PRAGMA user_version"), 2);
     let mode: String = database
         .query_row("PRAGMA journal_mode", [], |row| row.get(0))
         .unwrap();
@@ -479,4 +481,136 @@ fn the_registered_store_refuses_every_dataset_it_cannot_use() {
     fs::remove_file(&database).unwrap();
     assert_eq!(read(lost.path()), Err(BackendError::DatasetDamaged));
     assert!(!database.exists());
+}
+
+/// The registry of a profile written before the format region existed.
+fn version_one_registry(root: &Path) {
+    let database = registry(root);
+    database.pragma_update(None, "journal_mode", "WAL").unwrap();
+    database
+        .execute_batch(include_str!("../migrations/profile/0001_profile.sql"))
+        .unwrap();
+    database
+        .execute_batch("PRAGMA application_id=1464619090; PRAGMA user_version=1;")
+        .unwrap();
+}
+
+fn settings_row(root: &Path) -> (String, String, String, i64) {
+    registry(root)
+        .query_row(
+            "SELECT language, encryption, onboarding, revision FROM backup_settings WHERE id=1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap()
+}
+
+#[test]
+fn fr_i18n_03_independent_settings() {
+    let root = tempfile::tempdir().unwrap();
+    let dataset = create(root.path(), 1, 0);
+    let archive = dataset.location.database();
+    let catalog = SqliteProfileCatalog::new(root.path());
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::It));
+
+    catalog.set_language(Language::En).unwrap();
+    catalog.set_format_region(FormatRegion::It).unwrap();
+    let archive_before = fs::read(&archive).unwrap();
+    let row_before = settings_row(root.path());
+
+    catalog.set_format_region(FormatRegion::EnUs).unwrap();
+
+    assert_eq!(catalog.language(), Ok(Language::En));
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::EnUs));
+    assert_eq!(
+        settings_row(root.path()),
+        row_before,
+        "no other setting moves"
+    );
+    assert_eq!(
+        fs::read(&archive).unwrap(),
+        archive_before,
+        "client locale, currency and every record are in the archive, which is untouched"
+    );
+
+    catalog.set_language(Language::It).unwrap();
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::EnUs));
+
+    // A restore replaces the active dataset and leaves the registry settings.
+    let mut restore = activation(root.path(), 2, 1);
+    restore.origin = DatasetOrigin::Restored;
+    restore.replaced = Some(ReplacedDataset {
+        instance: id(1),
+        location: instance(root.path(), 1),
+        state: ReplacedState::Retained,
+    });
+    fs::create_dir_all(restore.location.directory()).unwrap();
+    catalog.register_and_activate(restore).unwrap();
+    assert_eq!(catalog.language(), Ok(Language::It));
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::EnUs));
+}
+
+#[test]
+fn an_unknown_format_region_is_refused_by_the_type_and_by_the_check() {
+    assert_eq!(FormatRegion::from_code("fr"), None);
+    assert_eq!(FormatRegion::from_code("en_gb"), Some(FormatRegion::EnGb));
+    assert!(serde_json::from_str::<FormatRegion>("\"fr\"").is_err());
+
+    let root = tempfile::tempdir().unwrap();
+    let catalog = SqliteProfileCatalog::new(root.path());
+    catalog.set_format_region(FormatRegion::EnGb).unwrap();
+    let refused = registry(root.path()).execute(
+        "UPDATE backup_settings SET format_region='fr' WHERE id=1",
+        [],
+    );
+    assert!(refused.is_err());
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::EnGb));
+}
+
+#[test]
+fn the_format_region_migration_upgrades_an_existing_registry_with_the_default() {
+    let root = tempfile::tempdir().unwrap();
+    version_one_registry(root.path());
+    registry(root.path())
+        .execute(
+            "INSERT INTO backup_settings(id, encryption, onboarding, language, revision)
+                VALUES (1, 'unset', 'not_started', 'en', 0)",
+            [],
+        )
+        .unwrap();
+    let catalog = SqliteProfileCatalog::new(root.path());
+    assert_eq!(
+        catalog.format_region(),
+        Ok(FormatRegion::It),
+        "read before the upgrade"
+    );
+    assert_eq!(count(&registry(root.path()), "PRAGMA user_version"), 1);
+
+    // Any write upgrades; the existing row takes the default.
+    catalog.set_language(Language::It).unwrap();
+    assert_eq!(count(&registry(root.path()), "PRAGMA user_version"), 2);
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::It));
+
+    catalog.set_format_region(FormatRegion::EnGb).unwrap();
+    assert_eq!(catalog.language(), Ok(Language::It));
+    assert_eq!(catalog.format_region(), Ok(FormatRegion::EnGb));
+}
+
+#[test]
+fn the_time_zone_is_not_a_stored_setting() {
+    let root = tempfile::tempdir().unwrap();
+    SqliteProfileCatalog::new(root.path())
+        .set_format_region(FormatRegion::EnUs)
+        .unwrap();
+    let columns = registry(root.path())
+        .prepare("SELECT name FROM pragma_table_info('backup_settings')")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .map(|name| name.unwrap())
+        .collect::<Vec<_>>();
+    assert!(
+        columns.iter().all(|name| !name.contains("zone")),
+        "{columns:?}"
+    );
 }

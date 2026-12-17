@@ -21,8 +21,9 @@ code_set!(RateDirection { BasePerUnit => "base_per_unit" });
 code_set!(RateSource { Entered => "entered", Catalogue => "catalogue" });
 code_set!(ResetPeriod { Never => "never", Yearly => "yearly", Monthly => "monthly" });
 code_set!(
-    /// `legacy` is reserved for the M6 import and unknown until then.
-    NumberOrigin { Issued => "issued" }
+    /// `legacy` is a number preserved from the TO3000 import: it counts as
+    /// taken, but no sequence produced it.
+    NumberOrigin { Issued => "issued", Legacy => "legacy" }
 );
 code_set!(SettlementKind {
     PaymentAllocation => "payment_allocation",

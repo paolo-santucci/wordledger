@@ -7,7 +7,7 @@ use std::result::Result;
 use wl_backend_api::*;
 
 use super::model::{Intent, Model};
-use super::worker::{Reads, Reply, Request, Write, handle};
+use super::worker::{Reads, Reply, Request, handle};
 use crate::features::Feature;
 use crate::features::catalog::harness::Screen;
 use crate::messages::Failure;
@@ -76,6 +76,7 @@ impl Reads for Owner {
         Ok(Page {
             rows: rows.cloned().collect(),
             next: more.then(|| Cursor("next".to_owned())),
+            total: None,
         })
     }
 }

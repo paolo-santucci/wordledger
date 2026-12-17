@@ -19,7 +19,7 @@ use RevisionRule as R;
 const M5: &[(&str, C, E, R, bool)] = &[
     ("document.list document.get document.verify template.list template.variables",
       C::Read, E::Read, R::None, false),
-    ("document.preview issuer.get template.get template.resolve", C::Read, E::Hidden, R::None, false),
+    ("document.preview issuer.get template.get template.resolve", C::Read, E::Read, R::None, false),
     ("document.export_pdf document.export_bundle", C::Export, E::Read, R::None, false),
     ("document.regenerate", C::Write, E::Write, R::None, true),
     ("document.generate", C::Write, E::Hidden, R::None, true),
@@ -340,5 +340,5 @@ fn the_m5_traits_are_object_safe() {
     ) {
     }
     object(None, None, None, None, None, None);
-    assert_eq!(CONTRACT_VERSION, 3);
+    assert_eq!(CONTRACT_VERSION, 4);
 }

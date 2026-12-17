@@ -694,6 +694,43 @@ fn an_unknown_status_code_is_returned_raw() {
 }
 
 #[test]
+fn invoices_that_tie_on_every_sort_key_page_in_creation_order() {
+    use wl_application::query::ListAfter;
+
+    let dataset = Dataset::new();
+    let created = [900, 20, 700, 10, 500];
+    dataset.write(|tx| {
+        for number in created {
+            draft(tx, numbered_id(number))?;
+        }
+        Ok(())
+    });
+    // One creation instant for all, so only the insertion order is left to tell them apart.
+    dataset
+        .raw()
+        .execute(
+            "UPDATE fin_invoice SET created_at = '2026-12-01T00:00:00.000Z'",
+            [],
+        )
+        .unwrap();
+
+    let all = InvoiceQuery::default();
+    let mut walked = Vec::new();
+    let mut after: Option<ListAfter> = None;
+    loop {
+        let page = dataset.read(|tx| tx.list_invoices_sorted(&all, after.as_ref(), 2));
+        let Some(last) = page.rows.last() else { break };
+        after = Some(ListAfter {
+            id: last.id,
+            position: Some(last.position.clone()),
+        });
+        walked.extend(page.rows.iter().map(|row| row.id));
+    }
+    let expected: Vec<_> = created.map(numbered_id).into();
+    assert_eq!(walked, expected);
+}
+
+#[test]
 fn invoices_are_paged_by_creation_and_filtered() {
     let dataset = Dataset::new();
     dataset.write(|tx| {

@@ -243,6 +243,7 @@ fn measure_work(report: &mut Report, gui: &GuiBackend) {
             client,
             membership,
             status,
+            ..Default::default()
         };
         report.list(&format!("jobs by {name}"), None, |p| {
             gui.list_jobs(&query, p)

@@ -85,7 +85,11 @@ impl Model {
         match tag.view {
             LIST => {
                 let result = result.and_then(|reply| match reply {
-                    Reply::Rates(rows) => Ok(Page { rows, next: None }),
+                    Reply::Rates(rows) => Ok(Page {
+                        rows,
+                        next: None,
+                        total: None,
+                    }),
                     _ => Err(wrong),
                 });
                 if self.list.accept(tag, result) {

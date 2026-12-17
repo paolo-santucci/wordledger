@@ -13,10 +13,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgctxt "app.prototype_notice"
-msgid "Technical prototype: synthetic data only"
-msgstr "Technical prototype: synthetic data only"
-
 msgctxt "app.language.italian"
 msgid "Italiano"
 msgstr "Italiano"
@@ -28,34 +24,6 @@ msgstr "English"
 msgctxt "main.adapter"
 msgid "Graphics adapter: {name} ({backend})"
 msgstr "Graphics adapter: {name} ({backend})"
-
-msgctxt "main.counter.loading"
-msgid "Loading counter…"
-msgstr "Loading counter…"
-
-msgctxt "main.counter.unavailable"
-msgid "Counter unavailable"
-msgstr "Counter unavailable"
-
-msgctxt "main.counter.retry"
-msgid "Retry counter"
-msgstr "Retry counter"
-
-msgctxt "main.counter.value"
-msgid "Test counter: {value}"
-msgstr "Test counter: {value}"
-
-msgctxt "main.counter.revision"
-msgid "Revision: {revision}"
-msgstr "Revision: {revision}"
-
-msgctxt "main.counter.updating"
-msgid "Updating…"
-msgstr "Updating…"
-
-msgctxt "main.counter.increment"
-msgid "Increment"
-msgstr "Increment"
 
 msgctxt "policy.heading"
 msgid "External access"
@@ -120,10 +88,6 @@ msgstr "Cancel"
 msgctxt "notice.saved"
 msgid "Preferences saved"
 msgstr "Preferences saved"
-
-msgctxt "notice.demo_conflict"
-msgid "Data changed in another session. Revision refreshed; try again."
-msgstr "Data changed in another session. Revision refreshed; try again."
 
 msgctxt "notice.policy_conflict"
 msgid "Configuration changed in another session. Mode refreshed; try again."
@@ -232,6 +196,10 @@ msgstr "This location cannot be used for the identity file"
 msgctxt "failure.recipient_invalid"
 msgid "The encryption recipient is missing or invalid"
 msgstr "The encryption recipient is missing or invalid"
+
+msgctxt "job.cancel"
+msgid "Cancel"
+msgstr "Cancel"
 
 msgctxt "failure.cancelled"
 msgid "Operation cancelled"
@@ -1371,6 +1339,70 @@ msgctxt "failure.stdout_is_terminal"
 msgid "A binary file cannot be written to a terminal."
 msgstr "A binary file cannot be written to a terminal."
 
+msgctxt "failure.cursor_mismatch"
+msgid "The list changed since this page was loaded; it starts again from the first page."
+msgstr "The list changed since this page was loaded; it starts again from the first page."
+
+msgctxt "failure.view_name_taken"
+msgid "Another view already has this name."
+msgstr "Another view already has this name."
+
+msgctxt "failure.view_definition_invalid"
+msgid "This view cannot be saved: its definition is not valid."
+msgstr "This view cannot be saved: its definition is not valid."
+
+msgctxt "failure.search_query_invalid"
+msgid "The search text must have 1 to 256 characters and at most 16 words."
+msgstr "The search text must have 1 to 256 characters and at most 16 words."
+
+msgctxt "failure.search_index_rebuilding"
+msgid "The search index is being rebuilt. Try again in a moment."
+msgstr "The search index is being rebuilt. Try again in a moment."
+
+msgctxt "failure.timer_active"
+msgid "A timer is already active. Stop it before starting another."
+msgstr "A timer is already active. Stop it before starting another."
+
+msgctxt "failure.timer_not_active"
+msgid "No timer is available for this action."
+msgstr "No timer is available for this action."
+
+msgctxt "failure.timer_recovery_required"
+msgid "The timer was interrupted. Choose how to recover it first."
+msgstr "The timer was interrupted. Choose how to recover it first."
+
+msgctxt "failure.unit_not_time"
+msgid "Time can only be added to an item measured in hours or minutes."
+msgstr "Time can only be added to an item measured in hours or minutes."
+
+msgctxt "failure.kb_external_edit"
+msgid "The article file was changed outside WordLegger. Choose which version to keep."
+msgstr "The article file was changed outside WordLegger. Choose which version to keep."
+
+msgctxt "failure.kb_title_taken"
+msgid "Another article at this level already has this title."
+msgstr "Another article at this level already has this title."
+
+msgctxt "failure.import_encoding_unsupported"
+msgid "The file encoding is not supported. Use UTF-8, UTF-16 with a byte order mark, or Windows-1252."
+msgstr "The file encoding is not supported. Use UTF-8, UTF-16 with a byte order mark, or Windows-1252."
+
+msgctxt "failure.import_mapping_invalid"
+msgid "The field mapping is not valid: a column or field is unknown, or two columns fill the same field."
+msgstr "The field mapping is not valid: a column or field is unknown, or two columns fill the same field."
+
+msgctxt "failure.migration_source_changed"
+msgid "A source file changed after the inventory. Nothing was staged; read the files again."
+msgstr "A source file changed after the inventory. Nothing was staged; read the files again."
+
+msgctxt "failure.migration_report_stale"
+msgid "The report is out of date. Review the latest reconciliation report before signing off."
+msgstr "The report is out of date. Review the latest reconciliation report before signing off."
+
+msgctxt "failure.migration_signoff_required"
+msgid "The migrated dataset cannot be activated until its reconciliation report is accepted."
+msgstr "The migrated dataset cannot be activated until its reconciliation report is accepted."
+
 msgctxt "request.page_size"
 msgid "The page size must be between 1 and 500."
 msgstr "The page size must be between 1 and 500."
@@ -1390,6 +1422,10 @@ msgstr "The confirmation code is not valid."
 msgctxt "request.confirmation"
 msgid "The confirmation options are not valid."
 msgstr "The confirmation options are not valid."
+
+msgctxt "request.date_range"
+msgid "The date range is not valid: it must not run backwards and may cover at most 366 days."
+msgstr "The date range is not valid: it must not run backwards and may cover at most 366 days."
 
 msgctxt "field_reason.required"
 msgid "A value is required."
@@ -2254,3 +2290,51 @@ msgstr "Items"
 msgctxt "field.summary.to"
 msgid "End date"
 msgstr "End date"
+
+msgctxt "field.reminder.subject"
+msgid "Related record"
+msgstr "Related record"
+
+msgctxt "field.reminder.due_at"
+msgid "Due date and time"
+msgstr "Due date and time"
+
+msgctxt "field.reminder.note"
+msgid "Note"
+msgstr "Note"
+
+msgctxt "field.timer.job"
+msgid "Job"
+msgstr "Job"
+
+msgctxt "field.time.seconds"
+msgid "Duration in seconds"
+msgstr "Duration in seconds"
+
+msgctxt "field.time.reason"
+msgid "Reason for the correction"
+msgstr "Reason for the correction"
+
+msgctxt "field.kb.parent"
+msgid "Parent article"
+msgstr "Parent article"
+
+msgctxt "field.kb.title"
+msgid "Title"
+msgstr "Title"
+
+msgctxt "field.kb.body"
+msgid "Text"
+msgstr "Text"
+
+msgctxt "field.import.scenario"
+msgid "Import type"
+msgstr "Import type"
+
+msgctxt "field.import.mapping"
+msgid "Field mapping"
+msgstr "Field mapping"
+
+msgctxt "field.import.locale"
+msgid "Number and date format"
+msgstr "Number and date format"

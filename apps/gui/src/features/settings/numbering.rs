@@ -280,7 +280,11 @@ impl Model {
         match tag.view {
             LIST => {
                 let result = result.and_then(|reply| match reply {
-                    Reply::List(rows) => Ok(Page { rows, next: None }),
+                    Reply::List(rows) => Ok(Page {
+                        rows,
+                        next: None,
+                        total: None,
+                    }),
                     _ => Err(wrong),
                 });
                 if self.list.accept(tag, result)
@@ -302,6 +306,7 @@ impl Model {
                             })
                             .collect(),
                         next: page.next,
+                        total: None,
                     }),
                     _ => Err(wrong),
                 });

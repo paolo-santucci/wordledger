@@ -168,6 +168,7 @@ pub fn handle(
             Reply::Page(Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Record(id) => {
@@ -189,6 +190,7 @@ pub fn handle(
             Reply::Clients(Page {
                 rows: rows.map(|row| (row.id, row.name, row.code)).collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Credits {
@@ -211,6 +213,7 @@ pub fn handle(
             Reply::Credits(Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Pay(movement, key, execution) => {

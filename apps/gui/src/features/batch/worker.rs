@@ -158,6 +158,7 @@ fn choices(
                     .map(|row| found(row.id.0, row.name, row.code))
                     .collect(),
                 next: page.next,
+                total: None,
             }
         }
         Pick::Projects => {
@@ -169,6 +170,7 @@ fn choices(
                     .map(|row| found(row.id.0, row.name, row.code))
                     .collect(),
                 next: page.next,
+                total: None,
             }
         }
         Pick::Jobs => {
@@ -185,6 +187,7 @@ fn choices(
                     .map(|row| found(row.job.0, row.code, row.client_name))
                     .collect(),
                 next: page.next,
+                total: None,
             }
         }
         Pick::Invoices => {
@@ -192,6 +195,7 @@ fn choices(
                 client,
                 status: Some(DocumentStatus::Issued),
                 overdue_only: false,
+                ..Default::default()
             };
             let page = backend.list_invoices(&query, &page)?;
             let rows = page.rows.into_iter().filter_map(|row| {
@@ -212,6 +216,7 @@ fn choices(
             Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             }
         }
         Pick::Payments => {
@@ -234,6 +239,7 @@ fn choices(
             Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             }
         }
     })

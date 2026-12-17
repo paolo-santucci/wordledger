@@ -22,9 +22,11 @@ mod transfer;
 pub mod worker;
 
 use eframe::egui;
+#[cfg(test)]
+use wl_backend_api::{ClientId, DocumentType, TemplateVersionRef};
 use wl_backend_api::{
-    ClientId, DocumentType, Language, LocalizedText, PreviewPages, TemplateId, TemplateVersionId,
-    TemplateVersionRef, TemplateVersionView, TemplateView,
+    Language, LocalizedText, PreviewPages, TemplateId, TemplateVersionId, TemplateVersionView,
+    TemplateView,
 };
 
 use crate::features::{Context, Feature};
@@ -133,6 +135,7 @@ impl Model {
 
     /// Opens V120 for a document of this type, client and language. What the
     /// owner chose is read with [`Self::choice`].
+    #[cfg(test)]
     pub fn choose_for(
         &mut self,
         doc_type: DocumentType,
@@ -145,6 +148,7 @@ impl Model {
     }
 
     /// The version the owner chose with Use template.
+    #[cfg(test)]
     pub fn choice(&self) -> Option<TemplateVersionRef> {
         self.chooser.choice()
     }

@@ -7,18 +7,23 @@
 use std::cell::RefCell;
 
 use eframe::egui;
-use wl_backend_api::{BackendError, FieldError, FieldId, RuleViolation, ServiceId};
+use wl_backend_api::{
+    BackendError, Coded, FieldError, FieldId, RuleViolation, ServiceId, WorkStatus,
+};
 
 use super::Model;
-use super::form::{JobForm, STATUS_SEPARATOR, needs_review};
+use super::fields::{EditorField, first_refused};
+use super::form::{JobForm, needs_review};
 use super::model::{Intent, Pick};
+use super::view::status_text;
 use super::view_record::stored_pricing;
 use super::worker::Refs;
 use crate::features::catalog::editing;
 use crate::forms::pricing_editor::{Entry, localized};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
-use crate::widgets::form::{self, Field};
+use crate::widgets::conflict;
+use crate::widgets::form::{self, Commit, Field};
 use crate::widgets::metrics::FIELD_GAP;
 use crate::widgets::scroll;
 use crate::widgets::special_status;
@@ -63,31 +68,45 @@ pub fn show(
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let take = model.edit.take_focus();
-    let Some(open) = &model.edit.open else {
+    let Some(draft) = model.editors.active_id() else {
         return;
     };
-    let errors = open.draft.errors().to_vec();
-    let initial = if open.target.is_some() {
-        FieldId::JobName
-    } else {
-        FieldId::JobClient
+    let take = model.editors.take_focus(draft);
+    let failure = model.editors.failure(draft);
+    let Some(open) = model.editors.active() else {
+        return;
     };
-    let first = if project_rule(model.edit.failure) {
+    let errors = open.draft().errors().to_vec();
+    let (new, marked) = (open.record().is_none(), open.is_marked());
+    let initial = if new {
+        FieldId::JobClient
+    } else {
+        FieldId::JobName
+    };
+    let first = if project_rule(failure) {
         FieldId::JobProject
     } else {
-        errors.first().map_or(initial, |error| error.field)
+        first_refused(&errors).unwrap_or(initial)
     };
     let marks = Marks {
         errors,
         focus: take.then_some(first),
     };
-    let title = if open.target.is_some() {
-        "jobs.form.edit"
-    } else {
+    if ui.button(texts.tr("jobs.back")).clicked() {
+        intents.push(Intent::Back);
+    }
+    ui.strong(texts.tr(if new {
         "jobs.form.new"
-    };
-    ui.strong(texts.tr(title));
+    } else {
+        "jobs.form.edit"
+    }));
+    if marked {
+        let color = ui.visuals().warn_fg_color;
+        ui.colored_label(
+            color,
+            format!("⚠ {}", texts.tr("shell.record.dataset_refused")),
+        );
+    }
     form::error_summary(ui, &marks.errors, texts);
     if let Some(failure) = model.refs.failure()
         && state::error(ui, failure, texts).is_some()
@@ -97,65 +116,52 @@ pub fn show(
     let area = egui::ScrollArea::vertical().id_salt("job-form");
     let footer = scroll::show(ui, area, |ui| {
         // The two columns are drawn one after the other.
-        let shared = RefCell::new(&mut *model);
+        let shared = RefCell::new((&mut *model, &mut *intents));
         form::columns(
             ui,
             |ui| {
-                let mut model = shared.borrow_mut();
-                context(ui, &mut model, &marks, texts, intents);
-                work(ui, &mut model, &marks, texts, intents);
-                special_statuses(ui, &mut model, &marks, texts, intents);
+                let mut shared = shared.borrow_mut();
+                let (model, intents) = &mut *shared;
+                context(ui, model, &marks, texts, intents);
+                work(ui, model, &marks, texts, intents);
             },
-            |ui| timeline(ui, &mut shared.borrow_mut(), &marks, texts),
+            |ui| {
+                let mut shared = shared.borrow_mut();
+                let (model, intents) = &mut *shared;
+                timeline(ui, model, &marks, texts);
+                special_statuses(ui, model, &marks, texts, intents);
+                folder_access(ui, model, texts, intents);
+            },
         );
-        model.edit.footer(
-            ui,
-            |field, value| shown(&model.refs, field, value, texts),
-            texts,
-        )
+        footer(ui, model, texts)
     });
-    intents.extend(footer.map(Intent::Editor));
+    intents.extend(footer);
 }
 
-/// A compared entry as the owner reads it.
-fn shown(
-    refs: &crate::widgets::paged::Remote<Box<Refs>>,
-    field: FieldId,
-    value: String,
-    texts: &'static Catalog,
-) -> String {
-    let Some(refs) = refs.value() else {
-        return value;
-    };
-    if field == FieldId::JobSpecialStatuses {
-        return status_names(refs, &value, texts);
+/// The failure, the comparison with the job as it is now and the commit bar
+/// below the fields (C31, C53, C74).
+fn footer(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let open = model.editors.active()?;
+    if let Some(failure) = model.editors.failure(open.id()) {
+        let color = ui.visuals().error_fg_color;
+        ui.colored_label(color, format!("⚠ {}", failure.message(texts)));
+        if let Some(detail) = failure.detail(texts) {
+            ui.label(detail);
+        }
     }
-    let name = match field {
-        FieldId::JobServiceGroup => refs
-            .groups
-            .iter()
-            .find(|group| group.id.0.to_string() == value)
-            .map(|group| group.name.clone()),
-        FieldId::JobService => refs
-            .services
-            .iter()
-            .find(|service| service.id.0.to_string() == value)
-            .map(|service| service.name.clone()),
-        _ => None,
-    };
-    name.unwrap_or(value)
-}
-
-/// The names behind a compared list of status identifiers.
-fn status_names(refs: &Refs, value: &str, texts: &'static Catalog) -> String {
-    let compared: Vec<&str> = value.split(STATUS_SEPARATOR).collect();
-    let names: Vec<String> = refs
-        .statuses
-        .iter()
-        .filter(|status| compared.contains(&status.id.0.to_string().as_str()))
-        .map(|status| special_status::name(status, texts))
-        .collect();
-    names.join(", ")
+    let compared = open
+        .conflict()
+        .filter(|found| found.current_revision().is_some());
+    let resolution = compared
+        .and_then(|found| conflict::show_record(ui, open.title(), found.differences(), texts));
+    let draft = open.draft();
+    let commit = form::commit_bar(ui, draft.is_dirty(), draft.is_saving(), texts);
+    resolution
+        .map(Intent::Resolve)
+        .or(commit.map(|commit| match commit {
+            Commit::Save => Intent::Save,
+            Commit::Cancel => Intent::CancelEdit,
+        }))
 }
 
 /// A C19 field: the chosen name and the actions that change it.
@@ -202,11 +208,14 @@ fn context(
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let failure = model.edit.failure;
-    let Some(open) = &mut model.edit.open else {
+    let failure = model
+        .editors
+        .active_id()
+        .and_then(|draft| model.editors.failure(draft));
+    let Some(open) = model.editors.active_mut() else {
         return;
     };
-    let value = open.draft.value_mut();
+    let value = open.draft_mut().value_mut();
     let new = value.saved.is_none();
     let client = value.client.as_ref().map(|(_, name)| name.as_str());
     let field = marks.field(texts.tr("field.job.client"), FieldId::JobClient, true);
@@ -268,10 +277,10 @@ fn work(
     let language = model.language();
     let empty = Refs::default();
     let refs = model.refs.value().map_or(&empty, |refs| refs);
-    let Some(open) = &mut model.edit.open else {
+    let Some(open) = model.editors.active_mut() else {
         return;
     };
-    let value = open.draft.value_mut();
+    let value = open.draft_mut().value_mut();
     let field = marks.field(texts.tr("field.job.name"), FieldId::JobName, true);
     form::text(ui, field, &mut value.name, texts);
     services(ui, value, refs, marks, texts);
@@ -349,10 +358,10 @@ fn services(
 
 /// Assigned and deadline dates, work notes (C28) and instructions.
 fn timeline(ui: &mut egui::Ui, model: &mut Model, marks: &Marks, texts: &'static Catalog) {
-    let Some(open) = &mut model.edit.open else {
+    let Some(open) = model.editors.active_mut() else {
         return;
     };
-    let value = open.draft.value_mut();
+    let value = open.draft_mut().value_mut();
     for (label, id, text) in [
         (
             "field.job.assigned_at",
@@ -367,6 +376,7 @@ fn timeline(ui: &mut egui::Ui, model: &mut Model, marks: &Marks, texts: &'static
     ] {
         form::date_time(ui, marks.field(texts.tr(label), id, false), text, texts);
     }
+    work_status(ui, value, texts);
     for (label, id, text) in [
         (
             "field.job.work_notes",
@@ -391,10 +401,10 @@ fn special_statuses(
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let (Some(open), Some(refs)) = (&model.edit.open, model.refs.value()) else {
+    let (Some(open), Some(refs)) = (model.editors.active(), model.refs.value()) else {
         return;
     };
-    let value = open.draft.value();
+    let value = open.draft().value();
     let saved = value.saved.as_ref();
     let stored = saved.map_or(&[][..], |saved| &saved.form.statuses);
     let offered = refs.offered_statuses(&[stored, &value.statuses]);
@@ -411,6 +421,53 @@ fn special_statuses(
     intents.extend(toggled.map(Intent::ToggleStatus));
     if let Some(reason) = field.error {
         form::validation(ui, reason, texts);
+    }
+    ui.add_space(FIELD_GAP);
+}
+
+/// The work status, shown and not typed: completing, reopening and cancelling
+/// are actions of the record, so the status never changes by saving the form.
+fn work_status(ui: &mut egui::Ui, value: &JobForm, texts: &'static Catalog) {
+    let label = texts.tr(EditorField::WorkStatus.label());
+    let text = match &value.saved {
+        Some(saved) => status_text(&saved.status, texts).1,
+        None => status_text(&open_status(), texts).1,
+    };
+    form::read_only(ui, label, &text);
+}
+
+/// What a job that was never saved is: open.
+fn open_status() -> Coded<WorkStatus> {
+    Coded {
+        value: Some(WorkStatus::Open),
+        code: "open".to_owned(),
+        needs_review: false,
+    }
+}
+
+/// The way from the job to its files: the Files module lists them. A job that
+/// is not saved has none yet, and says why.
+// <!-- CANON GAP: V02 names folder actions enabled by domain; the files module
+// cannot be asked for the folder of one job from here, so this opens the files
+// module, which finds the job's files by its code. -->
+fn folder_access(
+    ui: &mut egui::Ui,
+    model: &Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
+    let saved = model
+        .editors
+        .active()
+        .is_some_and(|open| open.record().is_some());
+    ui.label(texts.tr(EditorField::FolderAccess.label()));
+    let open = ui.add_enabled(saved, egui::Button::new(texts.tr("jobs.folder.open")));
+    if saved {
+        if open.clicked() {
+            intents.push(Intent::OpenFolder);
+        }
+    } else {
+        ui.weak(texts.tr("jobs.folder.save_first"));
     }
     ui.add_space(FIELD_GAP);
 }

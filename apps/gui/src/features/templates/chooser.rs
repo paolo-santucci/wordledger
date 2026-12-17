@@ -62,6 +62,7 @@ impl Default for Chooser {
 }
 
 impl Chooser {
+    #[cfg(test)]
     pub fn open(&mut self, doc_type: DocumentType, client: Option<ClientId>, language: Language) {
         self.doc_type = doc_type;
         self.client = client;
@@ -72,6 +73,7 @@ impl Chooser {
         self.answer.invalidate();
     }
 
+    #[cfg(test)]
     pub fn choice(&self) -> Option<TemplateVersionRef> {
         self.chosen
     }

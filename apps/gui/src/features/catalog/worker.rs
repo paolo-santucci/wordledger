@@ -45,6 +45,7 @@ impl<B: wl_backend_api::CrmBackend> Clients for B {
         Ok(Page {
             rows: rows.map(|row| (row.id, row.name, row.code)).collect(),
             next: page.next,
+            total: None,
         })
     }
 
@@ -116,6 +117,7 @@ fn rows<T>(page: Page<T>, record: fn(T) -> Record) -> Page<Record> {
     Page {
         rows: page.rows.into_iter().map(record).collect(),
         next: page.next,
+        total: None,
     }
 }
 

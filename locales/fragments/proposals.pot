@@ -1,0 +1,492 @@
+# Messages of the proposals fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "proposals.title"
+msgid "Proposals"
+msgstr ""
+
+msgctxt "proposals.filter.label"
+msgid "State"
+msgstr ""
+
+msgctxt "proposals.filter.all"
+msgid "All states"
+msgstr ""
+
+msgctxt "proposals.state.prepared"
+msgid "Waiting for review"
+msgstr ""
+
+msgctxt "proposals.state.approved"
+msgid "Approved"
+msgstr ""
+
+msgctxt "proposals.state.rejected"
+msgid "Rejected"
+msgstr ""
+
+msgctxt "proposals.state.executed"
+msgid "Executed"
+msgstr ""
+
+msgctxt "proposals.state.stale"
+msgid "No longer applicable"
+msgstr ""
+
+msgctxt "proposals.state.expired"
+msgid "Expired"
+msgstr ""
+
+msgctxt "proposals.column.action"
+msgid "Action"
+msgstr ""
+
+msgctxt "proposals.column.target"
+msgid "Target"
+msgstr ""
+
+msgctxt "proposals.column.origin"
+msgid "Origin"
+msgstr ""
+
+msgctxt "proposals.column.created"
+msgid "Created"
+msgstr ""
+
+msgctxt "proposals.column.state"
+msgid "State"
+msgstr ""
+
+msgctxt "proposals.origin.cli"
+msgid "Command line"
+msgstr ""
+
+msgctxt "proposals.origin.mcp"
+msgid "MCP assistant"
+msgstr ""
+
+msgctxt "proposals.target.records"
+msgid "{n} record"
+msgid_plural "{n} records"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "proposals.operation.invoice_issue"
+msgid "Issue invoice"
+msgstr ""
+
+msgctxt "proposals.operation.credit_note_issue"
+msgid "Issue credit note"
+msgstr ""
+
+msgctxt "proposals.operation.payment_record"
+msgid "Record payment"
+msgstr ""
+
+msgctxt "proposals.operation.refund_record"
+msgid "Record refund"
+msgstr ""
+
+msgctxt "proposals.operation.payment_allocate"
+msgid "Allocate payment"
+msgstr ""
+
+msgctxt "proposals.operation.refund_allocate"
+msgid "Allocate refund"
+msgstr ""
+
+msgctxt "proposals.operation.adjustment_record"
+msgid "Record adjustment"
+msgstr ""
+
+msgctxt "proposals.operation.price_update"
+msgid "Update price"
+msgstr ""
+
+msgctxt "proposals.operation.price_copy_to_client"
+msgid "Copy price to client"
+msgstr ""
+
+msgctxt "proposals.operation.batch_invoice_commit"
+msgid "Commit invoice batch"
+msgstr ""
+
+msgctxt "proposals.operation.batch_payment_commit"
+msgid "Commit payment batch"
+msgstr ""
+
+msgctxt "proposals.operation.client_archive"
+msgid "Archive client"
+msgstr ""
+
+msgctxt "proposals.operation.project_cancel"
+msgid "Cancel project"
+msgstr ""
+
+msgctxt "proposals.operation.job_cancel"
+msgid "Cancel job"
+msgstr ""
+
+msgctxt "proposals.review.title"
+msgid "Review proposal"
+msgstr ""
+
+msgctxt "proposals.review.back"
+msgid "Back to the inbox"
+msgstr ""
+
+msgctxt "proposals.review.not_executable"
+msgid "The current checks do not allow this proposal to run."
+msgstr ""
+
+msgctxt "proposals.review.inert"
+msgid "This proposal can no longer be approved or executed."
+msgstr ""
+
+msgctxt "proposals.review.immutable"
+msgid "The payload is fixed: nothing here can be edited."
+msgstr ""
+
+msgctxt "proposals.field.id"
+msgid "Proposal"
+msgstr ""
+
+msgctxt "proposals.field.action"
+msgid "Action"
+msgstr ""
+
+msgctxt "proposals.field.origin"
+msgid "Origin"
+msgstr ""
+
+msgctxt "proposals.field.reason"
+msgid "Reason"
+msgstr ""
+
+msgctxt "proposals.field.revision"
+msgid "Revision"
+msgstr ""
+
+msgctxt "proposals.field.created"
+msgid "Created"
+msgstr ""
+
+msgctxt "proposals.field.expires"
+msgid "Expires"
+msgstr ""
+
+msgctxt "proposals.field.reviewed"
+msgid "Reviewed"
+msgstr ""
+
+msgctxt "proposals.field.executed"
+msgid "Executed"
+msgstr ""
+
+msgctxt "proposals.field.audit"
+msgid "Audit entry"
+msgstr ""
+
+msgctxt "proposals.field.last_failure"
+msgid "Last attempt"
+msgstr ""
+
+msgctxt "proposals.section.targets"
+msgid "Records it changes"
+msgstr ""
+
+msgctxt "proposals.section.stored"
+msgid "When it was prepared"
+msgstr ""
+
+msgctxt "proposals.section.current"
+msgid "Checked now"
+msgstr ""
+
+msgctxt "proposals.section.consequences"
+msgid "Consequences"
+msgstr ""
+
+msgctxt "proposals.section.result"
+msgid "Result"
+msgstr ""
+
+msgctxt "proposals.record.line"
+msgid "{kind} {name}, revision {revision}"
+msgstr ""
+
+msgctxt "proposals.record.named"
+msgid "{kind} {name}"
+msgstr ""
+
+msgctxt "proposals.plan.unavailable"
+msgid "The current plan cannot be computed: {reason}"
+msgstr ""
+
+msgctxt "proposals.action.approve"
+msgid "Approve"
+msgstr ""
+
+msgctxt "proposals.action.reject"
+msgid "Reject"
+msgstr ""
+
+msgctxt "proposals.action.execute"
+msgid "Execute"
+msgstr ""
+
+msgctxt "proposals.action.dismiss"
+msgid "Close"
+msgstr ""
+
+msgctxt "proposals.figure.net"
+msgid "Net"
+msgstr ""
+
+msgctxt "proposals.figure.tax"
+msgid "Tax"
+msgstr ""
+
+msgctxt "proposals.figure.total"
+msgid "Total"
+msgstr ""
+
+msgctxt "proposals.figure.base_total"
+msgid "Total in base currency"
+msgstr ""
+
+msgctxt "proposals.figure.reduction"
+msgid "Reduction"
+msgstr ""
+
+msgctxt "proposals.figure.refundable"
+msgid "Refundable"
+msgstr ""
+
+msgctxt "proposals.figure.gross"
+msgid "Gross"
+msgstr ""
+
+msgctxt "proposals.figure.base_gross"
+msgid "Gross in base currency"
+msgstr ""
+
+msgctxt "proposals.figure.fee"
+msgid "Fee"
+msgstr ""
+
+msgctxt "proposals.figure.turnover_removed"
+msgid "Turnover removed"
+msgstr ""
+
+msgctxt "proposals.figure.base_removed"
+msgid "Removed in base currency"
+msgstr ""
+
+msgctxt "proposals.figure.unallocated_before"
+msgid "Unallocated before"
+msgstr ""
+
+msgctxt "proposals.figure.unallocated_after"
+msgid "Unallocated after"
+msgstr ""
+
+msgctxt "proposals.figure.rate"
+msgid "Rate"
+msgstr ""
+
+msgctxt "proposals.figure.number"
+msgid "Provisional number"
+msgstr ""
+
+msgctxt "proposals.consequence.record_archived"
+msgid "Records archived"
+msgstr ""
+
+msgctxt "proposals.consequence.record_unarchived"
+msgid "Records restored"
+msgstr ""
+
+msgctxt "proposals.consequence.record_cancelled"
+msgid "Records cancelled"
+msgstr ""
+
+msgctxt "proposals.consequence.record_created"
+msgid "Records created"
+msgstr ""
+
+msgctxt "proposals.consequence.value_changed"
+msgid "Values changed"
+msgstr ""
+
+msgctxt "proposals.consequence.open_items_referencing"
+msgid "Open items keeping their snapshot"
+msgstr ""
+
+msgctxt "proposals.consequence.number_allocated"
+msgid "Numbers allocated"
+msgstr ""
+
+msgctxt "proposals.consequence.document_issued"
+msgid "Documents issued"
+msgstr ""
+
+msgctxt "proposals.consequence.document_voided"
+msgid "Documents voided"
+msgstr ""
+
+msgctxt "proposals.consequence.jobs_reserved"
+msgid "Jobs reserved"
+msgstr ""
+
+msgctxt "proposals.consequence.jobs_released"
+msgid "Jobs released"
+msgstr ""
+
+msgctxt "proposals.consequence.balance_changed"
+msgid "Balances changed"
+msgstr ""
+
+msgctxt "proposals.consequence.shares_adjusted"
+msgid "Shares adjusted"
+msgstr ""
+
+msgctxt "proposals.consequence.drafts_created"
+msgid "Drafts created"
+msgstr ""
+
+msgctxt "proposals.consequence.movement_recorded"
+msgid "Movements recorded"
+msgstr ""
+
+msgctxt "proposals.consequence.movement_reversed"
+msgid "Movements reversed"
+msgstr ""
+
+msgctxt "proposals.consequence.rate_superseded"
+msgid "Rates superseded"
+msgstr ""
+
+msgctxt "proposals.consequence.document_rendered"
+msgid "Documents rendered"
+msgstr ""
+
+msgctxt "proposals.consequence.files_copied"
+msgid "Files copied"
+msgstr ""
+
+msgctxt "proposals.consequence.files_moved"
+msgid "Files moved"
+msgstr ""
+
+msgctxt "proposals.consequence.files_linked"
+msgid "Files linked"
+msgstr ""
+
+msgctxt "proposals.consequence.folders_renamed"
+msgid "Folders renamed"
+msgstr ""
+
+msgctxt "proposals.consequence.files_trashed"
+msgid "Files moved to the trash"
+msgstr ""
+
+msgctxt "proposals.consequence.files_deleted_permanently"
+msgid "Files deleted permanently"
+msgstr ""
+
+msgctxt "proposals.consequence.proposal_prepared"
+msgid "Proposals prepared"
+msgstr ""
+
+msgctxt "proposals.consequence.proposal_executed"
+msgid "Proposals executed"
+msgstr ""
+
+msgctxt "proposals.consequence.time_applied"
+msgid "Time entries applied"
+msgstr ""
+
+msgctxt "proposals.consequence.dataset_staged"
+msgid "Datasets staged"
+msgstr ""
+
+msgctxt "proposals.outcome.about"
+msgid "Proposal {id}"
+msgstr ""
+
+msgctxt "proposals.outcome.approved"
+msgid "Approved. It has not run yet: open it to execute it."
+msgstr ""
+
+msgctxt "proposals.outcome.rejected"
+msgid "Rejected. Nothing was changed."
+msgstr ""
+
+msgctxt "proposals.outcome.executed"
+msgid "Executed. The changes below were recorded."
+msgstr ""
+
+msgctxt "proposals.outcome.stale"
+msgid "No longer applicable. Nothing was changed."
+msgstr ""
+
+msgctxt "proposals.outcome.stale_next"
+msgid "It cannot be approved or executed again. Prepare a new proposal if the action is still wanted."
+msgstr ""
+
+msgctxt "proposals.outcome.expired"
+msgid "Expired before it was executed. Nothing was changed."
+msgstr ""
+
+msgctxt "proposals.outcome.failed"
+msgid "The action was refused and the proposal stays approved."
+msgstr ""
+
+msgctxt "proposals.outcome.retry"
+msgid "Open the proposal again to retry."
+msgstr ""
+
+msgctxt "proposals.stale.revision_changed"
+msgid "A record it changes was modified after the proposal was prepared."
+msgstr ""
+
+msgctxt "proposals.stale.plan_changed"
+msgid "Checking it again now gives a different result from the one prepared."
+msgstr ""
+
+msgctxt "proposals.stale.source_revoked"
+msgid "The interface that prepared it has lost its permission."
+msgstr ""
+
+msgctxt "proposals.stale.policy_changed"
+msgid "The access policy changed after the proposal was prepared."
+msgstr ""
+
+msgctxt "proposals.stale.dataset_replaced"
+msgid "The data set was replaced after the proposal was prepared."
+msgstr ""
+
+msgctxt "field.proposal.kind"
+msgid "Operation"
+msgstr ""
+
+msgctxt "field.proposal.payload"
+msgid "Details"
+msgstr ""
+
+msgctxt "field.proposal.note"
+msgid "Note"
+msgstr ""

@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "tables": [
+    {
+      "source": "clients",
+      "target": "client",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "name",
+          "target": "name",
+          "type": "text",
+          "null_marker": "NULL"
+        },
+        {
+          "source": "vat_number",
+          "target": "vat_number",
+          "type": "text"
+        },
+        {
+          "source": "created",
+          "target": "created_on",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "source": "contacts",
+      "target": "contact",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "client_id",
+          "target": "client_source_id",
+          "type": "text"
+        },
+        {
+          "source": "name",
+          "target": "name",
+          "type": "text"
+        },
+        {
+          "source": "email",
+          "target": "email",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "source": "jobs",
+      "target": "job",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "client_id",
+          "target": "client_source_id",
+          "type": "text"
+        },
+        {
+          "source": "title",
+          "target": "title",
+          "type": "text"
+        },
+        {
+          "source": "status",
+          "target": "status",
+          "type": "code"
+        },
+        {
+          "source": "opened",
+          "target": "opened_on",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "source": "quotes",
+      "target": "quote",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "job_id",
+          "target": "job_source_id",
+          "type": "text"
+        },
+        {
+          "source": "total",
+          "target": "total",
+          "type": "money",
+          "unit": "currency_column:currency"
+        },
+        {
+          "source": "currency",
+          "target": "currency",
+          "type": "code"
+        }
+      ]
+    },
+    {
+      "source": "invoices",
+      "target": "invoice",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "client_id",
+          "target": "client_source_id",
+          "type": "text"
+        },
+        {
+          "source": "number",
+          "target": "number",
+          "type": "text"
+        },
+        {
+          "source": "issued",
+          "target": "issued_on",
+          "type": "date"
+        },
+        {
+          "source": "total",
+          "target": "posted_total",
+          "type": "money",
+          "unit": "currency_column:currency"
+        },
+        {
+          "source": "currency",
+          "target": "currency",
+          "type": "code"
+        }
+      ]
+    },
+    {
+      "source": "payments",
+      "target": "payment",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "paid",
+          "target": "paid_on",
+          "type": "date"
+        },
+        {
+          "source": "amount",
+          "target": "amount",
+          "type": "money",
+          "unit": "currency_column:currency"
+        },
+        {
+          "source": "currency",
+          "target": "currency",
+          "type": "code"
+        }
+      ]
+    },
+    {
+      "source": "payment_links",
+      "target": "payment_link",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "payment_id",
+          "target": "payment_source_id",
+          "type": "text"
+        },
+        {
+          "source": "invoice_id",
+          "target": "invoice_source_id",
+          "type": "text"
+        },
+        {
+          "source": "amount",
+          "target": "amount",
+          "type": "money",
+          "unit": "currency_column:currency"
+        }
+      ]
+    },
+    {
+      "source": "price_lists",
+      "target": "price_list",
+      "key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "source": "id",
+          "target": "source_id",
+          "type": "text"
+        },
+        {
+          "source": "name",
+          "target": "name",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "source": "saved_filters",
+      "target": "opaque",
+      "key": [
+        "id"
+      ]
+    },
+    {
+      "source": "mail_accounts",
+      "target": {
+        "excluded": "mail credentials are never imported"
+      }
+    },
+    {
+      "source": "ftp_accounts",
+      "target": {
+        "excluded": "ftp credentials are never imported"
+      }
+    },
+    {
+      "source": "access_policy",
+      "target": {
+        "excluded": "access policy is never imported"
+      }
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 //! owner names a veraPDF program, and without one a document cannot be issued
 //! as verified PDF/A.
 
-// <!-- CANON GAP: no canon view holds the validator setting (OQ-28); it is a
-// C55 group with a typed path, as no chooser reaches the GUI. -->
+// UI-CANON-0.7 amendment AM-02 (awaiting ratification, docs/canon/ui-design-bible.md
+// section 22): the validator setting is a C55 group of V32 with a typed path.
 
 use eframe::egui;
 use wl_backend_api::{
@@ -32,6 +32,10 @@ pub enum Request {
 /// What the backend answered.
 pub enum Reply {
     Status(ValidatorStatus),
+    #[allow(
+        dead_code,
+        reason = "the reply carries what the backend answered; the view reacts to its arrival and reads nothing from it"
+    )]
     Set(ValidatorStatus),
 }
 

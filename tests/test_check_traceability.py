@@ -553,6 +553,174 @@ class IndependentEvidenceTests(SyntheticSources):
         self.assertEqual(errors, [])
 
 
+class EvidenceRuleTests(SyntheticSources):
+    """FR-TEST-03 / FR-105 / NFR-M6-13: evidence words in the matrix are fail-closed."""
+
+    GATE = "FR-DEMO-01"
+    CI_RUN = "CI run 48725709156"
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.dict(
+            contract.GATE_ROW_JOBS, {self.GATE: ("windows-installer", "packaged-gates")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def gate_errors(self, **overrides):
+        return self.requirement_errors(self.GATE, **overrides)
+
+    def test_fr_test_03_pass_with_an_empty_commit_fails(self):
+        errors = self.requirement_errors("FR-DEMO-01", Commit=NONE)
+        self.assert_reported(errors, "PASS needs a hex Commit")
+
+    def test_fr_test_03_pass_without_a_command_fails(self):
+        self.assert_reported(
+            self.requirement_errors("FR-DEMO-01", Command=NONE), "PASS needs Command")
+
+    def test_fr_test_03_pass_without_an_environment_fails(self):
+        self.assert_reported(
+            self.requirement_errors("FR-DEMO-01", Environment=NONE), "PASS needs Environment")
+
+    def test_fr_test_03_gate_pass_without_a_ci_run_id_fails(self):
+        self.assert_reported(self.gate_errors(), "CI run id")
+
+    def test_fr_test_03_gate_pass_with_a_ci_run_id_passes(self):
+        self.assertEqual(self.gate_errors(Result=f"1 passed, {self.CI_RUN}"), [])
+
+    def test_fr_test_03_gate_pass_with_a_run_url_in_the_command_passes(self):
+        command = "gh api repos/o/r/actions/runs/48725709156"
+        self.assertEqual(self.gate_errors(Command=command), [])
+
+    def test_fr_test_03_a_short_number_is_not_a_ci_run_id(self):
+        self.assert_reported(self.gate_errors(Result="CI run 12"), "CI run id")
+
+    def test_fr_test_03_partial_gate_without_a_job_name_fails(self):
+        errors = self.gate_errors(Status="PARTIAL", Result="Installer not run here")
+        self.assert_reported(errors, "must name its CI job")
+
+    def test_fr_test_03_partial_gate_naming_the_job_passes(self):
+        result = "Installer not run here (CI job windows-installer)"
+        self.assertEqual(self.gate_errors(Status="PARTIAL", Result=result), [])
+
+    def test_fr_test_03_partial_gate_naming_a_job_of_another_gate_fails(self):
+        result = "Installer not run here (CI job flatpak)"
+        self.assert_reported(
+            self.gate_errors(Status="PARTIAL", Result=result), "must name its CI job")
+
+    def test_fr_test_03_a_job_name_inside_a_longer_name_does_not_count(self):
+        result = "not run (CI job windows-installer-extra)"
+        self.assert_reported(
+            self.gate_errors(Status="PARTIAL", Result=result), "must name its CI job")
+
+    def test_fr_test_03_other_rows_need_no_ci_run_id(self):
+        errors = self.requirement_errors(
+            "FR-ARCH-03", Status="PASS", **{"Test reference": "rust:a::b"})
+        self.assertEqual([e for e in errors if "FR-ARCH-03" in e], [])
+
+    def test_fr_test_03_planned_gate_row_needs_no_job(self):
+        rows = requirement_rows()
+        rows[self.GATE] = requirement("LP", "MVP", "M2")
+        self.assertEqual(
+            checker.check_requirement_matrix(requirement_matrix(rows), CARGO_TESTS), [])
+
+
+class M6StemTests(SyntheticSources):
+    PROPOSAL_TESTS = "crates/backend-local/tests/m6_proposals.rs"
+
+    def with_reference(self, ident, name):
+        rows = requirement_rows()
+        rows[ident] = requirement(
+            "LP", "MVP", "M6", Result="not in any LP brief" if ident == "NFR-04" else NONE,
+            **{"Test reference": f"rust:{name}"})
+        ids = {**EXPECTED, "FR": EXPECTED["FR"] | {"FR-PROP-01"}}
+        rows.setdefault("FR-PROP-01", requirement("LP", "MVP", "M6"))
+        briefs = {**BRIEFS, "FR-PROP-01": frozenset({"M6"}), "NFR-04": frozenset()}
+        with mock.patch.object(checker, "expected_requirement_ids", return_value=ids), \
+                mock.patch.object(checker, "lp_brief_milestones", return_value=briefs):
+            return checker.check_requirement_matrix(
+                requirement_matrix(rows), CARGO_TESTS | {name})
+
+    def test_fr_test_03_a_stem_resolves_to_its_parent_row(self):
+        self.assertEqual(checker.stem_row("fr_prop_01_lifecycle"), "FR-PROP-01")
+
+    def test_fr_test_03_the_row_of_a_nested_test_name_comes_from_its_last_segment(self):
+        self.assertEqual(checker.stem_row("a::fr_other_04_exports"), "FR-OTHER-04")
+
+    def test_fr_test_03_a_name_without_a_stem_has_no_row(self):
+        self.assertIsNone(checker.stem_row("fr_prop_011_lifecycle"))
+
+    def test_fr_test_03_the_lifecycle_test_exists_in_the_proposals_suite(self):
+        source = (contract.ROOT / self.PROPOSAL_TESTS).read_text(encoding="utf-8")
+        self.assertIn("fn fr_prop_01_lifecycle()", source)
+
+    def test_fr_test_03_a_row_citing_the_lifecycle_test_resolves_to_it(self):
+        self.assertEqual(self.with_reference("FR-PROP-01", "fr_prop_01_lifecycle"), [])
+
+    def test_fr_test_03_a_stem_test_cited_under_another_row_fails(self):
+        errors = self.with_reference("NFR-04", "fr_prop_01_lifecycle")
+        self.assert_reported(errors, "NFR-04", "belongs to row FR-PROP-01")
+
+
+class StemTableTests(unittest.TestCase):
+    def test_fr_test_03_every_stem_of_the_spec_table_is_in_the_contract(self):
+        self.assertEqual(checker.spec_stems(), frozenset(contract.M6_TEST_STEMS))
+
+    def test_fr_test_03_every_contract_stem_names_a_known_row(self):
+        self.assertEqual(checker.stem_errors(), [])
+
+    def test_fr_test_03_a_stem_naming_no_row_is_reported(self):
+        stems = contract.M6_TEST_STEMS + ("fr_nope_99",)
+        with mock.patch.object(contract, "M6_TEST_STEMS", stems):
+            errors = checker.stem_errors()
+        self.assertTrue(any("fr_nope_99" in e for e in errors), errors)
+
+
+class ExemptionTests(unittest.TestCase):
+    def test_fr_test_03_every_platform_exemption_names_its_reason(self):
+        self.assertEqual(checker.exemption_errors(), [])
+
+    def test_fr_test_03_an_exemption_missing_its_reason_fails(self):
+        table = {**contract.UNIX_ONLY_RUST_REFS, "some_test": ""}
+        with mock.patch.object(contract, "UNIX_ONLY_RUST_REFS", table):
+            errors = checker.exemption_errors()
+        self.assertTrue(any("some_test" in e and "reason" in e for e in errors), errors)
+
+    def test_fr_test_03_a_windows_only_exemption_missing_its_reason_fails(self):
+        with mock.patch.object(contract, "WINDOWS_ONLY_RUST_REFS", {"installer_test": " "}):
+            errors = checker.exemption_errors()
+        self.assertTrue(any("installer_test" in e for e in errors), errors)
+
+    def test_fr_test_03_a_test_cannot_be_exempt_on_two_platforms(self):
+        table = {"shared": "reason"}
+        with mock.patch.object(contract, "UNIX_ONLY_RUST_REFS", table), \
+                mock.patch.object(contract, "WINDOWS_ONLY_RUST_REFS", table):
+            errors = checker.exemption_errors()
+        self.assertTrue(any("shared" in e and "more than one" in e for e in errors), errors)
+
+    def test_fr_test_03_windows_only_tests_are_not_required_on_the_linux_list(self):
+        with mock.patch.object(contract, "WINDOWS_ONLY_RUST_REFS", {"w_only": "installer"}), \
+                mock.patch.object(checker.sys, "platform", "linux"):
+            self.assertEqual(checker._rust_errors("w_only", CARGO_TESTS), [])
+
+    def test_fr_test_03_windows_only_tests_are_required_on_windows(self):
+        with mock.patch.object(contract, "WINDOWS_ONLY_RUST_REFS", {"w_only": "installer"}), \
+                mock.patch.object(checker.sys, "platform", "win32"):
+            self.assertEqual(len(checker._rust_errors("w_only", CARGO_TESTS)), 1)
+
+
+class GateContractTests(unittest.TestCase):
+    def test_fr_test_03_every_gate_row_is_a_known_requirement(self):
+        known = frozenset().union(*checker.expected_requirement_ids().values())
+        self.assertEqual(set(contract.GATE_ROW_JOBS) - known, set())
+
+    def test_fr_test_03_every_gate_job_exists_in_the_workflow(self):
+        self.assertEqual(checker.gate_job_errors(), [])
+
+    def test_fr_test_03_a_gate_job_missing_from_the_workflow_is_reported(self):
+        with mock.patch.dict(contract.GATE_ROW_JOBS, {"FR-BUILD-03": ("no-such-job",)}):
+            self.assertTrue(any("no-such-job" in e for e in checker.gate_job_errors()))
+
+
 class RepositoryTests(unittest.TestCase):
     def test_delivered_milestones_are_closed(self):
         self.assertEqual(

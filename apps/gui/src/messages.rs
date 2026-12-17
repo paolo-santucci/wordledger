@@ -119,6 +119,7 @@ fn request_context(problem: RequestProblem) -> &'static str {
         P::IdempotencyKey => "request.idempotency_key",
         P::PlanToken => "request.plan_token",
         P::Confirmation => "request.confirmation",
+        P::DateRange => "request.date_range",
     }
 }
 
@@ -277,6 +278,22 @@ fn backend_context(error: BackendError) -> &'static str {
         E::PermanentDeleteNotConfirmed => "failure.permanent_delete_not_confirmed",
         E::FsOperationPending => "failure.fs_operation_pending",
         E::StdoutIsTerminal => "failure.stdout_is_terminal",
+        E::CursorMismatch => "failure.cursor_mismatch",
+        E::ViewNameTaken => "failure.view_name_taken",
+        E::ViewDefinitionInvalid(_) => "failure.view_definition_invalid",
+        E::SearchQueryInvalid => "failure.search_query_invalid",
+        E::SearchIndexRebuilding => "failure.search_index_rebuilding",
+        E::TimerActive => "failure.timer_active",
+        E::TimerNotActive => "failure.timer_not_active",
+        E::TimerRecoveryRequired => "failure.timer_recovery_required",
+        E::UnitNotTime => "failure.unit_not_time",
+        E::KbExternalEdit => "failure.kb_external_edit",
+        E::KbTitleTaken => "failure.kb_title_taken",
+        E::ImportEncodingUnsupported => "failure.import_encoding_unsupported",
+        E::ImportMappingInvalid(_) => "failure.import_mapping_invalid",
+        E::MigrationSourceChanged => "failure.migration_source_changed",
+        E::MigrationReportStale => "failure.migration_report_stale",
+        E::MigrationSignoffRequired => "failure.migration_signoff_required",
     }
 }
 
@@ -286,11 +303,11 @@ mod tests {
     use crate::i18n::catalog;
     use std::collections::HashSet;
     use wl_backend_api::{
-        BlobHash, FieldError, FieldId, Incompatibility, Language, RenderDenial, RenderLimitKind,
-        UnsafePathReason, ValidatorProblem,
+        BlobHash, FieldError, FieldId, Incompatibility, Language, MappingProblem, RenderDenial,
+        RenderLimitKind, UnsafePathReason, ValidatorProblem, ViewProblem,
     };
 
-    fn every_backend_error() -> [BackendError; 64] {
+    fn every_backend_error() -> [BackendError; 80] {
         [
             BackendError::AccessDenied,
             BackendError::Conflict,
@@ -362,6 +379,22 @@ mod tests {
             BackendError::PermanentDeleteNotConfirmed,
             BackendError::FsOperationPending,
             BackendError::StdoutIsTerminal,
+            BackendError::CursorMismatch,
+            BackendError::ViewNameTaken,
+            BackendError::ViewDefinitionInvalid(ViewProblem::UnsupportedVersion),
+            BackendError::SearchQueryInvalid,
+            BackendError::SearchIndexRebuilding,
+            BackendError::TimerActive,
+            BackendError::TimerNotActive,
+            BackendError::TimerRecoveryRequired,
+            BackendError::UnitNotTime,
+            BackendError::KbExternalEdit,
+            BackendError::KbTitleTaken,
+            BackendError::ImportEncodingUnsupported,
+            BackendError::ImportMappingInvalid(MappingProblem::DuplicateTarget),
+            BackendError::MigrationSourceChanged,
+            BackendError::MigrationReportStale,
+            BackendError::MigrationSignoffRequired,
         ]
     }
 
@@ -485,6 +518,7 @@ mod tests {
             P::IdempotencyKey,
             P::PlanToken,
             P::Confirmation,
+            P::DateRange,
         ];
         assert_distinct_bilingual_details(&problems.map(BackendError::InvalidRequest));
     }

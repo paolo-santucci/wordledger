@@ -153,7 +153,12 @@ const NEW_COUNTS_JSON: &str = concat!(
     r#""doc_facts":"0","doc_issue_journal":"0","doc_issuer":"0","doc_rendition":"0","#,
     r#""fs_entry":"0","fs_entry_version":"0","fs_folder_template":"0","fs_incident":"0","#,
     r#""fs_operation":"0","fs_operation_step":"0","fs_record_folder":"0","tpl_default":"0","#,
-    r#""tpl_legacy_source":"0","tpl_template":"0","tpl_version":"0","tpl_version_file":"0""#,
+    r#""tpl_legacy_source":"0","tpl_template":"0","tpl_version":"0","tpl_version_file":"0","#,
+    r#""act_proposal":"0","act_proposal_target":"0","ui_saved_view":"0","time_session":"0","#,
+    r#""time_interval":"0","time_entry":"0","time_entry_correction":"0","kb_article":"0","#,
+    r#""kb_attachment":"0","cal_reminder":"0","imp_run":"0","imp_row":"0","mig_run":"0","#,
+    r#""mig_source_file":"0","mig_id_map":"0","mig_payload":"0","mig_skipped":"0","#,
+    r#""mig_signoff":"0""#,
 );
 
 const SUMMARY_JSON: &str = concat!(

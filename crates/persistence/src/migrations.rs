@@ -21,8 +21,10 @@ const LEDGER_VERSION: u32 = 2;
 const DOCUMENTS_VERSION: u32 = 6;
 /// "WLPR", the registry's own application id.
 pub(crate) const REGISTRY_APPLICATION_ID: i64 = 0x574C_5052;
-pub(crate) const REGISTRY_VERSION: i64 = 1;
-pub const SUPPORTED_SCHEMA: u32 = 6;
+pub(crate) const REGISTRY_VERSION: i64 = 2;
+/// The registry version before the format region; still read, upgraded by the next write.
+pub(crate) const REGISTRY_FIRST_VERSION: i64 = 1;
+pub const SUPPORTED_SCHEMA: u32 = 7;
 const SCHEMA_3_FINGERPRINT: &str =
     "faa1d9881ca5ceb3c589f81f98f37a9faefd883be802d33e62c537ba376bb3ae";
 const SCHEMA_4_FINGERPRINT: &str =
@@ -31,15 +33,18 @@ const SCHEMA_5_FINGERPRINT: &str =
     "6522289ba3fa4856b6fe5ebeae788fb2419def86876cd5f35f72a764d6d8d04a";
 const SCHEMA_6_FINGERPRINT: &str =
     "5f2d513352ac4ed647833029b2eb4d9ee025467e425c830dc1cef73688de3935";
+const SCHEMA_7_FINGERPRINT: &str =
+    "985a337e59e3827b2223dbb330f3d13d8670664cf02ed9687b9f771c13d366f8";
 /// [`schema_fingerprint`] of a store at [`SUPPORTED_SCHEMA`]. A changed
 /// migration changes both in the same commit.
-pub const SCHEMA_FINGERPRINT: &str = SCHEMA_6_FINGERPRINT;
+pub const SCHEMA_FINGERPRINT: &str = SCHEMA_7_FINGERPRINT;
 /// One per schema from [`OLDEST_ARCHIVE_SCHEMA`] to [`SUPPORTED_SCHEMA`].
 const ARCHIVE_FINGERPRINTS: [&str; (SUPPORTED_SCHEMA - OLDEST_ARCHIVE_SCHEMA + 1) as usize] = [
     SCHEMA_3_FINGERPRINT,
     SCHEMA_4_FINGERPRINT,
     SCHEMA_5_FINGERPRINT,
     SCHEMA_6_FINGERPRINT,
+    SCHEMA_7_FINGERPRINT,
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -80,6 +85,11 @@ pub(crate) const CHAIN: [Migration; SUPPORTED_SCHEMA as usize] = [
         name: "documents",
         sql: include_str!("../migrations/0006_documents.sql"),
     },
+    Migration {
+        version: 7,
+        name: "m6",
+        sql: include_str!("../migrations/0007_m6.sql"),
+    },
 ];
 
 /// What a store of one archivable schema must match.
@@ -100,11 +110,18 @@ pub(crate) fn archive_schema(schema: u32) -> Option<ArchiveSchema> {
 }
 
 /// The chain of `profile.sqlite`, which has no ledger or audit trail of its own.
-const PROFILE_CHAIN: [Migration; 1] = [Migration {
-    version: 1,
-    name: "profile",
-    sql: include_str!("../migrations/profile/0001_profile.sql"),
-}];
+const PROFILE_CHAIN: [Migration; REGISTRY_VERSION as usize] = [
+    Migration {
+        version: 1,
+        name: "profile",
+        sql: include_str!("../migrations/profile/0001_profile.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "format_region",
+        sql: include_str!("../migrations/profile/0002_format_region.sql"),
+    },
+];
 
 /// What the runner writes into `dataset_info`.
 pub(crate) struct DatasetIdentity<'a> {
@@ -187,6 +204,19 @@ pub(crate) fn initialize_profile(connection: &mut Connection) -> Result<()> {
         .pragma_update(None, "user_version", REGISTRY_VERSION)
         .map_err(sql)?;
     transaction.commit().map_err(sql)
+}
+
+/// Brings an older registry to [`REGISTRY_VERSION`] inside the caller's
+/// transaction. A registry already there is left as it is.
+pub(crate) fn upgrade_profile(transaction: &Transaction<'_>) -> Result<()> {
+    let from = user_version(transaction)?;
+    if i64::from(from) >= REGISTRY_VERSION {
+        return Ok(());
+    }
+    run_steps(transaction, &PROFILE_CHAIN, from)?;
+    transaction
+        .pragma_update(None, "user_version", REGISTRY_VERSION)
+        .map_err(sql)
 }
 
 fn run_steps(connection: &Connection, chain: &[Migration], from: u32) -> Result<()> {

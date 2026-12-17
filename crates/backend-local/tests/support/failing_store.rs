@@ -575,6 +575,15 @@ impl WorkTx for FailingTx<'_> {
         self.inner.list_jobs(query, after, limit)
     }
 
+    fn list_jobs_sorted(
+        &mut self,
+        query: &JobQuery,
+        after: Option<&wl_application::query::ListAfter>,
+        limit: u16,
+    ) -> Result<wl_application::query::Listing<StoredJob>> {
+        self.inner.list_jobs_sorted(query, after, limit)
+    }
+
     fn insert_job(&mut self, job: &StoredJob) -> Result<()> {
         self.schedule.step("insert_job")?;
         self.inner.insert_job(job)
@@ -721,6 +730,15 @@ impl InvoiceTx for FailingTx<'_> {
         limit: u16,
     ) -> Result<Vec<StoredInvoice>> {
         self.inner.list_invoices(filter, after, limit)
+    }
+
+    fn list_invoices_sorted(
+        &mut self,
+        query: &InvoiceQuery,
+        after: Option<&wl_application::query::ListAfter>,
+        limit: u16,
+    ) -> Result<wl_application::query::Listing<wl_application::finance::ListedInvoice>> {
+        self.inner.list_invoices_sorted(query, after, limit)
     }
 
     fn insert_invoice_draft(&mut self, draft: &StoredInvoice) -> Result<()> {

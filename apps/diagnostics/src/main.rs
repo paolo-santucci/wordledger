@@ -337,7 +337,23 @@ fn exit_code(error: BackendError) -> u8 {
         | E::FileMissing
         | E::PermanentDeleteNotConfirmed
         | E::FsOperationPending
-        | E::StdoutIsTerminal => EXIT_UNCLASSIFIED,
+        | E::StdoutIsTerminal
+        | E::CursorMismatch
+        | E::ViewNameTaken
+        | E::ViewDefinitionInvalid(_)
+        | E::SearchQueryInvalid
+        | E::SearchIndexRebuilding
+        | E::TimerActive
+        | E::TimerNotActive
+        | E::TimerRecoveryRequired
+        | E::UnitNotTime
+        | E::KbExternalEdit
+        | E::KbTitleTaken
+        | E::ImportEncodingUnsupported
+        | E::ImportMappingInvalid(_)
+        | E::MigrationSourceChanged
+        | E::MigrationReportStale
+        | E::MigrationSignoffRequired => EXIT_UNCLASSIFIED,
     }
 }
 
@@ -430,7 +446,12 @@ mod tests {
         r#""fs_folder_template":"0","fs_incident":"0","fs_operation":"0","#,
         r#""fs_operation_step":"0","fs_record_folder":"0","tpl_default":"0","#,
         r#""tpl_legacy_source":"0","tpl_template":"0","tpl_version":"0","#,
-        r#""tpl_version_file":"0"}"#
+        r#""tpl_version_file":"0","act_proposal":"0","act_proposal_target":"0","#,
+        r#""ui_saved_view":"0","time_session":"0","time_interval":"0","time_entry":"0","#,
+        r#""time_entry_correction":"0","kb_article":"0","kb_attachment":"0","#,
+        r#""cal_reminder":"0","imp_run":"0","imp_row":"0","mig_run":"0","#,
+        r#""mig_source_file":"0","mig_id_map":"0","mig_payload":"0","mig_skipped":"0","#,
+        r#""mig_signoff":"0"}"#
     );
 
     #[test]

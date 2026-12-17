@@ -10,6 +10,9 @@ mod groups_tests;
 pub mod issuer;
 pub mod model;
 pub mod numbering;
+pub mod preferences;
+#[cfg(test)]
+mod preferences_tests;
 #[cfg(test)]
 mod settings_tests;
 mod view;

@@ -341,7 +341,11 @@ impl<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerprinter> Catalog<
             };
             let epoch = tx.epoch()?;
             let rows: Result<Vec<_>> = found.iter().map(|record| record.view(epoch)).collect();
-            Ok(Page { rows: rows?, next })
+            Ok(Page {
+                rows: rows?,
+                next,
+                total: None,
+            })
         })
     }
 

@@ -1,0 +1,105 @@
+# Messages of the dashboard fragment of WordLegger.
+# Native Italian review: pending (FR-57, OQ-02). The strings are complete; no
+# native speaker has checked them yet. "Incarichi" follows the shared catalog;
+# the Italian term for "job" is an open owner decision.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "dashboard.title"
+msgid "Overview"
+msgstr "Panoramica"
+
+msgctxt "dashboard.widget.open_jobs"
+msgid "Open jobs"
+msgstr "Incarichi aperti"
+
+msgctxt "dashboard.widget.due_this_week"
+msgid "Due this week"
+msgstr "In scadenza questa settimana"
+
+msgctxt "dashboard.widget.overdue_invoices"
+msgid "Overdue invoices"
+msgstr "Fatture scadute"
+
+msgctxt "dashboard.widget.outstanding"
+msgid "Outstanding"
+msgstr "Da incassare"
+
+msgctxt "dashboard.widget.revenue_this_year"
+msgid "Revenue this year"
+msgstr "Fatturato dell'anno"
+
+msgctxt "dashboard.widget.upcoming_reminders"
+msgid "Upcoming reminders"
+msgstr "Promemoria in arrivo"
+
+msgctxt "dashboard.tile.named"
+msgid "{name}: {value}"
+msgstr "{name}: {value}"
+
+msgctxt "dashboard.tile.currency"
+msgid "{name} ({currency})"
+msgstr "{name} ({currency})"
+
+msgctxt "dashboard.tile.no_amounts"
+msgid "No amounts"
+msgstr "Nessun importo"
+
+msgctxt "dashboard.reminders.none"
+msgid "No upcoming reminders"
+msgstr "Nessun promemoria in arrivo"
+
+msgctxt "dashboard.arrange.open"
+msgid "Arrange widgets"
+msgstr "Ordina i widget"
+
+msgctxt "dashboard.arrange.done"
+msgid "Done"
+msgstr "Fine"
+
+msgctxt "dashboard.arrange.hint"
+msgid "Move a widget with its Up and Down buttons. The order is saved at once."
+msgstr "Sposta un widget con i pulsanti Su e Giù. L'ordine viene salvato subito."
+
+msgctxt "dashboard.arrange.up"
+msgid "Move {name} up"
+msgstr "Sposta {name} in alto"
+
+msgctxt "dashboard.arrange.down"
+msgid "Move {name} down"
+msgstr "Sposta {name} in basso"
+
+msgctxt "dashboard.arrange.up_short"
+msgid "Up"
+msgstr "Su"
+
+msgctxt "dashboard.arrange.down_short"
+msgid "Down"
+msgstr "Giù"
+
+msgctxt "dashboard.arrange.reset"
+msgid "Reset to the default order"
+msgstr "Ripristina l'ordine predefinito"
+
+msgctxt "dashboard.empty.title"
+msgid "Nothing to show yet"
+msgstr "Ancora nulla da mostrare"
+
+msgctxt "dashboard.empty.body"
+msgid "Figures appear here once there are jobs, invoices or reminders."
+msgstr "Le cifre compaiono qui quando ci sono incarichi, fatture o promemoria."
+
+msgctxt "dashboard.empty.action"
+msgid "Open jobs"
+msgstr "Apri gli incarichi"

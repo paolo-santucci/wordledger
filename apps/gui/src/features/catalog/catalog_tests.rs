@@ -57,6 +57,7 @@ fn answer(screen: &mut Screen, model: &mut Model, rows: &[Record]) {
             Request::List { .. } => Reply::Page(Page {
                 rows: rows.to_vec(),
                 next: None,
+                total: None,
             }),
             Request::Names => Reply::Names(Names {
                 groups: vec![group()],
@@ -267,6 +268,7 @@ fn the_list_of_a_previous_tab_is_dropped() {
         Ok(Reply::Page(Page {
             rows: vec![Record::Group(group())],
             next: None,
+            total: None,
         })),
     );
     assert!(model.rows().is_empty());
@@ -304,6 +306,7 @@ fn filters_and_further_pages_are_asked_from_the_keyboard() {
     let page = Page {
         rows: vec![Record::Group(group())],
         next: Some(Cursor("next".to_owned())),
+        total: None,
     };
     model.apply(tag, Ok(Reply::Page(page)));
     screen.press(&mut model, &screen.tr("shell.grid.more"));

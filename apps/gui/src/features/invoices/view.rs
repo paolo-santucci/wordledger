@@ -1,23 +1,30 @@
 //! The invoices list (V18). Views draw what the model holds and return what was
 //! asked for; every figure is the one the backend sent.
-// <!-- CANON GAP: V18 asks for a settled filter, date filters, column choice and
-// export; InvoiceQuery has only status, overdue and client. The status column is
-// last because the shared grid appends the status cell. No client filter yet. -->
+// <!-- CANON GAP: V18 asks for a client filter and for saved views on this list.
+// The saved-view bar needs a ViewCodec and a worker command for ViewAdmin that no
+// task of this module supplies yet, so the bar is not drawn. -->
 
 use eframe::egui;
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_date};
 use wl_backend_api::{
-    Amount, CivilDate, DocumentStatus, FinanceFlag, InvoiceRow, Language, SettlementState,
+    Amount, CivilDate, DocumentStatus, FinanceFlag, InvoiceDateField, InvoiceQuery, Language,
+    RecordId, SettlementState,
 };
 
+use super::grid::{self, Rows, SETTLE};
 use super::model::Intent;
 use super::{Model, view_draft, view_record, view_review};
 use crate::features::{Context, Feature};
 use crate::i18n::Catalog;
 use crate::widgets::amount::amount;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::view::{self, BulkAction, DateChip, GridAction, GridSpec};
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
+
+const DATE_FIELDS: [(InvoiceDateField, &str); 2] = [
+    (InvoiceDateField::IssueOn, "invoices.filter.on_issue"),
+    (InvoiceDateField::DueOn, "invoices.filter.on_due"),
+];
 
 const STATUSES: [(Option<DocumentStatus>, &str); 4] = [
     (None, "invoices.status.any"),
@@ -31,6 +38,7 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
+        let mut actions = Vec::new();
         ui.heading(texts.tr("invoices.title"));
         if self.editor.is_some() {
             view_draft::show(ui, self, texts, &mut intents);
@@ -40,13 +48,16 @@ impl Feature for Model {
             view_record::show(ui, self, texts, &mut intents);
             view_review::dialogs(ui.ctx(), self, texts, &mut intents);
         } else {
-            list(ui, self, texts, &mut intents);
+            list(ui, self, texts, &mut intents, &mut actions);
         }
-        if !intents.is_empty() {
+        if !intents.is_empty() || !actions.is_empty() {
             ui.ctx().request_repaint();
         }
         for intent in intents {
             self.act(intent, cx);
+        }
+        for action in actions {
+            self.grid_act(action, cx);
         }
     }
 
@@ -139,11 +150,14 @@ pub fn date(on: Option<CivilDate>, language: Language, texts: &'static Catalog) 
     }
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let selected = model
-        .selected
-        .filter(|index| *index < model.list.rows().len());
-    if let Some(index) = selected
+fn list(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+    actions: &mut Vec<GridAction<InvoiceQuery, RecordId>>,
+) {
+    if let Some(index) = model.single_selected()
         && ui.button(texts.tr("invoices.open")).clicked()
     {
         intents.push(Intent::Open(index));
@@ -168,66 +182,118 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut
     {
         intents.push(Intent::More);
     }
-    table(ui, model, texts, intents);
+    table(ui, model, texts, actions);
 }
 
-fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+fn filters(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     ui.horizontal_wrapped(|ui| {
+        let query = model.grid.query();
         for (status, name) in STATUSES {
-            let chosen = model.filter.status == status;
-            if ui.radio(chosen, texts.tr(name)).clicked() {
+            if ui.radio(query.status == status, texts.tr(name)).clicked() {
                 intents.push(Intent::Status(status));
             }
         }
-        let mut overdue = model.filter.overdue_only;
-        if ui
-            .checkbox(&mut overdue, texts.tr("invoices.filter.overdue"))
-            .changed()
-        {
+        let mut overdue = query.overdue_only;
+        let label = texts.tr("invoices.filter.overdue");
+        if ui.checkbox(&mut overdue, label).changed() {
             intents.push(Intent::Overdue(overdue));
+        }
+        for (field, name) in DATE_FIELDS {
+            if ui
+                .radio(model.date_field == field, texts.tr(name))
+                .clicked()
+            {
+                intents.push(Intent::DateField(field));
+            }
+        }
+    });
+    search(ui, model, texts, intents);
+}
+
+fn search(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        let label = ui.label(texts.tr("invoices.search.label"));
+        let field = ui
+            .text_edit_singleline(&mut model.search_text)
+            .labelled_by(label.id);
+        let entered = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+        if entered || ui.button(texts.tr("invoices.search.apply")).clicked() {
+            intents.push(Intent::Search);
+        }
+        if model.is_filtered() && ui.button(texts.tr("invoices.filter.clear")).clicked() {
+            intents.push(Intent::ClearFilters);
+        }
+        if let Some(refused) = model.refused {
+            let text = format!("⚠ {}", texts.tr(refused));
+            ui.colored_label(ui.visuals().error_fg_color, text);
         }
     });
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let columns = [
-        Column::text(texts.tr("invoices.column.invoice"), 120.0),
-        Column::text(texts.tr("invoices.field.client"), 200.0),
-        Column::text(texts.tr("invoices.field.issue_on"), 136.0),
-        Column::text(texts.tr("invoices.field.due_on"), 136.0),
-        Column::number(texts.tr("invoices.field.total"), 128.0),
-        Column::number(texts.tr("invoices.field.outstanding"), 128.0),
-        Column::text(texts.tr("invoices.field.status"), 320.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| invoice_row(&rows[index], model.language(), texts);
-    let event = grid::show(
-        ui,
-        "invoices",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
-        texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(index),
-        GridEvent::More => Intent::More,
-    }));
+/// Why the selection cannot be settled in a batch, in words; none when it can.
+fn settle_unavailable(model: &Model) -> Option<&'static str> {
+    model
+        .settleable()
+        .is_empty()
+        .then_some("invoices.bulk.settle_unavailable")
 }
 
-fn invoice_row(row: &InvoiceRow, language: Language, texts: &'static Catalog) -> Row {
-    let name = row.id.number.as_ref().or(row.id.code.as_ref());
-    let (tone, state) = state_text(row.status, row.settlement, row.overdue, &row.flags, texts);
-    Row::new([
-        name.cloned().unwrap_or_default(),
-        row.client_name.clone(),
-        date(row.issue_on, language, texts),
-        date(row.due_on, language, texts),
-        money(row.total.as_ref(), language, texts),
-        money(row.outstanding.as_ref(), language, texts),
-    ])
-    .status(tone, state)
+fn table(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    texts: &'static Catalog,
+    actions: &mut Vec<GridAction<InvoiceQuery, RecordId>>,
+) {
+    let infos = grid::infos(texts);
+    let range = model
+        .grid
+        .query()
+        .date
+        .map(|range| grid::range_text(&range, model.language(), texts));
+    let field = match model.date_field {
+        InvoiceDateField::IssueOn => texts.tr("invoices.field.issue_on"),
+        InvoiceDateField::DueOn => texts.tr("invoices.field.due_on"),
+    };
+    let reason = settle_unavailable(model).map(|context| texts.tr(context));
+    let bulk = [BulkAction {
+        id: SETTLE,
+        label: texts.tr("invoices.bulk.settle"),
+        unavailable: reason,
+    }];
+    let spec = GridSpec {
+        id_salt: "invoices",
+        columns: &infos,
+        has_more: model.list.has_more(),
+        loading: false,
+        date: Some(DateChip {
+            field,
+            shown: range.as_deref(),
+            error: model
+                .refused
+                .filter(|context| context.starts_with("invoices.date."))
+                .map(|context| texts.tr(context)),
+        }),
+        bulk: &bulk,
+        texts,
+    };
+    let language = model.language();
+    let group = model.grid.group().cloned();
+    let rows = Rows {
+        rows: model.list.rows(),
+        language,
+        texts,
+        group: group.as_ref(),
+    };
+    // The grid is its own model's reader: the rows are borrowed from the list.
+    actions.extend(view::show(ui, &mut model.grid, &rows, &spec));
 }

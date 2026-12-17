@@ -61,7 +61,11 @@ pub fn list_clients<S: BusinessStore>(
             .into_iter()
             .map(|client| client_row(client, epoch))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 
@@ -216,7 +220,11 @@ pub fn list_contacts<S: BusinessStore>(
             .into_iter()
             .map(|contact| contact_view(tx, contact))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 
@@ -352,7 +360,11 @@ pub fn list_history<S: BusinessStore>(
             .into_iter()
             .map(|entry| history_view(entry, epoch))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

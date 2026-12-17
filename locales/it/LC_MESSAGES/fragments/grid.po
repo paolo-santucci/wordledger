@@ -1,0 +1,260 @@
+# Messages of the grid fragment of WordLegger.
+# Native Italian review: pending (FR-57, OQ-02). The strings are complete; no
+# native speaker has checked them yet.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "grid.header.resize"
+msgid "Resize column {column}"
+msgstr "Ridimensiona la colonna {column}"
+
+msgctxt "grid.header.hide"
+msgid "Hide column"
+msgstr "Nascondi la colonna"
+
+msgctxt "grid.header.group"
+msgid "Group by this column"
+msgstr "Raggruppa per questa colonna"
+
+msgctxt "grid.header.move_left"
+msgid "Move left"
+msgstr "Sposta a sinistra"
+
+msgctxt "grid.header.move_right"
+msgid "Move right"
+msgstr "Sposta a destra"
+
+msgctxt "grid.header.wider"
+msgid "Wider"
+msgstr "Più larga"
+
+msgctxt "grid.header.narrower"
+msgid "Narrower"
+msgstr "Più stretta"
+
+msgctxt "grid.header.reset_width"
+msgid "Reset width"
+msgstr "Larghezza iniziale"
+
+msgctxt "grid.columns.menu"
+msgid "Choose columns"
+msgstr "Scegli le colonne"
+
+msgctxt "grid.columns.hide"
+msgid "Hide {column}"
+msgstr "Nascondi {column}"
+
+msgctxt "grid.columns.show"
+msgid "Show {column}"
+msgstr "Mostra {column}"
+
+msgctxt "grid.columns.move_left"
+msgid "Move {column} left"
+msgstr "Sposta {column} a sinistra"
+
+msgctxt "grid.columns.move_right"
+msgid "Move {column} right"
+msgstr "Sposta {column} a destra"
+
+msgctxt "grid.columns.narrower"
+msgid "Make {column} narrower"
+msgstr "Restringi {column}"
+
+msgctxt "grid.columns.wider"
+msgid "Make {column} wider"
+msgstr "Allarga {column}"
+
+msgctxt "grid.columns.reset"
+msgid "Reset the width of {column}"
+msgstr "Larghezza iniziale di {column}"
+
+msgctxt "grid.columns.last_visible"
+msgid "At least one column stays visible."
+msgstr "Almeno una colonna resta visibile."
+
+msgctxt "grid.group.menu"
+msgid "Group by"
+msgstr "Raggruppa per"
+
+msgctxt "grid.group.none"
+msgid "No grouping"
+msgstr "Nessun raggruppamento"
+
+msgctxt "grid.group.named"
+msgid "{label}, {n} row"
+msgid_plural "{label}, {n} rows"
+msgstr[0] "{label}, {n} riga"
+msgstr[1] "{label}, {n} righe"
+
+msgctxt "grid.select.all"
+msgid "Select all loaded rows"
+msgstr "Seleziona tutte le righe caricate"
+
+msgctxt "grid.select.row"
+msgid "Select {row}"
+msgstr "Seleziona {row}"
+
+msgctxt "grid.selection.count"
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} selezionata"
+msgstr[1] "{n} selezionate"
+
+msgctxt "grid.selection.clear"
+msgid "Clear selection"
+msgstr "Deseleziona tutto"
+
+msgctxt "grid.selection.cap"
+msgid "Selection is limited to {cap} rows."
+msgstr "La selezione è limitata a {cap} righe."
+
+msgctxt "grid.selection.hidden"
+msgid "{n} selected row is not among the loaded rows."
+msgid_plural "{n} selected rows are not among the loaded rows."
+msgstr[0] "{n} riga selezionata non è tra quelle caricate."
+msgstr[1] "{n} righe selezionate non sono tra quelle caricate."
+
+msgctxt "grid.export.menu"
+msgid "Export"
+msgstr "Esporta"
+
+msgctxt "grid.export.selected"
+msgid "Export selected rows"
+msgstr "Esporta le righe selezionate"
+
+msgctxt "grid.export.all"
+msgid "Export all matches"
+msgstr "Esporta tutte le corrispondenze"
+
+msgctxt "grid.footer.loaded"
+msgid "{n} row loaded"
+msgid_plural "{n} rows loaded"
+msgstr[0] "{n} riga caricata"
+msgstr[1] "{n} righe caricate"
+
+msgctxt "grid.footer.of_total"
+msgid "{loaded} of {total} row loaded"
+msgid_plural "{loaded} of {total} rows loaded"
+msgstr[0] "{loaded} di {total} riga caricata"
+msgstr[1] "{loaded} di {total} righe caricate"
+
+msgctxt "grid.footer.more"
+msgid "Load more"
+msgstr "Carica altre righe"
+
+msgctxt "grid.loading"
+msgid "Loading rows"
+msgstr "Caricamento delle righe"
+
+msgctxt "grid.date.chip"
+msgid "{field}: {range}"
+msgstr "{field}: {range}"
+
+msgctxt "grid.date.all_time"
+msgid "All time"
+msgstr "Tutte le date"
+
+msgctxt "grid.date.from"
+msgid "From"
+msgstr "Dal"
+
+msgctxt "grid.date.to"
+msgid "To"
+msgstr "Al"
+
+msgctxt "grid.date.apply"
+msgid "Apply"
+msgstr "Applica"
+
+msgctxt "grid.date.clear"
+msgid "Clear"
+msgstr "Azzera"
+
+msgctxt "grid.date.open_end"
+msgid "Leave a date empty for no limit."
+msgstr "Lascia vuota una data per non porre limiti."
+
+msgctxt "grid.views.menu_views"
+msgid "Views"
+msgstr "Viste"
+
+msgctxt "grid.views.menu_filters"
+msgid "Filters"
+msgstr "Filtri"
+
+msgctxt "grid.views.none"
+msgid "Nothing saved yet"
+msgstr "Ancora nessun elemento salvato"
+
+msgctxt "grid.views.apply"
+msgid "Apply {name}"
+msgstr "Applica {name}"
+
+msgctxt "grid.views.update"
+msgid "Update {name} with the current grid"
+msgstr "Aggiorna {name} con la tabella attuale"
+
+msgctxt "grid.views.rename"
+msgid "Rename {name}"
+msgstr "Rinomina {name}"
+
+msgctxt "grid.views.delete"
+msgid "Delete {name}"
+msgstr "Elimina {name}"
+
+msgctxt "grid.views.save_view"
+msgid "Save the current view…"
+msgstr "Salva la vista attuale…"
+
+msgctxt "grid.views.save_filter"
+msgid "Save the current filter…"
+msgstr "Salva il filtro attuale…"
+
+msgctxt "grid.views.name"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "grid.views.save"
+msgid "Save"
+msgstr "Salva"
+
+msgctxt "grid.views.rename_confirm"
+msgid "Rename"
+msgstr "Rinomina"
+
+msgctxt "grid.views.cancel"
+msgid "Cancel"
+msgstr "Annulla"
+
+msgctxt "grid.views.name_invalid"
+msgid "A name has 1 to 80 characters."
+msgstr "Il nome ha da 1 a 80 caratteri."
+
+msgctxt "grid.views.delete_title"
+msgid "Delete {name}?"
+msgstr "Eliminare {name}?"
+
+msgctxt "grid.views.delete_note"
+msgid "Only the saved layout and filter are removed. No record changes."
+msgstr "Si rimuovono solo il layout e il filtro salvati. Nessun record cambia."
+
+msgctxt "grid.views.delete_accept"
+msgid "Delete"
+msgstr "Elimina"
+
+msgctxt "grid.views.dropped"
+msgid "{n} column of this view no longer exists."
+msgid_plural "{n} columns of this view no longer exist."
+msgstr[0] "{n} colonna di questa vista non esiste più."
+msgstr[1] "{n} colonne di questa vista non esistono più."

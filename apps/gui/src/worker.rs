@@ -19,10 +19,11 @@ use std::time::{Duration, Instant};
 use wl_backend_api::{
     AccessMode, Backend, BackendError, BackupAdmin, BackupTrigger, BusinessBackend,
     BusinessSettingsAdmin, CancelToken, CopyAsideReport, DatasetAdmin, DatasetState, DatasetStatus,
-    DemoRecord, DocumentBackend, DocumentSettingsAdmin, ExternalInterface, FileAdmin, FileBackend,
-    FinanceSettingsAdmin, FolderSettingsAdmin, Language, OperationStage, PolicyAdmin, PolicyRecord,
-    PreferenceAdmin, PreviewPages, PreviewRequest, ProgressSink, RecordId, RecordKind, RecordRef,
-    RescanReport, RescanScope, RestoreAdmin, TemplateAdmin, TemplateBackend, UserConfirmed,
+    DocumentBackend, DocumentSettingsAdmin, ExternalInterface, FileAdmin, FileBackend,
+    FinanceSettingsAdmin, FolderSettingsAdmin, FormatRegion, KnowledgeAdmin, Language,
+    MigrationAdmin, OperationStage, PolicyAdmin, PolicyRecord, PreferenceAdmin, PreviewPages,
+    PreviewRequest, ProgressSink, ProposalAdmin, RescanReport, RescanScope, RestoreAdmin,
+    SearchAdmin, TemplateAdmin, TemplateBackend, TimeAdmin, UserConfirmed, ViewAdmin,
 };
 
 use crate::backup::{BackupEvent, Request};
@@ -31,9 +32,11 @@ use crate::features::settings::{
     base_currency, documents as validator, folders, issuer, numbering,
 };
 use crate::features::{
-    accounts, batch, catalog, clients, credit_notes, documents, files, invoices, jobs, payments,
-    prices, projects, quotes, rates, refunds, settings, templates,
+    accounts, batch, calendar, catalog, clients, credit_notes, dashboard, documents, files,
+    invoices, jobs, knowledge, migration, payments, prices, projects, proposals, quotes, rates,
+    refunds, search, settings, templates, time, transfer,
 };
+use crate::forms::records::DraftId;
 use crate::messages::Failure;
 use crate::restore::{Request as RestoreRequest, RestoreEvent};
 use crate::startup::Completion;
@@ -41,7 +44,6 @@ use crate::startup::Completion;
 /// The complete state the main window renders. The worker re-reads it after
 /// every command, so a revision conflict simply produces a newer snapshot.
 pub struct Snapshot {
-    pub demo: Result<DemoRecord, Failure>,
     pub cli: Result<PolicyRecord, Failure>,
     pub mcp: Result<PolicyRecord, Failure>,
 }
@@ -51,7 +53,6 @@ pub struct Snapshot {
 #[derive(Clone, Copy)]
 pub enum Notice {
     Saved,
-    DemoConflict,
     PolicyConflict,
     Failed(Failure),
 }
@@ -61,6 +62,8 @@ pub enum Notice {
 pub struct RequestTag {
     pub view: &'static str,
     pub seq: u64,
+    /// The open record that asked, when it was not the view (FR-40).
+    pub draft: Option<DraftId>,
 }
 
 /// Numbers the requests of one window; a number is never used twice.
@@ -70,7 +73,19 @@ pub struct Tags(u64);
 impl Tags {
     pub fn next(&mut self, view: &'static str) -> RequestTag {
         self.0 += 1;
-        RequestTag { view, seq: self.0 }
+        RequestTag {
+            view,
+            seq: self.0,
+            draft: None,
+        }
+    }
+
+    /// A request of one open record: its reply is delivered to that record.
+    pub fn next_record(&mut self, view: &'static str, draft: DraftId) -> RequestTag {
+        RequestTag {
+            draft: Some(draft),
+            ..self.next(view)
+        }
     }
 }
 
@@ -99,6 +114,33 @@ impl<T> Library for T where
 {
 }
 
+/// What only the owner's window does besides the external contract: the
+/// settings, the proposal decisions, the migration signoff, the saved views, and the maintenance of
+/// the search index, the timer, and the knowledgebase.
+pub trait OwnerSide:
+    BusinessSettingsAdmin
+    + FinanceSettingsAdmin
+    + ProposalAdmin
+    + MigrationAdmin
+    + ViewAdmin
+    + SearchAdmin
+    + TimeAdmin
+    + KnowledgeAdmin
+{
+}
+
+impl<T> OwnerSide for T where
+    T: BusinessSettingsAdmin
+        + FinanceSettingsAdmin
+        + ProposalAdmin
+        + MigrationAdmin
+        + ViewAdmin
+        + SearchAdmin
+        + TimeAdmin
+        + KnowledgeAdmin
+{
+}
+
 /// The business contract as the features reach it: the external one, the
 /// settings only the owner changes and the library.
 pub struct Records<'a, B, A, D> {
@@ -115,7 +157,6 @@ impl<B, A, D> Clone for Records<'_, B, A, D> {
 
 impl<B, A, D> Copy for Records<'_, B, A, D> {}
 
-#[allow(dead_code, reason = "no feature has a request to send yet")]
 pub enum Command {
     Clients(RequestTag, clients::worker::Request),
     Catalog(RequestTag, catalog::worker::Request),
@@ -136,6 +177,20 @@ pub enum Command {
     Files(RequestTag, files::worker::Request),
     Templates(RequestTag, templates::worker::Request),
     Documents(RequestTag, documents::worker::Request),
+    Proposals(RequestTag, proposals::worker::Request),
+    #[allow(dead_code, reason = "TASK-78 sends the first request of the module")]
+    Dashboard(RequestTag, dashboard::worker::Request),
+    #[allow(dead_code, reason = "TASK-79 sends the first request of the module")]
+    Search(RequestTag, search::worker::Request),
+    #[allow(dead_code, reason = "TASK-80 sends the first request of the module")]
+    Calendar(RequestTag, calendar::worker::Request),
+    #[allow(dead_code, reason = "TASK-81 sends the first request of the module")]
+    Time(RequestTag, time::worker::Request),
+    #[allow(dead_code, reason = "TASK-82 sends the first request of the module")]
+    Knowledge(RequestTag, knowledge::worker::Request),
+    #[allow(dead_code, reason = "TASK-83 sends the first request of the module")]
+    Transfer(RequestTag, transfer::worker::Request),
+    Migration(RequestTag, migration::worker::Request),
     Folders(RequestTag, folders::Request),
     Issuer(RequestTag, issuer::Request),
     DocumentSettings(RequestTag, validator::Request),
@@ -143,9 +198,6 @@ pub enum Command {
     /// backend worker never carries them.
     Preview(RequestTag, Box<PreviewRequest>),
     CancelPreview,
-    Increment {
-        expected_revision: i64,
-    },
     SetPolicy {
         interface: ExternalInterface,
         desired: AccessMode,
@@ -168,6 +220,16 @@ pub enum Command {
     },
     /// Staging, activation and discard must reach the same backend instance.
     Restore(RestoreRequest),
+    /// Stores the interface language through the preference store (FR-49).
+    SetLanguage(Language),
+    /// Stores the regional number and date format, apart from the language.
+    SetFormatRegion(FormatRegion),
+}
+
+/// What the preference store answered to a choice.
+pub enum Preference {
+    Language(Language, Result<(), Failure>),
+    FormatRegion(FormatRegion, Result<(), Failure>),
 }
 
 pub enum Event {
@@ -190,6 +252,14 @@ pub enum Event {
     Files(RequestTag, Result<files::worker::Reply, Failure>),
     Templates(RequestTag, Result<templates::worker::Reply, Failure>),
     Documents(RequestTag, Result<documents::worker::Reply, Failure>),
+    Proposals(RequestTag, Result<proposals::worker::Reply, Failure>),
+    Dashboard(RequestTag, Result<dashboard::worker::Reply, Failure>),
+    Search(RequestTag, Result<search::worker::Reply, Failure>),
+    Calendar(RequestTag, Result<calendar::worker::Reply, Failure>),
+    Time(RequestTag, Result<time::worker::Reply, Failure>),
+    Knowledge(RequestTag, Result<knowledge::worker::Reply, Failure>),
+    Transfer(RequestTag, Result<transfer::worker::Reply, Failure>),
+    Migration(RequestTag, Result<migration::worker::Reply, Failure>),
     Folders(RequestTag, Result<folders::Reply, Failure>),
     Issuer(RequestTag, Result<issuer::Reply, Failure>),
     DocumentSettings(RequestTag, Result<validator::Reply, Failure>),
@@ -198,9 +268,13 @@ pub enum Event {
     Rescanned(Result<RescanReport, Failure>),
     /// A record was saved, but its folders could not be created.
     FolderNotCreated(Failure),
+    /// The preference store answered a choice of the owner.
+    Preference(Preference),
     Loaded {
         generation: u64,
         language: Option<Language>,
+        /// The stored regional format; absent when the store cannot tell.
+        format_region: Option<FormatRegion>,
         status: Result<DatasetStatus, Failure>,
     },
     Progress {
@@ -252,7 +326,7 @@ pub fn run<B, R, A, D>(
 ) where
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
-    A: BusinessSettingsAdmin + FinanceSettingsAdmin,
+    A: OwnerSide,
     D: Library,
 {
     run_every(backend, records, generation, commands, emit, CHECK_EVERY);
@@ -268,7 +342,7 @@ fn run_every<B, R, A, D>(
 ) where
     B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
     R: BusinessBackend,
-    A: BusinessSettingsAdmin + FinanceSettingsAdmin,
+    A: OwnerSide,
     D: Library,
 {
     let status = backend.dataset_status().map_err(Failure::from);
@@ -276,6 +350,7 @@ fn run_every<B, R, A, D>(
     emit(Event::Loaded {
         generation,
         language: backend.language().ok(),
+        format_region: backend.format_region().ok(),
         status,
     });
     if ready {
@@ -286,8 +361,8 @@ fn run_every<B, R, A, D>(
     let abandoned = CancelToken::default();
     thread::scope(|scope| {
         let (lane, queued) = mpsc::channel();
-        let (business, library, cancel) = (records.business, records.library, &abandoned);
-        scope.spawn(move || serve_lane(business, library, emit, &queued, cancel));
+        let (library, cancel) = (records.library, &abandoned);
+        scope.spawn(move || serve_lane(library, emit, &queued, cancel));
         if ready {
             queue(&lane, Slow::Rescan);
         }
@@ -306,7 +381,7 @@ fn run_every<B, R, A, D>(
         loop {
             match next_command(commands, due) {
                 Ok(command) => {
-                    if execute(&jobs, records, &lane, command) && due.is_none() {
+                    if execute(&jobs, command) && due.is_none() {
                         queue(&lane, Slow::Rescan);
                         jobs.check(BackupTrigger::StartupOverdue);
                         due = Some(Instant::now() + every);
@@ -327,9 +402,6 @@ fn run_every<B, R, A, D>(
 enum Slow {
     /// The start-up rescan (OQ-19).
     Rescan,
-    /// The folders of a record just created (OQ-21).
-    Ensure(RecordRef),
-    Command(Command),
 }
 
 fn queue(lane: &Sender<Slow>, call: Slow) {
@@ -339,22 +411,10 @@ fn queue(lane: &Sender<Slow>, call: Slow) {
     }
 }
 
-fn serve_lane(
-    business: &impl BusinessBackend,
-    library: &impl Library,
-    emit: &Emit,
-    queued: &Receiver<Slow>,
-    cancel: &CancelToken,
-) {
+fn serve_lane(library: &impl Library, emit: &Emit, queued: &Receiver<Slow>, cancel: &CancelToken) {
     for call in queued {
         match call {
             Slow::Rescan => rescan(library, emit, cancel),
-            Slow::Ensure(record) => {
-                if let Err(error) = ensure_folders(library, record) {
-                    emit(Event::FolderNotCreated(Failure::from(error)));
-                }
-            }
-            Slow::Command(command) => execute_slow(business, library, emit, command),
         }
     }
 }
@@ -369,46 +429,6 @@ fn rescan(library: &impl Library, emit: &Emit, cancel: &CancelToken) {
     emit(Event::Rescanned(result.map_err(Failure::from)));
 }
 
-fn ensure_folders(library: &impl Library, record: RecordRef) -> wl_backend_api::Result<()> {
-    if library.folder_settings()?.create_on_record_creation {
-        library.folders_ensure(record)?;
-    }
-    Ok(())
-}
-
-fn execute_slow(
-    business: &impl BusinessBackend,
-    library: &impl Library,
-    emit: &Emit,
-    command: Command,
-) {
-    emit(match command {
-        Command::Files(tag, request) => Event::Files(tag, files::worker::handle(library, request)),
-        Command::Templates(tag, request) => {
-            Event::Templates(tag, templates::worker::handle(library, request))
-        }
-        Command::Documents(tag, request) => {
-            Event::Documents(tag, documents::worker::handle(business, library, request))
-        }
-        Command::Folders(tag, request) => Event::Folders(tag, folders::handle(library, request)),
-        Command::Issuer(tag, request) => Event::Issuer(tag, issuer::handle(library, request)),
-        Command::DocumentSettings(tag, request) => {
-            Event::DocumentSettings(tag, validator::handle(library, request))
-        }
-        // `execute` queues no other command.
-        _ => return,
-    });
-}
-
-fn created(kind: RecordKind, id: RecordId) -> RecordRef {
-    RecordRef {
-        kind,
-        id,
-        code: None,
-        number: None,
-    }
-}
-
 /// Waits for a command, no longer than until the next schedule check.
 fn next_command(
     commands: &Receiver<Command>,
@@ -421,129 +441,45 @@ fn next_command(
 }
 
 /// `true` when the command left a ready dataset behind.
-fn execute<B, R, A, D>(
-    jobs: &Jobs<'_, '_, B>,
-    records: Records<'_, R, A, D>,
-    lane: &Sender<Slow>,
-    command: Command,
-) -> bool
+fn execute<B>(jobs: &Jobs<'_, '_, B>, command: Command) -> bool
 where
-    B: Backend + PolicyAdmin + DatasetAdmin + BackupAdmin + RestoreAdmin,
-    R: BusinessBackend,
-    A: BusinessSettingsAdmin + FinanceSettingsAdmin,
+    B: Backend + PolicyAdmin + DatasetAdmin + PreferenceAdmin + BackupAdmin + RestoreAdmin,
 {
     let (backend, emit) = (jobs.backend, jobs.emit);
-    let Records {
-        business,
-        settings: owner,
-        ..
-    } = records;
     match command {
-        Command::Clients(tag, request) => {
-            let creates = matches!(request, clients::worker::Request::Create(_));
-            let reply = clients::worker::handle(business, request);
-            if creates && let Ok(clients::worker::Reply::Client(view)) = &reply {
-                queue(lane, Slow::Ensure(created(RecordKind::Client, view.id.0)));
-            }
-            emit(Event::Clients(tag, reply));
-        }
-        Command::Catalog(tag, request) => {
-            emit(Event::Catalog(
-                tag,
-                catalog::worker::handle(business, request),
-            ));
-        }
-        Command::Prices(tag, request) => {
-            emit(Event::Prices(
-                tag,
-                prices::worker::handle(business, request),
-            ));
-        }
-        Command::Projects(tag, request) => {
-            let creates = matches!(request, projects::worker::Request::Create(_));
-            let reply = projects::worker::handle(business, request);
-            if creates && let Ok(projects::worker::Reply::Saved(view)) = &reply {
-                queue(lane, Slow::Ensure(created(RecordKind::Project, view.id.0)));
-            }
-            emit(Event::Projects(tag, reply));
-        }
-        Command::Jobs(tag, request) => {
-            use jobs::worker::{Reply, Request, Write};
-            let creates = matches!(request, Request::Write(Write::Create(_)));
-            let reply = jobs::worker::handle(business, request);
-            if creates && let Ok(Reply::Saved(id)) = &reply {
-                queue(lane, Slow::Ensure(created(RecordKind::Job, id.0)));
-            }
-            emit(Event::Jobs(tag, reply));
-        }
-        Command::Quotes(tag, request) => {
-            emit(Event::Quotes(
-                tag,
-                quotes::worker::handle(business, request),
-            ));
-        }
-        Command::Invoices(tag, request) => {
-            emit(Event::Invoices(
-                tag,
-                invoices::worker::handle(business, request),
-            ));
-        }
-        Command::CreditNotes(tag, request) => {
-            emit(Event::CreditNotes(
-                tag,
-                credit_notes::worker::handle(business, request),
-            ));
-        }
-        Command::Payments(tag, request) => {
-            emit(Event::Payments(
-                tag,
-                payments::worker::handle(business, request),
-            ));
-        }
-        Command::Refunds(tag, request) => {
-            emit(Event::Refunds(
-                tag,
-                refunds::worker::handle(business, request),
-            ));
-        }
-        Command::Batch(tag, request) => {
-            emit(Event::Batch(tag, batch::worker::handle(business, request)));
-        }
-        Command::Accounts(tag, request) => {
-            let reply = accounts::worker::handle(business, owner, request);
-            emit(Event::Accounts(tag, reply));
-        }
-        Command::Settings(tag, request) => {
-            let reply = settings::worker::handle(business, owner, request);
-            emit(Event::Settings(tag, reply));
-        }
-        Command::Rates(tag, request) => {
-            emit(Event::Rates(tag, rates::worker::handle(business, request)));
-        }
-        Command::Numbering(tag, request) => {
-            let reply = numbering::handle(business, owner, request);
-            emit(Event::Numbering(tag, reply));
-        }
-        Command::BaseCurrency(tag, request) => {
-            let reply = base_currency::handle(owner, request);
-            emit(Event::BaseCurrency(tag, reply));
-        }
-        command @ (Command::Files(..)
+        // The window runs these as jobs of the executor.
+        Command::Clients(..)
+        | Command::Catalog(..)
+        | Command::Prices(..)
+        | Command::Projects(..)
+        | Command::Jobs(..)
+        | Command::Quotes(..)
+        | Command::Invoices(..)
+        | Command::CreditNotes(..)
+        | Command::Payments(..)
+        | Command::Refunds(..)
+        | Command::Batch(..)
+        | Command::Accounts(..)
+        | Command::Settings(..)
+        | Command::Rates(..)
+        | Command::Numbering(..)
+        | Command::BaseCurrency(..)
+        | Command::Files(..)
         | Command::Templates(..)
         | Command::Documents(..)
+        | Command::Proposals(..)
+        | Command::Dashboard(..)
+        | Command::Search(..)
+        | Command::Calendar(..)
+        | Command::Time(..)
+        | Command::Knowledge(..)
+        | Command::Transfer(..)
+        | Command::Migration(..)
         | Command::Folders(..)
         | Command::Issuer(..)
-        | Command::DocumentSettings(..)) => queue(lane, Slow::Command(command)),
+        | Command::DocumentSettings(..) => {}
         // The window keeps these for the preview thread.
         Command::Preview(..) | Command::CancelPreview => {}
-        Command::Increment { expected_revision } => {
-            let notice = match backend.increment_demo(expected_revision) {
-                Ok(_) => None,
-                Err(BackendError::Conflict) => Some(Notice::DemoConflict),
-                Err(error) => Some(Notice::Failed(Failure::from(error))),
-            };
-            send_state(backend, emit, notice);
-        }
         Command::SetPolicy {
             interface,
             desired,
@@ -576,6 +512,14 @@ where
             emit(Event::CopiedAside { generation, result });
         }
         Command::Restore(request) => restore(backend, request, emit),
+        Command::SetLanguage(language) => {
+            let result = backend.set_language(language).map_err(Failure::from);
+            emit(Event::Preference(Preference::Language(language, result)));
+        }
+        Command::SetFormatRegion(region) => {
+            let result = backend.set_format_region(region).map_err(Failure::from);
+            emit(Event::Preference(Preference::FormatRegion(region, result)));
+        }
     }
     false
 }
@@ -658,7 +602,6 @@ fn send_state<B: Backend + PolicyAdmin>(backend: &B, emit: &Emit, notice: Option
     let policy = |interface| backend.policy(interface).map_err(Failure::from);
     emit(Event::State {
         snapshot: Snapshot {
-            demo: backend.read_demo().map_err(Failure::from),
             cli: policy(ExternalInterface::Cli),
             mcp: policy(ExternalInterface::Mcp),
         },
@@ -684,7 +627,7 @@ mod tests {
     use wl_backend_api::{
         BaseCurrencyView, ExportRequest, ExportSaved, NumberingId, NumberingInput, NumberingView,
     };
-    use wl_backend_api::{FolderSettingsView, NewClient, PartyKind, RootView};
+    use wl_backend_api::{DemoRecord, FolderSettingsView, NewClient, PartyKind, RootView};
 
     /// Records which dataset operations the worker asked for.
     struct FakeOwner {
@@ -695,6 +638,9 @@ mod tests {
         overdue_from: usize,
         /// Policy writes that find the store held before one gets through.
         policy_held: AtomicUsize,
+        /// The preference store of the profile.
+        language: Mutex<Language>,
+        region: Mutex<wl_backend_api::FormatRegion>,
     }
 
     impl FakeOwner {
@@ -705,6 +651,8 @@ mod tests {
                 overviews: AtomicUsize::new(0),
                 overdue_from: usize::MAX,
                 policy_held: AtomicUsize::new(0),
+                language: Mutex::new(Language::default()),
+                region: Mutex::new(wl_backend_api::FormatRegion::default()),
             }
         }
 
@@ -751,11 +699,25 @@ mod tests {
 
     impl PreferenceAdmin for FakeOwner {
         fn language(&self) -> wl_backend_api::Result<Language> {
-            Ok(Language::En)
+            Ok(*self.language.lock().unwrap())
         }
 
-        fn set_language(&self, _: Language) -> wl_backend_api::Result<()> {
+        fn set_language(&self, language: Language) -> wl_backend_api::Result<()> {
             self.call("set_language");
+            *self.language.lock().unwrap() = language;
+            Ok(())
+        }
+
+        fn format_region(&self) -> wl_backend_api::Result<wl_backend_api::FormatRegion> {
+            Ok(*self.region.lock().unwrap())
+        }
+
+        fn set_format_region(
+            &self,
+            region: wl_backend_api::FormatRegion,
+        ) -> wl_backend_api::Result<()> {
+            self.call("set_format_region");
+            *self.region.lock().unwrap() = region;
             Ok(())
         }
     }
@@ -921,6 +883,140 @@ mod tests {
     /// No settings request exists for the worker to make yet.
     struct NoSettings;
 
+    impl ProposalAdmin for NoSettings {
+        fn review_proposal(
+            &self,
+            _: wl_backend_api::ProposalId,
+        ) -> wl_backend_api::Result<wl_backend_api::ProposalReview> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn approve_proposal(
+            &self,
+            _: wl_backend_api::ProposalId,
+            _: i64,
+        ) -> wl_backend_api::Result<wl_backend_api::ProposalView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn reject_proposal(
+            &self,
+            _: wl_backend_api::ProposalId,
+            _: i64,
+        ) -> wl_backend_api::Result<wl_backend_api::ProposalView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn execute_proposal(
+            &self,
+            _: wl_backend_api::ProposalId,
+            _: i64,
+            _: &wl_backend_api::CancelToken,
+            _: &dyn wl_backend_api::ProgressSink,
+        ) -> wl_backend_api::Result<wl_backend_api::ProposalOutcome> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
+    impl MigrationAdmin for NoSettings {
+        fn migration_signoff(
+            &self,
+            _: wl_backend_api::MigrationRunId,
+            _: String,
+            _: wl_backend_api::Signoff,
+            _: UserConfirmed,
+            _: &CancelToken,
+            _: &dyn ProgressSink,
+        ) -> wl_backend_api::Result<wl_backend_api::ActivationReport> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn migration_abandon(
+            &self,
+            _: wl_backend_api::MigrationRunId,
+        ) -> wl_backend_api::Result<()> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
+    impl wl_backend_api::ViewAdmin for NoSettings {
+        fn list_views(
+            &self,
+            _: wl_backend_api::ModuleId,
+            _: wl_backend_api::ViewKind,
+        ) -> wl_backend_api::Result<Vec<wl_backend_api::SavedView>> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn save_view(
+            &self,
+            _: &wl_backend_api::SaveView,
+        ) -> wl_backend_api::Result<wl_backend_api::SavedView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn rename_view(
+            &self,
+            _: wl_backend_api::ViewId,
+            _: String,
+            _: i64,
+        ) -> wl_backend_api::Result<wl_backend_api::SavedView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn delete_view(&self, _: wl_backend_api::ViewId, _: i64) -> wl_backend_api::Result<()> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
+    impl SearchAdmin for NoSettings {
+        fn rebuild_search_index(
+            &self,
+            _: &CancelToken,
+            _: &dyn ProgressSink,
+        ) -> wl_backend_api::Result<wl_backend_api::RebuildReport> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
+    impl TimeAdmin for NoSettings {
+        fn recover_timer(
+            &self,
+            _: wl_backend_api::TimeSessionId,
+            _: wl_backend_api::Recovery,
+            _: i64,
+        ) -> wl_backend_api::Result<wl_backend_api::RecoveryOutcome> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn apply_time(
+            &self,
+            _: &wl_backend_api::ApplyTime,
+        ) -> wl_backend_api::Result<wl_backend_api::Outcome<wl_backend_api::JobView>> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
+    impl KnowledgeAdmin for NoSettings {
+        fn resolve_conflict(
+            &self,
+            _: wl_backend_api::ArticleId,
+            _: wl_backend_api::Keep,
+            _: i64,
+        ) -> wl_backend_api::Result<wl_backend_api::ArticleView> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn attach(
+            &self,
+            _: wl_backend_api::ArticleId,
+            _: &wl_backend_api::UserChosenPath,
+            _: i64,
+        ) -> wl_backend_api::Result<wl_backend_api::ArticleView> {
+            Err(BackendError::Unsupported)
+        }
+    }
+
     impl FinanceSettingsAdmin for NoSettings {
         fn define_numbering(&self, _: &NumberingInput) -> wl_backend_api::Result<NumberingView> {
             Err(BackendError::Unsupported)
@@ -1033,6 +1129,14 @@ mod tests {
             | Event::Files(..)
             | Event::Templates(..)
             | Event::Documents(..)
+            | Event::Proposals(..)
+            | Event::Dashboard(..)
+            | Event::Search(..)
+            | Event::Calendar(..)
+            | Event::Time(..)
+            | Event::Knowledge(..)
+            | Event::Transfer(..)
+            | Event::Migration(..)
             | Event::Folders(..)
             | Event::Issuer(..)
             | Event::DocumentSettings(..)
@@ -1040,6 +1144,7 @@ mod tests {
             | Event::Rescanned(..)
             | Event::FolderNotCreated(..) => "records",
             Event::Loaded { .. } => "loaded",
+            Event::Preference(..) => "preference",
             Event::Progress { .. } => "progress",
             Event::Completed { .. } => "completed",
             Event::State { .. } => "state",
@@ -1120,19 +1225,19 @@ mod tests {
         business.calls().iter().map(|call| call.method).collect()
     }
 
+    /// What a business job answers, over a mock that plays the library too.
+    fn answers(business: &MockBackend, command: Command) -> Vec<Event> {
+        crate::executor::business::run_business(records(business), command)
+    }
+
     #[test]
     fn fr_file_01_a_created_record_gets_its_folders_when_the_owner_chose_so() {
         let business = MockBackend::new();
-        // The start-up rescan reads the settings first: no root yet.
-        business.queue("folder_settings", Ok(folder_settings(false, false)));
         business.queue("folder_settings", Ok(folder_settings(true, true)));
 
-        let events = events_of(&business, vec![create_client()]);
+        let events = answers(&business, create_client());
 
-        assert_eq!(
-            asked(&business),
-            ["folder_settings", "folder_settings", "folders_ensure"]
-        );
+        assert_eq!(asked(&business), ["folder_settings", "folders_ensure"]);
         let failed = events.iter().any(|event| {
             matches!(event, Event::FolderNotCreated(failure)
                 if *failure == Failure::from(BackendError::Unsupported))
@@ -1147,12 +1252,11 @@ mod tests {
     #[test]
     fn fr_file_01_no_folder_is_created_when_the_owner_did_not_choose_so() {
         let business = MockBackend::new();
-        business.queue("folder_settings", Ok(folder_settings(false, false)));
         business.queue("folder_settings", Ok(folder_settings(true, false)));
 
-        events_of(&business, vec![create_client()]);
+        answers(&business, create_client());
 
-        assert_eq!(asked(&business), ["folder_settings", "folder_settings"]);
+        assert_eq!(asked(&business), ["folder_settings"]);
     }
 
     #[test]
@@ -1179,14 +1283,14 @@ mod tests {
 
     #[test]
     fn nfr_m5_01_a_slow_file_request_does_not_hold_back_the_records() {
+        // The library calls are jobs of the write lane like the records: a
+        // folder request answers on its own, without the second thread.
         let business = MockBackend::new();
         business.queue("folder_settings", Ok(folder_settings(false, false)));
         let mut tags = Tags::default();
-        let commands = vec![
-            Command::Folders(tags.next("folders"), folders::Request::Settings),
-            create_client(),
-        ];
-        let events = events_of(&business, commands);
+        let command = Command::Folders(tags.next("folders"), folders::Request::Settings);
+
+        let events = answers(&business, command);
 
         assert!(
             events
@@ -1205,7 +1309,7 @@ mod tests {
                 "loaded", "state", "overview", "started", "stage", "finished", "overview"
             ]
         );
-        assert_eq!(owner.calls(), ["read", "manual"]);
+        assert_eq!(owner.calls(), ["manual"]);
     }
 
     #[test]
@@ -1224,7 +1328,7 @@ mod tests {
         let mut owner = ready();
         owner.overdue_from = 0;
         drive(&owner, Vec::new());
-        assert_eq!(owner.calls(), ["read", "startup_overdue"]);
+        assert_eq!(owner.calls(), ["startup_overdue"]);
     }
 
     #[test]
@@ -1245,7 +1349,7 @@ mod tests {
             },
             Duration::from_millis(5),
         );
-        assert_eq!(owner.calls(), ["read", "scheduled"]);
+        assert_eq!(owner.calls(), ["scheduled"]);
     }
 
     #[test]
@@ -1318,6 +1422,78 @@ mod tests {
         assert_eq!(attempts.count(), 3);
     }
 
+    /// What the start reports of the preference store.
+    fn started_with(owner: &FakeOwner) -> (Option<Language>, Option<wl_backend_api::FormatRegion>) {
+        let (sender, receiver) = mpsc::channel();
+        drop(sender);
+        let seen = std::sync::Arc::new(Mutex::new((None, None)));
+        let log = std::sync::Arc::clone(&seen);
+        let business = MockBackend::new();
+        for _ in 0..2 {
+            business.queue("folder_settings", Ok(folder_settings(false, false)));
+        }
+        run(owner, records(&business), 0, &receiver, &move |event| {
+            if let Event::Loaded {
+                language,
+                format_region,
+                ..
+            } = event
+            {
+                *log.lock().unwrap() = (language, format_region);
+            }
+        });
+        std::mem::take(&mut *seen.lock().unwrap())
+    }
+
+    fn writes(owner: &FakeOwner) -> Vec<&'static str> {
+        let all = owner.calls();
+        all.into_iter()
+            .filter(|call| call.starts_with("set_"))
+            .collect()
+    }
+
+    #[test]
+    fn fr_i18n_01_language_persisted() {
+        let owner = ready();
+        assert_eq!(started_with(&owner).0, Some(Language::It));
+
+        let events = drive(&owner, vec![Command::SetLanguage(Language::En)]);
+
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| **event == "preference")
+                .count(),
+            1
+        );
+        assert_eq!(writes(&owner), ["set_language"]);
+        // The same profile in a new session starts in English.
+        assert_eq!(started_with(&owner).0, Some(Language::En));
+    }
+
+    #[test]
+    fn fr_i18n_03_region_independent() {
+        let owner = ready();
+
+        let events = drive(
+            &owner,
+            vec![Command::SetFormatRegion(wl_backend_api::FormatRegion::EnGb)],
+        );
+
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| **event == "preference")
+                .count(),
+            1
+        );
+        // Only the region is written: the language keeps its stored value.
+        assert_eq!(writes(&owner), ["set_format_region"]);
+        let (language, region) = started_with(&owner);
+        assert_eq!(language, Some(Language::It));
+        assert_eq!(region, Some(wl_backend_api::FormatRegion::EnGb));
+    }
+
     #[test]
     fn a_missing_dataset_is_never_created_without_a_confirmation() {
         let owner = FakeOwner::new(DatasetState::NotInitialized);
@@ -1330,7 +1506,7 @@ mod tests {
         let owner = FakeOwner::new(DatasetState::NotInitialized);
         let events = drive(&owner, vec![Command::Create { generation: 8 }]);
         assert_eq!(events, ["loaded", "completed", "state", "overview"]);
-        assert_eq!(owner.calls(), ["create", "read"]);
+        assert_eq!(owner.calls(), ["create"]);
     }
 
     #[test]

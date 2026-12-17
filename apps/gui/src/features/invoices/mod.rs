@@ -5,6 +5,9 @@
 mod documents_tests;
 mod editor;
 mod form;
+mod grid;
+#[cfg(test)]
+mod grid_tests;
 #[cfg(test)]
 mod invoices_tests;
 pub mod model;

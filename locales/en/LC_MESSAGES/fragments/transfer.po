@@ -1,0 +1,494 @@
+# Messages of the transfer fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "transfer.title"
+msgid "Import and export"
+msgstr "Import and export"
+
+msgctxt "transfer.tab.import"
+msgid "Import"
+msgstr "Import"
+
+msgctxt "transfer.tab.export"
+msgid "Export"
+msgstr "Export"
+
+msgctxt "transfer.tab.statement"
+msgid "Account statement"
+msgstr "Account statement"
+
+msgctxt "transfer.step.source"
+msgid "Source"
+msgstr "Source"
+
+msgctxt "transfer.step.mapping"
+msgid "Mapping"
+msgstr "Mapping"
+
+msgctxt "transfer.step.check"
+msgid "Dry run"
+msgstr "Dry run"
+
+msgctxt "transfer.step.result"
+msgid "Result"
+msgstr "Result"
+
+msgctxt "transfer.import.file"
+msgid "File to import"
+msgstr "File to import"
+
+msgctxt "transfer.import.file_hint"
+msgid "Type the full path of the file. Nothing is changed until you run the import."
+msgstr "Type the full path of the file. Nothing is changed until you run the import."
+
+msgctxt "transfer.import.sheet"
+msgid "Worksheet (empty for the first one)"
+msgstr "Worksheet (empty for the first one)"
+
+msgctxt "transfer.import.scenario"
+msgid "What to import"
+msgstr "What to import"
+
+msgctxt "transfer.scenario.clients"
+msgid "Clients"
+msgstr "Clients"
+
+msgctxt "transfer.scenario.contacts"
+msgid "Contacts"
+msgstr "Contacts"
+
+msgctxt "transfer.scenario.jobs"
+msgid "Jobs"
+msgstr "Jobs"
+
+msgctxt "transfer.format.label"
+msgid "File format"
+msgstr "File format"
+
+msgctxt "transfer.format.csv"
+msgid "CSV"
+msgstr "CSV"
+
+msgctxt "transfer.format.json"
+msgid "JSON"
+msgstr "JSON"
+
+msgctxt "transfer.format.xlsx"
+msgid "XLSX"
+msgstr "XLSX"
+
+msgctxt "transfer.import.numbers"
+msgid "Number format in the file"
+msgstr "Number format in the file"
+
+msgctxt "transfer.numbers.comma_dot"
+msgid "Decimal comma with dot for thousands (1.234,56)"
+msgstr "Decimal comma with dot for thousands (1.234,56)"
+
+msgctxt "transfer.numbers.dot_comma"
+msgid "Decimal point with comma for thousands (1,234.56)"
+msgstr "Decimal point with comma for thousands (1,234.56)"
+
+msgctxt "transfer.numbers.comma"
+msgid "Decimal comma without thousands mark (1234,56)"
+msgstr "Decimal comma without thousands mark (1234,56)"
+
+msgctxt "transfer.numbers.dot"
+msgid "Decimal point without thousands mark (1234.56)"
+msgstr "Decimal point without thousands mark (1234.56)"
+
+msgctxt "transfer.import.dates"
+msgid "Date order in the file"
+msgstr "Date order in the file"
+
+msgctxt "transfer.dates.dmy"
+msgid "Day-month-year (31/12/2026)"
+msgstr "Day-month-year (31/12/2026)"
+
+msgctxt "transfer.dates.mdy"
+msgid "Month-day-year (12/31/2026)"
+msgstr "Month-day-year (12/31/2026)"
+
+msgctxt "transfer.dates.ymd"
+msgid "Year-month-day (2026-12-31)"
+msgstr "Year-month-day (2026-12-31)"
+
+msgctxt "transfer.import.mapping"
+msgid "Field mapping"
+msgstr "Field mapping"
+
+msgctxt "transfer.import.mapping_help"
+msgid "Type the header of the column of the file that fills each field. Leave a field empty to skip it."
+msgstr "Type the header of the column of the file that fills each field. Leave a field empty to skip it."
+
+msgctxt "transfer.mapping.column"
+msgid "Column for {field}"
+msgstr "Column for {field}"
+
+msgctxt "transfer.import.dry_run"
+msgid "Dry run"
+msgstr "Dry run"
+
+msgctxt "transfer.import.run"
+msgid "Run import"
+msgstr "Run import"
+
+msgctxt "transfer.import.incomplete"
+msgid "Choose the file, what to import, the number format and the date order, and map the required fields to enable the dry run."
+msgstr "Choose the file, what to import, the number format and the date order, and map the required fields to enable the dry run."
+
+msgctxt "transfer.import.needs_dry_run"
+msgid "Run the dry run first: the import is enabled once it has checked these entries."
+msgstr "Run the dry run first: the import is enabled once it has checked these entries."
+
+msgctxt "transfer.import.nothing_valid"
+msgid "No row is valid, so there is nothing to import."
+msgstr "No row is valid, so there is nothing to import."
+
+msgctxt "transfer.report.title"
+msgid "Dry run report"
+msgstr "Dry run report"
+
+msgctxt "transfer.report.valid"
+msgid "{n} valid row"
+msgid_plural "{n} valid rows"
+msgstr[0] "{n} valid row"
+msgstr[1] "{n} valid rows"
+
+msgctxt "transfer.report.rejected"
+msgid "{n} rejected row"
+msgid_plural "{n} rejected rows"
+msgstr[0] "{n} rejected row"
+msgstr[1] "{n} rejected rows"
+
+msgctxt "transfer.report.none_rejected"
+msgid "No row was rejected."
+msgstr "No row was rejected."
+
+msgctxt "transfer.report.column.row"
+msgid "Row"
+msgstr "Row"
+
+msgctxt "transfer.report.column.column"
+msgid "Column"
+msgstr "Column"
+
+msgctxt "transfer.report.column.reason"
+msgid "Reason"
+msgstr "Reason"
+
+msgctxt "transfer.report.truncated"
+msgid "{n} more rejected rows are not listed."
+msgstr "{n} more rejected rows are not listed."
+
+msgctxt "transfer.report.no_values"
+msgid "Only row numbers, column headers and reasons are shown, never the values of the cells."
+msgstr "Only row numbers, column headers and reasons are shown, never the values of the cells."
+
+msgctxt "transfer.code.invalid_value"
+msgid "The value is missing or not valid"
+msgstr "The value is missing or not valid"
+
+msgctxt "transfer.code.import_ambiguous_value"
+msgid "The value does not match the chosen number format or date order"
+msgstr "The value does not match the chosen number format or date order"
+
+msgctxt "transfer.code.validation_failed"
+msgid "The row did not pass the checks"
+msgstr "The row did not pass the checks"
+
+msgctxt "transfer.code.rule_violation"
+msgid "A rule of the application refuses the row"
+msgstr "A rule of the application refuses the row"
+
+msgctxt "transfer.code.not_found"
+msgid "A record the row refers to was not found"
+msgstr "A record the row refers to was not found"
+
+msgctxt "transfer.code.invalid_request"
+msgid "The row could not be read"
+msgstr "The row could not be read"
+
+msgctxt "transfer.code.unknown_currency"
+msgid "The currency is not known"
+msgstr "The currency is not known"
+
+msgctxt "transfer.code.currency_mismatch"
+msgid "The currency does not match the one of the record"
+msgstr "The currency does not match the one of the record"
+
+msgctxt "transfer.code.arithmetic_overflow"
+msgid "A number is too large"
+msgstr "A number is too large"
+
+msgctxt "transfer.run.running"
+msgid "Import in progress"
+msgstr "Import in progress"
+
+msgctxt "transfer.run.cancel"
+msgid "Cancel import"
+msgstr "Cancel import"
+
+msgctxt "transfer.run.cancelling"
+msgid "Cancelling: the rows already imported stay, and a new run skips them."
+msgstr "Cancelling: the rows already imported stay, and a new run skips them."
+
+msgctxt "transfer.run.cancelled"
+msgid "The import was cancelled. The rows already imported stay; run it again to continue without duplicates."
+msgstr "The import was cancelled. The rows already imported stay; run it again to continue without duplicates."
+
+msgctxt "transfer.run.retry_hint"
+msgid "Run it again: the same run continues without creating anything twice."
+msgstr "Run it again: the same run continues without creating anything twice."
+
+msgctxt "transfer.run.done"
+msgid "Import finished"
+msgstr "Import finished"
+
+msgctxt "transfer.run.created"
+msgid "{n} record created"
+msgid_plural "{n} records created"
+msgstr[0] "{n} record created"
+msgstr[1] "{n} records created"
+
+msgctxt "transfer.run.skipped"
+msgid "{n} row was already imported and skipped"
+msgid_plural "{n} rows were already imported and skipped"
+msgstr[0] "{n} row was already imported and skipped"
+msgstr[1] "{n} rows were already imported and skipped"
+
+msgctxt "transfer.module.clients"
+msgid "Clients"
+msgstr "Clients"
+
+msgctxt "transfer.module.projects"
+msgid "Projects"
+msgstr "Projects"
+
+msgctxt "transfer.module.jobs"
+msgid "Jobs"
+msgstr "Jobs"
+
+msgctxt "transfer.module.quotes"
+msgid "Quotes"
+msgstr "Quotes"
+
+msgctxt "transfer.module.invoices"
+msgid "Invoices"
+msgstr "Invoices"
+
+msgctxt "transfer.module.credit_notes"
+msgid "Credit notes"
+msgstr "Credit notes"
+
+msgctxt "transfer.export.module"
+msgid "Records to export"
+msgstr "Records to export"
+
+msgctxt "transfer.export.scope"
+msgid "Scope"
+msgstr "Scope"
+
+msgctxt "transfer.export.scope_all"
+msgid "All the records of the module"
+msgstr "All the records of the module"
+
+msgctxt "transfer.export.columns"
+msgid "Columns (codes separated by commas; empty for the default columns)"
+msgstr "Columns (codes separated by commas; empty for the default columns)"
+
+msgctxt "transfer.export.columns_invalid"
+msgid "A column code is not valid."
+msgstr "A column code is not valid."
+
+msgctxt "transfer.export.folder"
+msgid "Destination folder"
+msgstr "Destination folder"
+
+msgctxt "transfer.export.folder_hint"
+msgid "Type the full path of an existing folder. A file that exists is never overwritten."
+msgstr "Type the full path of an existing folder. A file that exists is never overwritten."
+
+msgctxt "transfer.export.needs_folder"
+msgid "Enter the destination folder to enable the export."
+msgstr "Enter the destination folder to enable the export."
+
+msgctxt "transfer.export.run"
+msgid "Export records"
+msgstr "Export records"
+
+msgctxt "transfer.export.working"
+msgid "Exporting"
+msgstr "Exporting"
+
+msgctxt "transfer.export.saved"
+msgid "Saved {name} ({bytes} bytes)."
+msgstr "Saved {name} ({bytes} bytes)."
+
+msgctxt "transfer.export.denied"
+msgid "Export is not allowed in the current access mode."
+msgstr "Export is not allowed in the current access mode."
+
+msgctxt "transfer.export.denied_detail"
+msgid "The access mode or the policy refuses the Export capability, so no file is created."
+msgstr "The access mode or the policy refuses the Export capability, so no file is created."
+
+msgctxt "transfer.statement.help"
+msgid "The statement uses the authoritative totals of the client. Its language is independent of the language of the application."
+msgstr "The statement uses the authoritative totals of the client. Its language is independent of the language of the application."
+
+msgctxt "transfer.statement.client"
+msgid "Client"
+msgstr "Client"
+
+msgctxt "transfer.statement.none"
+msgid "No client chosen."
+msgstr "No client chosen."
+
+msgctxt "transfer.statement.choose"
+msgid "Choose client"
+msgstr "Choose client"
+
+msgctxt "transfer.statement.picker"
+msgid "Choose a client"
+msgstr "Choose a client"
+
+msgctxt "transfer.statement.language"
+msgid "Language of the document"
+msgstr "Language of the document"
+
+msgctxt "transfer.language.it"
+msgid "Italian"
+msgstr "Italian"
+
+msgctxt "transfer.language.en"
+msgid "English"
+msgstr "English"
+
+msgctxt "transfer.statement.generate"
+msgid "Generate statement"
+msgstr "Generate statement"
+
+msgctxt "transfer.statement.needs_client"
+msgid "Choose a client to enable the statement."
+msgstr "Choose a client to enable the statement."
+
+msgctxt "transfer.statement.working"
+msgid "Generating the statement"
+msgstr "Generating the statement"
+
+msgctxt "transfer.statement.opened"
+msgid "The statement was generated and opened."
+msgstr "The statement was generated and opened."
+
+msgctxt "transfer.statement.generated"
+msgid "The statement was generated and is in the document archive."
+msgstr "The statement was generated and is in the document archive."
+
+msgctxt "transfer.statement.no_handler"
+msgid "No program is set to open PDF files."
+msgstr "No program is set to open PDF files."
+
+msgctxt "transfer.statement.portal_missing"
+msgid "The desktop portal that opens files is not available."
+msgstr "The desktop portal that opens files is not available."
+
+msgctxt "transfer.statement.cancelled"
+msgid "Opening the statement was cancelled."
+msgstr "Opening the statement was cancelled."
+
+msgctxt "transfer.target.name"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "transfer.target.company"
+msgid "Company"
+msgstr "Company"
+
+msgctxt "transfer.target.salutation"
+msgid "Salutation"
+msgstr "Salutation"
+
+msgctxt "transfer.target.address"
+msgid "Address"
+msgstr "Address"
+
+msgctxt "transfer.target.country"
+msgid "Country"
+msgstr "Country"
+
+msgctxt "transfer.target.website"
+msgid "Website"
+msgstr "Website"
+
+msgctxt "transfer.target.vat_id"
+msgid "VAT number"
+msgstr "VAT number"
+
+msgctxt "transfer.target.tax_code"
+msgid "Tax code"
+msgstr "Tax code"
+
+msgctxt "transfer.target.notes"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "transfer.target.email"
+msgid "Email"
+msgstr "Email"
+
+msgctxt "transfer.target.phone"
+msgid "Phone"
+msgstr "Phone"
+
+msgctxt "transfer.target.currency"
+msgid "Currency"
+msgstr "Currency"
+
+msgctxt "transfer.target.invoice_threshold"
+msgid "Invoice threshold"
+msgstr "Invoice threshold"
+
+msgctxt "transfer.target.payment_terms_days"
+msgid "Payment terms in days"
+msgstr "Payment terms in days"
+
+msgctxt "transfer.target.client_name"
+msgid "Client name"
+msgstr "Client name"
+
+msgctxt "transfer.target.role"
+msgid "Role"
+msgstr "Role"
+
+msgctxt "transfer.target.client_reference"
+msgid "Client reference"
+msgstr "Client reference"
+
+msgctxt "transfer.target.po_number"
+msgid "Purchase order number"
+msgstr "Purchase order number"
+
+msgctxt "transfer.target.deadline"
+msgid "Deadline"
+msgstr "Deadline"
+
+msgctxt "transfer.target.work_notes"
+msgid "Work notes"
+msgstr "Work notes"
+
+msgctxt "transfer.target.instructions"
+msgid "Instructions"
+msgstr "Instructions"

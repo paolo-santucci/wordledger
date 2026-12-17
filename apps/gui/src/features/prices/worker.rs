@@ -67,6 +67,7 @@ pub fn handle(
             Reply::Page(Page {
                 rows: named(backend, page.rows)?,
                 next: page.next,
+                total: None,
             })
         }
         Request::Names => Reply::Names(names(backend)?),

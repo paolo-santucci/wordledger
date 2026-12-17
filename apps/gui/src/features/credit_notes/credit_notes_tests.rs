@@ -251,7 +251,14 @@ impl Desk {
         backend
             .create_client(&client_view(), None)
             .expect("a client");
-        backend.queue("list_credit_notes", Ok(Page { rows, next: None }));
+        backend.queue(
+            "list_credit_notes",
+            Ok(Page {
+                rows,
+                next: None,
+                total: None,
+            }),
+        );
         Self {
             screen: Screen::new(language),
             model: Model::default(),
@@ -480,7 +487,11 @@ fn issued_rows(numbers: &[(u8, &str)]) -> Result<Page<CreditNoteRow>> {
         .iter()
         .map(|&(n, number)| row(n, number, DocumentStatus::Issued))
         .collect();
-    Ok(Page { rows, next: None })
+    Ok(Page {
+        rows,
+        next: None,
+        total: None,
+    })
 }
 
 #[test]
@@ -583,6 +594,7 @@ fn a_new_draft_credits_the_typed_amount_of_a_line() {
                 revision: 2,
             }],
             next: None,
+            total: None,
         }),
     );
     desk.press("credit_notes.new");
@@ -634,6 +646,7 @@ fn an_empty_list_is_told_apart_from_a_filtered_one() {
         Ok(Page::<CreditNoteRow> {
             rows: Vec::new(),
             next: None,
+            total: None,
         }),
     );
     let frame = desk.press("credit_notes.status.void");

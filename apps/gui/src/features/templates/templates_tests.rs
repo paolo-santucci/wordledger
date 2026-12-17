@@ -54,7 +54,11 @@ fn row(template: u8, en: &str, latest: Option<TemplateVersionRef>) -> TemplateRo
 }
 
 fn page(rows: Vec<TemplateRow>) -> std::result::Result<Page<TemplateRow>, BackendError> {
-    Ok(Page { rows, next: None })
+    Ok(Page {
+        rows,
+        next: None,
+        total: None,
+    })
 }
 
 fn version(
@@ -1083,6 +1087,7 @@ fn fr_tpl_03_v28_a_long_catalogue_loads_its_next_page_with_the_cursor_it_was_giv
     let first = Page {
         rows: vec![row(1, "Standard invoice", None)],
         next: Some(Cursor("next".to_owned())),
+        total: None,
     };
     desk.backend.queue("template_list", ok(first));
     desk.backend

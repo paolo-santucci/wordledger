@@ -292,16 +292,8 @@ pub struct Rfc4180Renderer;
 
 impl CsvRenderer for Rfc4180Renderer {
     fn render_csv(&self, rows: &[Vec<String>]) -> Result<String> {
-        let mut writer = csv::WriterBuilder::new()
-            .terminator(csv::Terminator::CRLF)
-            .from_writer(Vec::new());
-        for row in rows {
-            writer.write_record(row).map_err(csv_failure)?;
-        }
-        let bytes = writer
-            .into_inner()
-            .map_err(|cause| error::io(cause.into_error()))?;
-        String::from_utf8(bytes).map_err(|_| BackendError::InvalidValue)
+        wl_tabular::csv::render_rows(rows, &wl_tabular::Limits::default())
+            .map_err(|_| error::io(io::ErrorKind::InvalidData.into()))
     }
 }
 
@@ -402,8 +394,8 @@ mod tests {
         );
     }
 
-    /// SP-spec M4 OQ-50: RFC 4180 quoting and CRLF rows. Neutralizing formulas
-    /// is the caller's, which knows the text columns from the numeric ones.
+    /// SP-spec M4 OQ-50: RFC 4180 quoting and CRLF rows. Formulas are
+    /// neutralised by wl-tabular (TASK-57): numeric columns stay as is.
     #[test]
     fn report_rows_are_rendered_as_rfc_4180_csv() {
         let rows = [
@@ -417,6 +409,23 @@ mod tests {
         assert_eq!(
             text,
             "name,amount\r\n\"a,b \"\"c\"\"\",-1.50\r\n\"two\nlines\",\r\n"
+        );
+    }
+
+    /// FR-OTHER-04: a text column can no longer smuggle a formula.
+    #[test]
+    fn fr_other_04_report_csv_neutralises_formulas_in_text_columns() {
+        let rows = [
+            vec!["name".to_owned(), "amount".to_owned()],
+            vec!["=HYPERLINK(\"x\")".to_owned(), "-1.50".to_owned()],
+            vec!["-12.50".to_owned(), "=1+1".to_owned()],
+        ];
+
+        let text = Rfc4180Renderer.render_csv(&rows).unwrap();
+
+        assert_eq!(
+            text,
+            "name,amount\r\n\"'=HYPERLINK(\"\"x\"\")\",'-1.50\r\n'-12.50,'=1+1\r\n"
         );
     }
 }

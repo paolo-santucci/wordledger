@@ -106,16 +106,14 @@ impl Preview {
         self.shown = Some(pages);
     }
 
+    #[cfg(test)]
     pub fn is_stale(&self) -> bool {
         self.stale
     }
 
+    #[cfg(test)]
     pub fn page_count(&self) -> Option<u32> {
         self.shown.as_ref().map(|pages| pages.page_count)
-    }
-
-    pub fn is_waiting(&self) -> bool {
-        self.expected.is_waiting()
     }
 
     pub fn clear(&mut self) {

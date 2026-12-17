@@ -28,12 +28,19 @@
         "install -Dm755 target/release/wordlegger-cli /app/bin/wordlegger-cli",
         "install -Dm755 target/release/wordlegger-mcp /app/bin/wordlegger-mcp",
         "install -Dm755 target/release/wordlegger-render-worker /app/bin/wordlegger-render-worker",
-        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.desktop /app/share/applications/io.github.paolosantucci.WordLegger.desktop"
+        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.desktop /app/share/applications/io.github.paolosantucci.WordLegger.desktop",
+        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.metainfo.xml /app/share/metainfo/io.github.paolosantucci.WordLegger.metainfo.xml",
+        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.svg /app/share/icons/hicolor/scalable/apps/io.github.paolosantucci.WordLegger.svg"
       ],
       "sources": [
         {
           "type": "dir",
           "path": "../../dist/flatpak-source"
+        },
+        {
+          "type": "dir",
+          "path": ".",
+          "dest": "packaging/flatpak"
         }
       ]
     }

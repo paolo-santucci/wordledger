@@ -11,7 +11,6 @@ use wl_backend_api::*;
 use super::stages::{self, Evidence, Issued, Outcome, Stage};
 use super::worker::handle;
 use super::{Ask, Landed, Model, land};
-use crate::features::Feature;
 use crate::features::catalog::harness::{Frame, Screen};
 use crate::messages::Failure;
 use crate::worker::{Command, RequestTag, Tags};
@@ -148,8 +147,14 @@ impl Desk {
             row(40, RenditionRole::Original, Language::It),
             row(41, RenditionRole::Regeneration, Language::En),
         ];
-        desk.backend
-            .queue("document_list", Ok(Page { rows, next: None }));
+        desk.backend.queue(
+            "document_list",
+            Ok(Page {
+                rows,
+                next: None,
+                total: None,
+            }),
+        );
         let original = view(40, RenditionRole::Original, validation);
         desk.backend.queue("document_get", Ok(original));
         desk.model.open(Ask::Archive {
@@ -708,6 +713,7 @@ fn fr_tpl_12_v123_a_regeneration_is_a_new_rendition_the_original_stays() {
                 row(42, RenditionRole::Regeneration, Language::En),
             ],
             next: None,
+            total: None,
         }),
     );
     let frame = desk.press("documents.archive.regenerate");

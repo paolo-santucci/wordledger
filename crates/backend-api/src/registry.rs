@@ -44,7 +44,7 @@ pub enum RevisionRule {
     Expected,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct OperationSpec {
     /// `<entity>.<action>`; also the audit action code.
     pub code: &'static str,
@@ -229,6 +229,21 @@ fields! {
     BatchComponents => "batch.components",
     BatchItems => "batch.items",
     SummaryTo => "summary.to",
+    ProposalKind => "proposal.kind",
+    ProposalPayload => "proposal.payload",
+    ProposalNote => "proposal.note",
+    ReminderSubject => "reminder.subject",
+    ReminderDueAt => "reminder.due_at",
+    ReminderNote => "reminder.note",
+    TimerJob => "timer.job",
+    TimeSeconds => "time.seconds",
+    TimeReason => "time.reason",
+    KbParent => "kb.parent",
+    KbTitle => "kb.title",
+    KbBody => "kb.body",
+    ImportScenario => "import.scenario",
+    ImportMapping => "import.mapping",
+    ImportLocale => "import.locale",
 }
 
 /// The writable fields of each request.
@@ -498,6 +513,12 @@ mod writable {
     pub const RATE: &[FieldId] = &[RateCurrency, RateValue, RateOn, RateNote];
     pub const INVOICE_BATCH: &[FieldId] = &[BatchSelection, BatchComponents];
     pub const PAYMENT_BATCH: &[FieldId] = &[BatchItems];
+    pub const PROPOSAL_NEW: &[FieldId] = &[ProposalKind, ProposalPayload, ProposalNote];
+    pub const REMINDER: &[FieldId] = &[ReminderSubject, ReminderDueAt, ReminderNote];
+    pub const TIMER: &[FieldId] = &[TimerJob];
+    pub const TIME_CORRECTION: &[FieldId] = &[TimeSeconds, TimeReason];
+    pub const KB_ARTICLE: &[FieldId] = &[KbParent, KbTitle, KbBody];
+    pub const IMPORT_RUN: &[FieldId] = &[ImportScenario, ImportMapping, ImportLocale];
 }
 
 /// A hidden operation accepts no field from that interface.
@@ -522,7 +543,10 @@ macro_rules! operations {
         impl OperationId {
             pub const ALL: &'static [OperationId] = &[$(Self::$variant),+];
 
-            pub fn spec(self) -> &'static OperationSpec {
+            /// Every row, in declaration order.
+            pub const TABLE: &'static [OperationSpec] = &[$(*Self::$variant.spec()),+];
+
+            pub const fn spec(self) -> &'static OperationSpec {
                 match self {
                     $(Self::$variant => {
                         const SPEC: OperationSpec = OperationSpec {
@@ -559,8 +583,8 @@ macro_rules! operations {
 #[rustfmt::skip]
 operations! {
     SessionCheck "session.check" Read Read Read None false NONE;
-    DemoRead "demo.read" Read Read Read None false NONE;
-    DemoIncrement "demo.increment" Write Write Write Expected false NONE;
+    DemoRead "demo.read" Read Read Hidden None false NONE;
+    DemoIncrement "demo.increment" Write Write Hidden Expected false NONE;
 
     ClientList "client.list" Read Read Read None false NONE;
     ClientGet "client.get" Read Read Read None false NONE;
@@ -640,12 +664,12 @@ operations! {
 
     DocumentList "document.list" Read Read Hidden None false NONE;
     DocumentGet "document.get" Read Read Hidden None false NONE;
-    DocumentPreview "document.preview" Read Hidden Hidden None false NONE;
+    DocumentPreview "document.preview" Read Read Hidden None false NONE;
     DocumentVerify "document.verify" Read Read Hidden None false NONE;
-    IssuerGet "issuer.get" Read Hidden Hidden None false NONE;
+    IssuerGet "issuer.get" Read Read Hidden None false NONE;
     TemplateList "template.list" Read Read Hidden None false NONE;
-    TemplateGet "template.get" Read Hidden Hidden None false NONE;
-    TemplateResolve "template.resolve" Read Hidden Hidden None false NONE;
+    TemplateGet "template.get" Read Read Hidden None false NONE;
+    TemplateResolve "template.resolve" Read Read Hidden None false NONE;
     TemplateVariables "template.variables" Read Read Hidden None false NONE;
     DocumentExportPdf "document.export_pdf" Export Read Hidden None false NONE;
     DocumentExportBundle "document.export_bundle" Export Read Hidden None false NONE;
@@ -754,7 +778,80 @@ operations! {
     SettingsSetBaseCurrency "settings.set_base_currency" Admin Hidden Hidden Expected false NONE;
     SettingsGetBaseCurrency "settings.get_base_currency" Read Hidden Hidden None false NONE;
     FinanceSaveExport "finance.save_export" Export Hidden Hidden None false NONE;
+
+    ProposalSimulate "proposal.simulate" Read Read Read None false NONE;
+    ProposalList "proposal.list" Read Read Read None false NONE;
+    ProposalGet "proposal.get" Read Read Read None false NONE;
+    ProposalCreate "proposal.create" Write Write Write None true PROPOSAL_NEW;
+    ProposalApprove "proposal.approve" Write Hidden Hidden Expected false NONE;
+    ProposalReject "proposal.reject" Write Hidden Hidden Expected false NONE;
+    ProposalExecute "proposal.execute" Financial Hidden Hidden Expected true NONE;
+
+    ViewList "view.list" Read Hidden Hidden None false NONE;
+    ViewSave "view.save" Write Hidden Hidden Expected false NONE;
+    ViewRename "view.rename" Write Hidden Hidden Expected false NONE;
+    ViewDelete "view.delete" Write Hidden Hidden Expected false NONE;
+
+    SearchRecords "search.records" Read Read Read None false NONE;
+    DashboardGet "dashboard.get" Read Read Read None false NONE;
+    CalendarRange "calendar.range" Read Read Read None false NONE;
+    ReminderList "reminder.list" Read Read Read None false NONE;
+    TimerGet "timer.get" Read Read Read None false NONE;
+    TimeEntryList "time_entry.list" Read Read Read None false NONE;
+    ReminderSave "reminder.save" Write Write Write Expected false REMINDER;
+    ReminderDismiss "reminder.dismiss" Write Write Write Expected false NONE;
+    TimerStart "timer.start" Write Write Write None false TIMER;
+    TimerPause "timer.pause" Write Write Write Expected false NONE;
+    TimerResume "timer.resume" Write Write Write Expected false NONE;
+    TimerStop "timer.stop" Write Write Write Expected false NONE;
+    TimeEntryCorrect "time_entry.correct" Write Confirm Hidden Expected false TIME_CORRECTION;
+    TimerRecover "timer.recover" Write Hidden Hidden Expected false NONE;
+    TimeEntryApply "time_entry.apply" Write Hidden Hidden Expected false NONE;
+    SearchRebuild "search.rebuild" Maintenance Hidden Hidden None false NONE;
+
+    KbList "kb.list" Read Read Read None false NONE;
+    KbGet "kb.get" Read Read Read None false NONE;
+    KbSave "kb.save" Write Write Write Expected false KB_ARTICLE;
+    KbDelete "kb.delete" Destructive Confirm Hidden Expected false NONE;
+    KbResolveConflict "kb.resolve_conflict" Write Hidden Hidden Expected false NONE;
+    KbAttach "kb.attach" Write Hidden Hidden Expected false NONE;
+
+    ExportRecords "export.records" Export Read Hidden None false NONE;
+    ImportDryRun "import.dry_run" Read Read Hidden None false NONE;
+    ImportGet "import.get" Read Read Hidden None false NONE;
+    ImportRun "import.run" Maintenance Confirm Hidden None true IMPORT_RUN;
+
+    MigrationInventory "migration.inventory" Read Read Hidden None false NONE;
+    MigrationDryRun "migration.dry_run" Read Read Hidden None false NONE;
+    MigrationReport "migration.report" Read Read Hidden None false NONE;
+    MigrationStage "migration.stage" Maintenance Confirm Hidden None true NONE;
+    MigrationSignoff "migration.signoff" Maintenance Hidden Hidden Expected false NONE;
+    MigrationAbandon "migration.abandon" Maintenance Hidden Hidden Expected false NONE;
 }
+
+/// AD-24: no class that moves money, destroys, maintains, administers or
+/// exports is ever offered to MCP.
+pub const fn mcp_class_ok(specs: &[OperationSpec]) -> bool {
+    let mut index = 0;
+    while index < specs.len() {
+        let spec = &specs[index];
+        let restricted = matches!(
+            spec.capability,
+            CapabilityClass::Financial
+                | CapabilityClass::Destructive
+                | CapabilityClass::Maintenance
+                | CapabilityClass::Admin
+                | CapabilityClass::Export
+        );
+        if restricted && !matches!(spec.mcp, Exposure::Hidden) {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+const _: () = assert!(mcp_class_ok(OperationId::TABLE));
 
 impl Serialize for OperationId {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

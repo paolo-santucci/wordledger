@@ -14,10 +14,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgctxt "app.prototype_notice"
-msgid "Technical prototype: synthetic data only"
-msgstr ""
-
 msgctxt "app.language.italian"
 msgid "Italiano"
 msgstr ""
@@ -28,34 +24,6 @@ msgstr ""
 
 msgctxt "main.adapter"
 msgid "Graphics adapter: {name} ({backend})"
-msgstr ""
-
-msgctxt "main.counter.loading"
-msgid "Loading counter…"
-msgstr ""
-
-msgctxt "main.counter.unavailable"
-msgid "Counter unavailable"
-msgstr ""
-
-msgctxt "main.counter.retry"
-msgid "Retry counter"
-msgstr ""
-
-msgctxt "main.counter.value"
-msgid "Test counter: {value}"
-msgstr ""
-
-msgctxt "main.counter.revision"
-msgid "Revision: {revision}"
-msgstr ""
-
-msgctxt "main.counter.updating"
-msgid "Updating…"
-msgstr ""
-
-msgctxt "main.counter.increment"
-msgid "Increment"
 msgstr ""
 
 msgctxt "policy.heading"
@@ -120,10 +88,6 @@ msgstr ""
 
 msgctxt "notice.saved"
 msgid "Preferences saved"
-msgstr ""
-
-msgctxt "notice.demo_conflict"
-msgid "Data changed in another session. Revision refreshed; try again."
 msgstr ""
 
 msgctxt "notice.policy_conflict"
@@ -232,6 +196,10 @@ msgstr ""
 
 msgctxt "failure.recipient_invalid"
 msgid "The encryption recipient is missing or invalid"
+msgstr ""
+
+msgctxt "job.cancel"
+msgid "Cancel"
 msgstr ""
 
 msgctxt "failure.cancelled"
@@ -1372,6 +1340,70 @@ msgctxt "failure.stdout_is_terminal"
 msgid "A binary file cannot be written to a terminal."
 msgstr ""
 
+msgctxt "failure.cursor_mismatch"
+msgid "The list changed since this page was loaded; it starts again from the first page."
+msgstr ""
+
+msgctxt "failure.view_name_taken"
+msgid "Another view already has this name."
+msgstr ""
+
+msgctxt "failure.view_definition_invalid"
+msgid "This view cannot be saved: its definition is not valid."
+msgstr ""
+
+msgctxt "failure.search_query_invalid"
+msgid "The search text must have 1 to 256 characters and at most 16 words."
+msgstr ""
+
+msgctxt "failure.search_index_rebuilding"
+msgid "The search index is being rebuilt. Try again in a moment."
+msgstr ""
+
+msgctxt "failure.timer_active"
+msgid "A timer is already active. Stop it before starting another."
+msgstr ""
+
+msgctxt "failure.timer_not_active"
+msgid "No timer is available for this action."
+msgstr ""
+
+msgctxt "failure.timer_recovery_required"
+msgid "The timer was interrupted. Choose how to recover it first."
+msgstr ""
+
+msgctxt "failure.unit_not_time"
+msgid "Time can only be added to an item measured in hours or minutes."
+msgstr ""
+
+msgctxt "failure.kb_external_edit"
+msgid "The article file was changed outside WordLegger. Choose which version to keep."
+msgstr ""
+
+msgctxt "failure.kb_title_taken"
+msgid "Another article at this level already has this title."
+msgstr ""
+
+msgctxt "failure.import_encoding_unsupported"
+msgid "The file encoding is not supported. Use UTF-8, UTF-16 with a byte order mark, or Windows-1252."
+msgstr ""
+
+msgctxt "failure.import_mapping_invalid"
+msgid "The field mapping is not valid: a column or field is unknown, or two columns fill the same field."
+msgstr ""
+
+msgctxt "failure.migration_source_changed"
+msgid "A source file changed after the inventory. Nothing was staged; read the files again."
+msgstr ""
+
+msgctxt "failure.migration_report_stale"
+msgid "The report is out of date. Review the latest reconciliation report before signing off."
+msgstr ""
+
+msgctxt "failure.migration_signoff_required"
+msgid "The migrated dataset cannot be activated until its reconciliation report is accepted."
+msgstr ""
+
 msgctxt "request.page_size"
 msgid "The page size must be between 1 and 500."
 msgstr ""
@@ -1390,6 +1422,10 @@ msgstr ""
 
 msgctxt "request.confirmation"
 msgid "The confirmation options are not valid."
+msgstr ""
+
+msgctxt "request.date_range"
+msgid "The date range is not valid: it must not run backwards and may cover at most 366 days."
 msgstr ""
 
 msgctxt "field_reason.required"
@@ -2254,4 +2290,52 @@ msgstr ""
 
 msgctxt "field.summary.to"
 msgid "End date"
+msgstr ""
+
+msgctxt "field.reminder.subject"
+msgid "Related record"
+msgstr ""
+
+msgctxt "field.reminder.due_at"
+msgid "Due date and time"
+msgstr ""
+
+msgctxt "field.reminder.note"
+msgid "Note"
+msgstr ""
+
+msgctxt "field.timer.job"
+msgid "Job"
+msgstr ""
+
+msgctxt "field.time.seconds"
+msgid "Duration in seconds"
+msgstr ""
+
+msgctxt "field.time.reason"
+msgid "Reason for the correction"
+msgstr ""
+
+msgctxt "field.kb.parent"
+msgid "Parent article"
+msgstr ""
+
+msgctxt "field.kb.title"
+msgid "Title"
+msgstr ""
+
+msgctxt "field.kb.body"
+msgid "Text"
+msgstr ""
+
+msgctxt "field.import.scenario"
+msgid "Import type"
+msgstr ""
+
+msgctxt "field.import.mapping"
+msgid "Field mapping"
+msgstr ""
+
+msgctxt "field.import.locale"
+msgid "Number and date format"
 msgstr ""

@@ -481,6 +481,7 @@ impl Books<'_> {
             client: Some(self.client),
             status: None,
             overdue_only: false,
+            ..Default::default()
         };
         let page = self.gui.list_invoices(&query, &PageRequest::default());
         let rows = page.unwrap().rows;

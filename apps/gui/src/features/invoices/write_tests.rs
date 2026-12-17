@@ -351,6 +351,7 @@ fn billable(client: ClientId) -> Page<BillableJob> {
     Page {
         rows: vec![job(3, None), job(4, Some(ExclusionReason::NotCompleted))],
         next: None,
+        total: None,
     }
 }
 

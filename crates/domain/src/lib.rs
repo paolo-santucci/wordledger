@@ -8,11 +8,15 @@ pub mod files;
 mod fixtures;
 mod identity;
 pub mod input;
+pub mod locale_parse;
 mod money;
 mod price;
+pub mod proposal;
 mod rounding;
+pub mod search_text;
 mod summary;
 mod time;
+pub mod timer;
 #[macro_use]
 mod unknown;
 // Declared after `unknown`: its code sets use that module's `code_set!`.

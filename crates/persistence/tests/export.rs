@@ -16,11 +16,14 @@ use wl_backend_api::{ArchiveRejection, BackendError, Result};
 use wl_domain::{RecordId, UtcTimestamp};
 use wl_persistence::{SUPPORTED_SCHEMA, SqliteDatasetFiles};
 
-const TABLES: [&str; 69] = [
+const TABLES: [&str; 87] = [
+    "act_proposal",
+    "act_proposal_target",
     "allocation",
     "audit_event",
     "blob",
     "business_setting",
+    "cal_reminder",
     "client",
     "client_category",
     "client_history",
@@ -63,11 +66,21 @@ const TABLES: [&str; 69] = [
     "fs_operation_step",
     "fs_record_folder",
     "idempotency_record",
+    "imp_row",
+    "imp_run",
     "invoice",
     "invoice_line",
     "job",
     "job_membership_change",
     "job_special_status",
+    "kb_article",
+    "kb_attachment",
+    "mig_id_map",
+    "mig_payload",
+    "mig_run",
+    "mig_signoff",
+    "mig_skipped",
+    "mig_source_file",
     "party_channel",
     "payment",
     "price",
@@ -79,11 +92,16 @@ const TABLES: [&str; 69] = [
     "service",
     "service_group",
     "special_status",
+    "time_entry",
+    "time_entry_correction",
+    "time_interval",
+    "time_session",
     "tpl_default",
     "tpl_legacy_source",
     "tpl_template",
     "tpl_version",
     "tpl_version_file",
+    "ui_saved_view",
     "unit",
     "unit_ratio",
 ];
@@ -438,7 +456,7 @@ fn each_alteration_of_a_staged_database_has_its_rejection() {
     };
     let cases = [
         ("PRAGMA application_id = 7", ForeignDataset),
-        ("PRAGMA user_version = 7", SchemaTooNew),
+        ("PRAGMA user_version = 8", SchemaTooNew),
         ("PRAGMA user_version = 2", UnsupportedFormatVersion),
         ("PRAGMA journal_mode = DELETE", IntegrityFailed),
         (

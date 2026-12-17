@@ -27,7 +27,7 @@ use crate::messages::Failure;
 use crate::shell::Route;
 use crate::worker::{Command, RequestTag};
 
-pub use options::{Blocked, Intent as ReviewIntent, Options, Review, TemplateChoice};
+pub use options::{Intent as ReviewIntent, Options, Review, TemplateChoice};
 
 /// What a record asks of this module.
 #[derive(Debug, Clone)]

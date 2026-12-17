@@ -10,6 +10,7 @@ csv.workspace = true
 wl-domain = { path = "../domain" }
 wl-application = { path = "../application" }
 wl-backend-api = { path = "../backend-api" }
+wl-tabular = { path = "../tabular" }
 rusqlite = { workspace = true, features = ["backup"] }
 serde.workspace = true
 serde_json.workspace = true

@@ -298,6 +298,15 @@ macro_rules! unused_billing_ports {
                 ) -> Result<Vec<StoredInvoice>> {
                     unreachable!("no use case under test reaches it")
                 }
+                fn list_invoices_sorted(
+                    &mut self,
+                    _: &InvoiceQuery,
+                    _: Option<&wl_application::query::ListAfter>,
+                    _: u16,
+                ) -> Result<wl_application::query::Listing<wl_application::finance::ListedInvoice>>
+                {
+                    unreachable!("no use case under test reaches it")
+                }
                 fn insert_invoice_draft(&mut self, _: &StoredInvoice) -> Result<()> {
                     unreachable!("no use case under test reaches it")
                 }
@@ -698,6 +707,14 @@ macro_rules! unused_ports {
                     _: Option<&Keyset>,
                     _: u16,
                 ) -> Result<Vec<StoredJob>> {
+                    unreachable!("no use case under test reaches it")
+                }
+                fn list_jobs_sorted(
+                    &mut self,
+                    _: &JobQuery,
+                    _: Option<&wl_application::query::ListAfter>,
+                    _: u16,
+                ) -> Result<wl_application::query::Listing<StoredJob>> {
                     unreachable!("no use case under test reaches it")
                 }
                 fn insert_job(&mut self, _: &StoredJob) -> Result<()> {

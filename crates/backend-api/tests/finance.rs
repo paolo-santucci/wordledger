@@ -247,8 +247,11 @@ fn every_finance_operation_has_a_method() {
         found.expect("registered")
     };
     let first = position(OperationId::FinanceToday);
+    // The finance rows are the registry block that starts at `finance.today`
+    // and ends where the next operation family (proposals) begins.
     let mut expected: Vec<String> = OperationId::ALL[first..]
         .iter()
+        .take_while(|op| !op.code().starts_with("proposal."))
         .map(|op| format!("{op:?}"))
         .collect();
     let mut named: Vec<String> = include_str!("../src/finance.rs")

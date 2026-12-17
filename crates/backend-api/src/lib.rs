@@ -1,49 +1,64 @@
 mod admin;
 mod backup;
+mod calendar;
+pub mod contract;
 mod crm;
+mod dashboard;
 mod documents;
 mod error;
 mod files;
 mod finance;
 mod fixtures;
+mod knowledge;
+mod migration;
 #[cfg(feature = "mock")]
 pub mod mock;
 mod plan;
 mod pricing;
+mod proposals;
 mod query;
 mod quotes;
 pub mod registry;
 mod restore;
+mod search;
 pub mod snapshot;
 mod templates;
+mod time;
+mod transfer;
 mod values;
+mod views;
 mod work;
 
 pub use admin::{
     AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
-    DatasetState, DatasetStatus, DestinationId, Language, OperationStage, PreOperationBackup,
-    PreferenceAdmin, ProgressSink, ProtectionInfo, UpgradeReport, UserConfirmed,
+    DatasetState, DatasetStatus, DestinationId, FormatRegion, Language, OperationStage,
+    PreOperationBackup, PreferenceAdmin, ProgressSink, ProtectionInfo, UpgradeReport,
+    UserConfirmed,
 };
 pub use backup::{
     AddDestination, BackupAdmin, BackupHealth, BackupOverview, BackupRunReport, BackupSettingsView,
     BackupTrigger, CopyFailure, CopyStatus, DestinationKind, DestinationStatus, EncryptionSetting,
     OnboardingState, RemoteStatus, RetentionPolicy, RunOutcome,
 };
+pub use calendar::*;
 pub use crm::{
     ClientPatch, ClientRow, ClientView, ContactPatch, ContactView, CrmBackend, HistoryEntryView,
     HistoryPatch, Locale, MinimumFee, NewClient, NewContact, NewHistoryEntry,
 };
+pub use dashboard::*;
 pub use documents::*;
 pub use error::{
-    ArchiveRejection, BackendError, BlobHash, FieldError, FieldReason, IssuerGaps, PathRejection,
-    RenderDenial, RenderLimitKind, RequestProblem, RuleViolation, UnsafePathReason,
-    ValidatorProblem,
+    ArchiveRejection, BackendError, BlobHash, FieldError, FieldReason, IssuerGaps, MappingProblem,
+    PathRejection, RenderDenial, RenderLimitKind, RequestProblem, RuleViolation, UnsafePathReason,
+    ValidatorProblem, ViewProblem,
 };
 pub use files::*;
 pub use fixtures::{
     BenchmarkOperation, BenchmarkReport, BuildInfo, DatasetInfo, FixtureAdmin, FixtureReport,
     OracleFailure, OracleReport,
 };
+pub use knowledge::*;
+pub use migration::*;
 pub use plan::{
     Consequence, ConsequenceCode, Execution, FinancialPreview, IdempotencyKey, Outcome, Plan,
     PlanToken, PlannedRecord, ProvisionalNumber, RecordKind,
@@ -55,10 +70,13 @@ pub use pricing::{
     UnitConversion, UnitConversionView, UnitPatch, UnitRatioPatch, UnitRatioView, UnitSnapshot,
     UnitView,
 };
+pub use proposals::*;
 pub use query::{
     ArchivedFilter, CashQuery, CatalogQuery, ClientQuery, ContactQuery, CreditNoteQuery, Cursor,
-    DEFAULT_PAGE_SIZE, HistoryQuery, InvoiceQuery, JobQuery, MAX_PAGE_SIZE, MembershipFilter, Page,
-    PageRequest, PriceQuery, PriceScope, ProjectQuery, QuoteQuery, RateQuery, ServiceQuery,
+    CursorV2, DEFAULT_PAGE_SIZE, DateRange, Direction, HistoryQuery, InvoiceDateField,
+    InvoiceQuery, InvoiceSortKey, JobDateField, JobQuery, JobSortKey, ListQuery, MAX_PAGE_SIZE,
+    MembershipFilter, Page, PageRequest, PriceQuery, PriceScope, ProjectQuery, QueryHash,
+    QuoteQuery, RateQuery, SearchText, ServiceQuery, SortSpec,
 };
 pub use quotes::{
     ConversionKind, ConversionTarget, ConversionView, NewQuote, OpenQuoteStatus, QuoteBackend,
@@ -68,12 +86,15 @@ pub use registry::{
     CapabilityClass, Exposure, FieldId, Fields, OperationId, OperationSpec, RevisionRule,
 };
 pub use restore::{ActivationReport, RestoreAdmin, StageRestore, StagedRestore, StagedRestoreId};
+pub use search::*;
 /// Bound of the payloads the application fingerprints.
 pub use serde::Serialize;
 /// Bound of what the application reads back from frozen JSON.
 pub use serde::de::DeserializeOwned;
 pub use snapshot::VariableReference;
 pub use templates::*;
+pub use time::*;
+pub use transfer::*;
 pub use values::{
     Amount, Availability, BatchId, ChannelInput, ClientId, Coded, ContactId, CreditNoteId,
     ExchangeRateId, FileEntryId, FsOperationId, HistoryEntryId, IncidentId, InvoiceId,
@@ -82,6 +103,7 @@ pub use values::{
     RefundId, RenditionId, ServiceGroupId, ServiceId, SettlementId, SpecialStatusId, TemplateId,
     TemplateVersionId, UnavailableReason, UnitId, UnitRatioId, input,
 };
+pub use views::*;
 pub use wl_domain::finance::codes::{
     BatchItemStatus, BatchKind, ComponentKind as ComponentKindView,
     CreditScopeKind as CreditScopeView, DifferenceKind, DocumentKind, DocumentStatus, LegRole,
@@ -101,7 +123,7 @@ pub use work::{
 pub use finance::*;
 
 /// Version of the typed contract in this crate.
-pub const CONTRACT_VERSION: u32 = 3;
+pub const CONTRACT_VERSION: u32 = 4;
 
 pub type Result<T> = std::result::Result<T, BackendError>;
 
@@ -130,12 +152,38 @@ pub trait Backend: Send + Sync {
 
 /// The whole external contract: what an adapter is composed with.
 pub trait BusinessBackend:
-    Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend + FinanceBackend
+    Backend
+    + CrmBackend
+    + PricingBackend
+    + WorkBackend
+    + QuoteBackend
+    + FinanceBackend
+    + ProposalBackend
+    + SearchBackend
+    + TimeBackend
+    + KnowledgeBackend
+    + CalendarBackend
+    + DashboardBackend
+    + TransferBackend
+    + MigrationBackend
 {
 }
 
 impl<T> BusinessBackend for T where
-    T: Backend + CrmBackend + PricingBackend + WorkBackend + QuoteBackend + FinanceBackend
+    T: Backend
+        + CrmBackend
+        + PricingBackend
+        + WorkBackend
+        + QuoteBackend
+        + FinanceBackend
+        + ProposalBackend
+        + SearchBackend
+        + TimeBackend
+        + KnowledgeBackend
+        + CalendarBackend
+        + DashboardBackend
+        + TransferBackend
+        + MigrationBackend
 {
 }
 

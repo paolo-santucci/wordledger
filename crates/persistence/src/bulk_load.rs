@@ -11,7 +11,7 @@ use wl_domain::{
 
 /// The tables an empty dataset has no row in. Allocated codes count: they can
 /// never be issued again, so a load could not reuse them.
-const MUST_BE_EMPTY: [&str; 62] = [
+const MUST_BE_EMPTY: [&str; 80] = [
     "SELECT EXISTS(SELECT 1 FROM client)",
     "SELECT EXISTS(SELECT 1 FROM job)",
     "SELECT EXISTS(SELECT 1 FROM invoice)",
@@ -74,6 +74,24 @@ const MUST_BE_EMPTY: [&str; 62] = [
     "SELECT EXISTS(SELECT 1 FROM tpl_template)",
     "SELECT EXISTS(SELECT 1 FROM tpl_version)",
     "SELECT EXISTS(SELECT 1 FROM tpl_version_file)",
+    "SELECT EXISTS(SELECT 1 FROM act_proposal)",
+    "SELECT EXISTS(SELECT 1 FROM act_proposal_target)",
+    "SELECT EXISTS(SELECT 1 FROM ui_saved_view)",
+    "SELECT EXISTS(SELECT 1 FROM time_session)",
+    "SELECT EXISTS(SELECT 1 FROM time_interval)",
+    "SELECT EXISTS(SELECT 1 FROM time_entry)",
+    "SELECT EXISTS(SELECT 1 FROM time_entry_correction)",
+    "SELECT EXISTS(SELECT 1 FROM kb_article)",
+    "SELECT EXISTS(SELECT 1 FROM kb_attachment)",
+    "SELECT EXISTS(SELECT 1 FROM cal_reminder)",
+    "SELECT EXISTS(SELECT 1 FROM imp_run)",
+    "SELECT EXISTS(SELECT 1 FROM imp_row)",
+    "SELECT EXISTS(SELECT 1 FROM mig_run)",
+    "SELECT EXISTS(SELECT 1 FROM mig_source_file)",
+    "SELECT EXISTS(SELECT 1 FROM mig_id_map)",
+    "SELECT EXISTS(SELECT 1 FROM mig_payload)",
+    "SELECT EXISTS(SELECT 1 FROM mig_skipped)",
+    "SELECT EXISTS(SELECT 1 FROM mig_signoff)",
 ];
 
 /// The caller's transaction scope makes the load all or nothing.

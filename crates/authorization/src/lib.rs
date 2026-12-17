@@ -229,6 +229,13 @@ pub fn read_policy(path: &Path, interface: ExternalInterface) -> Result<PolicyRe
     policy(&c, interface)
 }
 
+/// The revision of `interface`'s policy. It rises on every committed mode change,
+/// so a mode switched off and on again never returns to an earlier revision.
+/// Read-only and fail-closed like [`read_policy`].
+pub fn policy_revision(path: &Path, interface: ExternalInterface) -> Result<i64> {
+    read_policy(path, interface).map(|record| record.revision)
+}
+
 /// Composition root for the GUI only. Application-level boundary, not OS isolation.
 ///
 /// Optimistic concurrency: `expected_revision` is the revision the caller last
@@ -358,6 +365,34 @@ mod tests {
             .unwrap();
         let rows = statement.query_map([], |row| row.get(0)).unwrap();
         rows.map(|row| row.unwrap()).collect()
+    }
+
+    #[test]
+    fn fr_prop_02_policy_revision() {
+        let store = temp_store();
+        initialize(&store.0).unwrap();
+        let mcp = ExternalInterface::Mcp;
+        let mut revision = policy_revision(&store.0, mcp).unwrap();
+        for mode in [AccessMode::ReadOnly, AccessMode::ReadWrite] {
+            revision = set_policy(&store.0, mcp, mode, revision, true, changed_at())
+                .unwrap()
+                .revision;
+        }
+        assert_eq!(policy_revision(&store.0, mcp).unwrap(), 2);
+        // Off, then on again: the revision moves on and never returns to 2.
+        for mode in [AccessMode::Disabled, AccessMode::ReadWrite] {
+            revision = set_policy(&store.0, mcp, mode, revision, true, changed_at())
+                .unwrap()
+                .revision;
+            assert_ne!(revision, 2);
+        }
+        assert_eq!(policy_revision(&store.0, mcp).unwrap(), 4);
+        // An unreadable store fails closed.
+        tamper(&store.0, "DROP TABLE policy");
+        assert_eq!(
+            policy_revision(&store.0, mcp),
+            Err(BackendError::AccessDenied)
+        );
     }
 
     #[test]

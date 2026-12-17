@@ -9,38 +9,59 @@ use std::sync::Arc;
 
 use wl_application::runner::UseCase;
 use wl_backend_api::{
-    BusinessSettingsAdmin, CatalogQuery, CivilDateTime, ClientId, ClientPatch, ClientQuery,
-    ClientRow, ClientView, ContactId, ContactPatch, ContactQuery, ContactView, ConversionTarget,
-    ConversionView, CopyPrices, CrmBackend, Execution, HistoryEntryId, HistoryEntryView,
-    HistoryPatch, HistoryQuery, IdempotencyKey, ItemPreview, JobId, JobPatch, JobQuery, JobRow,
-    JobView, Membership, NewClient, NewContact, NewHistoryEntry, NewJob, NewPrice, NewProject,
-    NewQuote, NewService, NewServiceGroup, NewSpecialStatus, NewUnit, NewUnitRatio, OperationId,
-    Outcome, Page, PageRequest, PriceId, PriceKey, PricePatch, PriceQuery, PriceResolution,
-    PriceView, PricingBackend, PricingView, ProjectId, ProjectPatch, ProjectQuery, ProjectRow,
-    ProjectView, QuoteBackend, QuoteDecision, QuoteId, QuotePatch, QuoteQuery, QuoteRow, QuoteView,
-    Result, ServiceGroupId, ServiceGroupPatch, ServiceGroupView, ServiceId, ServicePatch,
-    ServiceQuery, ServiceView, SpecialStatusId, SpecialStatusPatch, SpecialStatusView, UnitId,
-    UnitPatch, UnitRatioId, UnitRatioPatch, UnitRatioView, UnitView, WorkBackend, WorkflowMode,
-    WorkflowView,
+    ActivationReport, ApplyTime, ArticleId, ArticleSummary, ArticleView, BusinessSettingsAdmin,
+    CalendarBackend, CalendarEntry, CalendarQuery, CancelToken, CatalogQuery, CivilDateTime,
+    ClientId, ClientPatch, ClientQuery, ClientRow, ClientView, ContactId, ContactPatch,
+    ContactQuery, ContactView, ConversionTarget, ConversionView, CopyPrices, CorrectTimeEntry,
+    CreateProposal, CrmBackend, DashboardBackend, DashboardView, DeleteOutcome, Execution,
+    ExportRecords, ExportedFile, HistoryEntryId, HistoryEntryView, HistoryPatch, HistoryQuery,
+    IdempotencyKey, ImportRequest, ImportRunId, ImportRunReport, Inventory, ItemPreview, JobId,
+    JobPatch, JobQuery, JobRow, JobView, Keep, KnowledgeAdmin, KnowledgeBackend, MappingReport,
+    Membership, MigrationAdmin, MigrationBackend, MigrationRunId, MigrationSource, ModuleId,
+    NewClient, NewContact, NewHistoryEntry, NewJob, NewPrice, NewProject, NewQuote, NewService,
+    NewServiceGroup, NewSpecialStatus, NewUnit, NewUnitRatio, OperationId, Outcome, Page,
+    PageRequest, Plan, PriceId, PriceKey, PricePatch, PriceQuery, PriceResolution, PriceView,
+    PricingBackend, PricingView, ProgressSink, ProjectId, ProjectPatch, ProjectQuery, ProjectRow,
+    ProjectView, ProposalAdmin, ProposalBackend, ProposalId, ProposalOutcome, ProposalQuery,
+    ProposalReview, ProposalView, QuoteBackend, QuoteDecision, QuoteId, QuotePatch, QuoteQuery,
+    QuoteRow, QuoteView, RebuildReport, ReconciliationReport, Recovery, RecoveryOutcome,
+    ReminderId, ReminderQuery, ReminderView, Result, SaveArticle, SaveReminder, SaveView,
+    SavedView, SearchAdmin, SearchBackend, SearchQuery, SearchResults, ServiceGroupId,
+    ServiceGroupPatch, ServiceGroupView, ServiceId, ServicePatch, ServiceQuery, ServiceView,
+    Signoff, SpecialStatusId, SpecialStatusPatch, SpecialStatusView, TimeAdmin, TimeBackend,
+    TimeEntryQuery, TimeEntryView, TimeSessionId, TimerView, TransferBackend, UnitId, UnitPatch,
+    UnitRatioId, UnitRatioPatch, UnitRatioView, UnitView, UserChosenPath, UserConfirmed, ViewAdmin,
+    ViewId, ViewKind, WorkBackend, WorkflowMode, WorkflowView,
 };
 use wl_persistence::{Sha256Fingerprinter, SqliteBusinessStore, SqliteLocalCalendar};
 use wl_platform::RandomIdSource;
 
-use crate::{Caller, CallerGate, GuiBackend, LocalBackend, Locks, SharedClock};
+use crate::{
+    Caller, CallerGate, GuiBackend, LocalBackend, Locks, SharedClock, import_activation, imports,
+};
 
+mod calendar;
 mod catalog;
 mod crm;
+mod dashboard;
 pub(crate) mod documents;
 pub(crate) mod files;
 mod finance;
 mod finance_settings;
+mod knowledge;
 mod pricing;
 mod projects;
+mod proposals;
 mod quotes;
+mod search;
 mod settings;
 mod templates;
 #[cfg(test)]
 mod test_support;
+mod time;
+pub(crate) use time::recover_interrupted_timer;
+mod transfer;
+mod views;
 mod work;
 mod workspace;
 
@@ -552,11 +573,307 @@ macro_rules! compose_business {
                 quotes::convert_quote(self.local(), id, rev, to, key)
             }
         }
+
+        impl ProposalBackend for $backend {
+            fn simulate_proposal(&self, req: &CreateProposal) -> Result<Plan> {
+                proposals::simulate_proposal(self.local(), req)
+            }
+
+            fn create_proposal(&self, req: &CreateProposal) -> Result<ProposalView> {
+                proposals::create_proposal(self.local(), req)
+            }
+
+            fn list_proposals(&self, q: &ProposalQuery) -> Result<Page<ProposalView>> {
+                proposals::list_proposals(self.local(), q)
+            }
+
+            fn get_proposal(&self, id: ProposalId) -> Result<ProposalView> {
+                proposals::get_proposal(self.local(), id)
+            }
+        }
+
+        impl SearchBackend for $backend {
+            fn search(&self, q: &SearchQuery) -> Result<SearchResults> {
+                search::search(self.local(), q)
+            }
+        }
+
+        impl TimeBackend for $backend {
+            fn active_timer(&self) -> Result<Option<TimerView>> {
+                time::active_timer(self.local())
+            }
+
+            fn start_timer(&self, job: JobId) -> Result<TimerView> {
+                time::start_timer(self.local(), job)
+            }
+
+            fn pause_timer(&self, id: TimeSessionId, rev: i64) -> Result<TimerView> {
+                time::pause_timer(self.local(), id, rev)
+            }
+
+            fn resume_timer(&self, id: TimeSessionId, rev: i64) -> Result<TimerView> {
+                time::resume_timer(self.local(), id, rev)
+            }
+
+            fn stop_timer(&self, id: TimeSessionId, rev: i64) -> Result<TimeEntryView> {
+                time::stop_timer(self.local(), id, rev)
+            }
+
+            fn list_time_entries(
+                &self,
+                q: &TimeEntryQuery,
+                p: &PageRequest,
+            ) -> Result<Page<TimeEntryView>> {
+                time::list_time_entries(self.local(), q, p)
+            }
+
+            fn correct_time_entry(&self, req: &CorrectTimeEntry) -> Result<Outcome<TimeEntryView>> {
+                time::correct_time_entry(self.local(), req)
+            }
+        }
+
+        impl KnowledgeBackend for $backend {
+            fn list_articles(
+                &self,
+                parent: Option<ArticleId>,
+                page: &PageRequest,
+            ) -> Result<Page<ArticleSummary>> {
+                knowledge::list_articles(self.local(), parent, page)
+            }
+
+            fn get_article(&self, id: ArticleId) -> Result<ArticleView> {
+                knowledge::get_article(self.local(), id)
+            }
+
+            fn save_article(&self, req: &SaveArticle) -> Result<ArticleView> {
+                knowledge::save_article(self.local(), req)
+            }
+
+            fn delete_article(
+                &self,
+                id: ArticleId,
+                expected_revision: i64,
+                execution: Execution,
+            ) -> Result<Outcome<DeleteOutcome>> {
+                knowledge::delete_article(self.local(), id, expected_revision, execution)
+            }
+        }
+
+        impl CalendarBackend for $backend {
+            fn calendar(&self, q: &CalendarQuery) -> Result<Vec<CalendarEntry>> {
+                calendar::calendar(self.local(), q)
+            }
+
+            fn list_reminders(
+                &self,
+                q: &ReminderQuery,
+                p: &PageRequest,
+            ) -> Result<Page<ReminderView>> {
+                calendar::list_reminders(self.local(), q, p)
+            }
+
+            fn save_reminder(&self, req: &SaveReminder) -> Result<ReminderView> {
+                calendar::save_reminder(self.local(), req)
+            }
+
+            fn dismiss_reminder(
+                &self,
+                id: ReminderId,
+                expected_revision: i64,
+            ) -> Result<ReminderView> {
+                calendar::dismiss_reminder(self.local(), id, expected_revision)
+            }
+        }
+
+        impl DashboardBackend for $backend {
+            fn dashboard(&self) -> Result<DashboardView> {
+                dashboard::dashboard(self.local())
+            }
+        }
+
+        impl TransferBackend for $backend {
+            fn export_records(
+                &self,
+                req: &ExportRecords,
+                cancel: &CancelToken,
+            ) -> Result<ExportedFile> {
+                transfer::export_records(self.local(), req, cancel)
+            }
+
+            fn import_dry_run(
+                &self,
+                req: &ImportRequest,
+                cancel: &CancelToken,
+            ) -> Result<ImportRunReport> {
+                transfer::import_dry_run(self.local(), req, cancel)
+            }
+
+            fn import_run(
+                &self,
+                req: &ImportRequest,
+                cancel: &CancelToken,
+                _progress: &dyn ProgressSink,
+            ) -> Result<ImportRunReport> {
+                transfer::import_run(self.local(), req, cancel)
+            }
+
+            fn import_get(&self, id: ImportRunId) -> Result<ImportRunReport> {
+                transfer::import_get(self.local(), id)
+            }
+        }
+
+        impl MigrationBackend for $backend {
+            fn migration_inventory(&self, src: &MigrationSource) -> Result<Inventory> {
+                imports::inventory(self.local(), src)
+            }
+
+            fn migration_dry_run(
+                &self,
+                src: &MigrationSource,
+                cancel: &CancelToken,
+            ) -> Result<MappingReport> {
+                imports::dry_run(self.local(), src, cancel)
+            }
+
+            fn migration_stage(
+                &self,
+                src: &MigrationSource,
+                key: IdempotencyKey,
+                execution: Execution,
+                cancel: &CancelToken,
+                progress: &dyn ProgressSink,
+            ) -> Result<ReconciliationReport> {
+                imports::stage(self.local(), src, key, execution, cancel, progress)
+            }
+
+            fn migration_report(&self, run: MigrationRunId) -> Result<ReconciliationReport> {
+                imports::report(self.local(), run)
+            }
+        }
     };
 }
 
 compose_business!(LocalBackend);
 compose_business!(GuiBackend);
+
+/// Owner-only: no external backend implements it.
+impl MigrationAdmin for GuiBackend {
+    fn migration_signoff(
+        &self,
+        run: MigrationRunId,
+        report_sha256: String,
+        decision: Signoff,
+        confirmed: UserConfirmed,
+        cancel: &CancelToken,
+        progress: &dyn ProgressSink,
+    ) -> Result<ActivationReport> {
+        import_activation::signoff(
+            self.local(),
+            run,
+            report_sha256,
+            decision,
+            confirmed,
+            cancel,
+            progress,
+        )
+    }
+
+    fn migration_abandon(&self, run: MigrationRunId) -> Result<()> {
+        import_activation::abandon(self.local(), run)
+    }
+}
+
+/// Owner-only: no external backend implements it.
+impl ProposalAdmin for GuiBackend {
+    fn review_proposal(&self, id: ProposalId) -> Result<ProposalReview> {
+        proposals::review_proposal(self.local(), id)
+    }
+
+    fn approve_proposal(&self, id: ProposalId, expected_revision: i64) -> Result<ProposalView> {
+        proposals::approve_proposal(self.local(), id, expected_revision)
+    }
+
+    fn reject_proposal(&self, id: ProposalId, expected_revision: i64) -> Result<ProposalView> {
+        proposals::reject_proposal(self.local(), id, expected_revision)
+    }
+
+    fn execute_proposal(
+        &self,
+        id: ProposalId,
+        expected_revision: i64,
+        cancel: &CancelToken,
+        progress: &dyn ProgressSink,
+    ) -> Result<ProposalOutcome> {
+        proposals::execute_proposal(self.local(), id, expected_revision, cancel, progress)
+    }
+}
+
+/// Owner-only: no external backend implements it.
+impl ViewAdmin for GuiBackend {
+    fn list_views(&self, module: ModuleId, kind: ViewKind) -> Result<Vec<SavedView>> {
+        views::list_views(self.local(), module, kind)
+    }
+
+    fn save_view(&self, request: &SaveView) -> Result<SavedView> {
+        views::save_view(self.local(), request)
+    }
+
+    fn rename_view(&self, id: ViewId, name: String, expected_revision: i64) -> Result<SavedView> {
+        views::rename_view(self.local(), id, name, expected_revision)
+    }
+
+    fn delete_view(&self, id: ViewId, expected_revision: i64) -> Result<()> {
+        views::delete_view(self.local(), id, expected_revision)
+    }
+}
+
+/// Owner-only: no external backend implements it.
+impl SearchAdmin for GuiBackend {
+    fn rebuild_search_index(
+        &self,
+        cancel: &CancelToken,
+        _progress: &dyn ProgressSink,
+    ) -> Result<RebuildReport> {
+        search::rebuild_search_index(self.local(), cancel)
+    }
+}
+
+/// Owner-only: no external backend implements it.
+impl TimeAdmin for GuiBackend {
+    fn recover_timer(
+        &self,
+        id: TimeSessionId,
+        choice: Recovery,
+        rev: i64,
+    ) -> Result<RecoveryOutcome> {
+        time::recover_timer(self.local(), id, choice, rev)
+    }
+
+    fn apply_time(&self, req: &ApplyTime) -> Result<Outcome<JobView>> {
+        time::apply_time(self.local(), req)
+    }
+}
+
+/// Owner-only: no external backend implements it.
+impl KnowledgeAdmin for GuiBackend {
+    fn resolve_conflict(
+        &self,
+        id: ArticleId,
+        keep: Keep,
+        expected_revision: i64,
+    ) -> Result<ArticleView> {
+        knowledge::resolve_conflict(self.local(), id, keep, expected_revision)
+    }
+
+    fn attach(
+        &self,
+        id: ArticleId,
+        file: &UserChosenPath,
+        expected_revision: i64,
+    ) -> Result<ArticleView> {
+        knowledge::attach(self.local(), id, file, expected_revision)
+    }
+}
 
 /// Owner-only: no external backend implements it.
 impl BusinessSettingsAdmin for GuiBackend {
@@ -849,5 +1166,135 @@ mod tests {
             finance.list_invoices(&InvoiceQuery::default(), &page)
         ));
         assert!(!root.exists());
+    }
+}
+
+#[cfg(test)]
+mod ancillary_tests {
+    //! The ancillary families are composed (TASK-72 to TASK-76). The knowledgebase
+    //! keeps its files under the Business root, so a profile without one answers
+    //! `BUSINESS_ROOT_UNAVAILABLE`; with a root, an unknown article is `NOT_FOUND`
+    //! (FR-19, FR-20, FR-69; EC-44).
+
+    use wl_backend_api::{
+        AccessMode, ArticleId, BackendError, CalendarBackend, CalendarQuery, CivilDate,
+        DashboardBackend, ExternalInterface, FileAdmin, Keep, KnowledgeAdmin, KnowledgeBackend,
+        MigrationAdmin, MigrationBackend, MigrationRunId, MigrationSource, PageRequest, RecordId,
+        SearchBackend, SearchQuery, SearchText, SourceFile, UserChosenPath,
+    };
+
+    use super::test_support::Profile;
+
+    fn unknown() -> RecordId {
+        RecordId::from_bytes([1; 16])
+    }
+
+    fn root_unavailable<T>() -> Result<T, BackendError> {
+        Err(BackendError::BusinessRootUnavailable)
+    }
+
+    fn search() -> SearchQuery {
+        SearchQuery {
+            text: SearchText::new("synthetic").unwrap(),
+            kinds: Vec::new(),
+            include_archived: false,
+            limit: None,
+        }
+    }
+
+    #[test]
+    fn fr_other_01_local_stub() {
+        let profile = Profile::new();
+        // Composed (TASK-72): a dataset whose index was never built answers that
+        // it is being built, not that search is unsupported.
+        assert_eq!(
+            profile.gui.search(&search()),
+            Err(BackendError::SearchIndexRebuilding)
+        );
+    }
+
+    #[test]
+    fn fr_mig_02_local_stub() {
+        let profile = Profile::new();
+        let source = MigrationSource::Inline(vec![SourceFile {
+            name: "customers.dbf".to_owned(),
+            bytes: Vec::new(),
+        }]);
+        // Composed (TASK-99): the inventory reads the files, and a file that
+        // is no table is refused. Abandon is composed (TASK-100): a run that was
+        // never staged is not found.
+        assert_eq!(
+            profile.gui.migration_inventory(&source),
+            Err(BackendError::InvalidValue)
+        );
+        assert_eq!(
+            profile.gui.migration_abandon(MigrationRunId(unknown())),
+            Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
+    fn every_ancillary_family_answers_from_the_store_for_the_owner() {
+        let gui = &Profile::new().gui;
+        let page = PageRequest::default();
+        let day = CivilDate::new(2026, 3, 1).unwrap();
+        let range = CalendarQuery {
+            from: day,
+            to: day,
+            kinds: Vec::new(),
+            statuses: Vec::new(),
+        };
+
+        // Composed (TASK-73): the knowledgebase reads files under the Business
+        // root, which a fresh profile has not got.
+        assert_eq!(gui.list_articles(None, &page), root_unavailable());
+        // Composed (TASK-76): the calendar and the dashboard answer from the
+        // store, whatever the dataset holds.
+        assert_eq!(gui.calendar(&range), Ok(Vec::new()));
+        assert!(gui.dashboard().is_ok());
+    }
+
+    #[test]
+    fn the_owner_only_knowledge_admin_is_composed_on_the_gui_backend() {
+        let profile = Profile::new();
+        let gui = &profile.gui;
+        let article = ArticleId(unknown());
+
+        // No Business root: the call reaches the store and finds no root.
+        assert_eq!(
+            gui.resolve_conflict(article, Keep::Disk, 0),
+            root_unavailable()
+        );
+
+        // With a root the operation runs: the article is simply unknown.
+        let root = tempfile::tempdir().unwrap();
+        gui.business_root_set(&UserChosenPath::new(root.path().to_path_buf()))
+            .unwrap();
+        assert_eq!(
+            gui.list_articles(None, &PageRequest::default())
+                .map(|page| page.rows),
+            Ok(Vec::new())
+        );
+        assert_eq!(
+            gui.resolve_conflict(article, Keep::Disk, 0),
+            Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
+    fn an_external_caller_is_gated_before_the_stub_answers() {
+        let profile = Profile::new();
+        for interface in [ExternalInterface::Cli, ExternalInterface::Mcp] {
+            let external = profile.external(interface);
+            assert_eq!(external.search(&search()), Err(BackendError::AccessDenied));
+            assert_eq!(external.dashboard(), Err(BackendError::AccessDenied));
+            profile.set_mode(interface, AccessMode::ReadOnly);
+            assert_eq!(
+                external.search(&search()),
+                Err(BackendError::SearchIndexRebuilding)
+            );
+            // Composed (TASK-76): Read-only may read the dashboard.
+            assert!(external.dashboard().is_ok());
+        }
     }
 }

@@ -57,7 +57,11 @@ pub fn list_quotes<S: BusinessStore>(
             .into_iter()
             .map(|quote| quote_row(quote, epoch))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

@@ -77,10 +77,6 @@ impl Customize {
         }
     }
 
-    pub fn has_parameters(&self) -> bool {
-        !self.parameters.is_empty()
-    }
-
     pub fn is_dirty(&self) -> bool {
         self.entries != self.baseline
     }

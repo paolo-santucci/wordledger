@@ -154,6 +154,7 @@ fn list(
     Ok(Page {
         rows,
         next: page.next,
+        total: None,
     })
 }
 
@@ -210,6 +211,7 @@ fn clients(
     Ok(Page {
         rows: rows.map(|row| (row.id.0, row.name, row.code)).collect(),
         next: page.next,
+        total: None,
     })
 }
 
@@ -229,5 +231,6 @@ fn contacts(
             .map(|row| (row.id.0, row.name, row.role.unwrap_or_default()))
             .collect(),
         next: page.next,
+        total: None,
     })
 }

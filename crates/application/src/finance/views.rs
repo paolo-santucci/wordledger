@@ -204,7 +204,11 @@ pub(crate) fn filtered_page<Tx, T, R>(
                         .as_ref()
                         .map(|last| encode_cursor(op, last))
                         .transpose()?;
-                    return Ok(Page { rows, next });
+                    return Ok(Page {
+                        rows,
+                        next,
+                        total: None,
+                    });
                 }
                 rows.push(row);
                 last_kept = Some(at.clone());
@@ -212,7 +216,11 @@ pub(crate) fn filtered_page<Tx, T, R>(
             after = Some(at);
         }
         if exhausted {
-            return Ok(Page { rows, next: None });
+            return Ok(Page {
+                rows,
+                next: None,
+                total: None,
+            });
         }
     }
 }

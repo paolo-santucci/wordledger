@@ -220,7 +220,7 @@ fn the_m3_archive_restores_reconciled_and_keeps_every_legacy_row() {
             assert_eq!(staged.summary.counts, archived_counts(AUDITED));
             assert_eq!(staged.summary.totals, archived_totals());
             assert_eq!(staged.summary.unknown_values, 7);
-            assert_eq!(profile.state(), DatasetState::Ready { schema: 6 });
+            assert_eq!(profile.state(), DatasetState::Ready { schema: 7 });
             let restored = profile.summary();
             assert_eq!(
                 restored.counts,

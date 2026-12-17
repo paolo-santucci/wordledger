@@ -269,6 +269,8 @@ pub enum RequestProblem {
     IdempotencyKey,
     PlanToken,
     Confirmation,
+    /// A date range that runs backwards or is longer than the list allows.
+    DateRange,
 }
 
 impl RequestProblem {
@@ -279,6 +281,61 @@ impl RequestProblem {
             Self::IdempotencyKey => "IDEMPOTENCY_KEY",
             Self::PlanToken => "PLAN_TOKEN",
             Self::Confirmation => "CONFIRMATION",
+            Self::DateRange => "DATE_RANGE",
+        }
+    }
+}
+
+/// Why a saved-view definition or name is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewProblem {
+    UnsupportedVersion,
+    /// Empty after trimming, or over 80 characters.
+    Name,
+    TooLarge,
+    TooManyColumns,
+    NoVisibleColumn,
+    DuplicateColumn,
+    UnknownColumn,
+    ColumnWidth,
+    UnknownSortKey,
+    UnknownFilter,
+}
+
+impl ViewProblem {
+    fn code(self) -> &'static str {
+        match self {
+            Self::UnsupportedVersion => "UNSUPPORTED_VERSION",
+            Self::Name => "NAME",
+            Self::TooLarge => "TOO_LARGE",
+            Self::TooManyColumns => "TOO_MANY_COLUMNS",
+            Self::NoVisibleColumn => "NO_VISIBLE_COLUMN",
+            Self::DuplicateColumn => "DUPLICATE_COLUMN",
+            Self::UnknownColumn => "UNKNOWN_COLUMN",
+            Self::ColumnWidth => "COLUMN_WIDTH",
+            Self::UnknownSortKey => "UNKNOWN_SORT_KEY",
+            Self::UnknownFilter => "UNKNOWN_FILTER",
+        }
+    }
+}
+
+/// Why an import mapping is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MappingProblem {
+    /// The mapping names a column the file does not have.
+    UnknownColumn,
+    /// The mapping names a target the scenario does not have.
+    UnknownTarget,
+    /// Two columns are mapped to one target.
+    DuplicateTarget,
+}
+
+impl MappingProblem {
+    fn code(self) -> &'static str {
+        match self {
+            Self::UnknownColumn => "UNKNOWN_COLUMN",
+            Self::UnknownTarget => "UNKNOWN_TARGET",
+            Self::DuplicateTarget => "DUPLICATE_TARGET",
         }
     }
 }
@@ -510,6 +567,43 @@ pub enum BackendError {
     PermanentDeleteNotConfirmed,
     FsOperationPending,
     StdoutIsTerminal,
+    // Lists and saved views.
+    /// The cursor was issued for another operation or another query.
+    CursorMismatch,
+    /// Another view of the same module and kind has the same folded name.
+    ViewNameTaken,
+    ViewDefinitionInvalid(ViewProblem),
+    /// Empty after normalisation, over 256 characters or over 16 terms.
+    SearchQueryInvalid,
+    // Search, time tracking and the calendar.
+    /// The search index is missing or far behind; a rebuild was started.
+    SearchIndexRebuilding,
+    /// A timer is already running, paused or waiting for recovery.
+    TimerActive,
+    /// Pause, resume or stop with no session that allows it.
+    TimerNotActive,
+    /// The session waits for the owner's recovery choice.
+    TimerRecoveryRequired,
+    /// Time is applied to a job whose unit is not hours or minutes.
+    UnitNotTime,
+    // Knowledgebase and structured import.
+    /// The article file changed on disk since the last save: nothing was
+    /// overwritten, and the owner chooses which version stays.
+    KbExternalEdit,
+    /// A sibling article has the same folded title.
+    KbTitleTaken,
+    /// The file is not UTF-8, UTF-16LE with a byte order mark, or the
+    /// declared CP1252.
+    ImportEncodingUnsupported,
+    /// The mapping names an unknown column or target, or maps one target twice.
+    ImportMappingInvalid(MappingProblem),
+    // TO3000 migration.
+    /// A source file's hash differs from the inventory's: nothing was staged.
+    MigrationSourceChanged,
+    /// A signoff presents a report hash that is not the latest reconciliation.
+    MigrationReportStale,
+    /// Activation without an accepted signoff.
+    MigrationSignoffRequired,
 }
 
 impl BackendError {
@@ -581,6 +675,22 @@ impl BackendError {
             Self::PermanentDeleteNotConfirmed => "PERMANENT_DELETE_NOT_CONFIRMED",
             Self::FsOperationPending => "FS_OPERATION_PENDING",
             Self::StdoutIsTerminal => "STDOUT_IS_TERMINAL",
+            Self::CursorMismatch => "CURSOR_MISMATCH",
+            Self::ViewNameTaken => "VIEW_NAME_TAKEN",
+            Self::ViewDefinitionInvalid(_) => "VIEW_DEFINITION_INVALID",
+            Self::SearchQueryInvalid => "SEARCH_QUERY_INVALID",
+            Self::SearchIndexRebuilding => "SEARCH_INDEX_REBUILDING",
+            Self::TimerActive => "TIMER_ACTIVE",
+            Self::TimerNotActive => "TIMER_NOT_ACTIVE",
+            Self::TimerRecoveryRequired => "TIMER_RECOVERY_REQUIRED",
+            Self::UnitNotTime => "UNIT_NOT_TIME",
+            Self::KbExternalEdit => "KB_EXTERNAL_EDIT",
+            Self::KbTitleTaken => "KB_TITLE_TAKEN",
+            Self::ImportEncodingUnsupported => "IMPORT_ENCODING_UNSUPPORTED",
+            Self::ImportMappingInvalid(_) => "IMPORT_MAPPING_INVALID",
+            Self::MigrationSourceChanged => "MIGRATION_SOURCE_CHANGED",
+            Self::MigrationReportStale => "MIGRATION_REPORT_STALE",
+            Self::MigrationSignoffRequired => "MIGRATION_SIGNOFF_REQUIRED",
         }
     }
 
@@ -601,6 +711,8 @@ impl BackendError {
             Self::PdfValidationFailed => Some("PDF_A"),
             Self::ValidationUnavailable(problem) => Some(problem.code()),
             Self::PathUnsafe(reason) => Some(reason.code()),
+            Self::ViewDefinitionInvalid(problem) => Some(problem.code()),
+            Self::ImportMappingInvalid(problem) => Some(problem.code()),
             _ => None,
         }
     }

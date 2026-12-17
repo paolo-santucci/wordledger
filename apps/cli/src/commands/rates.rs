@@ -119,6 +119,7 @@ pub fn numbering<B: BusinessBackend>(backend: &B, action: Numbering) -> Result<R
         Numbering::List(NumberingList {}) => Reply::of(&Page {
             rows: backend.list_numbering()?,
             next: None,
+            total: None,
         }),
     }
 }

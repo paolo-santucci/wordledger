@@ -23,7 +23,6 @@ use crate::widgets::amount::{amount, available};
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::grid::{self, Column, Row};
 use crate::widgets::metrics::SECTION_GAP;
-use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 use crate::widgets::{form, scroll};
 

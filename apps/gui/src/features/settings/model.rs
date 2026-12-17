@@ -7,7 +7,7 @@ use wl_backend_api::{
 };
 
 use super::worker::{Reply, Request, Write};
-use super::{base_currency, documents, folders, issuer, numbering};
+use super::{base_currency, documents, folders, issuer, numbering, preferences};
 use crate::features::Context;
 use crate::features::catalog::editing::{EditIntent, Editing, Finished, Form, Target, refused};
 use crate::messages::Failure;
@@ -191,6 +191,7 @@ pub struct Model {
     pub folders: folders::Model,
     pub issuer: issuer::Model,
     pub documents: documents::Model,
+    pub preferences: preferences::Model,
     pub workflow: Remote<WorkflowView>,
     pub review: Option<ModeReview>,
     pub filter: ArchivedFilter,
@@ -218,7 +219,11 @@ impl Model {
             }
             LIST => {
                 let result = result.and_then(|reply| match reply {
-                    Reply::Statuses(rows) => Ok(Page { rows, next: None }),
+                    Reply::Statuses(rows) => Ok(Page {
+                        rows,
+                        next: None,
+                        total: None,
+                    }),
                     _ => Err(wrong),
                 });
                 self.list.accept(tag, result);
@@ -334,6 +339,7 @@ impl Model {
         self.folders.invalidate();
         self.issuer.invalidate();
         self.documents.invalidate();
+        self.preferences.invalidate();
     }
 
     /// Sends what the view is missing.

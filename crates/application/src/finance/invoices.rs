@@ -21,26 +21,26 @@ use wl_domain::{
 use crate::documents::RecordKey;
 use crate::documents::facts::{self, InvoiceParts, Printed, SnapshotCodec};
 use crate::documents::issuance::{self, Issuable, IssuancePorts, IssueTemplates, WorkingCopies};
-use crate::query::Keyset;
+use crate::query::{ListAfter, Listed, Listing, list_page};
 use crate::revision::expose;
 use crate::runner::{Ctx, PlanBody, UseCase};
 use crate::{
     AccessGate, AuditSubject, BusinessStore, BusinessTx, CodeSeries, CreditTx, CrmTx,
     Fingerprinter, InvoiceTx, IssueStamp, LedgerTx, LegacyFinanceTx, NumberingTx, ProfileLock,
     RateTx, SettingsTx, StoredClientFacts, StoredComponent, StoredInvoice, StoredInvoiceLine,
-    StoredJob, StoredJobBilling, StoredJobPricing, StoredLegacyInvoice, StoredPosting,
-    StoredRateSnapshot, StoredVoid, VoidStamp, WorkTx,
+    StoredJob, StoredJobBilling, StoredJobPricing, StoredPosting, StoredRateSnapshot, StoredVoid,
+    VoidStamp, WorkTx,
 };
 
+use super::ListedInvoice;
 use super::eligibility::{exclusion, refusal};
 use super::legacy;
 use super::numbering;
 use super::rates;
 use super::views::{
     CALC_POLICY, Changed, Priced, base_currency, calculated_totals, check_notes, check_reason,
-    created_position, currency, every, filtered_page, invalid, invoice_detail, invoice_ref,
-    invoice_row, legs, minor, posted_base, posted_number, price_draft, replayed, snapshot_view,
-    status, subject,
+    created_position, currency, every, invalid, invoice_detail, invoice_ref, invoice_row, legs,
+    minor, posted_base, posted_number, price_draft, replayed, snapshot_view, status, subject,
 };
 
 const MAX_JOBS: usize = 500;
@@ -54,62 +54,76 @@ pub fn list<S: BusinessStore>(
     query: &InvoiceQuery,
     page: &PageRequest,
 ) -> Result<Page<InvoiceRow>> {
-    let op = OperationId::InvoiceList;
-    run.read(op, |tx, ctx| {
-        filtered_page(
-            tx,
-            op,
-            page,
-            |tx, after, limit| listed(tx, query, after, limit),
-            Listed::position,
-            |tx, listed| {
-                let row = match listed {
-                    Listed::New(invoice) => invoice_row(tx, ctx, *invoice)?,
-                    Listed::Legacy(invoice) => legacy::invoice_row(tx, *invoice)?,
-                };
-                let wanted = query.status.is_none_or(|status| row.status == status)
-                    && (row.overdue || !query.overdue_only);
-                Ok(wanted.then_some(row))
-            },
-        )
+    if query
+        .date
+        .is_some_and(|range| range.from.zip(range.to).is_some_and(|(from, to)| from > to))
+    {
+        return Err(BackendError::InvalidValue);
+    }
+    run.read(OperationId::InvoiceList, |tx, ctx| {
+        let mut found = list_page(run.fingerprinter(), query, page, |after, limit| {
+            listed_rows(tx, ctx, query, after, limit)
+        })?;
+        // Whether an invoice is overdue is read from its balance after the store
+        // has counted, so the count of an overdue-only list is not the store's.
+        if query.overdue_only {
+            found.total = None;
+        }
+        Ok(found)
     })
 }
 
-/// An invoice of either schema, in the order of one list.
-enum Listed {
-    New(Box<StoredInvoice>),
-    Legacy(Box<StoredLegacyInvoice>),
-}
-
-impl Listed {
-    fn position(&self) -> Keyset {
-        match self {
-            Self::New(row) => created_position(row.created_at, row.id.0),
-            Self::Legacy(row) => created_position(row.created_at, row.id.0),
+/// Up to `limit` rows of the sorted list after `after`, read from the schema
+/// each invoice belongs to. An overdue-only list reads on until the page is
+/// full or the list ends, because only the row knows whether it is overdue.
+fn listed_rows(
+    tx: &mut (impl BusinessTx + CrmTx + InvoiceTx + CreditTx + LedgerTx + LegacyFinanceTx + WorkTx),
+    ctx: &Ctx,
+    query: &InvoiceQuery,
+    after: Option<&ListAfter>,
+    limit: u16,
+) -> Result<Listing<InvoiceRow>> {
+    let mut resume = after.cloned();
+    let mut rows = Vec::new();
+    loop {
+        let found = tx.list_invoices_sorted(query, resume.as_ref(), limit)?;
+        let exhausted = found.rows.len() < usize::from(limit);
+        for listed in found.rows {
+            resume = Some(ListAfter {
+                id: listed.id,
+                position: Some(listed.position.clone()),
+            });
+            let row = match listed.row {
+                ListedInvoice::New(id) => {
+                    let invoice = tx.invoice(id)?.ok_or(BackendError::DatasetDamaged)?;
+                    invoice_row(tx, ctx, invoice)?
+                }
+                ListedInvoice::Legacy(id) => {
+                    let invoice = tx.legacy_invoice(id)?.ok_or(BackendError::DatasetDamaged)?;
+                    legacy::invoice_row(tx, invoice)?
+                }
+            };
+            if !query.overdue_only || row.overdue {
+                rows.push(Listed {
+                    id: listed.id,
+                    row,
+                    position: listed.position,
+                });
+            }
+            if rows.len() == usize::from(limit) {
+                return Ok(Listing {
+                    rows,
+                    total: found.total,
+                });
+            }
+        }
+        if exhausted || !query.overdue_only {
+            return Ok(Listing {
+                rows,
+                total: found.total,
+            });
         }
     }
-}
-
-/// The next `limit` invoices of both schemas after `after`.
-fn listed(
-    tx: &mut (impl InvoiceTx + LegacyFinanceTx),
-    query: &InvoiceQuery,
-    after: Option<&Keyset>,
-    limit: u16,
-) -> Result<Vec<Listed>> {
-    let new = tx.list_invoices(query, after, limit)?;
-    let legacy = tx.list_legacy_invoices(query.client, after, limit)?;
-    let mut rows: Vec<_> = new
-        .into_iter()
-        .map(|row| Listed::New(Box::new(row)))
-        .chain(legacy.into_iter().map(|row| Listed::Legacy(Box::new(row))))
-        .collect();
-    rows.sort_by_cached_key(|row| {
-        let at = row.position();
-        (at.key, at.id)
-    });
-    rows.truncate(limit.into());
-    Ok(rows)
 }
 
 /// What the draft of `request` would total, without storing it.

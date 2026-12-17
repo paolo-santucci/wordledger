@@ -18,16 +18,18 @@ EXPECTED_INTERNAL = {
     "wl-backend-api": {"wl-domain"},
     "wl-backend-local": {
         "wl-application", "wl-authorization", "wl-backend-api",
-        "wl-backup", "wl-documents", "wl-domain", "wl-fixtures", "wl-persistence", "wl-platform",
+        "wl-backup", "wl-documents", "wl-domain", "wl-fixtures", "wl-migration", "wl-persistence",
+        "wl-platform", "wl-tabular",
     },
     "wl-backup": {"wl-application", "wl-backend-api", "wl-domain"},
     "wl-design-system": set(),
     "wl-documents": set(),
     "wl-domain": set(),
     "wl-fixtures": {"wl-domain"},
-    "wl-migration": set(),
-    "wl-persistence": {"wl-application", "wl-backend-api", "wl-domain"},
+    "wl-migration": {"wl-application", "wl-backend-api", "wl-domain", "wl-tabular"},
+    "wl-persistence": {"wl-application", "wl-backend-api", "wl-domain", "wl-tabular"},
     "wl-platform": {"wl-application", "wl-backend-api", "wl-domain"},
+    "wl-tabular": set(),
 }
 # The platforms the product ships on, and the only ones whose crates an offline
 # build environment holds.
@@ -44,15 +46,18 @@ ALLOWED_EXTERNAL = {
     "wordlegger-render-worker": {
         "libc", "serde_json", "typst", "typst-assets", "typst-pdf", "typst-render", "windows-sys",
     },
+    "wl-application": {"pulldown-cmark", "serde_json"},
     "wl-authorization": {"rusqlite"},
     "wl-backend-local": {"serde_json"},
     "wl-backend-api": {"serde", "thiserror"},
     "wl-backup": {"age", "serde", "serde_json", "sha2", "zip"},
     "wl-documents": {"serde", "serde_json", "sha2", "typst-syntax", "zip"},
     "wl-domain": {"rust_decimal", "serde", "unicode-normalization"},
+    "wl-migration": {"serde", "serde_json", "sha2"},
     "wl-fixtures": {"serde", "serde_json", "sha2"},
     "wl-persistence": {"csv", "rusqlite", "serde", "serde_json", "sha2"},
     "wl-platform": {"directories", "getrandom", "libc", "sha2", "windows-sys", "zbus"},
+    "wl-tabular": {"csv", "quick-xml", "zip"},
 }
 PURE_CRATES = ("wl-domain", "wl-backend-api", "wl-application", "wl-fixtures")
 BANNED_IN_PURE_CLOSURES = {
@@ -72,17 +77,31 @@ BANNED_IN_WORKER_CLOSURE = {
     "h2", "hyper", "libsqlite3-sys", "mio", "native-tls", "openssl", "reqwest",
     "rusqlite", "rustls", "socket2", "tokio", "ureq",
 }
+# AD-46, NFR-M6-16: nothing the product links opens a network connection. The render
+# worker has its own, stricter ban above; tokio is allowed only for the MCP stdio transport.
+NETWORK_CRATES = {
+    "h2", "hyper", "native-tls", "openssl", "reqwest", "rustls", "socket2", "ureq",
+}
+MCP_CRATE = "wordlegger-mcp"
+# tokio lists socket2 as a dependency of its own (its `net` support). The MCP server uses
+# the stdio transport only, so tokio's own dependencies are not walked from the MCP closure;
+# the offline session test (unshare -n) is the behavioural guard for that edge.
+MCP_OPAQUE = ("tokio",)
 INVENTORY = "docs/traceability/licence-inventory.md"
 INVENTORY_CRATES_HEADING = "## Crates linked into the render worker"
+INVENTORY_ADDED_HEADING = "## Crates added by M6 outside the render worker"
+# The M6 crates whose third-party closure the added-crates table must cover (AD-46).
+INVENTORY_ADDED_ROOTS = ("wl-application", "wl-tabular", "wl-migration")
 INVENTORY_FONTS_HEADING = "## Fonts"
 INVENTORY_ASSETS_HEADING = "## Assets"
-SAMPLE_SOURCE = "crates/backend-local/tests/support/samples.rs"
+SAMPLE_SOURCE = "crates/backend-local/tests/support/samples/mod.rs"
 # A placeholder that leaves an operation out of the mode matrix without a reason.
 SAMPLE_PLACEHOLDER = re.compile(r"m5_pending|has no sample yet")
 SAMPLE_EXEMPTIONS = re.compile(
     r"pub const EXEMPT:\s*&\[\(OperationId,\s*Exemption\)\]\s*=\s*&\[(?P<body>.*?)\n\];",
     re.DOTALL)
-SAMPLE_EXEMPTION_ENTRY = re.compile(r"\(\s*OperationId::\w+,\s*Exemption::\w+,?\s*\)")
+SAMPLE_EXEMPTION_ENTRY = re.compile(
+    r"\(\s*OperationId::\w+,\s*exempt\(ExemptionReason::\w+\),?\s*\)")
 TEST_DIRECTORIES = {"tests", "benches", "examples", "target"}
 FLOAT_FREE_CRATES = (
     "domain", "application", "backend-api", "fixtures", "persistence", "backup",
@@ -96,6 +115,21 @@ PACKAGE_LISTS = (
     "packaging/windows/wordlegger.iss",
 )
 UNPACKAGED = "wordlegger-diagnostics"
+
+# AD-35: the graphical interface owns user-facing text, so these crates carry none.
+SENTENCE_FREE_CRATES = ("crates/domain/src/", "crates/persistence/src/")
+SENTENCE_LITERAL = re.compile(r"^[A-Z][a-z]+ [a-z]")
+# Path prefix -> why the text there is data, not interface text. An entry without a reason fails.
+SENTENCE_ALLOWLIST = {
+    "crates/persistence/src/dictionary/": (
+        "bilingual data dictionary stored in the dataset so it can be read without the "
+        "application (source-independent recovery); it describes schema columns, not screens"
+    ),
+    "crates/domain/src/files/defaults.rs": (
+        "seed names of the default sub-folders, created once in the chosen language and "
+        "stored as folder names that a later language change never renames"
+    ),
+}
 
 SYSTEM_CLOCK = re.compile(r"\bSystemTime\s*::\s*now\b")
 DATABASE_CLOCK = re.compile(r"\bCURRENT_TIMESTAMP\b", re.IGNORECASE)
@@ -145,9 +179,16 @@ def check_metadata(metadata):
         errors += check_direct_dependencies(name, package, members.keys())
     graph = normal_graph(metadata["resolve"]["nodes"])
     for key in metadata["workspace_members"]:
+        name = by_id[key]["name"]
         for roots, banned, reason in CLOSURE_RULES:
-            if by_id[key]["name"] in roots:
+            if name in roots:
                 errors += check_closure(key, graph, by_id, banned, reason)
+        if name != WORKER_CRATE:
+            errors += check_closure(
+                key, graph, by_id, NETWORK_CRATES.__contains__, NETWORK_REASON,
+                opaque=MCP_OPAQUE if name == MCP_CRATE else ())
+            if name != MCP_CRATE:
+                errors += check_closure(key, graph, by_id, "tokio".__eq__, TOKIO_REASON)
     return errors
 
 
@@ -155,6 +196,8 @@ def is_compiler_crate(name):
     return COMPILER_CRATE.match(name) is not None and name not in TYPST_PARSER_CRATES
 
 
+NETWORK_REASON = " (no network crate in a product closure)"
+TOKIO_REASON = " (tokio only in the MCP closure)"
 CLOSURE_RULES = (
     (PURE_CRATES, BANNED_IN_PURE_CLOSURES.__contains__, ""),
     (COMPILER_FREE_CRATES, is_compiler_crate, " (no compiler outside the render worker)"),
@@ -187,7 +230,7 @@ def normal_graph(nodes):
     }
 
 
-def check_closure(root_id, graph, by_id, is_banned, reason=""):
+def check_closure(root_id, graph, by_id, is_banned, reason="", opaque=()):
     root_name = by_id[root_id]["name"]
     paths = {root_id: [root_name]}
     pending = [root_id]
@@ -199,7 +242,8 @@ def check_closure(root_id, graph, by_id, is_banned, reason=""):
                 continue
             name = by_id[child]["name"]
             paths[child] = paths[parent] + [name]
-            pending.append(child)
+            if name not in opaque:
+                pending.append(child)
             if is_banned(name):
                 chain = " -> ".join(paths[child])
                 errors.append(f"{root_name}: banned transitive dependency {name} ({chain}){reason}")
@@ -217,9 +261,21 @@ def check_licence_inventory(metadata, text):
         package = by_id[key]
         if package["name"] not in members:
             linked[(package["name"], package.get("version", "?"))] = package.get("license")
+    errors = compare_crates(linked, text, INVENTORY_CRATES_HEADING, "the render worker")
+    added = added_crates(metadata, by_id, members, graph, linked)
+    errors += compare_crates(added, text, INVENTORY_ADDED_HEADING, "the M6 crates")
+    for heading, kind in ((INVENTORY_FONTS_HEADING, "font"), (INVENTORY_ASSETS_HEADING, "asset")):
+        for cells in inventory_rows(text, heading, errors):
+            if cells[2] in ("", "-"):
+                errors.append(f"{INVENTORY}: {kind} {cells[0]} has no licence")
+    return errors
+
+
+def compare_crates(linked, text, heading, owner):
+    """Return the differences between `linked` and the crate table under `heading`."""
     errors = []
     listed = {}
-    for cells in inventory_rows(text, INVENTORY_CRATES_HEADING, errors):
+    for cells in inventory_rows(text, heading, errors):
         listed[(cells[0], cells[1])] = cells[2]
     for (name, version), licence in sorted(linked.items()):
         if licence is None:
@@ -229,14 +285,24 @@ def check_licence_inventory(metadata, text):
         elif listed[(name, version)] != licence:
             errors.append(f"{INVENTORY}: {name} {version} is {licence} in Cargo metadata, {listed[(name, version)]} here")
     errors += [
-        f"{INVENTORY}: {name} {version} is listed but the render worker no longer links it"
+        f"{INVENTORY}: {name} {version} is listed but {owner} no longer links it"
         for name, version in sorted(set(listed) - set(linked))
     ]
-    for heading, kind in ((INVENTORY_FONTS_HEADING, "font"), (INVENTORY_ASSETS_HEADING, "asset")):
-        for cells in inventory_rows(text, heading, errors):
-            if cells[2] in ("", "-"):
-                errors.append(f"{INVENTORY}: {kind} {cells[0]} has no licence")
     return errors
+
+
+def added_crates(metadata, by_id, members, graph, worker_linked):
+    """Third-party crates of the M6 crates' closures that the render worker does not link."""
+    added = {}
+    for key in metadata["workspace_members"]:
+        if by_id[key]["name"] not in INVENTORY_ADDED_ROOTS:
+            continue
+        for reached in reachable(key, graph):
+            package = by_id[reached]
+            identity = (package["name"], package.get("version", "?"))
+            if package["name"] not in members and identity not in worker_linked:
+                added[identity] = package.get("license")
+    return added
 
 
 def reachable(start, graph):
@@ -274,7 +340,9 @@ def check_conformance_samples(root):
     path = root / SAMPLE_SOURCE
     if not path.is_file():
         return [f"{SAMPLE_SOURCE}: missing"]
-    text = path.read_text(encoding="utf-8")
+    # The samples are split by family over the files of the module directory.
+    text = "\n".join(
+        source.read_text(encoding="utf-8") for source in sorted(path.parent.glob("*.rs")))
     errors = []
     if SAMPLE_PLACEHOLDER.search(text):
         errors.append(
@@ -293,7 +361,7 @@ def check_conformance_samples(root):
 
 def check_sources(root):
     """Return source and packaging rule violations under a workspace root."""
-    return check_production_code(root) + check_package_lists(root)
+    return check_production_code(root) + check_package_lists(root) + check_sentence_allowlist()
 
 
 def check_production_code(root):
@@ -336,6 +404,8 @@ def check_file(relative, code, readable):
         errors += report(relative, code, FLOAT_TOKEN.finditer(code), "in an exact-arithmetic crate")
     if relative.startswith(EXTERNAL_ADAPTERS):
         errors += report(relative, code, OWNER_ONLY_NAME.finditer(code), "in an external adapter")
+    if relative.startswith(SENTENCE_FREE_CRATES) and not allowlisted_sentences(relative):
+        errors += check_sentences(relative, readable)
     database_clock = DATABASE_CLOCK.finditer(readable)
     if relative.startswith(DATABASE_CLOCK_DDL_OWNER):
         database_clock = (
@@ -343,6 +413,33 @@ def check_file(relative, code, readable):
             if not readable[: match.start()].upper().rstrip().endswith("DEFAULT")
         )
     return errors + report(relative, readable, database_clock, "reads time from the database")
+
+
+def allowlisted_sentences(relative):
+    return any(relative.startswith(prefix) and reason.strip() for prefix, reason in SENTENCE_ALLOWLIST.items())
+
+
+def check_sentence_allowlist():
+    return [
+        f"{prefix}: sentence allowlist entry has no reason"
+        for prefix, reason in SENTENCE_ALLOWLIST.items()
+        if not reason.strip()
+    ]
+
+
+def check_sentences(relative, readable):
+    """Report sentence-like string literals that no allowlist entry explains."""
+    errors = []
+    for match in RUST_LEXEME.finditer(readable):
+        if not match["literal"]:
+            continue
+        text = match.group()
+        content = text[text.find('"') + 1 : text.rfind('"')] if '"' in text else ""
+        if not SENTENCE_LITERAL.match(content):
+            continue
+        line = readable.count("\n", 0, match.start()) + 1
+        errors.append(f"{relative}:{line}: \"{content}\" is a user-facing sentence outside the graphical interface")
+    return errors
 
 
 def report(relative, text, matches, reason):

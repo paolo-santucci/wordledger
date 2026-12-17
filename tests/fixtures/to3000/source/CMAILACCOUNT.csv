@@ -1,0 +1,4 @@
+ID;HOST;USER;PASSWORD;PORT
+MA-001;mail.example.invalid;synthetic-user-1;NOT-A-SECRET-SYNTHETIC-1;587
+MA-002;mail.example.invalid;synthetic-user-2;NOT-A-SECRET-SYNTHETIC-2;587
+MA-003;mail.example.invalid;synthetic-user-3;NOT-A-SECRET-SYNTHETIC-3;587

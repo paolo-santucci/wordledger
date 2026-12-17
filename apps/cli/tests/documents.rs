@@ -6,7 +6,10 @@ mod finance_profile;
 
 use finance_profile::{Profile, failure, refusal, revision, rows, run, text};
 use serde_json::{Value, json};
-use wl_backend_api::{AccessMode, DocumentBackend, RecordId, RenditionId};
+use wl_backend_api::{
+    AccessMode, ClientId, DocumentBackend, DocumentType, Language, RecordId, RenditionId,
+    TemplateBackend, TemplateId,
+};
 
 const UNKNOWN_ID: &str = "000000000000000000000000000000aa";
 
@@ -173,7 +176,7 @@ fn nfr_m5_06_a_read_only_cli_reads_and_exports_and_cannot_regenerate() {
 #[test]
 fn nfr_m5_06_a_disabled_cli_reads_no_document_or_template() {
     let (name, path) = Profile::untouched();
-    let commands: [&[&str]; 8] = [
+    let commands: [&[&str]; 12] = [
         &["document", "list"],
         &["document", "get", UNKNOWN_ID],
         &["document", "verify", UNKNOWN_ID],
@@ -182,6 +185,10 @@ fn nfr_m5_06_a_disabled_cli_reads_no_document_or_template() {
         &["document", "export-bundle", UNKNOWN_ID],
         &["template", "list"],
         &["template", "variables", "invoice"],
+        &["document", "preview", UNKNOWN_ID],
+        &["issuer", "get"],
+        &["template", "get", UNKNOWN_ID],
+        &["template", "resolve", "--type", "invoice"],
     ];
 
     for command in commands {
@@ -194,4 +201,111 @@ fn nfr_m5_06_a_disabled_cli_reads_no_document_or_template() {
     let created = std::fs::read_dir(&path).unwrap().count();
     let _ = std::fs::remove_dir_all(&path);
     assert_eq!(created, 0);
+}
+
+/// The images of a PAM stream: width, height and the RGBA bytes of each.
+fn images(stream: &[u8]) -> Vec<(u32, u32, Vec<u8>)> {
+    let mut images = Vec::new();
+    let mut rest = stream;
+    while !rest.is_empty() {
+        let end = rest
+            .windows(7)
+            .position(|part| part == b"ENDHDR\n")
+            .unwrap()
+            + 7;
+        let header = std::str::from_utf8(&rest[..end]).unwrap();
+        assert!(header.starts_with("P7\n"), "{header}");
+        assert!(header.contains("TUPLTYPE RGB_ALPHA\n"), "{header}");
+        let field = |name: &str| -> u32 {
+            let line = header.lines().find_map(|line| line.strip_prefix(name));
+            line.unwrap().trim().parse().unwrap()
+        };
+        let (width, height) = (field("WIDTH "), field("HEIGHT "));
+        assert_eq!((field("DEPTH "), field("MAXVAL ")), (4, 255));
+        let size = (width * height * 4) as usize;
+        images.push((width, height, rest[end..end + size].to_vec()));
+        rest = &rest[end + size..];
+    }
+    images
+}
+
+#[test]
+fn fr_cli_01_preview_writes_the_pages_of_a_stored_document_to_a_pipe() {
+    let (profile, _, original) = issued();
+
+    let output = profile.run(&["document", "preview", &original]);
+    let shown = profile.answer(&["document", "get", &original]);
+    let metadata = profile.answer(&["document", "preview", &original, "--format", "json"]);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let pages = images(&output.stdout);
+    assert_eq!(pages.len() as u64, shown["page_count"].as_u64().unwrap());
+    assert_eq!(metadata["page_count"], shown["page_count"], "{metadata}");
+    assert_eq!(metadata["pages"].as_array().unwrap().len(), pages.len());
+    for ((width, height, rgba), described) in
+        pages.iter().zip(metadata["pages"].as_array().unwrap())
+    {
+        assert_eq!(
+            (described["width"].clone(), described["height"].clone()),
+            ((*width).into(), (*height).into())
+        );
+        assert!(rgba.iter().any(|byte| *byte != 0));
+        assert_eq!(text(&described["sha256"]).len(), 64);
+    }
+    assert!(!metadata.to_string().contains("rgba"));
+}
+
+#[test]
+fn fr_cli_01_preview_refuses_a_path_option_and_a_page_past_the_end() {
+    let (profile, _, original) = issued();
+
+    for flag in ["--output", "--out", "--path", "--file"] {
+        let refused = profile.failure(&["document", "preview", &original, flag, "x"]);
+        assert_eq!(refused, refusal(2, "INVALID_REQUEST", None), "{flag}");
+    }
+    let past = profile.failure(&["document", "preview", &original, "--page", "99"]);
+
+    assert_eq!(past.0, 5);
+    assert!(!profile.path.join("x").exists());
+}
+
+#[test]
+fn fr_cli_01_issuer_and_template_reads_equal_the_backend() {
+    let profile = Profile::new();
+    let client = profile.client(None);
+    let client_id = ClientId(RecordId::parse(&client).unwrap());
+
+    let issuer = profile.answer(&["issuer", "get"]);
+    let page = profile.answer(&["template", "list"]);
+    let row = rows(&page)
+        .iter()
+        .find(|row| row["doc_type"] == "invoice")
+        .unwrap();
+    let template = text(&row["id"]);
+    let shown = profile.answer(&["template", "get", &template]);
+    let resolved = profile.answer(&[
+        "template", "resolve", "--type", "invoice", "--client", &client,
+    ]);
+    let default = profile.answer(&["template", "resolve", "--type", "invoice"]);
+
+    let expected_issuer = backend_json(&profile.gui.issuer_get().unwrap());
+    let id = TemplateId(RecordId::parse(&template).unwrap());
+    let expected_template = backend_json(&profile.gui.template_get(id).unwrap());
+    let language = Language::default();
+    let by_client = profile
+        .gui
+        .template_resolve(DocumentType::Invoice, Some(client_id), language)
+        .unwrap();
+    let general = profile
+        .gui
+        .template_resolve(DocumentType::Invoice, None, language);
+    assert_eq!(issuer, expected_issuer);
+    assert_eq!(shown, expected_template);
+    assert_eq!(resolved, backend_json(&by_client));
+    assert_eq!(default, backend_json(&general.unwrap()));
+}
+
+fn backend_json(value: &impl wl_backend_api::Serialize) -> Value {
+    serde_json::to_value(value).unwrap()
 }

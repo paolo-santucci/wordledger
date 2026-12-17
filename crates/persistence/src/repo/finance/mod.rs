@@ -12,6 +12,7 @@ mod numbering;
 mod rates;
 mod reports;
 
+use wl_application::finance::ListedInvoice;
 use wl_application::{
     BatchTx, CashKind, CashRef, CashTx, CreditIssueStamp, CreditTx, CreditVoidStamp,
     DifferencePosition, FinanceReportTx, InvoiceTx, IssueStamp, LedgerRef, LedgerTx,
@@ -21,7 +22,8 @@ use wl_application::{
     StoredInvoice, StoredInvoiceLine, StoredJob, StoredJobBilling, StoredLedger,
     StoredLegacyAllocation, StoredLegacyInvoice, StoredLegacyLine, StoredLegacyPayment, StoredRate,
     StoredRateSnapshot, StoredReversal, StoredSequence, StoredSettlement, StoredSettlementRow,
-    StoredShareAdjustment, VoidStamp, query::Keyset,
+    StoredShareAdjustment, VoidStamp,
+    query::{Keyset, ListAfter, Listing},
 };
 use wl_backend_api::{
     BatchId, BillableQuery, CashQuery, ClientId, CreditNoteId, CreditNoteQuery, DocumentKind,
@@ -52,6 +54,15 @@ impl InvoiceTx for SqliteBusinessTx<'_> {
         limit: u16,
     ) -> Result<Vec<StoredInvoice>> {
         invoices::list_invoices(self, filter, after, limit)
+    }
+
+    fn list_invoices_sorted(
+        &mut self,
+        query: &InvoiceQuery,
+        after: Option<&ListAfter>,
+        limit: u16,
+    ) -> Result<Listing<ListedInvoice>> {
+        invoices::list_invoices_sorted(self, query, after, limit)
     }
 
     fn insert_invoice_draft(&mut self, draft: &StoredInvoice) -> Result<()> {

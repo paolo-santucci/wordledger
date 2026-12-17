@@ -222,6 +222,45 @@ pub struct RecordCounts {
     pub tpl_version: u64,
     #[serde(default, with = "decimal_string")]
     pub tpl_version_file: u64,
+    /// The tables of schema 7 (proposals, saved views, time, knowledgebase,
+    /// reminders, imports and migration provenance), absent from any older
+    /// manifest.
+    #[serde(default, with = "decimal_string")]
+    pub act_proposal: u64,
+    #[serde(default, with = "decimal_string")]
+    pub act_proposal_target: u64,
+    #[serde(default, with = "decimal_string")]
+    pub ui_saved_view: u64,
+    #[serde(default, with = "decimal_string")]
+    pub time_session: u64,
+    #[serde(default, with = "decimal_string")]
+    pub time_interval: u64,
+    #[serde(default, with = "decimal_string")]
+    pub time_entry: u64,
+    #[serde(default, with = "decimal_string")]
+    pub time_entry_correction: u64,
+    #[serde(default, with = "decimal_string")]
+    pub kb_article: u64,
+    #[serde(default, with = "decimal_string")]
+    pub kb_attachment: u64,
+    #[serde(default, with = "decimal_string")]
+    pub cal_reminder: u64,
+    #[serde(default, with = "decimal_string")]
+    pub imp_run: u64,
+    #[serde(default, with = "decimal_string")]
+    pub imp_row: u64,
+    #[serde(default, with = "decimal_string")]
+    pub mig_run: u64,
+    #[serde(default, with = "decimal_string")]
+    pub mig_source_file: u64,
+    #[serde(default, with = "decimal_string")]
+    pub mig_id_map: u64,
+    #[serde(default, with = "decimal_string")]
+    pub mig_payload: u64,
+    #[serde(default, with = "decimal_string")]
+    pub mig_skipped: u64,
+    #[serde(default, with = "decimal_string")]
+    pub mig_signoff: u64,
 }
 
 /// Managed files: how many, their total size and a digest of their contents.

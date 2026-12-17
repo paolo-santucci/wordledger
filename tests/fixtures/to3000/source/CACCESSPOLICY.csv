@@ -1,0 +1,3 @@
+﻿ID,ROLE,RULE,PIN
+AP-001,reader,deny export,NOT-A-SECRET-POLICY-1
+AP-002,writer,allow edit,NOT-A-SECRET-POLICY-2

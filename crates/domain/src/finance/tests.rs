@@ -544,7 +544,7 @@ fn every_finance_code_round_trips_and_unknown_codes_stay_unknown() {
     set::<RateDirection>(&["base_per_unit"]);
     set::<RateSource>(&["entered", "catalogue"]);
     set::<ResetPeriod>(&["never", "yearly", "monthly"]);
-    set::<NumberOrigin>(&["issued"]);
+    set::<NumberOrigin>(&["issued", "legacy"]);
     set::<SettlementKind>(&[
         "payment_allocation",
         "refund_allocation",

@@ -544,3 +544,51 @@ msgstr "Change validator"
 msgctxt "settings.validator.remove"
 msgid "Remove validator"
 msgstr "Remove validator"
+
+msgctxt "settings.preferences.title"
+msgid "Language and formats"
+msgstr "Language and formats"
+
+msgctxt "settings.preferences.explanation"
+msgid "These choices are stored on this computer, apart from your business data. Each one is independent of the others."
+msgstr "These choices are stored on this computer, apart from your business data. Each one is independent of the others."
+
+msgctxt "settings.preferences.language_note"
+msgid "The interface language is chosen with the selector at the top of the window. It is stored now and applies in full after the application is restarted."
+msgstr "The interface language is chosen with the selector at the top of the window. It is stored now and applies in full after the application is restarted."
+
+msgctxt "settings.preferences.client_note"
+msgid "The document language of a client and the currency are set on the client, not here."
+msgstr "The document language of a client and the currency are set on the client, not here."
+
+msgctxt "settings.region.label"
+msgid "Number and date format"
+msgstr "Number and date format"
+
+msgctxt "settings.region.it"
+msgid "Italian"
+msgstr "Italian"
+
+msgctxt "settings.region.en_gb"
+msgid "English (United Kingdom)"
+msgstr "English (United Kingdom)"
+
+msgctxt "settings.region.en_us"
+msgid "English (United States)"
+msgstr "English (United States)"
+
+msgctxt "settings.region.failed"
+msgid "The format could not be saved. The previous format stays in use."
+msgstr "The format could not be saved. The previous format stays in use."
+
+msgctxt "settings.timezone.label"
+msgid "Time zone"
+msgstr "Time zone"
+
+msgctxt "settings.timezone.system"
+msgid "The time zone of the operating system"
+msgstr "The time zone of the operating system"
+
+msgctxt "settings.language.failed"
+msgid "The language could not be saved. The previous language stays in use."
+msgstr "The language could not be saved. The previous language stays in use."

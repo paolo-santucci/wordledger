@@ -9,71 +9,140 @@ use std::{collections::HashMap, sync::LazyLock};
 
 use wl_backend_api::Language;
 
-/// The features that own a fragment, so that each edits only its own files.
-const FEATURES: [&str; 18] = [
-    "shell",
-    "clients",
-    "catalog",
-    "prices",
-    "projects",
-    "jobs",
-    "quotes",
-    "settings",
-    "invoices",
-    "credit_notes",
-    "payments",
-    "refunds",
-    "batch",
-    "accounts",
-    "rates",
-    "files",
-    "templates",
-    "documents",
-];
+/// Registers the catalogs: the shared one, then one line per feature fragment.
+/// Each path is a plain literal at the call site (the Flatpak staging reads
+/// them), so adding a fragment is one more line here and nothing else.
+macro_rules! fragments {
+    (
+        shared: ($shared_it:expr, $shared_en:expr $(,)?),
+        $($name:literal => ($it:expr, $en:expr $(,)?),)+
+    ) => {
+        /// The features that own a fragment, so that each edits only its own files.
+        const FRAGMENTS: [&str; [$($name),+].len()] = [$($name),+];
+        /// The shared catalog, then the fragment of each of [`FRAGMENTS`] in order.
+        const ITALIAN: [&str; 1 + FRAGMENTS.len()] = [$shared_it, $($it),+];
+        const ENGLISH: [&str; 1 + FRAGMENTS.len()] = [$shared_en, $($en),+];
+    };
+}
 
-/// The shared catalog, then the fragment of each of [`FEATURES`] in that order.
-const ITALIAN: [&str; 1 + FEATURES.len()] = [
-    include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/shell.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/clients.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/catalog.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/prices.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/projects.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/jobs.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/quotes.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/settings.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/invoices.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/credit_notes.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/payments.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/refunds.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/batch.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/accounts.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/rates.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/files.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/templates.po"),
-    include_str!("../../../../locales/it/LC_MESSAGES/fragments/documents.po"),
-];
-const ENGLISH: [&str; 1 + FEATURES.len()] = [
-    include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/shell.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/clients.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/catalog.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/prices.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/projects.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/jobs.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/quotes.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/settings.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/invoices.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/credit_notes.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/payments.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/refunds.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/batch.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/accounts.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/rates.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/files.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/templates.po"),
-    include_str!("../../../../locales/en/LC_MESSAGES/fragments/documents.po"),
-];
+fragments! {
+    shared: (
+        include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po"),
+    ),
+    "shell" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/shell.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/shell.po"),
+    ),
+    "clients" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/clients.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/clients.po"),
+    ),
+    "catalog" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/catalog.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/catalog.po"),
+    ),
+    "prices" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/prices.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/prices.po"),
+    ),
+    "projects" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/projects.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/projects.po"),
+    ),
+    "jobs" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/jobs.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/jobs.po"),
+    ),
+    "quotes" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/quotes.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/quotes.po"),
+    ),
+    "settings" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/settings.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/settings.po"),
+    ),
+    "invoices" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/invoices.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/invoices.po"),
+    ),
+    "credit_notes" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/credit_notes.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/credit_notes.po"),
+    ),
+    "payments" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/payments.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/payments.po"),
+    ),
+    "refunds" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/refunds.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/refunds.po"),
+    ),
+    "batch" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/batch.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/batch.po"),
+    ),
+    "accounts" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/accounts.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/accounts.po"),
+    ),
+    "rates" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/rates.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/rates.po"),
+    ),
+    "files" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/files.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/files.po"),
+    ),
+    "templates" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/templates.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/templates.po"),
+    ),
+    "documents" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/documents.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/documents.po"),
+    ),
+    "proposals" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/proposals.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/proposals.po"),
+    ),
+    "dashboard" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/dashboard.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/dashboard.po"),
+    ),
+    "search" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/search.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/search.po"),
+    ),
+    "calendar" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/calendar.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/calendar.po"),
+    ),
+    "time" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/time.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/time.po"),
+    ),
+    "knowledge" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/knowledge.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/knowledge.po"),
+    ),
+    "transfer" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/transfer.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/transfer.po"),
+    ),
+    "migration" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/migration.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/migration.po"),
+    ),
+    "help" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/help.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/help.po"),
+    ),
+    "grid" => (
+        include_str!("../../../../locales/it/LC_MESSAGES/fragments/grid.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/fragments/grid.po"),
+    ),
+}
 
 pub struct Catalog {
     /// The forms of each context: one, or singular and plural.
@@ -372,9 +441,80 @@ mod tests {
             .collect()
     }
 
+    /// The `.pot` stems of `directory` that are not in `registered`.
+    fn unregistered_templates(directory: &Path, registered: &[&str]) -> Vec<String> {
+        let mut found = Vec::new();
+        for item in fs::read_dir(directory).expect("a template directory") {
+            let path = item.expect("a template").path();
+            let stem = path.file_stem().and_then(|stem| stem.to_str());
+            let is_template = path.extension().is_some_and(|ext| ext == "pot");
+            match stem {
+                Some(stem) if is_template && !registered.contains(&stem) => {
+                    found.push(stem.to_owned());
+                }
+                _ => {}
+            }
+        }
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn fr_i18n_02_fragments_registered() {
+        let on_disk = locales().join("fragments");
+        assert_eq!(
+            unregistered_templates(&on_disk, &FRAGMENTS),
+            Vec::<String>::new()
+        );
+        assert_eq!(file_stems("fragments").len(), FRAGMENTS.len());
+
+        let scratch = std::env::temp_dir().join(format!("wl-i18n-02-{}", std::process::id()));
+        fs::create_dir_all(&scratch).expect("a scratch directory");
+        fs::write(scratch.join("shell.pot"), "").expect("a registered template");
+        fs::write(scratch.join("stray_feature.pot"), "").expect("an extra template");
+        let found = unregistered_templates(&scratch, &FRAGMENTS);
+        fs::remove_dir_all(&scratch).expect("scratch cleanup");
+        assert_eq!(found, ["stray_feature"]);
+    }
+
+    #[test]
+    fn fr_other_06_registered() {
+        use crate::shell::Route;
+        const NEW: [&str; 7] = [
+            "dashboard",
+            "search",
+            "calendar",
+            "time",
+            "knowledge",
+            "transfer",
+            "help",
+        ];
+        for name in NEW {
+            assert!(FRAGMENTS.contains(&name), "{name} is not registered");
+        }
+        let routes = [
+            Route::Dashboard,
+            Route::Search,
+            Route::Calendar,
+            Route::Time,
+            Route::Knowledge,
+            Route::Transfer,
+        ];
+        for route in routes {
+            for language in [Language::It, Language::En] {
+                let title = catalog(language).tr(route.title());
+                assert_ne!(
+                    title,
+                    route.title(),
+                    "{route:?} has no title in {language:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_fragment_on_disk_is_loaded() {
-        let loaded: BTreeSet<String> = FEATURES.iter().map(|name| (*name).to_owned()).collect();
+        let loaded: BTreeSet<String> = FRAGMENTS.iter().map(|name| (*name).to_owned()).collect();
         for directory in [
             "it/LC_MESSAGES/fragments",
             "en/LC_MESSAGES/fragments",
@@ -384,7 +524,7 @@ mod tests {
         }
         assert_eq!(
             (ITALIAN.len(), ENGLISH.len()),
-            (1 + FEATURES.len(), 1 + FEATURES.len())
+            (1 + FRAGMENTS.len(), 1 + FRAGMENTS.len())
         );
     }
 
@@ -398,7 +538,7 @@ mod tests {
         assert!(used.len() > 50, "the source scan found only {used:?}");
         let mut templates = vec![template("wordlegger.pot")];
         templates.extend(
-            FEATURES
+            FRAGMENTS
                 .iter()
                 .map(|name| template(&format!("fragments/{name}.pot"))),
         );

@@ -12,8 +12,9 @@ use wl_backend_api::{
 };
 
 use crate::commands::{
-    batch, catalog, clients, contacts, credit_notes, demo, documents, finance, history, invoices,
-    payments, prices, quotes, rates, refunds, settlements, templates, work,
+    batch, calendar, catalog, clients, contacts, credit_notes, dashboard, demo, documents, export,
+    finance, history, import, invoices, issuer, kb, migration, payments, prices, proposal, quotes,
+    rates, refunds, reminder, search, settlements, templates, time, timer, work,
 };
 use crate::exit::Failure;
 use crate::output::Format;
@@ -25,8 +26,9 @@ const MAX_INPUT_BYTES: u64 = 1024 * 1024;
 #[command(name = "wordlegger-cli", version, about = "WordLegger command line")]
 pub struct Args {
     /// Form of the answer on stdout.
-    #[arg(long, global = true, value_enum, default_value_t)]
-    pub format: Format,
+    /// Without it, JSON; `document preview` then writes the pages instead.
+    #[arg(long, global = true, value_enum)]
+    pub format: Option<Format>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -163,11 +165,41 @@ pub enum Command {
         #[command(subcommand)]
         action: documents::Documents,
     },
+    /// The issuer of documents.
+    Issuer {
+        #[command(subcommand)]
+        action: issuer::Issuer,
+    },
     /// The template library.
     Template {
         #[command(subcommand)]
         action: templates::Templates,
     },
+    /// Prepare a change for the owner to decide in the graphical interface.
+    Proposal {
+        #[command(subcommand)]
+        action: proposal::Proposals,
+    },
+    /// Search the records.
+    Search(search::Search),
+    /// What is open, due and owed.
+    Dashboard(dashboard::Dashboard),
+    /// Dated jobs, quotes, invoices and reminders.
+    Calendar(calendar::Calendar),
+    /// Reminders.
+    Reminder(reminder::Reminder),
+    /// The timer of a job.
+    Timer(timer::Timer),
+    /// Time entries.
+    Time(time::Time),
+    /// The knowledgebase.
+    Kb(kb::Kb),
+    /// Export records as CSV, JSON or XLSX.
+    Export(export::Export),
+    /// Import records from a file.
+    Import(import::Import),
+    /// Bring in the data of the previous program.
+    Migration(migration::Migration),
 }
 
 /// Reads an identifier; clap reports a refusal as a usage error.

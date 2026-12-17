@@ -492,6 +492,14 @@ impl WorkTx for FakeTx {
     fn list_jobs(&mut self, _: &JobQuery, _: Option<&Keyset>, _: u16) -> Result<Vec<StoredJob>> {
         unreachable!("no use case under test reaches it")
     }
+    fn list_jobs_sorted(
+        &mut self,
+        _: &JobQuery,
+        _: Option<&wl_application::query::ListAfter>,
+        _: u16,
+    ) -> Result<wl_application::query::Listing<StoredJob>> {
+        unreachable!("no use case under test reaches it")
+    }
     fn insert_job(&mut self, _: &StoredJob) -> Result<()> {
         unreachable!("no use case under test reaches it")
     }
@@ -669,6 +677,64 @@ impl InvoiceTx for FakeTx {
             .collect();
         rows.sort_by_key(|row| row.position);
         Ok(rows)
+    }
+    /// Both schemas in creation order; the fake does not sort by the query.
+    fn list_invoices_sorted(
+        &mut self,
+        filter: &InvoiceQuery,
+        after: Option<&wl_application::query::ListAfter>,
+        limit: u16,
+    ) -> Result<wl_application::query::Listing<wl_application::finance::ListedInvoice>> {
+        use wl_application::{
+            finance::ListedInvoice,
+            query::{Listed, Listing},
+        };
+        let mut rows: Vec<(String, RecordId, ListedInvoice)> = Vec::new();
+        for row in &self.data.invoices {
+            let wanted = filter.client.is_none_or(|client| row.client == client)
+                && filter
+                    .status
+                    .is_none_or(|status| row.status == wl_domain::CodeSet::code(status));
+            if wanted && (!filter.overdue_only || row.status == "issued") {
+                rows.push((
+                    row.created_at.to_rfc3339(),
+                    row.id.0,
+                    ListedInvoice::New(row.id),
+                ));
+            }
+        }
+        if !filter.overdue_only && filter.status.is_none_or(|s| s == DocumentStatus::Issued) {
+            for row in &self.data.legacy_invoices {
+                if filter.client.is_none_or(|client| row.client == client) {
+                    rows.push((
+                        row.created_at.to_rfc3339(),
+                        row.id.0,
+                        ListedInvoice::Legacy(row.id),
+                    ));
+                }
+            }
+        }
+        rows.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+        let total = rows.len() as u64;
+        let resume = after.and_then(|after| {
+            let key = after.position.clone().or_else(|| {
+                rows.iter()
+                    .find(|row| row.1 == after.id)
+                    .map(|row| row.0.clone())
+            })?;
+            Some((key, after.id))
+        });
+        let rows = rows
+            .into_iter()
+            .filter(|row| {
+                resume
+                    .as_ref()
+                    .is_none_or(|last| (&row.0, row.1) > (&last.0, last.1))
+            })
+            .take(usize::from(limit))
+            .map(|(position, id, row)| Listed { id, row, position })
+            .collect();
+        Ok(Listing { rows, total })
     }
     fn list_invoices(
         &mut self,

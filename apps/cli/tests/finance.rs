@@ -269,13 +269,26 @@ fn refused_requests_name_their_exit_status() {
 fn an_empty_list_is_an_object_with_no_rows() {
     let profile = Profile::new();
 
-    for noun in ["invoices", "credit-notes", "payments", "refunds"] {
-        assert_eq!(
-            profile.printed(&[noun, "list"]),
-            "{\"rows\":[],\"next\":null}\n",
-            "{noun}"
-        );
+    // `total` is printed only where the backend counts the whole query.
+    let expected = [
+        ("invoices", "{\"rows\":[],\"next\":null,\"total\":0}\n"),
+        ("credit-notes", "{\"rows\":[],\"next\":null}\n"),
+        ("payments", "{\"rows\":[],\"next\":null}\n"),
+        ("refunds", "{\"rows\":[],\"next\":null}\n"),
+    ];
+    for (noun, printed) in expected {
+        assert_eq!(profile.printed(&[noun, "list"]), printed, "{noun}");
     }
+}
+
+#[test]
+fn a_counted_list_prints_the_total_of_the_whole_query() {
+    let (profile, _client, _invoice) = billed();
+
+    let page: Value = serde_json::from_str(&profile.printed(&["invoices", "list"])).unwrap();
+
+    assert_eq!(page["rows"].as_array().map(Vec::len), Some(1), "{page}");
+    assert_eq!(page["total"], 1, "{page}");
 }
 
 #[test]

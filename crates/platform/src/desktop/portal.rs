@@ -228,6 +228,22 @@ impl Shell for NativeShell {
         }))
     }
 
+    /// `AddNotification` answers at once and has no `Request` to wait for.
+    fn notify(&self, id: &str, title: &str, body: &str) -> Result<DesktopOutcome> {
+        reported(session().and_then(|connection| {
+            let notification =
+                Options::from([("title", Value::from(title)), ("body", Value::from(body))]);
+            Proxy::new(
+                &connection,
+                SERVICE,
+                OBJECT,
+                "org.freedesktop.portal.Notification",
+            )?
+            .call_method("AddNotification", &(id, notification))?;
+            Ok(DesktopOutcome::Done)
+        }))
+    }
+
     fn choose_file(&self) -> Result<Option<PathBuf>> {
         choose(false)
     }

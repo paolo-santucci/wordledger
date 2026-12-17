@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <!--
+    TODO(licence): no licence element is declared here on purpose. The licence
+    decision is open and no licence is accepted on the owner's behalf. Add
+    metadata_license and project_license only after the decision is recorded.
+  -->
+  <id>io.github.paolosantucci.WordLegger</id>
+  <name>WordLegger</name>
+  <summary>Invoicing and job management for a translation business</summary>
+  <description>
+    <p>WordLegger keeps clients, jobs, quotes, invoices and payments in one local dataset, in Italian and English.</p>
+    <p>It works offline: files and notifications go through desktop portals and the application has no network access.</p>
+  </description>
+  <launchable type="desktop-id">io.github.paolosantucci.WordLegger.desktop</launchable>
+  <provides>
+    <binary>wordlegger</binary>
+  </provides>
+  <categories>
+    <category>Office</category>
+    <category>Finance</category>
+  </categories>
+  <custom>
+    <!-- Placeholder: scripts/package.sh injects the not-releasable marker here (TASK-106). -->
+    <value key="release-status">not-releasable</value>
+  </custom>
+</component>

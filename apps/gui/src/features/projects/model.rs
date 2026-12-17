@@ -857,5 +857,6 @@ fn choices_of(reply: Reply) -> Option<wl_backend_api::Page<Choice<ClientId>>> {
     Some(wl_backend_api::Page {
         rows: page.rows.into_iter().map(choice).collect(),
         next: page.next,
+        total: None,
     })
 }

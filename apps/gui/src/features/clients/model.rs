@@ -7,7 +7,7 @@ use wl_backend_api::{
     HistoryPatch, HistoryQuery, Language, PageRequest, PartyKind,
 };
 
-use super::form::{CLIENT_FIELDS, CONTACT_FIELDS, Channels, DONE, Form, HISTORY_FIELDS};
+use super::form::{CLIENT_FIELDS, CONTACT_FIELDS, Channels, Form, HISTORY_FIELDS};
 use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::forms::draft::Draft;
@@ -936,6 +936,7 @@ fn choices(
     wl_backend_api::Page {
         rows: found.map(choice).collect(),
         next: page.next,
+        total: None,
     }
 }
 

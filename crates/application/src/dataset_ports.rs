@@ -157,6 +157,8 @@ pub enum DatasetOrigin {
     Adopted,
     Restored,
     Fixture,
+    /// Staged from a TO3000 source set and activated after the owner's signoff.
+    Imported,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

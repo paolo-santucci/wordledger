@@ -371,6 +371,7 @@ fn add_invoice(desk: &mut Desk, n: u8) {
         Ok::<_, BackendError>(Page {
             rows: vec![invoice_row(n, ClientId(id(1)))],
             next: None,
+            total: None,
         }),
     );
     desk.press("batch.add.invoice");
@@ -458,6 +459,7 @@ fn a_recorded_payment_is_allocated_as_it_is() {
         Ok::<_, BackendError>(Page {
             rows: vec![row],
             next: None,
+            total: None,
         }),
     );
     desk.backend.queue(
@@ -465,6 +467,7 @@ fn a_recorded_payment_is_allocated_as_it_is() {
         Ok::<_, BackendError>(Page {
             rows: vec![invoice_row(1, ClientId(id(1)))],
             next: None,
+            total: None,
         }),
     );
     desk.press("batch.add.payment");

@@ -6,7 +6,10 @@ use wl_backend_api::{
 };
 use wl_domain::{CivilDateTime, HumanCode, RecordId, UtcTimestamp};
 
-use crate::{AuditSeq, StoredPricing, query::Keyset};
+use crate::{
+    AuditSeq, StoredPricing,
+    query::{Keyset, ListAfter, Listing},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredProject {
@@ -114,6 +117,15 @@ pub trait WorkTx {
         after: Option<&Keyset>,
         limit: u16,
     ) -> Result<Vec<StoredJob>>;
+    /// The jobs of `query` in the order of its sort, search text and date range
+    /// applied by the store, after the position `after`, with the count of
+    /// every job the query matches. Creation order breaks every tie, ascending.
+    fn list_jobs_sorted(
+        &mut self,
+        query: &JobQuery,
+        after: Option<&ListAfter>,
+        limit: u16,
+    ) -> Result<Listing<StoredJob>>;
     fn insert_job(&mut self, job: &StoredJob) -> Result<()>;
     fn update_job(&mut self, job: &StoredJob) -> Result<()>;
     fn count_jobs(&mut self) -> Result<u64>;

@@ -95,6 +95,10 @@ pub trait DatasetAdmin {
 pub trait PreferenceAdmin {
     fn language(&self) -> Result<Language>;
     fn set_language(&self, language: Language) -> Result<()>;
+    /// The regional number and date format, apart from the language, the client
+    /// document locale, the currency and the OS time zone, which is never stored.
+    fn format_region(&self) -> Result<FormatRegion>;
+    fn set_format_region(&self, region: FormatRegion) -> Result<()>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -144,6 +148,36 @@ pub enum Language {
     It,
     #[serde(alias = "en")]
     En,
+}
+
+/// The regional number and date format of the profile.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FormatRegion {
+    #[default]
+    It,
+    EnGb,
+    EnUs,
+}
+
+impl FormatRegion {
+    /// The code stored in the profile registry.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::It => "it",
+            Self::EnGb => "en_gb",
+            Self::EnUs => "en_us",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "it" => Some(Self::It),
+            "en_gb" => Some(Self::EnGb),
+            "en_us" => Some(Self::EnUs),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

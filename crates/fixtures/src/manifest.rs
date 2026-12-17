@@ -16,7 +16,7 @@ use crate::finance_totals::finance_totals;
 pub const GENERATOR_VERSION: u32 = 4;
 const FORMAT: &str = "wordlegger-fixture-manifest";
 const FORMAT_VERSION: u32 = 1;
-const SCHEMA_VERSION: u32 = 6;
+const SCHEMA_VERSION: u32 = 7;
 
 /// Field order is the key order of the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

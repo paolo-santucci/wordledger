@@ -165,6 +165,7 @@ pub fn jobs<B: BusinessBackend>(backend: &B, action: Jobs) -> Result<Reply, Fail
                 client: list.client.map(ClientId),
                 membership,
                 status: list.status,
+                ..Default::default()
             };
             Reply::of(&backend.list_jobs(&query, &list.page.request())?)
         }
