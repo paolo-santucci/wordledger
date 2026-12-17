@@ -10,7 +10,7 @@
 #   (default)   image: the pinned Rust toolchain with rustfmt, Clippy,
 #               rust-analyzer, the MSVC target and cargo-xwin (a crate is
 #               built and run), age (an encryption round trip), the pinned Typst
-#               CLI (a document is compiled), PyYAML, the native GUI
+#               CLI (a document is compiled), PyYAML, a sqlite3 that can .recover, the native GUI
 #               build dependencies, Lavapipe
 #               (a CPU Vulkan device), Wine, the Flatpak runtimes, Xvfb, D-Bus,
 #               the crate cache seed, the per-user environment if
@@ -86,6 +86,7 @@ cc_smoke_image() {
     fi
     cc_check "typst compiles a document to PDF" typst_works
     cc_check "python3 imports yaml (PyYAML)" python3 -c 'import yaml'
+    cc_check "sqlite3 can .recover (sqlite_dbpage)" sqlite3 :memory: 'SELECT count(*) FROM sqlite_dbpage'
     cc_rust_smoke rustfmt clippy rust-analyzer --target x86_64-pc-windows-msvc
     xv=$(cargo-xwin --version 2>/dev/null)
     if [[ "$xv" == "cargo-xwin $WL_XWIN_VERSION" ]]; then

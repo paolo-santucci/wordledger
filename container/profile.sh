@@ -13,13 +13,17 @@
 
 export LANG="${LANG:-C.UTF-8}"
 
-# rustup, the pinned toolchain, cargo-xwin and Typst live in /opt; CARGO_HOME stays
+# rustup, the pinned toolchain, cargo-xwin and Typst and sqlite3 live in /opt; CARGO_HOME stays
 # at its default, ~/.cargo, so the crate cache belongs to the user.
 export RUSTUP_HOME="${RUSTUP_HOME:-/opt/rustup}"
 # scripts/setup-dev.sh verifies the preinstalled toolchain instead of
 # installing one.
 export WL_PREBUILT_DEV="${WL_PREBUILT_DEV:-1}"
 
+case ":${PATH}:" in
+    *":/opt/sqlite:"*) ;;
+    *) PATH="/opt/sqlite:${PATH}" ;;
+esac
 case ":${PATH}:" in
     *":/opt/typst:"*) ;;
     *) PATH="/opt/typst:${PATH}" ;;

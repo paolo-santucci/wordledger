@@ -20,6 +20,8 @@
 #   - flatpak-builder with the Freedesktop 25.08 Platform, SDK and Rust
 #     extension, installed system-wide
 #   - Xvfb, D-Bus, Poppler, qpdf, SQLite tools, age, GDB, PyYAML
+#   - the official sqlite3 command-line tool, checksum-verified, in /opt/sqlite:
+#     the distribution build lacks the sqlite_dbpage table that .recover needs
 #   - the Typst CLI, pinned and checksum-verified, in /opt/typst (a test tool:
 #     never shipped with WordLegger)
 #   - a crate cache seed for Cargo.lock (Linux and Windows targets), copied
@@ -51,6 +53,12 @@ ARG XWIN_VERSION=0.23.1
 ARG TYPST_VERSION=0.14.2
 ARG TYPST_SHA256=a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
 
+# Official sqlite3 command-line tool, the version and SHA3-256 (published on
+# https://sqlite.org/download.html) ci.yml pins: change them together.
+ARG SQLITE_YEAR=2026
+ARG SQLITE_TOOLS_VERSION=3550000
+ARG SQLITE_TOOLS_SHA3=e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
+
 LABEL org.opencontainers.image.title="wordlegger" \
       org.opencontainers.image.description="WordLegger x86-64 development environment (no application sources or Microsoft SDK)" \
       org.opencontainers.image.source="https://github.com/paolo-santucci/wordlegger"
@@ -75,7 +83,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 #             Xvfb, D-Bus, x11-utils, wayland-utils, python3-yaml (to
 #             parse the workflow files)
 # then a clang-cl shim if LLVM has none, and the user and the directories
-# Rust, Typst and the crate seed go into.
+# Rust, Typst, SQLite and the crate seed go into.
 # ---------------------------------------------------------------------------
 COPY container/common/install/ /usr/local/lib/common-container/install/
 RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
@@ -93,7 +101,7 @@ RUN /usr/local/lib/common-container/install/base-ubuntu.sh \
         chmod 755 /usr/local/bin/clang-cl; \
     fi \
  && /usr/local/lib/common-container/install/user.sh \
-        --dir /opt/rustup --dir /opt/cargo --dir /opt/cargo-seed --dir /opt/typst
+        --dir /opt/rustup --dir /opt/cargo --dir /opt/cargo-seed --dir /opt/typst --dir /opt/sqlite
 
 # ---------------------------------------------------------------------------
 # Flatpak runtimes, system-wide: the Freedesktop 25.08 Platform, SDK and
@@ -105,7 +113,7 @@ RUN flatpak --system remote-add --if-not-exists flathub https://flathub.org/repo
         org.freedesktop.Sdk.Extension.rust-stable//25.08
 
 ENV RUSTUP_HOME=/opt/rustup \
-    PATH=/opt/cargo/bin:/opt/typst:${PATH} \
+    PATH=/opt/cargo/bin:/opt/typst:/opt/sqlite:${PATH} \
     WL_PREBUILT_DEV=1 \
     CARGO_TERM_COLOR=always
 
@@ -142,6 +150,18 @@ RUN archive=typst-x86_64-unknown-linux-musl \
  && install -m 0644 "${archive}/LICENSE" "${archive}/NOTICE" /opt/typst/ \
  && rm -rf "$PWD" \
  && typst --version
+
+# ---------------------------------------------------------------------------
+# sqlite3 from sqlite.org, ahead of the distribution one on PATH.
+# ---------------------------------------------------------------------------
+RUN archive="sqlite-tools-linux-x64-${SQLITE_TOOLS_VERSION}.zip" \
+ && cd "$(mktemp -d)" \
+ && curl -sSfL --proto '=https' --retry 3 -O "https://sqlite.org/${SQLITE_YEAR}/${archive}" \
+ && [[ "$(openssl dgst -r -sha3-256 "${archive}" | cut -d' ' -f1)" == "${SQLITE_TOOLS_SHA3}" ]] \
+ && unzip -q "${archive}" sqlite3 \
+ && install -m 0755 sqlite3 /opt/sqlite/sqlite3 \
+ && rm -rf "$PWD" \
+ && /opt/sqlite/sqlite3 :memory: "SELECT count(*) FROM sqlite_dbpage"
 
 # ---------------------------------------------------------------------------
 # Seed: every crate in Cargo.lock for both targets, fetched against a stub of
