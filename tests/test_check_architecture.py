@@ -797,7 +797,10 @@ SESSION_PACKAGE = "wl-backend-local"
 def offline_prefix():
     """The command prefix that removes the network, or None when the host forbids it."""
     for prefix in (["unshare", "-n"], ["unshare", "-rn"]):
-        probe = subprocess.run(prefix + ["true"], capture_output=True, check=False)
+        try:
+            probe = subprocess.run(prefix + ["true"], capture_output=True, check=False)
+        except FileNotFoundError:
+            return None  # no unshare at all, as on Windows
         if probe.returncode == 0:
             return prefix
     return None

@@ -18,6 +18,10 @@ export XDG_DATA_HOME=$profile/data XDG_CONFIG_HOME=$profile/config XDG_CACHE_HOM
 export WORDLEGGER_DEV_PROFILE=ci-offline
 export WL_OFFLINE_CLI=$cli
 
+# A fresh profile denies the CLI: create its dataset and allow reads first.
+cargo test -p wordlegger-cli --locked --test offline_setup -- \
+  --ignored --exact prepare_offline_profile
+
 # strace follows every child (-f); only the network calls are recorded. The
 # script is single-quoted on purpose: the inner shell expands the variable.
 # shellcheck disable=SC2016

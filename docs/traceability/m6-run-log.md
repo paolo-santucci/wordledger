@@ -302,3 +302,12 @@ Run-log checker used for this section: a scratch script outside the repository a
 | 9 | the remaining Python unit tests (as in row 9 above) | exit 0 | PASS |
 
 Rows 3 and 6 were the two failures above; B4 and B5 are closed. The CI-only gates listed under "Evidence not run here" are still not run (the YAML parser is now installed, but the parse of `ci.yml` was checked on the container branch, not recorded for this tree).
+
+## First CI run of PR 10 (run 50180409802, commit d9f12f6)
+
+- PASS: `Native (ubuntu-24.04)`, `Translation catalogs`.
+- FAIL, fixed afterwards: `native-a11y` and `native-perf` (the `--exact` filters matched no test); `offline` (the CLI is disabled on a fresh profile); `Native (windows-2022)` (every Rust test passed; `test_fr_arch_05_offline_session` called `unshare`, which Windows lacks, and now reports "not run").
+- Also fixed: the performance harness measured idle CPU before the scroll animation and tooltip delay had ended (9.8 % locally; 0 % once settled by time, budget unchanged), and it did not run on Windows.
+- Local evidence after the fixes (Linux): `native-a11y.sh` and `native-perf.sh` pass; the offline profile setup and the three CLI commands exit 0 (no `strace` here). Nothing was run on Windows.
+- FAIL, open: `flatpak` (`metainfo-license-invalid`): waits for the owner's choice of metadata licence. The project licence is AGPL-3.0-or-later (commit b845d4f); the earlier "licence decision open" entries did not take it into account.
+- Skipped because a job they need failed: cross-OS restore, packaged-install gates, Windows installer.

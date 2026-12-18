@@ -55,8 +55,9 @@ const JSON_PATH: &str = "WL_PERF_JSON";
 const ENFORCE: &str = "WL_PERF_ENFORCE";
 const SMOKE_TEST: &str = "perf_m6::mc_02_perf_json_shape";
 const FULL_TEST: &str = "perf_m6::mc_02_perf_100k_native";
-/// The most frames drawn to let an animation end before the idle window.
-const SETTLE_FRAMES: usize = 300;
+/// The longest wait for an animation and the tooltip delay to end before the
+/// idle window. A wait counted in frames ends too soon when a frame is short.
+const SETTLE_LIMIT: Duration = Duration::from_secs(3);
 const WINDOW: egui::Vec2 = egui::vec2(1440.0, 900.0);
 
 /// One run of the harness: which dataset, how many runs per operation.
@@ -368,11 +369,15 @@ impl Bench {
     /// scroll animation has ended); a grid that never stops asking is then
     /// measured as it is: busy.
     fn settle(&mut self) {
-        for _ in 0..SETTLE_FRAMES {
+        let began = Instant::now();
+        while began.elapsed() < SETTLE_LIMIT {
             if self.repaint >= Duration::from_secs(1) {
                 return;
             }
-            thread::sleep(self.repaint.min(Duration::from_millis(20)));
+            thread::sleep(
+                self.repaint
+                    .clamp(Duration::from_millis(1), Duration::from_millis(20)),
+            );
             self.frame(Vec::new());
         }
     }
@@ -567,7 +572,10 @@ fn isolated(
         measure_into(profile, Path::new(&out));
         return None;
     }
-    if !cfg!(target_os = "linux") {
+    // Windows cannot move its data directory through the environment, so only
+    // the full run writes there, and only on a CI runner, which is discarded.
+    let discarded_runner = ignored && cfg!(windows) && env::var_os("CI").is_some();
+    if !cfg!(target_os = "linux") && !discarded_runner {
         eprintln!("the performance harness moves its data directory on Linux only");
         return None;
     }

@@ -199,7 +199,7 @@ class CiJobTests(unittest.TestCase):
         self.assertTrue(any("not pinned" in p for p in workflow_problems(seeded)))
 
     def test_fr_build_02_ci_jobs_no_script_installs_verapdf(self):
-        for path in SCRIPTS.glob("*"):
+        for path in (entry for entry in SCRIPTS.glob("*") if entry.is_file()):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)verapdf", path.name)
 
     def test_fr_build_02_ci_jobs_referenced_scripts_exist(self):
