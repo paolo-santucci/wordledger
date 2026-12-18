@@ -511,6 +511,21 @@ jobs:
           test -n "$exe"
           cygpath -w "$(dirname "$exe")" >> "$GITHUB_PATH"
 
+      # The access suites start `sqlite3` as a second connection and as a lock
+      # holder; the same pinned official build as the native job.
+      - name: SQLite command-line tools (official, checksum-pinned)
+        shell: bash
+        env:
+          SQLITE_ZIP: sqlite-tools-win-x64-3550000.zip
+          SQLITE_SHA3: 44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --proto '=https' --retry 3 -o "$SQLITE_ZIP" "https://sqlite.org/2026/$SQLITE_ZIP"
+          python -I -c 'import hashlib, sys; data = open(sys.argv[1], "rb").read(); sys.exit(hashlib.sha3_256(data).hexdigest() != sys.argv[2])' "$SQLITE_ZIP" "$SQLITE_SHA3"
+          python -I -m zipfile -e "$SQLITE_ZIP" sqlite-tools
+          echo "$RUNNER_TEMP/sqlite-tools" >> "$GITHUB_PATH"
+          sqlite3 --version 2>/dev/null || "$RUNNER_TEMP/sqlite-tools/sqlite3.exe" --version
+
       - name: Typst CLI 0.14.2 (official release, checksum-pinned)
         shell: bash
         env:
