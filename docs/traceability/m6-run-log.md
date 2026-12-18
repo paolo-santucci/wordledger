@@ -311,3 +311,10 @@ Rows 3 and 6 were the two failures above; B4 and B5 are closed. The CI-only gate
 - Local evidence after the fixes (Linux): `native-a11y.sh` and `native-perf.sh` pass; the offline profile setup and the three CLI commands exit 0 (no `strace` here). Nothing was run on Windows.
 - FAIL, open: `flatpak` (`metainfo-license-invalid`): waited for the owner's choice of metadata licence; the owner chose CC0-1.0 on 2026-12-18 and the metainfo now declares it with `project_license` AGPL-3.0-or-later. The project licence is AGPL-3.0-or-later (commit b845d4f); the earlier "licence decision open" entries did not take it into account.
 - Skipped because a job they need failed: cross-OS restore, packaged-install gates, Windows installer.
+
+## Later CI runs of PR 10 (run 50270688166, commit 982ec7a)
+
+- PASS: Native ubuntu (47 min) and windows (2 h 1 min), Flatpak, native accessibility and performance (both OS), offline, translation catalogs, both cross-OS restores.
+- Flatpak fixes on the way: `librsvg2-common` for `appstreamcli compose`; homepage and bug tracker URLs in the metainfo; `flatpak.sh` validates the tracked metainfo (the staged tree holds only the desktop entry) and no longer tolerates licence findings.
+- FAIL, fixed afterwards: `Packaged-install gates` (Git Bash on the Windows runner has no `unzip`; the Typst archive is now unpacked with `python -m zipfile`); `Windows installer smoke run` (the install step passed; `wordlegger-cli session check` is not a command, exit 2).
+- The installer check now runs `--version`, then `clients list` and requires the fail-closed answer on a fresh profile (exit 3, ACCESS_DENIED). The CLI cannot create a dataset (only the owner-side GUI can), so the script creates a sentinel directory at the profile path and the later steps check that the uninstaller leaves it alone. That proves the uninstaller keeps a user-data location; it does not prove that the application's own data survives an uninstall. Not run locally (no PowerShell here).

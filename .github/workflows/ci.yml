@@ -521,7 +521,7 @@ jobs:
           curl -sSfL --proto '=https' --retry 3 -o "$asset" "https://github.com/typst/typst/releases/download/v0.14.2/$asset"
           python -I -c 'import hashlib, sys; data = open(sys.argv[1], "rb").read(); sys.exit(hashlib.sha256(data).hexdigest() != sys.argv[2])' "$asset" "$TYPST_SHA256"
           mkdir typst-cli
-          unzip -q -o "$asset" -d typst-cli
+          python -I -m zipfile -e "$asset" typst-cli
           echo "$RUNNER_TEMP/typst-cli/typst-x86_64-pc-windows-msvc" >> "$GITHUB_PATH"
 
       - name: Toolchain (pinned by rust-toolchain.toml)
