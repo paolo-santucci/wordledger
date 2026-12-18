@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <!--
-    TODO(licence): no licence element is declared here on purpose. The licence
-    decision is open and no licence is accepted on the owner's behalf. Add
-    metadata_license and project_license only after the decision is recorded.
-  -->
   <id>io.github.paolosantucci.WordLegger</id>
+  <!-- metadata_license covers this file only; the application is AGPL-3.0-or-later. -->
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
   <name>WordLegger</name>
   <summary>Invoicing and job management for a translation business</summary>
   <description>

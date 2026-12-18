@@ -166,12 +166,10 @@ class FlatpakMetainfoTest(unittest.TestCase):
         self.assertIn("release-status", values)
         self.assertTrue(values["release-status"])
 
-    def test_fr_build_03_metainfo_has_no_licence_element_but_a_todo(self):
+    def test_fr_build_03_metainfo_declares_its_licences(self):
         root = metainfo_root()
-        self.assertIsNone(root.find("project_license"))
-        self.assertIsNone(root.find("metadata_license"))
-        self.assertIn("TODO", METAINFO.read_text(encoding="utf-8"))
-        self.assertIn("licence", METAINFO.read_text(encoding="utf-8").lower())
+        self.assertEqual(root.find("project_license").text, "AGPL-3.0-or-later")
+        self.assertEqual(root.find("metadata_license").text, "CC0-1.0")
 
     def test_fr_build_03_metainfo_declares_no_network_dependency(self):
         text = METAINFO.read_text(encoding="utf-8")

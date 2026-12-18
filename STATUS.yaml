@@ -84,7 +84,7 @@ in-progress:
 
 next-steps:
   - "Run the M6 CI jobs (Flatpak, Windows installer, native performance and accessibility, offline) and record their run ids."
-  - "Owner: licence decision, native Italian review, UI canon ratification."
+  - "Owner: release decision (project licence is AGPL-3.0-or-later; packaging stays not-releasable), native Italian review, UI canon ratification."
   - "Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7."
   - "Decide on the six deferred M5 GUI items: record picker, relocation clean-up listing, per-path plan rows, Reveal action, per-locale template defaults, default revision."
   - "Add independent PDF/A validation (veraPDF with Java) to CI."
@@ -96,7 +96,7 @@ next-steps:
 
 known-issues:
   - severity: warning
-    description: "M6 open owner items: licence decision (packaging is marked not-releasable), native Italian review (the term for 'job' differs between catalogs), UI canon ratification, activated imports register as origin 'restored'."
+    description: "M6 open owner items: release decision (licence is AGPL-3.0-or-later, metadata CC0-1.0; packaging stays marked not-releasable), native Italian review (the term for 'job' differs between catalogs), UI canon ratification, activated imports register as origin 'restored'."
     impact: medium
     workaround: "See docs/traceability/m6-run-log.md and the archived plan section 6."
   - severity: warning
