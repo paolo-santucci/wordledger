@@ -405,7 +405,7 @@ jobs:
       - name: Flatpak tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream elfutils
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream elfutils librsvg2-common
 
       - name: Flatpak runtime and Rust extension (25.08)
         run: |
