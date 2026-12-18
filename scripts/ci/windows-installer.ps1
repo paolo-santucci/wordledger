@@ -49,6 +49,8 @@ switch ($Action) {
         # create a dataset or enable the CLI, so no data is created here.
         $output = & $cli clients list --format json 2>&1 | Out-String
         $code = $LASTEXITCODE
+        # The expected exit 3 must not leak: pwsh -command ends with the last native exit code.
+        $global:LASTEXITCODE = 0
         Set-Content -Path "$LogDirectory\session-check-$Language.txt" -Value $output
         Write-Output $output
         if ($code -ne 3 -or $output -notmatch 'ACCESS_DENIED') {
