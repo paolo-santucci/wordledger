@@ -78,7 +78,7 @@ fn actions(
             intents.push(Intent::AskConvert);
         }
         let (label, intent) = match client.archived_at {
-            None => ("clients.action.archive_client", Intent::AskArchiveClient),
+            None => ("clients.action.archive_client", Intent::ArchiveClient),
             Some(_) => ("clients.action.unarchive_client", Intent::UnarchiveClient),
         };
         if action(ui, idle, texts.tr(label)) {
@@ -284,7 +284,7 @@ fn contact_actions(
             if change && archived {
                 intents.push(Intent::UnarchiveContact(contact.id));
             } else if change {
-                intents.push(Intent::AskArchiveContact(contact.id));
+                intents.push(Intent::ArchiveContact(contact.id));
             }
         }
     });

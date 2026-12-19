@@ -23,6 +23,11 @@ impl Feature for Model {
         if self.editor.is_some() {
             view_form::show(ui, self, cx.texts, &mut intents);
         } else if self.record.is_some() {
+            if let Some(toast) = &mut self.undo
+                && let Some(event) = crate::widgets::undo::show(ui, toast, cx.texts)
+            {
+                intents.push(Intent::Undo(event));
+            }
             view_record::show(ui, self, cx.language, cx.texts, &mut intents);
         } else {
             list(ui, self, cx.texts, &mut intents);
@@ -235,16 +240,6 @@ fn confirmation(
                 texts.tr("clients.convert.history"),
             ],
             texts.tr("clients.action.convert"),
-        ),
-        Confirm::ArchiveClient { name, code, .. } => (
-            texts.tr_args("clients.archive.title", &[("name", name), ("code", code)]),
-            vec![texts.tr("clients.archive.client")],
-            texts.tr("clients.action.archive"),
-        ),
-        Confirm::ArchiveContact { name, .. } => (
-            texts.tr_args("clients.archive.contact_title", &[("name", name)]),
-            vec![texts.tr("clients.archive.contact")],
-            texts.tr("clients.action.archive"),
         ),
     };
     let dialog = Confirmation {

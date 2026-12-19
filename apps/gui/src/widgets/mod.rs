@@ -16,5 +16,6 @@ pub mod scroll;
 pub mod special_status;
 pub mod state;
 pub mod status;
+pub mod undo;
 #[cfg(test)]
 mod widgets_tests;

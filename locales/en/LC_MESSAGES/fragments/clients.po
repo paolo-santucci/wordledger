@@ -185,10 +185,6 @@ msgctxt "clients.action.convert"
 msgid "Convert to client"
 msgstr "Convert to client"
 
-msgctxt "clients.action.archive"
-msgid "Archive"
-msgstr "Archive"
-
 msgctxt "clients.action.archive_client"
 msgid "Archive client"
 msgstr "Archive client"
@@ -284,19 +280,3 @@ msgstr "The record keeps its code. No second record is created."
 msgctxt "clients.convert.history"
 msgid "Contacts, quotes and history stay with it."
 msgstr "Contacts, quotes and history stay with it."
-
-msgctxt "clients.archive.title"
-msgid "Archive {name} ({code})?"
-msgstr "Archive {name} ({code})?"
-
-msgctxt "clients.archive.client"
-msgid "It stays readable where it is used, is refused for new work and can be unarchived."
-msgstr "It stays readable where it is used, is refused for new work and can be unarchived."
-
-msgctxt "clients.archive.contact_title"
-msgid "Archive the contact {name}?"
-msgstr "Archive the contact {name}?"
-
-msgctxt "clients.archive.contact"
-msgid "It stays in the history and can be unarchived."
-msgstr "It stays in the history and can be unarchived."

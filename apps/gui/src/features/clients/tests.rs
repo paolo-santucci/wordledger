@@ -9,7 +9,7 @@ use wl_backend_api::{
 
 use super::Model;
 use super::form::Channels;
-use super::model::{Confirm, Intent};
+use super::model::Intent;
 use super::worker::{Reply, Request, handle};
 use crate::features::{Context, Feature};
 use crate::messages::Failure;
@@ -90,13 +90,25 @@ impl Rig {
     }
 
     fn frame(&mut self, key: Option<egui::Key>) -> egui::FullOutput {
+        self.frame_with(key, egui::Modifiers::default())
+    }
+
+    fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+        self.frame_with(Some(key), modifiers);
+    }
+
+    fn frame_with(
+        &mut self,
+        key: Option<egui::Key>,
+        modifiers: egui::Modifiers,
+    ) -> egui::FullOutput {
         let events = key
             .map(|key| egui::Event::Key {
                 key,
                 physical_key: None,
                 pressed: true,
                 repeat: false,
-                modifiers: egui::Modifiers::default(),
+                modifiers,
             })
             .into_iter()
             .collect();
@@ -217,6 +229,20 @@ impl Rig {
         history: Vec<HistoryEntryView>,
     ) {
         self.act(Intent::Open(view.id));
+        self.answer(view, contacts, history);
+    }
+
+    /// Answers the reads the open record asks for again after an action.
+    fn answer(
+        &mut self,
+        view: &ClientView,
+        contacts: Vec<ContactView>,
+        history: Vec<HistoryEntryView>,
+    ) {
+        {
+            let mut cx = Context::new(self.language, &mut self.tags, &mut self.commands);
+            self.model.load(&mut cx);
+        }
         for (tag, request) in self.requests() {
             let reply = match request {
                 Request::Client(_) => Reply::Client(Box::new(view.clone())),
@@ -439,46 +465,92 @@ fn a_second_primary_selection_moves_the_primary() {
 }
 
 #[test]
-fn convert_review_and_archive_ask_first_and_enter_never_accepts() {
+fn convert_asks_first_and_enter_never_accepts() {
     let mut rig = Rig::new();
     let view = rig.client("Aster", PartyKind::Prospect);
     rig.open(&view, Vec::new(), Vec::new());
-    for (ask, accept) in [
-        (Intent::AskConvert, "Convert to client"),
-        (Intent::AskArchiveClient, "Archive"),
-    ] {
-        rig.act(ask);
-        assert!(rig.requests().is_empty());
-        assert!(rig.model.confirm.is_some());
-        rig.frame(None);
-        rig.frame(None);
-        rig.frame(Some(egui::Key::Enter));
-        assert!(rig.model.confirm.is_none(), "Cancel had the focus");
-        assert!(rig.requests().is_empty());
-        rig.act(match accept {
-            "Archive" => Intent::AskArchiveClient,
-            _ => Intent::AskConvert,
-        });
-        rig.press(accept, egui::Key::Enter);
-        assert!(rig.requests().is_empty(), "Enter never accepts");
-        rig.activate(accept);
-        let (tag, request) = rig.one();
-        match accept {
-            "Archive" => assert!(matches!(request, Request::Archive(..))),
-            _ => assert!(matches!(request, Request::Convert(..))),
-        }
-        rig.model
-            .apply(tag, Err(Failure::from(BackendError::Conflict)));
-        rig.open(&view, Vec::new(), Vec::new());
-    }
+    let accept = "Convert to client";
+    rig.act(Intent::AskConvert);
+    assert!(rig.requests().is_empty());
+    assert!(rig.model.confirm.is_some());
+    rig.frame(None);
+    rig.frame(None);
+    rig.frame(Some(egui::Key::Enter));
+    assert!(rig.model.confirm.is_none(), "Cancel had the focus");
+    assert!(rig.requests().is_empty());
+    rig.act(Intent::AskConvert);
+    rig.press(accept, egui::Key::Enter);
+    assert!(rig.requests().is_empty(), "Enter never accepts");
+    rig.activate(accept);
+    assert!(matches!(rig.one().1, Request::Convert(..)));
+}
+
+/// UI-CANON-0.8 AM-15: archiving runs at once and the toast offers Undo.
+#[test]
+fn archiving_runs_at_once_and_offers_undo_after_success() {
+    let mut rig = Rig::new();
+    let view = rig.client("Aster", PartyKind::Client);
+    rig.open(&view, Vec::new(), Vec::new());
+    rig.activate("Archive client");
+    assert!(rig.model.confirm.is_none(), "no C51 for an archive");
+    let (tag, request) = rig.one();
+    assert!(matches!(request, Request::Archive(..)));
+    assert!(
+        rig.model.undo.is_none(),
+        "no toast before the backend answers"
+    );
+    rig.model
+        .apply(tag, Ok(Reply::Client(Box::new(view.clone()))));
+    rig.answer(&view, Vec::new(), Vec::new());
+    let toast = rig.model.undo.as_ref().expect("a toast");
+    assert_eq!(toast.text, "Archived: Aster");
+    rig.frame(None);
+    rig.activate("Undo");
+    assert!(matches!(rig.one().1, Request::Unarchive(..)));
+    assert!(rig.model.undo.is_none());
+}
+
+#[test]
+fn a_refused_archive_shows_no_toast_and_leaving_the_record_drops_it() {
+    let mut rig = Rig::new();
+    let view = rig.client("Aster", PartyKind::Client);
+    rig.open(&view, Vec::new(), Vec::new());
+    rig.act(Intent::ArchiveClient);
+    let (tag, _) = rig.one();
+    rig.model
+        .apply(tag, Err(Failure::from(BackendError::Conflict)));
+    assert!(rig.model.undo.is_none());
+    rig.answer(&view, Vec::new(), Vec::new());
+    rig.act(Intent::ArchiveClient);
+    let (tag, _) = rig.one();
+    rig.model
+        .apply(tag, Ok(Reply::Client(Box::new(view.clone()))));
+    assert!(rig.model.undo.is_some());
+    rig.act(Intent::CloseRecord);
+    assert!(
+        rig.model.undo.is_none(),
+        "Undo acts only on the open record"
+    );
+}
+
+#[test]
+fn a_contact_archive_is_undone_by_ctrl_z() {
+    let mut rig = Rig::new();
+    let view = rig.client("Aster", PartyKind::Client);
     rig.open(&view, vec![contact(view.id, "Ada")], Vec::new());
-    rig.act(Intent::AskArchiveContact(ContactId(id(7))));
-    assert!(matches!(
-        rig.model.confirm,
-        Some(Confirm::ArchiveContact { .. })
-    ));
-    rig.act(Intent::Confirm(true));
-    assert!(matches!(rig.one().1, Request::ArchiveContact(_, 3)));
+    rig.act(Intent::ArchiveContact(ContactId(id(7))));
+    let (tag, request) = rig.one();
+    assert!(matches!(request, Request::ArchiveContact(..)));
+    let ada = contact(view.id, "Ada");
+    rig.model.apply(tag, Ok(Reply::Contact(Box::new(ada))));
+    assert_eq!(
+        rig.model.undo.as_ref().map(|toast| toast.text.as_str()),
+        Some("Archived: Ada")
+    );
+    rig.answer(&view, vec![contact(view.id, "Ada")], Vec::new());
+    rig.frame(None);
+    rig.key(egui::Key::Z, egui::Modifiers::COMMAND);
+    assert!(matches!(rig.one().1, Request::UnarchiveContact(..)));
 }
 
 #[test]
@@ -608,15 +680,18 @@ fn every_record_action_is_reachable_by_keyboard() {
         rig.assert_labelled();
         rig.model.close_editor();
     }
-    rig.open(&view, contacts, history);
+    rig.open(&view, contacts.clone(), history.clone());
     rig.activate("Ada");
     rig.activate("Edit contact");
     assert_eq!(rig.text(FieldId::ContactName), "Ada");
     rig.assert_labelled();
     rig.model.close_editor();
     rig.activate("Archive contact");
-    assert!(rig.model.confirm.is_some());
-    rig.act(Intent::Confirm(false));
+    assert!(rig.model.confirm.is_none(), "AM-15: no C51 for an archive");
+    let (tag, request) = rig.one();
+    assert!(matches!(request, Request::ArchiveContact(..)));
+    rig.model.apply(tag, Err(Failure::from(BackendError::Busy)));
+    rig.answer(&view, contacts, history);
     rig.activate("02/03/2026");
     rig.activate("Mark done");
     let (tag, request) = rig.one();
