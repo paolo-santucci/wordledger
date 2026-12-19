@@ -185,10 +185,6 @@ msgctxt "clients.action.convert"
 msgid "Convert to client"
 msgstr "Converti in cliente"
 
-msgctxt "clients.action.archive"
-msgid "Archive"
-msgstr "Archivia"
-
 msgctxt "clients.action.archive_client"
 msgid "Archive client"
 msgstr "Archivia cliente"
@@ -284,19 +280,3 @@ msgstr "La scheda mantiene il suo codice. Non viene creata una seconda scheda."
 msgctxt "clients.convert.history"
 msgid "Contacts, quotes and history stay with it."
 msgstr "Contatti, preventivi e storico restano collegati."
-
-msgctxt "clients.archive.title"
-msgid "Archive {name} ({code})?"
-msgstr "Archiviare {name} ({code})?"
-
-msgctxt "clients.archive.client"
-msgid "It stays readable where it is used, is refused for new work and can be unarchived."
-msgstr "Resta leggibile dove è usato, non è accettato per nuovi lavori e si può ripristinare."
-
-msgctxt "clients.archive.contact_title"
-msgid "Archive the contact {name}?"
-msgstr "Archiviare il contatto {name}?"
-
-msgctxt "clients.archive.contact"
-msgid "It stays in the history and can be unarchived."
-msgstr "Resta nello storico e si può ripristinare."

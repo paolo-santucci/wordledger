@@ -234,3 +234,19 @@ msgstr "Resources"
 msgctxt "shell.navigation.group.system"
 msgid "System"
 msgstr "System"
+
+msgctxt "shell.undo.archived"
+msgid "Archived: {name}"
+msgstr "Archived: {name}"
+
+msgctxt "shell.undo.action"
+msgid "Undo"
+msgstr "Undo"
+
+msgctxt "shell.undo.shortcut"
+msgid "Ctrl+Z"
+msgstr "Ctrl+Z"
+
+msgctxt "shell.undo.dismiss"
+msgid "Dismiss"
+msgstr "Dismiss"

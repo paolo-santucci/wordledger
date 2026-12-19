@@ -13091,4 +13091,6 @@ A grid draws its columns up to 1.6 times their stored widths so that a wide wind
 <a id="am-15"></a>
 #### AM-15 Undo for archiving (C49)
 
-Archiving a client, a contact, a catalog entry or a price runs without a C51 confirmation and shows a toast with an Undo action, because the backend can unarchive. Every other confirmation stays. This is later work.
+Archiving a client or a contact runs without a C51 confirmation; once the backend has archived it, a toast above the record names it ("Archived: {name}") with Undo and Dismiss. Undo unarchives at the record's revision then, and only while that record is open; leaving the record, a new archive or 8 seconds close the toast. Ctrl+Z undoes while no text field has the focus. The toast uses `info` on `info_bg`, never blocks, and a refused archive shows no toast. Every other confirmation stays.
+
+Catalog entries and prices keep their C51 confirmation for now: their writes answer without the record, so the revision that an unarchive needs is not known after the archive, and every price write is one the owner confirms. Undo for them needs the write to return the record (backend change, owner decision).

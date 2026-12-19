@@ -15,6 +15,7 @@ use crate::messages::Failure;
 use crate::widgets::conflict::Resolution;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
+use crate::widgets::undo;
 use crate::worker::{Command, RequestTag};
 
 const LIST: &str = "clients-list";
@@ -274,25 +275,20 @@ pub enum Confirm {
         name: String,
         code: String,
     },
-    ArchiveClient {
-        id: ClientId,
-        revision: i64,
-        name: String,
-        code: String,
-    },
-    ArchiveContact {
-        id: ContactId,
-        revision: i64,
-        name: String,
-    },
+}
+
+/// An archive the toast can undo (UI-CANON-0.8 AM-15): the backend
+/// unarchives at the revision the record has then.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Archived {
+    Client(ClientId),
+    Contact(ClientId, ContactId),
 }
 
 impl Confirm {
     fn request(&self) -> Request {
         match *self {
             Self::Convert { id, revision, .. } => Request::Convert(id, revision),
-            Self::ArchiveClient { id, revision, .. } => Request::Archive(id, revision),
-            Self::ArchiveContact { id, revision, .. } => Request::ArchiveContact(id, revision),
         }
     }
 }
@@ -308,15 +304,16 @@ pub enum Intent {
     NewClient(PartyKind),
     EditClient,
     AskConvert,
-    AskArchiveClient,
+    ArchiveClient,
     UnarchiveClient,
     Confirm(bool),
     MoreContacts,
     SelectContact(ContactId),
     NewContact,
     EditContact(ContactId),
-    AskArchiveContact(ContactId),
+    ArchiveContact(ContactId),
     UnarchiveContact(ContactId),
+    Undo(undo::Event),
     MoreHistory,
     SelectEntry(HistoryEntryId),
     NewHistory(HistoryKind),
@@ -344,6 +341,10 @@ pub struct Model {
     /// Set while the confirmation still has to focus Cancel.
     pub focus_confirm: bool,
     pub picker: Picker<ContactId>,
+    /// The archive in flight, with the words of its toast.
+    archiving: Option<(String, Archived)>,
+    /// The archive that the owner can still undo.
+    pub undo: Option<undo::Toast<Archived>>,
     action: Option<RequestTag>,
     /// Why the last action on the open record failed.
     pub failure: Option<Failure>,
@@ -414,10 +415,12 @@ impl Model {
             }
             I::Select(index) => self.selected = Some(index),
             I::Open(id) => {
+                self.undo = None;
                 self.open(id);
                 self.load(cx);
             }
             I::CloseRecord => {
+                self.undo = None;
                 self.record = None;
                 self.failure = None;
                 self.action = None;
@@ -441,12 +444,13 @@ impl Model {
                 name: client.name.clone(),
                 code: client.code.clone(),
             }),
-            I::AskArchiveClient => self.ask(|client| Confirm::ArchiveClient {
-                id: client.id,
-                revision: client.revision,
-                name: client.name.clone(),
-                code: client.code.clone(),
-            }),
+            I::ArchiveClient => {
+                if let Some(client) = self.client() {
+                    let request = Request::Archive(client.id, client.revision);
+                    let (name, archived) = (client.name.clone(), Archived::Client(client.id));
+                    self.archive(name, archived, request, cx);
+                }
+            }
             I::UnarchiveClient => {
                 if let Some(client) = self.client() {
                     let request = Request::Unarchive(client.id, client.revision);
@@ -472,7 +476,28 @@ impl Model {
                 }
             }
             I::EditContact(id) => self.edit_contact(id),
-            I::AskArchiveContact(id) => self.ask_archive_contact(id),
+            I::ArchiveContact(id) => {
+                if let Some(contact) = self.contact(id) {
+                    let client = contact.client;
+                    let request = Request::ArchiveContact(id, contact.revision);
+                    let name = contact.name.clone();
+                    self.archive(name, Archived::Contact(client, id), request, cx);
+                }
+            }
+            I::Undo(event) => {
+                let Some(toast) = self.undo.take() else {
+                    return;
+                };
+                // Undo acts on the record it was shown for, at its revision now.
+                let (client, intent) = match toast.action {
+                    Archived::Client(client) => (client, I::UnarchiveClient),
+                    Archived::Contact(client, id) => (client, I::UnarchiveContact(id)),
+                };
+                let open = self.client().map(|view| view.id);
+                if event == undo::Event::Undo && open == Some(client) {
+                    self.act(intent, cx);
+                }
+            }
             I::UnarchiveContact(id) => {
                 if let Some(contact) = self.contact(id) {
                     let request = Request::UnarchiveContact(id, contact.revision);
@@ -613,15 +638,15 @@ impl Model {
         }
     }
 
-    fn ask_archive_contact(&mut self, id: ContactId) {
-        if let Some(contact) = self.contact(id) {
-            self.confirm = Some(Confirm::ArchiveContact {
-                id,
-                revision: contact.revision,
-                name: contact.name.clone(),
-            });
-            self.focus_confirm = true;
+    /// Archives at once; the toast of a successful archive offers Undo.
+    fn archive(&mut self, name: String, archived: Archived, request: Request, cx: &mut Context) {
+        if self.action.is_some() {
+            return;
         }
+        self.undo = None;
+        let text = cx.texts.tr_args("shell.undo.archived", &[("name", &name)]);
+        self.archiving = Some((text, archived));
+        self.run(request, cx);
     }
 
     /// One action at a time.
@@ -843,6 +868,12 @@ impl Model {
             return;
         }
         self.action = None;
+        let archived = self.archiving.take();
+        if result.is_ok()
+            && let Some((text, archived)) = archived
+        {
+            self.undo = Some(undo::Toast::new(text, archived));
+        }
         self.failure = result.err();
         self.list.invalidate();
         if let Some(record) = &mut self.record {
@@ -859,6 +890,8 @@ impl Model {
         self.picker = Picker::default();
         self.confirm = None;
         self.action = None;
+        self.archiving = None;
+        self.undo = None;
         self.failure = None;
         if let Some(editor) = &mut self.editor {
             editor.pending = None;
