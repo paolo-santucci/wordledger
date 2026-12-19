@@ -77,7 +77,7 @@ pub fn action(ui: &mut egui::Ui, enabled: bool, label: &str) -> bool {
 pub fn work_status(status: &Coded<WorkStatus>, texts: &'static Catalog) -> (Tone, &'static str) {
     match status.value.filter(|_| !status.needs_review) {
         Some(WorkStatus::Open) => (Tone::Neutral, texts.tr("projects.status.open")),
-        Some(WorkStatus::Completed) => (Tone::Neutral, texts.tr("projects.status.completed")),
+        Some(WorkStatus::Completed) => (Tone::Success, texts.tr("projects.status.completed")),
         Some(WorkStatus::Cancelled) => (Tone::Warning, texts.tr("projects.status.cancelled")),
         None => (Tone::Warning, texts.tr("projects.status.needs_review")),
     }
@@ -98,7 +98,7 @@ fn list(
     intents: &mut Vec<Intent>,
 ) {
     let create = texts.tr("projects.action.new");
-    if ui.button(create).clicked() {
+    if crate::widgets::button::primary(ui, create).clicked() {
         intents.push(Intent::New);
     }
     filters(ui, model.filter, texts, intents);
@@ -204,6 +204,7 @@ fn confirmation(
         title: &title,
         consequences: &consequences,
         accept: texts.tr("projects.cancel.accept"),
+        role: crate::widgets::button::ActionRole::Destructive,
     };
     if let Some(accepted) = dialog::show(ctx, &dialog, &mut model.focus_confirm, texts) {
         intents.push(Intent::Confirm(accepted));

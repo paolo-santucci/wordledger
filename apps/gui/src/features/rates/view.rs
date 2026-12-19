@@ -80,14 +80,14 @@ fn catalogue(
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("rates.filter.currency"));
-        let edit = egui::TextEdit::singleline(&mut model.filter).desired_width(96.0);
+        let edit = crate::widgets::form::line(&mut model.filter).desired_width(96.0);
         ui.add(edit).labelled_by(label.id);
         if ui.button(texts.tr("rates.filter.apply")).clicked() {
             intent = Some(Intent::Filter);
         }
     });
     ui.horizontal_wrapped(|ui| {
-        if ui.button(texts.tr("rates.new")).clicked() {
+        if crate::widgets::button::primary(ui, texts.tr("rates.new")).clicked() {
             intent = Some(Intent::New);
         }
         let replaceable = model.replaceable();

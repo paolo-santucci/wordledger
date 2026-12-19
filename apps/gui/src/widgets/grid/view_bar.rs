@@ -433,7 +433,7 @@ fn editor(ui: &mut egui::Ui, spec: &ViewBarSpec, memory: &mut Memory) -> Option<
     ui.horizontal(|ui| {
         let label = ui.label(texts.tr("grid.views.name"));
         let field = ui
-            .text_edit_singleline(&mut memory.text)
+            .add(crate::widgets::form::line(&mut memory.text))
             .labelled_by(label.id);
         if std::mem::take(&mut memory.focus) {
             field.request_focus();
@@ -495,6 +495,7 @@ fn confirm_delete(
         title: &title,
         consequences: &[note],
         accept: texts.tr("grid.views.delete_accept"),
+        role: crate::widgets::button::ActionRole::Primary,
     };
     let answer = dialog::show(ui.ctx(), &dialog, &mut memory.focus, texts)?;
     *memory = Memory::default();

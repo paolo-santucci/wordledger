@@ -504,6 +504,7 @@ impl Browse {
             title: texts.tr(title),
             consequences: &lines,
             accept: texts.tr(accept),
+            role: crate::widgets::button::ActionRole::Destructive,
         };
         let Some(accepted) = dialog::show(ctx, &confirmation, focus, texts) else {
             return;

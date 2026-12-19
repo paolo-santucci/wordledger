@@ -1,5 +1,6 @@
 //! Framework-independent WordLegger design tokens (canon 2.2 to 2.4).
-//! Dimensions are egui logical points. This crate has no dependencies.
+//! Dimensions are egui logical points. This crate has no dependencies; the
+//! GUI applies the tokens to the egui style (`apps/gui/src/widgets/palette.rs`).
 
 /// An opaque sRGB colour: red, green, blue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

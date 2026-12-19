@@ -509,6 +509,7 @@ impl Relocate {
             title: texts.tr(title),
             consequences: &lines,
             accept: texts.tr(accept),
+            role: crate::widgets::button::ActionRole::Primary,
         };
         let Some(accepted) = dialog::show(ctx, &confirmation, focus, texts) else {
             return;
@@ -635,7 +636,7 @@ fn outcome(ui: &mut egui::Ui, texts: &'static Catalog, report: &FsOperationRepor
         ("total", steps[1].1.as_str()),
     ];
     let (tone, context) = match report.state {
-        FsOperationState::Done => (Tone::Neutral, done.to_owned()),
+        FsOperationState::Done => (Tone::Success, done.to_owned()),
         FsOperationState::RolledBack => (Tone::Warning, "files.relocate.rolled_back".to_owned()),
         FsOperationState::Failed => (Tone::Danger, "files.relocate.failed".to_owned()),
         FsOperationState::Planned | FsOperationState::Running => {

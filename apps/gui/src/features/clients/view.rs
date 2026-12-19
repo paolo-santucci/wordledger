@@ -116,7 +116,7 @@ fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: 
     } else {
         (PartyKind::Client, texts.tr("clients.action.new_client"))
     };
-    if ui.button(create).clicked() {
+    if crate::widgets::button::primary(ui, create).clicked() {
         intents.push(Intent::NewClient(kind));
     }
     filters(ui, model, texts, intents);
@@ -147,7 +147,7 @@ fn filters(
     let mut changed = false;
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("clients.search"));
-        let search = ui.text_edit_singleline(&mut filter.search);
+        let search = ui.add(crate::widgets::form::line(&mut filter.search));
         changed |= search.labelled_by(label.id).changed();
     });
     ui.horizontal_wrapped(|ui| {
@@ -252,6 +252,7 @@ fn confirmation(
         title: &title,
         consequences: &consequences,
         accept,
+        role: crate::widgets::button::ActionRole::Primary,
     };
     if let Some(accepted) = dialog::show(ctx, &dialog, &mut model.focus_confirm, texts) {
         intents.push(Intent::Confirm(accepted));

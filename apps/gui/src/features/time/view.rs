@@ -259,6 +259,7 @@ impl Model {
             title: texts.tr("time.correct.confirm_title"),
             consequences: &consequences,
             accept: texts.tr("time.correct.confirm"),
+            role: crate::widgets::button::ActionRole::Primary,
         };
         match dialog::show(ctx, &confirmation, focus, texts) {
             Some(true) => self.confirm_correction(cx),
@@ -306,6 +307,7 @@ impl Model {
             title: texts.tr("time.apply.title"),
             consequences: &consequences,
             accept: texts.tr("time.apply.confirm"),
+            role: crate::widgets::button::ActionRole::Primary,
         };
         match dialog::show(ctx, &confirmation, focus, texts) {
             Some(true) => self.confirm_apply(cx),

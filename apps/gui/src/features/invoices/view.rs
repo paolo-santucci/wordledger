@@ -131,7 +131,13 @@ pub fn state_text(
     let words = words.chain(flags.iter().map(|flag| flag_word(*flag)));
     let text: Vec<&str> = words.map(|word| texts.tr(word)).collect();
     let warned = overdue || flags.iter().any(|flag| *flag != FinanceFlag::LegacyRecord);
-    let tone = if warned { Tone::Warning } else { Tone::Neutral };
+    let tone = if warned {
+        Tone::Warning
+    } else if settlement == Some("invoices.settlement.settled") {
+        Tone::Success
+    } else {
+        Tone::Neutral
+    };
     (tone, text.join(" · "))
 }
 
@@ -165,7 +171,7 @@ fn list(
     let new = texts.tr("invoices.new");
     let panel = model.list.panel();
     // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && ui.button(new).clicked() {
+    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
         intents.push(Intent::New);
     }
     filters(ui, model, texts, intents);
@@ -224,7 +230,7 @@ fn search(
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("invoices.search.label"));
         let field = ui
-            .text_edit_singleline(&mut model.search_text)
+            .add(crate::widgets::form::line(&mut model.search_text))
             .labelled_by(label.id);
         let entered = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
         if entered || ui.button(texts.tr("invoices.search.apply")).clicked() {

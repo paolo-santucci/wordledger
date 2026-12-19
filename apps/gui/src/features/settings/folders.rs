@@ -819,6 +819,7 @@ fn review(
         title: texts.tr("settings.folders.review"),
         consequences: &lines,
         accept: texts.tr("settings.folders.save_names"),
+        role: crate::widgets::button::ActionRole::Primary,
     };
     dialog::show(ctx, &confirmation, focus, texts)
 }

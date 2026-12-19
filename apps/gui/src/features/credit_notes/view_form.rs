@@ -195,6 +195,7 @@ fn discard_dialog(ctx: &egui::Context, editor: &mut Editor, page: Page, intents:
         title: texts.tr("credit_notes.discard.title"),
         consequences: &[texts.tr("credit_notes.discard.consequence")],
         accept: texts.tr("credit_notes.discard.confirm"),
+        role: crate::widgets::button::ActionRole::Destructive,
     };
     if let Some(accept) = dialog::show(ctx, &dialog, focus, texts) {
         intents.push(Intent::DecideDiscard(accept));

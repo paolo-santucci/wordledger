@@ -203,7 +203,7 @@ fn actions(
         }
     });
     let label = ui.label(texts.tr("documents.archive.target"));
-    ui.text_edit_singleline(&mut archive.target)
+    ui.add(crate::widgets::form::line(&mut archive.target))
         .labelled_by(label.id);
     if archive.target_missing {
         status::label(

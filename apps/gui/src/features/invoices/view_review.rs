@@ -303,6 +303,7 @@ pub fn dialogs(
             title: texts.tr("invoices.discard.title"),
             consequences: &[texts.tr("invoices.discard.consequence")],
             accept: texts.tr("invoices.discard.confirm"),
+            role: crate::widgets::button::ActionRole::Destructive,
         };
         if let Some(accept) = dialog::show(ctx, &dialog, focus, texts) {
             intents.push(Intent::DecideDiscard(accept));

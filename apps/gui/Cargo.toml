@@ -8,6 +8,8 @@ publish.workspace = true
 [dependencies]
 wl-backend-api = { path = "../../crates/backend-api" }
 wl-backend-local = { path = "../../crates/backend-local" }
+# The canon tokens (colours, type scale, spacing); no dependencies of its own.
+wl-design-system = { path = "../../crates/design-system" }
 eframe.workspace = true
 # eframe's `wgpu` feature does not select a native backend. Depend on the
 # workspace-pinned wgpu directly so the Vulkan backend is compiled in.

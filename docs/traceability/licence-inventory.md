@@ -379,3 +379,11 @@ The crate also ships Foxit Type 1 fonts (BSD-style, PDFium authors) and AMS font
 | HTML data | typst-assets files/html/data.rs | CC0-1.0 and W3C Document licence, parts derived from W3C and WHATWG data | typst-assets 0.14.2 NOTICE |
 | Built-in templates (nine types, Italian and English) | templates/builtin | AGPL-3.0-or-later (this repository) | own work |
 | Document schemas and variable reference | templates/schema | AGPL-3.0-or-later (this repository) | own work |
+
+## Fonts bundled in the desktop app
+
+The GUI embeds these files with `include_bytes!` (`apps/gui/src/widgets/palette.rs`) as the canon primary typeface (UI design bible 2.3). egui's own bundled fonts stay behind them as the fallback for symbols and other scripts. The licence text ships next to the files.
+
+| Font | Files | Licence | Source |
+| --- | --- | --- | --- |
+| Inter 4.1 | apps/gui/assets/fonts/Inter-{Regular,Medium,SemiBold}.ttf | OFL-1.1 (`apps/gui/assets/fonts/Inter-OFL.txt`) | github.com/rsms/inter release v4.1, `extras/ttf` |

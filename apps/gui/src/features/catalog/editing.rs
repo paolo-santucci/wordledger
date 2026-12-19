@@ -316,6 +316,7 @@ impl<F: Form> Editing<F> {
             title: &title,
             consequences: &[&consequence],
             accept: &accept,
+            role: crate::widgets::button::ActionRole::Primary,
         };
         let chosen = dialog::show(ctx, &dialog, &mut self.focus_review, texts);
         chosen.map(EditIntent::Confirm)
