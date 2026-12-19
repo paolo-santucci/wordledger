@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_INTERNAL = {
-    "wordlegger": {"wl-backend-api", "wl-backend-local"},
+    "wordlegger": {"wl-backend-api", "wl-backend-local", "wl-design-system"},
     "wordlegger-cli": {"wl-backend-api", "wl-backend-local"},
     "wordlegger-mcp": {"wl-backend-api", "wl-backend-local"},
     "wordlegger-diagnostics": {"wl-backend-api", "wl-backend-local"},

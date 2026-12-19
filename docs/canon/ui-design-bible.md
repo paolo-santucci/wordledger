@@ -13068,3 +13068,27 @@ The reconciliation lists, per table and per currency, the source count and the s
 - Not resolved here and kept as `CANON GAP`: native choosers (C34), the "Now" shortcut and local time zone (C20), editable import mapping (C67), per-value review links (V99), a language and a currency as finite choices, and the items listed as outstanding in 14.5.
 - No mockup exists for any amended or added view or state in this section; no runtime, theme, width, keyboard or screen-reader review was run for it (14.2 step 4). Native Italian review of the catalog words is pending (OQ-02).
 - The Italian term for "job" differs across catalogs (incarico, commessa, lavoro); the owner has not chosen one.
+
+## 23. UI-CANON-0.8 amendment (owner decisions of 19 December 2026)
+
+**Status: PROPOSED.** The owner approved the decisions below in the project thread on 19 December 2026 (UX and design system review). They are recorded here as text and wait for the formal ratification of section 22 and this section (OQ-03). Sections 1 to 21 are not edited. Nothing here adds a token: every rule uses the roles of 2.2, the scale of 2.4 and the components of section 9.
+
+<a id="am-12"></a>
+#### AM-12 Grouped module navigation (C04; replaces the flat list of AM-07)
+
+The navigation lists the modules in four groups, each under a small section label (2.3, 11/600, upper case, `muted`) that the owner can fold; every group starts open. **Work:** Home, Dashboard, Calendar, Clients, Projects, Jobs, Quotes, Time. **Money:** Invoices, Credit notes, Payments, Refunds, Client accounts, Batch operations, Prices, Exchange rates. **Resources:** Files, Templates, Knowledgebase, Service catalog. **System:** Proposals, Import and export, Settings, Data protection. Rows are 32pt (the compact control height of 2.4) so the groups fit a 900pt window. The current module has `selection` fill and a 3pt `accent` marker. Each group label is a Tab stop before its modules. Merging Home and Dashboard into one "Today" view is approved and is later work.
+
+<a id="am-13"></a>
+#### AM-13 Action order (C31, C51)
+
+On every platform the buttons follow the Windows order: the action first, Cancel rightmost, right-aligned. The commit bar keeps Tab in reading order (Save, then Cancel). A C51 confirmation keeps Cancel focused and first in Tab order, Escape cancels and Enter never accepts. Primary actions (New, Save, Record) use `accent` with `on_accent`; actions that end or remove something use `danger` on `danger_bg` with a `danger` border (C12).
+
+<a id="am-14"></a>
+#### AM-14 Grid width and status marks (C38 to C43)
+
+A grid draws its columns up to 1.6 times their stored widths so that a wide window is filled; the stored widths, the 750pt rule of AM-05 and resizing stay as they are. A status label has one mark per tone, so it reads the same without colour: neutral ●, success ✓ (`success`), warning ⚠, danger ✖. Success marks completed jobs and projects, settled invoices, done follow-ups and executed proposals.
+
+<a id="am-15"></a>
+#### AM-15 Undo for archiving (C49)
+
+Archiving a client, a contact, a catalog entry or a price runs without a C51 confirmation and shows a toast with an Undo action, because the backend can unarchive. Every other confirmation stays. This is later work.

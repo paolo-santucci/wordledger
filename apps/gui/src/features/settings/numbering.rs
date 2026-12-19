@@ -577,6 +577,7 @@ impl Model {
                 title: texts.tr("settings.numbering.archive_title"),
                 consequences: &body,
                 accept: texts.tr("settings.numbering.archive_accept"),
+                role: crate::widgets::button::ActionRole::Primary,
             };
             let focus = &mut archiving.focus_cancel;
             if let Some(accepted) = dialog::show(ui.ctx(), &dialog, focus, texts) {
@@ -729,7 +730,9 @@ fn input(
         label.to_owned()
     };
     let caption = ui.label(label);
-    let response = ui.text_edit_singleline(value).labelled_by(caption.id);
+    let response = ui
+        .add(crate::widgets::form::line(value))
+        .labelled_by(caption.id);
     if *focus == Some(slot) {
         *focus = None;
         response.request_focus();
@@ -811,7 +814,8 @@ fn form_view(
                 input(ui, refusal, focus, (slot, label, required), value, texts);
             }
             let caption = ui.label(texts.tr("settings.numbering.field.suffix"));
-            ui.text_edit_singleline(suffix).labelled_by(caption.id);
+            ui.add(crate::widgets::form::line(suffix))
+                .labelled_by(caption.id);
             ui.add_space(FIELD_GAP);
             ui.label(texts.tr("settings.numbering.column.reset"));
             ui.horizontal_wrapped(|ui| {

@@ -352,6 +352,7 @@ impl Form {
             title: texts.tr(title),
             consequences: &lines,
             accept: texts.tr(accept),
+            role: crate::widgets::button::ActionRole::Primary,
         };
         let Some(accepted) = dialog::show(ctx, &confirmation, focus, texts) else {
             return;

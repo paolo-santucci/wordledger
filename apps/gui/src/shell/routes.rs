@@ -78,8 +78,17 @@ impl Route {
     /// Whether the module navigation names it. Canon section 10 has no
     /// documents module, the search results are reached from the search box, and
     /// the migration module stays unlisted until its views exist (TASK-98).
+    #[cfg(test)]
     pub fn is_listed(self) -> bool {
-        !matches!(self, Self::Documents | Self::Search | Self::Migration)
+        self.group().is_some()
+    }
+
+    /// The navigation group that lists it, if any.
+    #[cfg(test)]
+    pub fn group(self) -> Option<Group> {
+        Group::ALL
+            .into_iter()
+            .find(|group| group.routes().contains(&self))
     }
 
     /// The catalog context of the module name.
@@ -112,6 +121,69 @@ impl Route {
             Self::Migration => "migration.title",
             Self::Settings => "settings.title",
             Self::Protection => "app.page.protection",
+        }
+    }
+}
+
+/// The four groups of the module navigation (canon 0.8 proposal, approved by
+/// the owner on 19 December 2026): work, money, resources and the system.
+/// Fewer, grouped choices are scanned faster than one list of 24.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    Work,
+    Money,
+    Resources,
+    System,
+}
+
+impl Group {
+    pub const ALL: [Self; 4] = [Self::Work, Self::Money, Self::Resources, Self::System];
+
+    /// The modules of the group, in navigation order.
+    pub const fn routes(self) -> &'static [Route] {
+        match self {
+            Self::Work => &[
+                Route::Home,
+                Route::Dashboard,
+                Route::Calendar,
+                Route::Clients,
+                Route::Projects,
+                Route::Jobs,
+                Route::Quotes,
+                Route::Time,
+            ],
+            Self::Money => &[
+                Route::Invoices,
+                Route::CreditNotes,
+                Route::Payments,
+                Route::Refunds,
+                Route::Accounts,
+                Route::Batch,
+                Route::Prices,
+                Route::Rates,
+            ],
+            Self::Resources => &[
+                Route::Files,
+                Route::Templates,
+                Route::Knowledge,
+                Route::Catalog,
+            ],
+            Self::System => &[
+                Route::Proposals,
+                Route::Transfer,
+                Route::Settings,
+                Route::Protection,
+            ],
+        }
+    }
+
+    /// The catalog context of the group name.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Work => "shell.navigation.group.work",
+            Self::Money => "shell.navigation.group.money",
+            Self::Resources => "shell.navigation.group.resources",
+            Self::System => "shell.navigation.group.system",
         }
     }
 }

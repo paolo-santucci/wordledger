@@ -187,7 +187,12 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
         .and_then(|index| Some((index, model.list.rows().get(index)?)));
     let mut intent = None;
     let mut button = |ui: &mut egui::Ui, name, chosen: Intent| {
-        if ui.button(texts.tr(name)).clicked() {
+        let response = if matches!(chosen, Intent::New) {
+            crate::widgets::button::primary(ui, texts.tr(name))
+        } else {
+            ui.button(texts.tr(name))
+        };
+        if response.clicked() {
             intent = Some(chosen);
         }
     };

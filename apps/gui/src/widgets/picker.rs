@@ -81,7 +81,7 @@ impl<Id: Copy> Picker<Id> {
         texts: &'static Catalog,
     ) -> Option<PickerEvent<Id>> {
         let label = ui.label(texts.tr("shell.picker.search"));
-        let search = ui.text_edit_singleline(&mut self.search);
+        let search = ui.add(crate::widgets::form::line(&mut self.search));
         let search = search.labelled_by(label.id);
         if std::mem::take(&mut self.focus_search) {
             search.request_focus();

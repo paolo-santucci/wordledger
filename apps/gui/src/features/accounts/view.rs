@@ -182,7 +182,7 @@ fn arrived<'a, V>(
 
 fn coverage(ui: &mut egui::Ui, complete: bool, texts: &'static Catalog) {
     let (tone, text) = if complete {
-        (Tone::Neutral, "accounts.coverage.complete")
+        (Tone::Success, "accounts.coverage.complete")
     } else {
         (Tone::Warning, "accounts.coverage.incomplete")
     };

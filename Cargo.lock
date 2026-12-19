@@ -7408,6 +7408,7 @@ dependencies = [
  "wgpu",
  "wl-backend-api",
  "wl-backend-local",
+ "wl-design-system",
 ]
 
 [[package]]

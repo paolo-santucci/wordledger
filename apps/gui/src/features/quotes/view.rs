@@ -137,7 +137,7 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &
         .selected
         .and_then(|index| model.list.rows().get(index));
     ui.horizontal_wrapped(|ui| {
-        if ui.button(texts.tr("quotes.new")).clicked() {
+        if crate::widgets::button::primary(ui, texts.tr("quotes.new")).clicked() {
             intents.push(Intent::New);
         }
         if let Some(listed) = selected

@@ -211,7 +211,7 @@ fn list(ui: &mut egui::Ui, model: &Model, page: Page, intents: &mut Vec<Intent>)
     let new = texts.tr("credit_notes.new");
     let panel = model.list.panel();
     // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && ui.button(new).clicked() {
+    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
         intents.push(Intent::New);
     }
     ui.horizontal_wrapped(|ui| {

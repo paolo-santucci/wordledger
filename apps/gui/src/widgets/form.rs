@@ -7,8 +7,10 @@ use eframe::egui;
 use wl_backend_api::{BackendError, FieldError, FieldId, FieldReason};
 
 use super::metrics::{FIELD_GAP, NOTES_HEIGHT, TWO_COLUMNS};
+use super::palette::{CONTROL_LABEL, styled};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use wl_design_system::CONTROL_HEIGHT_COMPACT;
 
 /// The label and the state of one input.
 #[derive(Debug, Clone, Copy)]
@@ -32,6 +34,7 @@ fn labelled(
     } else {
         field.label.to_owned()
     };
+    let label = styled(ui, label, CONTROL_LABEL);
     let label = ui.label(label);
     let response = add(ui).labelled_by(label.id);
     if field.focus {
@@ -78,7 +81,14 @@ pub fn text(
     value: &mut String,
     texts: &'static Catalog,
 ) -> egui::Response {
-    labelled(ui, field, texts, |ui| ui.text_edit_singleline(value))
+    labelled(ui, field, texts, |ui| ui.add(line(value)))
+}
+
+/// A single-line input at the compact control height (canon 2.4).
+pub fn line(value: &mut String) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(value)
+        .margin(egui::Margin::symmetric(8, 6))
+        .min_size(egui::vec2(0.0, CONTROL_HEIGHT_COMPACT))
 }
 
 /// C28.
@@ -89,7 +99,9 @@ pub fn multiline(
     texts: &'static Catalog,
 ) -> egui::Response {
     labelled(ui, field, texts, |ui| {
-        let edit = egui::TextEdit::multiline(value).desired_width(f32::INFINITY);
+        let edit = egui::TextEdit::multiline(value)
+            .desired_width(f32::INFINITY)
+            .margin(egui::Margin::symmetric(8, 6));
         ui.add_sized(egui::vec2(ui.available_width(), NOTES_HEIGHT), edit)
     })
 }
@@ -123,7 +135,7 @@ fn hinted(
     texts: &'static Catalog,
 ) -> egui::Response {
     labelled(ui, field, texts, |ui| {
-        let response = ui.text_edit_singleline(value);
+        let response = ui.add(line(value));
         ui.weak(texts.tr(hint));
         response
     })
@@ -139,7 +151,7 @@ pub fn number(
 ) -> egui::Response {
     labelled(ui, field, texts, |ui| {
         ui.horizontal(|ui| {
-            let edit = egui::TextEdit::singleline(value).horizontal_align(egui::Align::RIGHT);
+            let edit = line(value).horizontal_align(egui::Align::RIGHT);
             let response = ui.add(edit);
             ui.label(suffix);
             response
@@ -187,6 +199,8 @@ pub fn commit_bar(
 ) -> Option<Commit> {
     let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
     ui.separator();
+    // The state on the left; Save then Cancel on the right, Cancel rightmost
+    // (Windows order on every platform, owner decision of 19 December 2026).
     let chosen = ui.horizontal(|ui| {
         if saving {
             ui.spinner();
@@ -194,11 +208,26 @@ pub fn commit_bar(
         } else if dirty {
             ui.label(texts.tr("shell.commit.dirty"));
         }
-        let save = egui::Button::new(texts.tr("shell.commit.save"));
-        let save = ui.add_enabled(!saving, save).clicked();
-        let cancel = ui.button(texts.tr("shell.commit.cancel")).clicked();
-        let cancel = cancel.then_some(Commit::Cancel);
-        save.then_some(Commit::Save).or(cancel)
+        // Laid out left to right, so that Tab follows the reading order, and
+        // pushed right by the width the pair took in the previous frame.
+        let width_id = ui.id().with("commit-actions");
+        let last = ui
+            .data(|data| data.get_temp::<f32>(width_id))
+            .unwrap_or(0.0);
+        ui.add_space((ui.available_width() - last).max(0.0));
+        let actions = ui.horizontal(|ui| {
+            let save = texts.tr("shell.commit.save");
+            let save = super::button::add(ui, super::button::ActionRole::Primary, !saving, save);
+            let cancel = ui.button(texts.tr("shell.commit.cancel")).clicked();
+            let cancel = cancel.then_some(Commit::Cancel);
+            save.clicked().then_some(Commit::Save).or(cancel)
+        });
+        let width = actions.response.rect.width();
+        if (width - last).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_repaint();
+        }
+        actions.inner
     });
     chosen
         .inner

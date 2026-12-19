@@ -218,3 +218,19 @@ msgstr "I dati sono cambiati durante il salvataggio: i salvataggi in corso non s
 msgctxt "shell.record.dataset_refused"
 msgid "This draft belongs to data that is no longer open and cannot be saved here."
 msgstr "Questa bozza appartiene a dati non più aperti e non può essere salvata qui."
+
+msgctxt "shell.navigation.group.work"
+msgid "Work"
+msgstr "Lavoro"
+
+msgctxt "shell.navigation.group.money"
+msgid "Money"
+msgstr "Finanze"
+
+msgctxt "shell.navigation.group.resources"
+msgid "Resources"
+msgstr "Risorse"
+
+msgctxt "shell.navigation.group.system"
+msgid "System"
+msgstr "Sistema"

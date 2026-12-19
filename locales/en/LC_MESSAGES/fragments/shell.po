@@ -218,3 +218,19 @@ msgstr "The data changed while saving: saves in progress failed and nothing was 
 msgctxt "shell.record.dataset_refused"
 msgid "This draft belongs to data that is no longer open and cannot be saved here."
 msgstr "This draft belongs to data that is no longer open and cannot be saved here."
+
+msgctxt "shell.navigation.group.work"
+msgid "Work"
+msgstr "Work"
+
+msgctxt "shell.navigation.group.money"
+msgid "Money"
+msgstr "Money"
+
+msgctxt "shell.navigation.group.resources"
+msgid "Resources"
+msgstr "Resources"
+
+msgctxt "shell.navigation.group.system"
+msgid "System"
+msgstr "System"

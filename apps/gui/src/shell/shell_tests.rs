@@ -5,6 +5,7 @@ use wl_backend_api::{BackendError, Language};
 
 use super::guard::Subject;
 use super::records::{self, Dirty, Modules};
+use super::routes::Group;
 use super::{Guard, Leave, Route, Routes, Shell, Tags, strip};
 use crate::features::{Context, Feature, RecordHost};
 use crate::forms::draft::Draft;
@@ -448,12 +449,40 @@ fn every_module_is_named_and_reached_by_tab_and_enter() {
         assert_eq!(listed, !reached_elsewhere, "{name}: {found:?}");
     }
     let none = egui::Modifiers::NONE;
-    // The second Tab reaches the second module.
-    for _ in 0..2 {
+    // Each group heading is a Tab stop before its modules.
+    for _ in 0..tab_stops_to(Route::Clients) {
         navigate(&ctx, &mut shell, 1440.0, Some((egui::Key::Tab, none)));
     }
     let chosen = navigate(&ctx, &mut shell, 1440.0, Some((egui::Key::Enter, none))).0;
     assert_eq!(chosen, Some(Leave::To(Route::Clients)));
+}
+
+/// The Tab presses from the window to `route`: each group heading, then its
+/// modules in navigation order.
+fn tab_stops_to(route: Route) -> usize {
+    let mut stops = 0;
+    for group in Group::ALL {
+        stops += 1;
+        for &listed in group.routes() {
+            stops += 1;
+            if listed == route {
+                return stops;
+            }
+        }
+    }
+    panic!("{route:?} is not listed")
+}
+
+#[test]
+fn every_listed_module_is_in_exactly_one_group() {
+    for route in Route::ALL {
+        let groups = Group::ALL
+            .iter()
+            .filter(|group| group.routes().contains(&route))
+            .count();
+        assert_eq!(groups, usize::from(route.is_listed()), "{route:?}");
+        assert_eq!(route.group().is_some(), route.is_listed(), "{route:?}");
+    }
 }
 
 const FINANCE: [Route; 7] = [
@@ -473,8 +502,7 @@ fn every_finance_module_is_reached_by_tab_and_enter() {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let mut shell = Shell::default();
-        let position = Route::ALL.iter().position(|&listed| listed == route);
-        for _ in 0..=position.expect("a listed route") {
+        for _ in 0..tab_stops_to(route) {
             navigate(&ctx, &mut shell, 1440.0, Some((egui::Key::Tab, none)));
         }
         let chosen = navigate(&ctx, &mut shell, 1440.0, Some((egui::Key::Enter, none))).0;
@@ -535,7 +563,8 @@ fn a_narrow_window_has_a_named_menu_that_opens_the_modules() {
     navigate(&ctx, &mut shell, 900.0, Some((egui::Key::Enter, none)));
     let found = names(navigate(&ctx, &mut shell, 900.0, None).1);
     let listed = Route::ALL.iter().filter(|route| route.is_listed()).count();
-    assert_eq!(found.len(), 1 + listed, "{found:?}");
+    // The menu button, the four group headings and every module.
+    assert_eq!(found.len(), 1 + Group::ALL.len() + listed, "{found:?}");
 }
 
 #[test]

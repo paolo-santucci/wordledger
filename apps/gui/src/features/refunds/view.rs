@@ -146,7 +146,7 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut
     let new = texts.tr("refunds.record");
     let panel = model.list.panel();
     // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && ui.button(new).clicked() {
+    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
         intents.push(Intent::New);
     }
     if let Some(panel) = panel {

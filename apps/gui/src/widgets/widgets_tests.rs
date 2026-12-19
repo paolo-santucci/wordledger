@@ -158,6 +158,7 @@ fn render(ui: &mut egui::Ui) {
         title: "Archive",
         consequences: &["It stays in history."],
         accept: "Archive",
+        role: crate::widgets::button::ActionRole::Primary,
     };
     dialog::show(ui.ctx(), &confirmation, &mut true, texts);
 }

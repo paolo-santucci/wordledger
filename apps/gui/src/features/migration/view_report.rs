@@ -265,7 +265,7 @@ fn activated(
     report: &wl_backend_api::ActivationReport,
     texts: &'static Catalog,
 ) {
-    status::label(ui, Tone::Neutral, texts.tr("migration.done.activated"));
+    status::label(ui, Tone::Success, texts.tr("migration.done.activated"));
     let line = match &report.retained_previous {
         Some(name) => texts.tr_args("migration.done.previous", &[("name", name)]),
         None => texts.tr("migration.done.previous_none").to_owned(),

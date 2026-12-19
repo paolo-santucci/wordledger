@@ -347,7 +347,7 @@ fn verdict(ui: &mut egui::Ui, verdict: &Verdict, texts: &'static Catalog) {
             status::label(ui, Tone::Neutral, texts.tr("proposals.outcome.rejected"));
         }
         Verdict::Executed(result) => {
-            status::label(ui, Tone::Neutral, texts.tr("proposals.outcome.executed"));
+            status::label(ui, Tone::Success, texts.tr("proposals.outcome.executed"));
             executed(ui, result, texts);
         }
         Verdict::Stale(reason) => {

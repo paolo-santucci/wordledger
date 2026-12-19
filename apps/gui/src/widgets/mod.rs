@@ -2,6 +2,7 @@
 //! them calls the backend or computes a business value.
 
 pub mod amount;
+pub mod button;
 pub mod conflict;
 pub mod dialog;
 pub mod form;

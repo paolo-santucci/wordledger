@@ -141,7 +141,7 @@ fn tree(
             (action == Some(PanelAction::Create)).then_some(Intent::New)
         }
         TopState::Rows => {
-            let new = ui.button(texts.tr("knowledge.new")).clicked();
+            let new = crate::widgets::button::primary(ui, texts.tr("knowledge.new")).clicked();
             let area = egui::ScrollArea::vertical().id_salt("kb-tree");
             let chosen = scroll::show(ui, area, |ui| rows(ui, items, texts));
             new.then_some(Intent::New).or(chosen)
@@ -276,6 +276,7 @@ fn dialogs(ui: &mut egui::Ui, open: &mut Open, texts: &'static Catalog) -> Optio
             title: &title,
             consequences: &[removed.as_str()],
             accept: texts.tr("knowledge.delete.accept"),
+            role: crate::widgets::button::ActionRole::Destructive,
         };
         return dialog::show(ui.ctx(), &dialog, focus, texts).map(Intent::DeleteAnswer);
     }
@@ -288,6 +289,7 @@ fn dialogs(ui: &mut egui::Ui, open: &mut Open, texts: &'static Catalog) -> Optio
         title: texts.tr("knowledge.conflict.app.title"),
         consequences: &[texts.tr("knowledge.conflict.app.consequence")],
         accept: texts.tr("knowledge.conflict.app.accept"),
+        role: crate::widgets::button::ActionRole::Primary,
     };
     dialog::show(ui.ctx(), &dialog, &mut conflict.focus, texts).map(Intent::KeepAppAnswer)
 }
@@ -453,7 +455,7 @@ fn attachments(ui: &mut egui::Ui, open: &mut Open, texts: &'static Catalog) -> O
         ui.label(texts.tr_args("knowledge.attachment.item", &[("id", &name)]));
     }
     let label = ui.label(texts.tr("knowledge.attach.path"));
-    ui.text_edit_singleline(&mut open.attach_path)
+    ui.add(crate::widgets::form::line(&mut open.attach_path))
         .labelled_by(label.id);
     let ready = !open.attach_path.trim().is_empty() && !open.is_busy();
     let attach = ui.add_enabled(ready, egui::Button::new(texts.tr("knowledge.attach")));

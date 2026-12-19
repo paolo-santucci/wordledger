@@ -154,7 +154,7 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
         .and_then(|index| Some((index, model.list.rows().get(index)?)));
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
-        if ui.button(texts.tr("catalog.new")).clicked() {
+        if crate::widgets::button::primary(ui, texts.tr("catalog.new")).clicked() {
             intent = Some(Intent::New);
         }
         let Some((index, record)) = selected else {

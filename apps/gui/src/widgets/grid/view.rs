@@ -176,7 +176,13 @@ struct Pass<'a, Q, I> {
     rows: &'a dyn GridRows<I>,
     memory: Memory,
     actions: Vec<GridAction<Q, I>>,
+    /// How much wider than their stored widths the columns are drawn, so that
+    /// a wide window is filled (1 on a narrow one; stored widths never grow).
+    fill: f32,
 }
+
+/// The widest a column is drawn, relative to its stored width.
+const MAX_FILL: f32 = 1.6;
 
 /// Draws the grid and returns what the user asked for, in order.
 pub fn show<Q, I>(
@@ -198,6 +204,7 @@ where
         rows,
         memory,
         actions: Vec::new(),
+        fill: 1.0,
     };
     toolbar(ui, model, &mut pass);
     selection_bar(ui, model, &mut pass);
@@ -305,10 +312,10 @@ fn date_chip<Q, I>(ui: &mut egui::Ui, pass: &mut Pass<'_, Q, I>) {
         ui.label(texts.tr("grid.date.open_end"));
         ui.horizontal(|ui| {
             let from = ui.label(texts.tr("grid.date.from"));
-            ui.text_edit_singleline(&mut pass.memory.from)
+            ui.add(crate::widgets::form::line(&mut pass.memory.from))
                 .labelled_by(from.id);
             let to = ui.label(texts.tr("grid.date.to"));
-            ui.text_edit_singleline(&mut pass.memory.to)
+            ui.add(crate::widgets::form::line(&mut pass.memory.to))
                 .labelled_by(to.id);
         });
         if let Some(error) = chip.error {
@@ -367,7 +374,9 @@ where
             Ok(()) => pass.memory.notice = pass.memory.notice.filter(|n| *n != Notice::LastColumn),
         },
         HeaderAction::Resize(column, width) => {
-            let _ = model.resize_column(&column, width);
+            // The pointer moves the drawn width; the model keeps the stored one.
+            let stored = (f32::from(width) / pass.fill).round() as u16;
+            let _ = model.resize_column(&column, stored);
         }
     }
 }
@@ -453,6 +462,13 @@ where
     I: Ord + Clone + Hash,
 {
     let salt = pass.spec.id_salt;
+    let stored = row_width(model, 1.0) - CHECK_COLUMN;
+    let room = ui.available_width() - CHECK_COLUMN - ui.spacing().scroll.bar_width * 2.0;
+    pass.fill = if stored > 0.0 {
+        (room / stored).clamp(1.0, MAX_FILL)
+    } else {
+        1.0
+    };
     let area = egui::ScrollArea::horizontal()
         .scroll_source(scroll::SOURCE)
         .id_salt((salt, "columns"))
@@ -491,7 +507,7 @@ where
     let shown: Vec<HeaderColumn> = model
         .layout()
         .visible()
-        .map(|entry| header_column(model, infos, entry))
+        .map(|entry| header_column(model, infos, entry, pass.fill))
         .collect();
     ui.horizontal(|ui| {
         select_all(ui, model, pass);
@@ -507,12 +523,13 @@ fn header_column<Q: GridQuery, I: Ord + Clone>(
     model: &GridModel<Q, I>,
     infos: &[ColumnInfo],
     entry: &ColumnEntry,
+    fill: f32,
 ) -> HeaderColumn {
     let info = infos.iter().find(|info| info.id == entry.id);
     HeaderColumn {
         id: entry.id.clone(),
         title: info.map_or_else(|| entry.id.as_str().to_owned(), |info| info.title.clone()),
-        width: entry.width,
+        width: (f32::from(entry.width) * fill).round() as u16,
         numeric: info.is_some_and(|info| info.numeric),
         sortable: model.is_sortable(&entry.id),
         sort: model.sort_state(&entry.id),
@@ -600,7 +617,7 @@ fn group_line<Q, I>(
         }
         None => group.label.clone(),
     };
-    let width = row_width(model);
+    let width = row_width(model, pass.fill);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, ROW_HEIGHT), egui::Sense::hover());
     let id = group_id(pass.spec.id_salt, &group.key);
     let response = ui.interact(rect, id, egui::Sense::click());
@@ -664,11 +681,11 @@ fn paint_group(
     }
 }
 
-fn row_width<Q: GridQuery, I: Ord + Clone>(model: &GridModel<Q, I>) -> f32 {
+fn row_width<Q: GridQuery, I: Ord + Clone>(model: &GridModel<Q, I>, fill: f32) -> f32 {
     let widths: f32 = model
         .layout()
         .visible()
-        .map(|entry| f32::from(entry.width))
+        .map(|entry| (f32::from(entry.width) * fill).round())
         .sum();
     CHECK_COLUMN + widths
 }
@@ -685,7 +702,7 @@ fn row_line<Q, I>(
     let record = pass.rows.id(index);
     let chosen = model.selection().contains(&record);
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(row_width(model), ROW_HEIGHT),
+        egui::vec2(row_width(model, pass.fill), ROW_HEIGHT),
         egui::Sense::hover(),
     );
     let id = row_id(pass.spec.id_salt, &record);
@@ -832,7 +849,7 @@ where
     let mut texts = Vec::new();
     for entry in model.layout().visible() {
         let cell = pass.rows.cell(index, &entry.id);
-        let width = f32::from(entry.width);
+        let width = (f32::from(entry.width) * pass.fill).round();
         let area =
             egui::Rect::from_min_size(egui::pos2(x, rect.top()), egui::vec2(width, ROW_HEIGHT));
         let numeric = pass

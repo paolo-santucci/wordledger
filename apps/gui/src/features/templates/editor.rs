@@ -620,6 +620,7 @@ impl Editor {
             title,
             consequences: &lines,
             accept,
+            role: crate::widgets::button::ActionRole::Primary,
         };
         match dialog::show(ctx, &dialog, &mut self.ask_focus, texts) {
             Some(true) => {
@@ -746,7 +747,7 @@ impl Editor {
             return;
         };
         let label = ui.label(texts.tr("templates.editor.variable_search"));
-        ui.text_edit_singleline(&mut self.filter)
+        ui.add(crate::widgets::form::line(&mut self.filter))
             .labelled_by(label.id);
         let wanted = self.filter.trim().to_lowercase();
         egui::ScrollArea::vertical()

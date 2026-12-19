@@ -211,8 +211,9 @@ fn fr_ux_01_a_status_by_colour_alone_is_found() {
 fn fr_ux_01_every_status_chip_says_its_state_in_words() {
     for (tone, mark) in [
         (status::Tone::Neutral, "●"),
+        (status::Tone::Success, "✓"),
         (status::Tone::Warning, "⚠"),
-        (status::Tone::Danger, "⚠"),
+        (status::Tone::Danger, "✖"),
     ] {
         let tree = tree_of(|ui| {
             status::label(ui, tone, "Waiting");

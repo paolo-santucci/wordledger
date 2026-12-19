@@ -250,7 +250,7 @@ fn statement_outcome(ui: &mut egui::Ui, statement: &Statement, texts: &'static C
         }
         Generated::Failed(failure) => failed(ui, *failure, texts),
         Generated::Generated(Ok(DesktopOutcome::Done)) => {
-            status::label(ui, Tone::Neutral, texts.tr("transfer.statement.opened"));
+            status::label(ui, Tone::Success, texts.tr("transfer.statement.opened"));
         }
         Generated::Generated(opened) => {
             status::label(ui, Tone::Neutral, texts.tr("transfer.statement.generated"));

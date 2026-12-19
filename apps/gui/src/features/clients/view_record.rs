@@ -349,7 +349,7 @@ fn history_row(entry: &HistoryEntryView, format: RegionalFormat, texts: &'static
     let (tone, status) = if !follow_up {
         (Tone::Neutral, "")
     } else if entry.done_at.is_some() {
-        (Tone::Neutral, texts.tr("clients.status.done"))
+        (Tone::Success, texts.tr("clients.status.done"))
     } else {
         (Tone::Warning, texts.tr("clients.status.open"))
     };

@@ -130,7 +130,7 @@ pub fn status_text(status: &Coded<WorkStatus>, texts: &'static Catalog) -> (Tone
     match status.value.filter(|_| !status.needs_review) {
         Some(WorkStatus::Open) => (Tone::Neutral, texts.tr("jobs.status.open").to_owned()),
         Some(WorkStatus::Completed) => {
-            (Tone::Neutral, texts.tr("jobs.status.completed").to_owned())
+            (Tone::Success, texts.tr("jobs.status.completed").to_owned())
         }
         Some(WorkStatus::Cancelled) => {
             (Tone::Warning, texts.tr("jobs.status.cancelled").to_owned())
@@ -178,7 +178,7 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &
         .copied()
         .filter(|_| selection.len() == 1);
     ui.horizontal_wrapped(|ui| {
-        if ui.button(texts.tr("jobs.new")).clicked() {
+        if crate::widgets::button::primary(ui, texts.tr("jobs.new")).clicked() {
             intents.push(Intent::New);
         }
         if let Some(id) = only
@@ -225,7 +225,7 @@ fn search(
 ) {
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("jobs.search"));
-        let entry = egui::TextEdit::singleline(&mut model.browse.search)
+        let entry = crate::widgets::form::line(&mut model.browse.search)
             .char_limit(SEARCH_LIMIT)
             .desired_width(280.0);
         let entry = ui.add(entry).labelled_by(label.id);
@@ -301,6 +301,7 @@ fn cancellation(
         title: &title,
         consequences: &[texts.tr("jobs.cancel.body")],
         accept: texts.tr("jobs.cancel_accept"),
+        role: crate::widgets::button::ActionRole::Destructive,
     };
     if let Some(accepted) = dialog::show(ctx, &dialog, focus, texts) {
         intents.push(Intent::ConfirmCancel(accepted));

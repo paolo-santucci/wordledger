@@ -192,6 +192,7 @@ impl Model {
                 title: texts.tr("settings.base.confirm_title"),
                 consequences: &[&change, texts.tr("settings.base.rule")],
                 accept: texts.tr("settings.base.confirm_accept"),
+                role: crate::widgets::button::ActionRole::Primary,
             };
             if let Some(accepted) = dialog::show(ui.ctx(), &dialog, focus, texts) {
                 intent = Some(Intent::Confirm(accepted));
@@ -222,7 +223,7 @@ impl Model {
         }
         ui.label(texts.tr("settings.base.rule"));
         let caption = ui.label(texts.tr("settings.base.new"));
-        ui.text_edit_singleline(&mut self.entry)
+        ui.add(crate::widgets::form::line(&mut self.entry))
             .labelled_by(caption.id);
         if let Some(failure) = self.failure {
             if failure == Failure::Backend(BackendError::Conflict) {

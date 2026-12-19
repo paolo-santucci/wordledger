@@ -23,15 +23,15 @@ The programs in `apps/` share one Rust workspace and one lockfile. The GUI, CLI,
 - `wl-fixtures`: the deterministic synthetic dataset generator.
 - `wl-backend-local`: the composition root. It binds each adapter to a caller identity and chooses the port implementations, including the saved-view codec (`view_codec.rs`) that the GUI cannot hold itself.
 - `wl-documents`: the rendering protocol and process boundary. The worker links no application, authorization, persistence or backend crate.
-- `wl-design-system`: design tokens with no dependencies. No crate depends on it; the GUI repeats the few dimensions it needs in `apps/gui/src/widgets/metrics.rs`.
+- `wl-design-system`: the canon design tokens (colour roles, type scale, spacing, radii) with no dependencies. Only the GUI depends on it; `apps/gui/src/widgets/palette.rs` applies them to the egui style.
 
 ### Internal edges
 
-The adapters (`wordlegger`, `wordlegger-cli`, `wordlegger-mcp`, `wordlegger-diagnostics`) depend on exactly `wl-backend-api` and `wl-backend-local`. M6 added `wl-tabular` and `wl-migration` to the workspace and the edges `wl-persistence` → `wl-tabular`, `wl-migration` → `wl-domain`, `wl-backend-api`, `wl-application`, `wl-tabular`, and `wl-backend-local` → `wl-migration`, `wl-tabular`.
+The adapters (`wordlegger`, `wordlegger-cli`, `wordlegger-mcp`, `wordlegger-diagnostics`) depend on exactly `wl-backend-api` and `wl-backend-local`; the GUI (`wordlegger`) also depends on `wl-design-system`, which holds no business logic. M6 added `wl-tabular` and `wl-migration` to the workspace and the edges `wl-persistence` → `wl-tabular`, `wl-migration` → `wl-domain`, `wl-backend-api`, `wl-application`, `wl-tabular`, and `wl-backend-local` → `wl-migration`, `wl-tabular`.
 
 | Package | Internal dependencies |
 |---|---|
-| `wordlegger` | `wl-backend-api`, `wl-backend-local` |
+| `wordlegger` | `wl-backend-api`, `wl-backend-local`, `wl-design-system` |
 | `wordlegger-cli` | `wl-backend-api`, `wl-backend-local` |
 | `wordlegger-mcp` | `wl-backend-api`, `wl-backend-local` |
 | `wordlegger-diagnostics` | `wl-backend-api`, `wl-backend-local` |
