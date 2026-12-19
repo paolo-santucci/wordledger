@@ -126,23 +126,29 @@ impl Route {
 }
 
 /// The four groups of the module navigation (canon 0.8 proposal, approved by
-/// the owner on 19 December 2026): work, money, resources and the system.
+/// the owner on 19 December 2026): workspace, finance, resources and system,
+/// named as in the approved mockups.
 /// Fewer, grouped choices are scanned faster than one list of 24.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Group {
-    Work,
-    Money,
+    Workspace,
+    Finance,
     Resources,
     System,
 }
 
 impl Group {
-    pub const ALL: [Self; 4] = [Self::Work, Self::Money, Self::Resources, Self::System];
+    pub const ALL: [Self; 4] = [
+        Self::Workspace,
+        Self::Finance,
+        Self::Resources,
+        Self::System,
+    ];
 
     /// The modules of the group, in navigation order.
     pub const fn routes(self) -> &'static [Route] {
         match self {
-            Self::Work => &[
+            Self::Workspace => &[
                 Route::Home,
                 Route::Dashboard,
                 Route::Calendar,
@@ -152,7 +158,7 @@ impl Group {
                 Route::Quotes,
                 Route::Time,
             ],
-            Self::Money => &[
+            Self::Finance => &[
                 Route::Invoices,
                 Route::CreditNotes,
                 Route::Payments,
@@ -180,8 +186,8 @@ impl Group {
     /// The catalog context of the group name.
     pub const fn title(self) -> &'static str {
         match self {
-            Self::Work => "shell.navigation.group.work",
-            Self::Money => "shell.navigation.group.money",
+            Self::Workspace => "shell.navigation.group.workspace",
+            Self::Finance => "shell.navigation.group.finance",
             Self::Resources => "shell.navigation.group.resources",
             Self::System => "shell.navigation.group.system",
         }
