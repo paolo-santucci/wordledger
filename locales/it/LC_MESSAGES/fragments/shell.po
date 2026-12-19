@@ -219,12 +219,12 @@ msgctxt "shell.record.dataset_refused"
 msgid "This draft belongs to data that is no longer open and cannot be saved here."
 msgstr "Questa bozza appartiene a dati non più aperti e non può essere salvata qui."
 
-msgctxt "shell.navigation.group.work"
-msgid "Work"
-msgstr "Lavoro"
+msgctxt "shell.navigation.group.workspace"
+msgid "Workspace"
+msgstr "Area di lavoro"
 
-msgctxt "shell.navigation.group.money"
-msgid "Money"
+msgctxt "shell.navigation.group.finance"
+msgid "Finance"
 msgstr "Finanze"
 
 msgctxt "shell.navigation.group.resources"

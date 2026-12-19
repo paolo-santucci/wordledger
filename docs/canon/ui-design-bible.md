@@ -13076,17 +13076,17 @@ The reconciliation lists, per table and per currency, the source count and the s
 <a id="am-12"></a>
 #### AM-12 Grouped module navigation (C04; replaces the flat list of AM-07)
 
-The navigation lists the modules in four groups, each under a small section label (2.3, 11/600, upper case, `muted`) that the owner can fold; every group starts open. **Work:** Home, Dashboard, Calendar, Clients, Projects, Jobs, Quotes, Time. **Money:** Invoices, Credit notes, Payments, Refunds, Client accounts, Batch operations, Prices, Exchange rates. **Resources:** Files, Templates, Knowledgebase, Service catalog. **System:** Proposals, Import and export, Settings, Data protection. Rows are 32pt (the compact control height of 2.4) so the groups fit a 900pt window. The current module has `selection` fill and a 3pt `accent` marker. Each group label is a Tab stop before its modules. Merging Home and Dashboard into one "Today" view is approved and is later work.
+The navigation lists the modules in four groups, each under a small section label (2.3, 11/600, upper case, `muted`) that the owner can fold; every group starts open. **Workspace:** Home, Dashboard, Calendar, Clients, Projects, Jobs, Quotes, Time. **Finance:** Invoices, Credit notes, Payments, Refunds, Client accounts, Batch operations, Prices, Exchange rates. **Resources:** Files, Templates, Knowledgebase, Service catalog. **System:** Proposals, Import and export, Settings, Data protection. Rows are 32pt (the compact control height of 2.4) so the groups fit a 900pt window. The current module has `selection` fill and a 3pt `accent` marker. Each group label is a Tab stop before its modules. Merging Home and Dashboard into one "Today" view is approved and is later work.
 
 <a id="am-13"></a>
 #### AM-13 Action order (C31, C51)
 
-On every platform the buttons follow the Windows order: the action first, Cancel rightmost, right-aligned. The commit bar keeps Tab in reading order (Save, then Cancel). A C51 confirmation keeps Cancel focused and first in Tab order, Escape cancels and Enter never accepts. Primary actions (New, Save, Record) use `accent` with `on_accent`; actions that end or remove something use `danger` on `danger_bg` with a `danger` border (C12).
+On every platform the buttons follow the Windows order: the action first, Cancel rightmost, right-aligned. The commit bar keeps Tab in reading order (Save, then Cancel). A C51 confirmation keeps Cancel focused and first in Tab order, Escape cancels and Enter never accepts. Primary actions (New, Save, Record) use `accent` with `on_accent`; actions that end or remove something use `danger` on `danger_bg` with a `danger` border (C12). The mockups were updated on 19 December 2026 to show this order wherever an action stands beside Cancel or a second action.
 
 <a id="am-14"></a>
 #### AM-14 Grid width and status marks (C38 to C43)
 
-A grid draws its columns up to 1.6 times their stored widths so that a wide window is filled; the stored widths, the 750pt rule of AM-05 and resizing stay as they are. A status label has one mark per tone, so it reads the same without colour: neutral ●, success ✓ (`success`), warning ⚠, danger ✖. Success marks completed jobs and projects, settled invoices, done follow-ups and executed proposals.
+A grid draws its columns up to 1.6 times their stored widths so that a wide window is filled; the stored widths, the 750pt rule of AM-05 and resizing stay as they are. A status label has one mark per tone, so it reads the same without colour: neutral ●, success ✓ (`success`), warning ⚠, danger ✖. Success marks completed jobs and projects, settled invoices, done follow-ups and executed proposals. The mockups were updated on the same date to draw these marks in place of the coloured dots. Those edits to AM-13 and AM-14 changed 277 of the 282 ratified images in place, so their bytes no longer match the package hashes recorded in section 14; the ratified text of that section stands as the record of the 0.6 package.
 
 <a id="am-15"></a>
 #### AM-15 Undo for archiving (C49)
@@ -13094,3 +13094,9 @@ A grid draws its columns up to 1.6 times their stored widths so that a wide wind
 Archiving a client or a contact runs without a C51 confirmation; once the backend has archived it, a toast above the record names it ("Archived: {name}") with Undo and Dismiss. Undo unarchives at the record's revision then, and only while that record is open; leaving the record, a new archive or 8 seconds close the toast. Ctrl+Z undoes while no text field has the focus. The toast uses `info` on `info_bg`, never blocks, and a refused archive shows no toast. Every other confirmation stays.
 
 Catalog entries and prices keep their C51 confirmation for now: their writes answer without the record, so the revision that an unarchive needs is not known after the archive, and every price write is one the owner confirms. Undo for them needs the write to return the record (backend change, owner decision).
+
+Reference images: [Light](mockups/AM15-archive-undo-light.png) · [Dark](mockups/AM15-archive-undo-dark.png). The backdrop is the V08 grid; in the app the toast stands above the open client record.
+
+![AM15-archive-undo — light](mockups/AM15-archive-undo-light.png)
+
+![AM15-archive-undo — dark](mockups/AM15-archive-undo-dark.png)
