@@ -116,7 +116,11 @@ fn ready(language: Language, rows: Vec<FileEntryRow>) -> (Screen, Model) {
     screen.settle(&mut model);
     let (tag, request) = one_request(&mut screen);
     assert!(matches!(request, Request::List(_)), "{request:?}");
-    let page = Page { rows, next: None };
+    let page = Page {
+        rows,
+        next: None,
+        total: None,
+    };
     model.apply(tag, Ok(Reply::List(page)));
     screen.settle(&mut model);
     (screen, model)
@@ -209,6 +213,7 @@ fn fr_file_01_v27_an_empty_list_and_an_empty_filter_read_differently() {
         Ok(Reply::List(Page {
             rows: Vec::new(),
             next: None,
+            total: None,
         })),
     );
     let shown = screen.settle(&mut model);
@@ -248,6 +253,7 @@ fn fr_file_02_v128_copy_is_the_default_and_the_target_is_one_record() {
             Ok(Reply::List(Page {
                 rows: Vec::new(),
                 next: None,
+                total: None,
             })),
         );
         screen.settle(&mut model);
@@ -1011,6 +1017,7 @@ fn fr_file_01_a_new_epoch_drops_what_was_read_and_a_stale_reply_changes_nothing(
         Ok(Reply::List(Page {
             rows: vec![managed(5, "old.pdf")],
             next: None,
+            total: None,
         })),
     );
     let shown = screen.settle(&mut model);

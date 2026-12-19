@@ -93,6 +93,12 @@ impl<T: Clone + PartialEq> Draft<T> {
         }
     }
 
+    /// Gives up waiting for the answer of the save in flight: what was typed
+    /// stays unsaved, and no failure is reported because none was received.
+    pub fn abandon_save(&mut self) {
+        self.in_flight = None;
+    }
+
     /// Drops what was typed and not saved.
     pub fn discard(&mut self) {
         self.value = self.saved.clone();

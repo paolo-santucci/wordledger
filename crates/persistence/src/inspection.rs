@@ -14,8 +14,9 @@ use crate::{
     connection::{self, Access},
     error::{self, sql},
     migrations::{
-        APPLICATION_ID, ArchiveSchema, CHAIN, REGISTRY_APPLICATION_ID, REGISTRY_VERSION,
-        SUPPORTED_SCHEMA, archive_schema, expected_ledger, ledger, schema_fingerprint,
+        APPLICATION_ID, ArchiveSchema, CHAIN, REGISTRY_APPLICATION_ID, REGISTRY_FIRST_VERSION,
+        REGISTRY_VERSION, SUPPORTED_SCHEMA, archive_schema, expected_ledger, ledger,
+        schema_fingerprint,
     },
 };
 
@@ -79,7 +80,8 @@ fn registry_healthy(path: &Path, depth: InspectDepth) -> Result<bool> {
     let registry = open_read_only(path)?;
     Ok(
         number(&registry, "PRAGMA application_id")? == REGISTRY_APPLICATION_ID
-            && number(&registry, "PRAGMA user_version")? == REGISTRY_VERSION
+            && (REGISTRY_FIRST_VERSION..=REGISTRY_VERSION)
+                .contains(&number(&registry, "PRAGMA user_version")?)
             && (depth == InspectDepth::Ordinary || quick_check_passes(&registry)?),
     )
 }

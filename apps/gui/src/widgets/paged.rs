@@ -1,7 +1,7 @@
 //! What a view has asked for and received. A reply counts only for the latest
 //! request, and a failure is never shown as an empty result.
 
-use wl_backend_api::{Cursor, Page};
+use wl_backend_api::{BackendError, Cursor, Page};
 
 use super::state::Panel;
 use crate::messages::Failure;
@@ -68,6 +68,10 @@ pub struct PagedList<T> {
     next: Option<Cursor>,
     loaded: bool,
     filtered: bool,
+    /// What the backend counted for the whole query, when it counts.
+    total: Option<u64>,
+    /// The cursor no longer fits the query: the list starts over at page 1.
+    restart: bool,
     pending: Option<RequestTag>,
     failure: Option<Failure>,
 }
@@ -79,6 +83,8 @@ impl<T> Default for PagedList<T> {
             next: None,
             loaded: false,
             filtered: false,
+            total: None,
+            restart: false,
             pending: None,
             failure: None,
         }
@@ -118,11 +124,38 @@ impl<T> PagedList<T> {
             Ok(page) => {
                 self.rows.extend(page.rows);
                 self.next = page.next;
+                self.total = page.total;
                 self.loaded = true;
             }
+            Err(Failure::Backend(BackendError::CursorMismatch)) => self.abandon_pages(),
             Err(failure) => self.failure = Some(failure),
         }
         true
+    }
+
+    /// Pages of one query are never mixed with the rows of another: the rows
+    /// go, and [`Self::restart`] asks for page 1 of the current query.
+    fn abandon_pages(&mut self) {
+        self.rows.clear();
+        self.next = None;
+        self.total = None;
+        self.loaded = false;
+        self.failure = None;
+        self.restart = true;
+    }
+
+    /// Starts over at page 1 after a CURSOR_MISMATCH; `None` when none is due.
+    #[cfg(test)]
+    pub fn restart(&mut self, tags: &mut Tags, view: &'static str) -> Option<RequestTag> {
+        if !self.restart {
+            return None;
+        }
+        let filtered = self.filtered;
+        Some(self.refresh(tags, view, filtered))
+    }
+
+    pub fn total(&self) -> Option<u64> {
+        self.total
     }
 
     pub fn rows(&self) -> &[T] {

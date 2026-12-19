@@ -4,8 +4,8 @@
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_date};
 use wl_backend_api::{
     CivilDate, ClientId, ComponentInput, ComponentKind, ComponentKindView, ComponentValue,
-    FieldError, FieldId, FieldReason, IdempotencyKey, InvoiceDetail, InvoiceDraftPatch,
-    IssueInvoice, JobId, Language, NewInvoiceDraft, Patch, RateInput, VoidDocument,
+    FieldError, FieldId, FieldReason, InvoiceDetail, InvoiceDraftPatch, IssueInvoice, JobId,
+    Language, NewInvoiceDraft, Patch, RateInput, VoidDocument,
 };
 
 use crate::features::documents::Options;

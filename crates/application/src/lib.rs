@@ -7,9 +7,11 @@ mod backup;
 mod backup_overview;
 mod backup_ports;
 mod backup_run;
+pub mod calendar;
 pub mod catalog;
 pub mod crm;
 mod crm_ports;
+pub mod dashboard;
 mod dataset;
 mod dataset_ports;
 mod demo;
@@ -18,10 +20,13 @@ pub mod files;
 pub mod finance;
 pub mod health;
 mod idempotency_ports;
+pub mod knowledge;
+mod migration_ports;
 mod ports;
 pub mod pricing;
 mod pricing_ports;
 pub mod projects;
+pub mod proposals;
 pub mod query;
 mod quote_ports;
 pub mod quotes;
@@ -32,9 +37,13 @@ pub mod retention;
 mod revision;
 pub mod runner;
 pub mod schedule;
+pub mod search;
 pub mod settings;
 mod settings_ports;
 pub mod templates;
+pub mod time_tracking;
+pub mod transfer;
+pub mod views;
 pub mod work;
 mod work_ports;
 pub mod work_rules;
@@ -75,6 +84,11 @@ pub use finance::{
     StoredShareAdjustment, StoredVoid, VoidStamp,
 };
 pub use idempotency_ports::{IdempotencyTx, StoredIdempotency};
+pub use migration_ports::{
+    IdMapping, MigrationIdMap, MigrationPayloads, MigrationRunState, MigrationSignoffs,
+    MigrationSkipLog, MigrationStaging, NewMigrationRun, OpaquePayload, StoredMigrationRun,
+    StoredSignoff,
+};
 pub use ports::{
     AccessGate, BusinessStore, BusinessTx, CodeSeries, DocumentStoreTx, Fingerprinter, Grant,
     HeldLock, LockKind, ProfileLock, StoredDemo,

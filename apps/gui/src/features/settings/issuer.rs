@@ -1,8 +1,9 @@
 //! The Issuer group of V32: who the documents are from. A legal name and an
 //! address are what a financial document cannot be issued without.
 
-// <!-- CANON GAP: V32 has no issuer group (OQ-28); it is a C55 group with C27
-// and C28 fields. The logo is a typed path, as no chooser reaches the GUI. -->
+// UI-CANON-0.7 amendment AM-01 (awaiting ratification, docs/canon/ui-design-bible.md
+// section 22): the Issuer group of V32 is a C55 group with C27/C28 fields; the logo
+// path is typed.
 
 use eframe::egui;
 use wl_backend_api::{
@@ -34,6 +35,10 @@ pub enum Request {
 /// What the backend answered.
 pub enum Reply {
     Issuer(IssuerView),
+    #[allow(
+        dead_code,
+        reason = "the reply carries what the backend answered; the view reacts to its arrival and reads nothing from it"
+    )]
     Saved(IssuerView),
 }
 

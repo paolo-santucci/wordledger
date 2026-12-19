@@ -22,16 +22,16 @@ use crate::worker::{Command, Event};
 
 /// The minimum window, in logical points. OS scaling changes only the pixels
 /// per point (canon 2.4).
-const WIDTH: f32 = 900.0;
-const HEIGHT: f32 = 640.0;
-const SCALES: [f32; 2] = [1.0, 2.0];
-const LANGUAGES: [Language; 2] = [Language::It, Language::En];
+pub(super) const WIDTH: f32 = 900.0;
+pub(super) const HEIGHT: f32 = 640.0;
+pub(super) const SCALES: [f32; 2] = [1.0, 2.0];
+pub(super) const LANGUAGES: [Language; 2] = [Language::It, Language::En];
 
-fn id(n: u8) -> RecordId {
+pub(super) fn id(n: u8) -> RecordId {
     RecordId::from_bytes([n; 16])
 }
 
-fn coded<T>(value: T, code: &str) -> Coded<T> {
+pub(super) fn coded<T>(value: T, code: &str) -> Coded<T> {
     Coded {
         value: Some(value),
         code: code.to_owned(),
@@ -39,22 +39,26 @@ fn coded<T>(value: T, code: &str) -> Coded<T> {
     }
 }
 
-fn eur(amount: &str) -> Amount {
+pub(super) fn eur(amount: &str) -> Amount {
     Amount {
         currency: "EUR".to_owned(),
         amount: amount.to_owned(),
     }
 }
 
-fn epoch() -> UtcTimestamp {
+pub(super) fn epoch() -> UtcTimestamp {
     UtcTimestamp::from_unix_millis(0).expect("a time")
 }
 
-fn page<T>(rows: Vec<T>) -> Page<T> {
-    Page { rows, next: None }
+pub(super) fn page<T>(rows: Vec<T>) -> Page<T> {
+    Page {
+        rows,
+        next: None,
+        total: None,
+    }
 }
 
-fn pricing() -> PricingView {
+pub(super) fn pricing() -> PricingView {
     PricingView {
         mode: coded(PricingMode::PerUnit, "per_unit"),
         currency: "EUR".to_owned(),
@@ -73,7 +77,7 @@ fn pricing() -> PricingView {
     }
 }
 
-fn client() -> ClientView {
+pub(super) fn client() -> ClientView {
     ClientView {
         id: ClientId(id(1)),
         code: "CL-1".to_owned(),
@@ -105,7 +109,7 @@ fn client() -> ClientView {
     }
 }
 
-fn job() -> JobView {
+pub(super) fn job() -> JobView {
     JobView {
         id: JobId(id(5)),
         code: "JB-1".to_owned(),
@@ -133,7 +137,7 @@ fn job() -> JobView {
     }
 }
 
-fn project() -> ProjectView {
+pub(super) fn project() -> ProjectView {
     ProjectView {
         id: ProjectId(id(2)),
         code: "PJ-1".to_owned(),
@@ -152,7 +156,7 @@ fn project() -> ProjectView {
     }
 }
 
-fn quote() -> QuoteView {
+pub(super) fn quote() -> QuoteView {
     QuoteView {
         id: QuoteId(id(6)),
         code: "QT-1".to_owned(),
@@ -181,7 +185,7 @@ fn quote() -> QuoteView {
     }
 }
 
-fn group() -> ServiceGroupView {
+pub(super) fn group() -> ServiceGroupView {
     ServiceGroupView {
         id: ServiceGroupId(id(30)),
         parent: None,
@@ -191,7 +195,7 @@ fn group() -> ServiceGroupView {
     }
 }
 
-fn unit() -> UnitView {
+pub(super) fn unit() -> UnitView {
     UnitView {
         id: UnitId(id(20)),
         kind: coded(UnitKind::Words, "words"),
@@ -201,7 +205,7 @@ fn unit() -> UnitView {
     }
 }
 
-fn service() -> ServiceView {
+pub(super) fn service() -> ServiceView {
     ServiceView {
         id: ServiceId(id(10)),
         group: ServiceGroupId(id(30)),
@@ -214,7 +218,7 @@ fn service() -> ServiceView {
     }
 }
 
-fn price() -> prices::model::PriceRow {
+pub(super) fn price() -> prices::model::PriceRow {
     prices::model::PriceRow {
         price: PriceView {
             id: PriceId(id(8)),
@@ -231,17 +235,19 @@ fn price() -> prices::model::PriceRow {
 }
 
 /// The scripted records behind the window.
-struct World {
-    mode: WorkflowMode,
+pub(super) struct World {
+    pub(super) mode: WorkflowMode,
     /// What the job form sent.
-    created: Vec<NewJob>,
-    finance: Finance,
+    pub(super) created: Vec<NewJob>,
+    pub(super) finance: Finance,
     /// Leaves the finance reads unanswered.
-    held: bool,
+    pub(super) held: bool,
+    /// The writes the window sent, in order (M6 keyboard workflows).
+    pub(super) log: Vec<&'static str>,
 }
 
 impl World {
-    fn answer(&mut self, command: Command) -> Option<Event> {
+    pub(super) fn answer(&mut self, command: Command) -> Option<Event> {
         Some(match command {
             Command::Clients(tag, request) => Event::Clients(tag, Ok(self.clients(request)?)),
             Command::Catalog(tag, request) => Event::Catalog(tag, Ok(self.catalog(request)?)),
@@ -250,11 +256,18 @@ impl World {
             Command::Jobs(tag, request) => Event::Jobs(tag, self.jobs(request)?),
             Command::Quotes(tag, request) => Event::Quotes(tag, Ok(self.quotes(request)?)),
             Command::Settings(tag, request) => Event::Settings(tag, Ok(self.settings(request)?)),
+            Command::SetLanguage(language) => {
+                self.log.push("set_language");
+                Event::Preference(crate::worker::Preference::Language(language, Ok(())))
+            }
             command => return self.finance_answer(command),
         })
     }
 
-    fn clients(&self, request: clients::worker::Request) -> Option<clients::worker::Reply> {
+    pub(super) fn clients(
+        &self,
+        request: clients::worker::Request,
+    ) -> Option<clients::worker::Reply> {
         use clients::worker::{Reply, Request};
         let view = client();
         Some(match request {
@@ -275,7 +288,10 @@ impl World {
         })
     }
 
-    fn catalog(&self, request: catalog::worker::Request) -> Option<catalog::worker::Reply> {
+    pub(super) fn catalog(
+        &self,
+        request: catalog::worker::Request,
+    ) -> Option<catalog::worker::Reply> {
         use catalog::model::{Names, Record};
         use catalog::worker::{Reply, Request};
         Some(match request {
@@ -288,7 +304,7 @@ impl World {
         })
     }
 
-    fn prices(&self, request: prices::worker::Request) -> Option<prices::worker::Reply> {
+    pub(super) fn prices(&self, request: prices::worker::Request) -> Option<prices::worker::Reply> {
         use prices::model::Names;
         use prices::worker::{Reply, Request};
         Some(match request {
@@ -303,7 +319,10 @@ impl World {
         })
     }
 
-    fn projects(&self, request: projects::worker::Request) -> Option<projects::worker::Reply> {
+    pub(super) fn projects(
+        &self,
+        request: projects::worker::Request,
+    ) -> Option<projects::worker::Reply> {
         use projects::worker::{ProjectLine, ProjectRecord, Reply, Request};
         let view = project();
         let client_name = "Aster".to_owned();
@@ -330,7 +349,7 @@ impl World {
         })
     }
 
-    fn jobs(
+    pub(super) fn jobs(
         &mut self,
         request: jobs::worker::Request,
     ) -> Option<std::result::Result<jobs::worker::Reply, crate::messages::Failure>> {
@@ -370,12 +389,16 @@ impl World {
             Request::Units => Reply::Units(Box::default()),
             Request::Preview(_) => Reply::Preview(Box::new(pricing())),
             Request::Write(Write::Create(new)) => return Some(self.create(*new)),
+            Request::Write(Write::Update(id, _, _)) => {
+                self.log.push("update_job");
+                Reply::Saved(id)
+            }
             Request::Write(_) => return None,
         }))
     }
 
     /// The membership rules of the three modes, as the backend applies them.
-    fn create(
+    pub(super) fn create(
         &mut self,
         new: NewJob,
     ) -> std::result::Result<jobs::worker::Reply, crate::messages::Failure> {
@@ -388,10 +411,11 @@ impl World {
             return Err(BackendError::Rule(rule).into());
         }
         self.created.push(new);
+        self.log.push("create_job");
         Ok(jobs::worker::Reply::Saved(JobId(id(5))))
     }
 
-    fn quotes(&self, request: quotes::worker::Request) -> Option<quotes::worker::Reply> {
+    pub(super) fn quotes(&self, request: quotes::worker::Request) -> Option<quotes::worker::Reply> {
         use quotes::worker::{Listed, Record, Reply, Request};
         let view = quote();
         Some(match request {
@@ -428,7 +452,10 @@ impl World {
         })
     }
 
-    fn settings(&self, request: settings::worker::Request) -> Option<settings::worker::Reply> {
+    pub(super) fn settings(
+        &self,
+        request: settings::worker::Request,
+    ) -> Option<settings::worker::Reply> {
         use settings::worker::{Reply, Request};
         Some(match request {
             Request::Workflow => Reply::Workflow(WorkflowView {
@@ -451,22 +478,26 @@ impl World {
 }
 
 /// The whole window on a ready dataset.
-struct Window {
-    ctx: egui::Context,
-    app: App,
-    commands: Receiver<Command>,
-    events: Sender<Event>,
-    world: World,
-    scale: f32,
-    language: Language,
-    tree: Option<accesskit::TreeUpdate>,
-    viewport_commands: Vec<egui::ViewportCommand>,
+pub(super) struct Window {
+    pub(super) ctx: egui::Context,
+    pub(super) app: App,
+    pub(super) commands: Receiver<Command>,
+    pub(super) events: Sender<Event>,
+    pub(super) world: World,
+    pub(super) scale: f32,
+    pub(super) language: Language,
+    pub(super) tree: Option<accesskit::TreeUpdate>,
+    pub(super) viewport_commands: Vec<egui::ViewportCommand>,
+    /// What the last frame painted.
+    pub(super) shapes: Vec<egui::epaint::ClippedShape>,
+    /// Every stop of Tab must show the focus outline (FR-46, canon 2.2).
+    pub(super) ring_required: bool,
     /// The last frame asked to be drawn again at once.
-    repaint_now: bool,
+    pub(super) repaint_now: bool,
 }
 
 impl Window {
-    fn open(language: Language, scale: f32) -> Self {
+    pub(super) fn open(language: Language, scale: f32) -> Self {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let (command_tx, commands) = mpsc::channel();
@@ -483,6 +514,7 @@ impl Window {
         let loaded = Event::Loaded {
             generation: 0,
             language: Some(language),
+            format_region: None,
             status: Ok(status),
         };
         events.send(loaded).expect("the window listens");
@@ -496,18 +528,21 @@ impl Window {
                 created: Vec::new(),
                 finance: Finance::new(),
                 held: false,
+                log: Vec::new(),
             },
             scale,
             language,
             tree: None,
             viewport_commands: Vec::new(),
+            shapes: Vec::new(),
+            ring_required: false,
             repaint_now: false,
         };
         window.settle();
         window
     }
 
-    fn frame(&mut self, events: Vec<egui::Event>, closing: bool) {
+    pub(super) fn frame(&mut self, events: Vec<egui::Event>, closing: bool) {
         let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -531,6 +566,7 @@ impl Window {
         let app = &mut self.app;
         let mut output = self.ctx.run(input, |ctx| app.draw(ctx));
         self.tree = output.platform_output.accesskit_update.take();
+        self.shapes = std::mem::take(&mut output.shapes);
         if let Some(root) = output.viewport_output.remove(&egui::ViewportId::ROOT) {
             self.viewport_commands.extend(root.commands);
             self.repaint_now = root.repaint_delay.is_zero();
@@ -538,7 +574,7 @@ impl Window {
     }
 
     /// Frames until every request is answered and the layout is still.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         for _ in 0..20 {
             // As the window does: draw again while a repaint is asked for.
             for drawn in 0..60 {
@@ -547,6 +583,7 @@ impl Window {
                 }
                 self.frame(Vec::new(), false);
             }
+            self.app.settle_jobs();
             let asked: Vec<_> = self.commands.try_iter().collect();
             let mut answered = false;
             for command in asked {
@@ -562,7 +599,7 @@ impl Window {
         panic!("the window never stops asking");
     }
 
-    fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+    pub(super) fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
         let event = egui::Event::Key {
             key,
             physical_key: None,
@@ -574,21 +611,21 @@ impl Window {
         self.settle();
     }
 
-    fn tab(&mut self) {
+    pub(super) fn tab(&mut self) {
         self.key(egui::Key::Tab, egui::Modifiers::NONE);
     }
 
-    fn tree(&self) -> &accesskit::TreeUpdate {
+    pub(super) fn tree(&self) -> &accesskit::TreeUpdate {
         self.tree.as_ref().expect("a tree")
     }
 
-    fn text_of(&self, node: accesskit::NodeId) -> Option<&str> {
+    pub(super) fn text_of(&self, node: accesskit::NodeId) -> Option<&str> {
         let (_, node) = self.tree().nodes.iter().find(|(id, _)| *id == node)?;
         node.label().or_else(|| node.value())
     }
 
     /// The accessible name: the bound label, else the own one.
-    fn name_of(&self, node: &accesskit::Node) -> String {
+    pub(super) fn name_of(&self, node: &accesskit::Node) -> String {
         let bound = node.labelled_by().iter().find_map(|&id| self.text_of(id));
         bound
             .or_else(|| node.label())
@@ -596,13 +633,13 @@ impl Window {
             .to_owned()
     }
 
-    fn focused(&self) -> String {
+    pub(super) fn focused(&self) -> String {
         let tree = self.tree();
         let found = tree.nodes.iter().find(|(id, _)| *id == tree.focus);
         found.map_or_else(String::new, |(_, node)| self.name_of(node))
     }
 
-    fn texts(&self) -> Vec<String> {
+    pub(super) fn texts(&self) -> Vec<String> {
         let nodes = self.tree().nodes.iter();
         nodes
             .flat_map(|(_, node)| [node.label(), node.value()])
@@ -611,22 +648,31 @@ impl Window {
             .collect()
     }
 
-    fn tr(&self, context: &'static str) -> String {
+    pub(super) fn tr(&self, context: &'static str) -> String {
         crate::i18n::catalog(self.language).tr(context).to_owned()
     }
 
-    fn required(&self, context: &'static str) -> String {
+    pub(super) fn required(&self, context: &'static str) -> String {
         let label = self.tr(context);
         crate::i18n::catalog(self.language).tr_args("shell.field.required", &[("label", &label)])
     }
 
     /// Moves the focus by Tab alone to the control with this name.
-    fn tab_to(&mut self, name: &str) {
+    pub(super) fn tab_to(&mut self, name: &str) {
         let mut seen = Vec::new();
         for _ in 0..120 {
             let focused = self.focused();
             // A grid row is named by all of its cells.
             if focused == name || focused.starts_with(&format!("{name}, ")) {
+                if self.ring_required {
+                    // The outline follows a scroll that the focus asked for.
+                    self.frame(Vec::new(), false);
+                }
+                if self.ring_required
+                    && let Err(why) = self.focus_outline()
+                {
+                    panic!("{name:?} has focus without the outline: {why}");
+                }
                 return;
             }
             seen.push(focused);
@@ -635,38 +681,81 @@ impl Window {
         panic!("Tab never reaches {name:?}: {seen:?}");
     }
 
-    fn press_named(&mut self, name: &str) {
+    /// Whether the control in focus is wrapped by the 2 pt focus stroke of
+    /// the canon, as painted by the last frame.
+    pub(super) fn focus_outline(&self) -> std::result::Result<(), String> {
+        fn rects(shape: &egui::Shape, found: &mut Vec<egui::epaint::RectShape>) {
+            match shape {
+                egui::Shape::Rect(rect) => found.push(rect.clone()),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| rects(shape, found)),
+                _ => {}
+            }
+        }
+        let id = self
+            .ctx
+            .memory(|memory| memory.focused())
+            .ok_or("nothing has focus")?;
+        let shown = self
+            .ctx
+            .read_response(id)
+            .ok_or("the focused widget was not drawn")?
+            .interact_rect;
+        let wanted = crate::widgets::palette::focus(self.ctx.style().visuals.dark_mode);
+        let mut found = Vec::new();
+        for clipped in &self.shapes {
+            rects(&clipped.shape, &mut found);
+        }
+        let ring = found.iter().any(|ring| {
+            ring.stroke.width >= crate::widgets::palette::FOCUS_WIDTH
+                && ring.stroke.color == wanted
+                && ring.rect.contains_rect(shown)
+        });
+        if ring {
+            Ok(())
+        } else {
+            let thick: Vec<_> = found
+                .iter()
+                .filter(|ring| ring.stroke.width >= 1.5)
+                .map(|ring| (ring.rect, ring.stroke))
+                .collect();
+            Err(format!(
+                "no 2 pt stroke around {shown:?}; strokes {thick:?} wanted {wanted:?}"
+            ))
+        }
+    }
+
+    pub(super) fn press_named(&mut self, name: &str) {
         self.tab_to(name);
         self.key(egui::Key::Space, egui::Modifiers::NONE);
     }
 
-    fn press(&mut self, context: &'static str) {
+    pub(super) fn press(&mut self, context: &'static str) {
         let name = self.tr(context);
         self.press_named(&name);
     }
 
-    fn enter(&mut self, name: &str, text: &str) {
+    pub(super) fn enter(&mut self, name: &str, text: &str) {
         self.tab_to(name);
         self.frame(vec![egui::Event::Text(text.to_owned())], false);
         self.settle();
     }
 
     /// Through the module menu of the narrow window.
-    fn go(&mut self, route: Route) {
+    pub(super) fn go(&mut self, route: Route) {
         self.press("shell.navigation.menu");
         self.press(route.title());
         assert_eq!(self.app.shell.routes.current(), route);
     }
 
     /// Enter on a grid row opens it.
-    fn open_row(&mut self, row: &str) {
+    pub(super) fn open_row(&mut self, row: &str) {
         self.tab_to(row);
         self.key(egui::Key::Enter, egui::Modifiers::NONE);
     }
 
     /// Every focusable control has a role, a name and, where it holds one, a
     /// value or state.
-    fn unnamed(&self) -> Vec<String> {
+    pub(super) fn unnamed(&self) -> Vec<String> {
         use accesskit::Role as R;
         let mut problems = Vec::new();
         for (_, node) in &self.tree().nodes {
@@ -699,7 +788,7 @@ impl Window {
 
     /// Controls and, outside the scrolling grids, texts that leave the window
     /// sideways.
-    fn outside(&self, grid: bool) -> Vec<String> {
+    pub(super) fn outside(&self, grid: bool) -> Vec<String> {
         let mut problems = Vec::new();
         for (_, node) in &self.tree().nodes {
             // egui places the text runs of a right aligned label after its
@@ -727,7 +816,7 @@ impl Window {
 
     /// Walks the Tab cycle: each focused control is wholly visible, the order
     /// follows the reading order and no enabled control is left out.
-    fn walk(&mut self, modal: bool) -> Vec<String> {
+    pub(super) fn walk(&mut self, modal: bool) -> Vec<String> {
         let mut problems = Vec::new();
         let mut visited = Vec::new();
         let mut reached = BTreeSet::new();
@@ -784,7 +873,7 @@ impl Window {
         problems
     }
 
-    fn audit(&mut self, view: &str, kind: Kind, report: &mut Report) {
+    pub(super) fn audit(&mut self, view: &str, kind: Kind, report: &mut Report) {
         let grid = matches!(kind, Kind::List);
         let mut problems = self.unnamed();
         problems.extend(self.outside(grid));
@@ -797,7 +886,7 @@ impl Window {
 }
 
 #[derive(Clone, Copy)]
-enum Kind {
+pub(super) enum Kind {
     /// A grid may scroll sideways; its controls may not start outside.
     List,
     Page,
@@ -805,11 +894,11 @@ enum Kind {
 }
 
 /// Each problem once, with the first place it was seen.
-type Report = std::collections::BTreeMap<String, String>;
+pub(super) type Report = std::collections::BTreeMap<String, String>;
 
-type Steps = fn(&mut Window);
+pub(super) type Steps = fn(&mut Window);
 
-fn views() -> Vec<(&'static str, Route, Kind, Steps)> {
+pub(super) fn views() -> Vec<(&'static str, Route, Kind, Steps)> {
     use Kind::{Dialog, List, Page};
     vec![
         ("clients", Route::Clients, List, |_| {}),
@@ -1015,7 +1104,7 @@ fn shift_tab_goes_back_over_a_scrolled_form_without_nameless_stops() {
 }
 
 /// A new job with a typed name, left unsaved.
-fn dirty(language: Language) -> Window {
+pub(super) fn dirty(language: Language) -> Window {
     let mut window = Window::open(language, 1.0);
     window.go(Route::Jobs);
     window.press("jobs.new");
@@ -1072,7 +1161,7 @@ fn a_dirty_form_asks_on_navigation_close_retry_and_restore() {
 }
 
 /// The canonical values of the amounts on screen that carry a currency.
-fn amounts(window: &Window) -> BTreeSet<String> {
+pub(super) fn amounts(window: &Window) -> BTreeSet<String> {
     let format = RegionalFormat::for_language(window.language);
     let mut found = BTreeSet::new();
     for text in window.texts() {
@@ -1117,14 +1206,14 @@ fn italian_and_english_show_identical_amounts() {
 
 // ---- M4: the finance views over the scripted mock ----
 
-const THOUSAND: &str = "1000.00";
-const CREDITED: &str = "400.00";
+pub(super) const THOUSAND: &str = "1000.00";
+pub(super) const CREDITED: &str = "400.00";
 
-fn day(text: &str) -> CivilDate {
+pub(super) fn day(text: &str) -> CivilDate {
     CivilDate::parse(text).expect("a date")
 }
 
-fn reference(kind: RecordKind, n: u8, number: &str) -> RecordRef {
+pub(super) fn reference(kind: RecordKind, n: u8, number: &str) -> RecordRef {
     RecordRef {
         kind,
         id: id(n),
@@ -1133,25 +1222,25 @@ fn reference(kind: RecordKind, n: u8, number: &str) -> RecordRef {
     }
 }
 
-fn known(amount: &str) -> Availability<Amount> {
+pub(super) fn known(amount: &str) -> Availability<Amount> {
     Availability::Available(eur(amount))
 }
 
 /// How far the documents have got, and the scripted mock that answers for them.
-struct Finance {
-    mock: MockBackend,
-    client: ClientId,
-    client_code: String,
-    invoice: Option<DocumentStatus>,
-    paid: bool,
-    credit: Option<DocumentStatus>,
-    refunded: bool,
+pub(super) struct Finance {
+    pub(super) mock: MockBackend,
+    pub(super) client: ClientId,
+    pub(super) client_code: String,
+    pub(super) invoice: Option<DocumentStatus>,
+    pub(super) paid: bool,
+    pub(super) credit: Option<DocumentStatus>,
+    pub(super) refunded: bool,
     /// What the next reads of a list fail with.
-    fault: Option<BackendError>,
+    pub(super) fault: Option<BackendError>,
 }
 
 impl Finance {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mock = MockBackend::new();
         let client = mock
             .create_client(
@@ -1193,18 +1282,18 @@ impl Finance {
     }
 
     /// The documents of a finished flow, for the lists that show rows.
-    fn complete(&mut self) {
+    pub(super) fn complete(&mut self) {
         self.invoice = Some(DocumentStatus::Issued);
         self.paid = true;
         self.credit = Some(DocumentStatus::Issued);
         self.refunded = true;
     }
 
-    fn outstanding(&self) -> &'static str {
+    pub(super) fn outstanding(&self) -> &'static str {
         if self.paid { "0.00" } else { THOUSAND }
     }
 
-    fn billable(&self) -> BillableJob {
+    pub(super) fn billable(&self) -> BillableJob {
         BillableJob {
             job: JobId(id(3)),
             code: "JB-3".to_owned(),
@@ -1219,7 +1308,7 @@ impl Finance {
         }
     }
 
-    fn invoice_row(&self) -> InvoiceRow {
+    pub(super) fn invoice_row(&self) -> InvoiceRow {
         let status = self.invoice.unwrap_or(DocumentStatus::Draft);
         let issued = status == DocumentStatus::Issued;
         InvoiceRow {
@@ -1239,7 +1328,7 @@ impl Finance {
         }
     }
 
-    fn totals(&self, amount: &str) -> InvoiceTotalsView {
+    pub(super) fn totals(&self, amount: &str) -> InvoiceTotalsView {
         InvoiceTotalsView {
             lines_total: eur(amount),
             components: Vec::new(),
@@ -1251,7 +1340,7 @@ impl Finance {
         }
     }
 
-    fn balance(&self, credited: bool) -> BalanceView {
+    pub(super) fn balance(&self, credited: bool) -> BalanceView {
         BalanceView {
             as_of: day("2026-03-02"),
             outstanding: eur(self.outstanding()),
@@ -1265,7 +1354,7 @@ impl Finance {
         }
     }
 
-    fn client_snapshot(&self) -> ClientSnapshot {
+    pub(super) fn client_snapshot(&self) -> ClientSnapshot {
         ClientSnapshot {
             name: "Aster".to_owned(),
             company: None,
@@ -1277,7 +1366,7 @@ impl Finance {
         }
     }
 
-    fn invoice_detail(&self) -> InvoiceDetail {
+    pub(super) fn invoice_detail(&self) -> InvoiceDetail {
         let row = self.invoice_row();
         let issued = row.status == DocumentStatus::Issued;
         InvoiceDetail {
@@ -1323,7 +1412,7 @@ impl Finance {
         }
     }
 
-    fn credit_row(&self) -> CreditNoteRow {
+    pub(super) fn credit_row(&self) -> CreditNoteRow {
         let status = self.credit.unwrap_or(DocumentStatus::Draft);
         let issued = status == DocumentStatus::Issued;
         let left = if self.refunded { "0.00" } else { CREDITED };
@@ -1341,7 +1430,7 @@ impl Finance {
         }
     }
 
-    fn credit_view(&self) -> CreditNoteView {
+    pub(super) fn credit_view(&self) -> CreditNoteView {
         let row = self.credit_row();
         let issued = row.status == DocumentStatus::Issued;
         CreditNoteView {
@@ -1361,7 +1450,7 @@ impl Finance {
         }
     }
 
-    fn cash_row(&self, kind: CashKind, amount: &str) -> CashRow {
+    pub(super) fn cash_row(&self, kind: CashKind, amount: &str) -> CashRow {
         let record = match kind {
             CashKind::Payment => reference(RecordKind::Payment, 4, "PY-1"),
             CashKind::Refund => reference(RecordKind::Refund, 7, "RF-1"),
@@ -1383,7 +1472,7 @@ impl Finance {
     }
 
     /// One allocation of `amount` in the base currency, so without a difference.
-    fn allocation(&self, kind: CashKind, amount: &str) -> SettlementView {
+    pub(super) fn allocation(&self, kind: CashKind, amount: &str) -> SettlementView {
         let (settlement, target, source) = match kind {
             CashKind::Payment => (
                 SettlementKindView::PaymentAllocation,
@@ -1422,7 +1511,7 @@ impl Finance {
         }
     }
 
-    fn cash_view(&self, kind: CashKind, amount: &str) -> CashView {
+    pub(super) fn cash_view(&self, kind: CashKind, amount: &str) -> CashView {
         let row = self.cash_row(kind, amount);
         CashView {
             code: row.id.number.clone().unwrap_or_default(),
@@ -1439,7 +1528,7 @@ impl Finance {
         }
     }
 
-    fn plan(&self, operation: OperationId, financial: FinancialPreview) -> Plan {
+    pub(super) fn plan(&self, operation: OperationId, financial: FinancialPreview) -> Plan {
         Plan {
             operation,
             affected: Vec::new(),
@@ -1450,7 +1539,7 @@ impl Finance {
         }
     }
 
-    fn cash_plan(&self, operation: OperationId, kind: CashKind, amount: &str) -> Plan {
+    pub(super) fn cash_plan(&self, operation: OperationId, kind: CashKind, amount: &str) -> Plan {
         let preview = CashPreview {
             movement: self.cash_row(kind, amount),
             base_gross: known(amount),
@@ -1466,7 +1555,7 @@ impl Finance {
         self.plan(operation, FinancialPreview::Cash(Box::new(preview)))
     }
 
-    fn issue_plan(&self) -> Plan {
+    pub(super) fn issue_plan(&self) -> Plan {
         let preview = IssuePreview {
             document: Default::default(),
             totals: self.totals(THOUSAND),
@@ -1483,7 +1572,7 @@ impl Finance {
         )
     }
 
-    fn credit_plan(&self) -> Plan {
+    pub(super) fn credit_plan(&self) -> Plan {
         let mut reduction = self.allocation(CashKind::Payment, "0.00");
         reduction.id = None;
         reduction.kind = SettlementKindView::CreditReduction;
@@ -1504,25 +1593,29 @@ impl Finance {
     }
 
     /// One page of a list, or the fault the test set.
-    fn list<R: std::fmt::Debug + Send + 'static>(&self, method: &'static str, rows: Vec<R>) {
+    pub(super) fn list<R: std::fmt::Debug + Send + 'static>(
+        &self,
+        method: &'static str,
+        rows: Vec<R>,
+    ) {
         let result = self.fault.map_or(Ok(page(rows)), Err);
         self.mock.queue(method, result);
     }
 
-    fn give<T: std::fmt::Debug + Send + 'static>(&self, method: &'static str, value: T) {
+    pub(super) fn give<T: std::fmt::Debug + Send + 'static>(&self, method: &'static str, value: T) {
         self.mock.queue(method, Ok::<T, BackendError>(value));
     }
 
     /// One record, or the fault the test set.
-    fn read<T: std::fmt::Debug + Send + 'static>(&self, method: &'static str, value: T) {
+    pub(super) fn read<T: std::fmt::Debug + Send + 'static>(&self, method: &'static str, value: T) {
         self.mock.queue(method, self.fault.map_or(Ok(value), Err));
     }
 
-    fn today(&self) {
+    pub(super) fn today(&self) {
         self.give("finance_today", day("2026-03-02"));
     }
 
-    fn invoices(&mut self, request: &invoices::worker::Request) {
+    pub(super) fn invoices(&mut self, request: &invoices::worker::Request) {
         use invoices::worker::Request;
         match request {
             Request::List { .. } => {
@@ -1542,7 +1635,7 @@ impl Finance {
     }
 
     /// The issue runs on the library lane, with the choices of the review.
-    fn documents(&mut self, request: &documents::worker::Request) {
+    pub(super) fn documents(&mut self, request: &documents::worker::Request) {
         use documents::worker::Request;
         match request {
             Request::IssueInvoice {
@@ -1573,7 +1666,7 @@ impl Finance {
         }
     }
 
-    fn payments(&mut self, request: &payments::worker::Request) {
+    pub(super) fn payments(&mut self, request: &payments::worker::Request) {
         use payments::worker::Request;
         match request {
             Request::List { .. } => {
@@ -1602,7 +1695,7 @@ impl Finance {
         }
     }
 
-    fn credit_notes(&mut self, request: &credit_notes::worker::Request) {
+    pub(super) fn credit_notes(&mut self, request: &credit_notes::worker::Request) {
         use credit_notes::worker::Request;
         match request {
             Request::List { .. } => {
@@ -1627,7 +1720,7 @@ impl Finance {
         }
     }
 
-    fn refunds(&mut self, request: &refunds::worker::Request) {
+    pub(super) fn refunds(&mut self, request: &refunds::worker::Request) {
         use refunds::worker::Request;
         match request {
             Request::List { .. } => {
@@ -1662,7 +1755,7 @@ impl Finance {
         }
     }
 
-    fn accounts(&self, request: &accounts::worker::Request) {
+    pub(super) fn accounts(&self, request: &accounts::worker::Request) {
         use accounts::worker::Request;
         match request {
             Request::Today => self.today(),
@@ -1671,7 +1764,7 @@ impl Finance {
         }
     }
 
-    fn no_open_position(&self) -> ValuationView {
+    pub(super) fn no_open_position(&self) -> ValuationView {
         ValuationView {
             totals: ValuationTotals {
                 as_of: day("2026-03-02"),
@@ -1686,7 +1779,7 @@ impl Finance {
         }
     }
 
-    fn rates(&self, request: &rates::worker::Request) {
+    pub(super) fn rates(&self, request: &rates::worker::Request) {
         use rates::worker::Request;
         match request {
             Request::List(_) => {
@@ -1707,7 +1800,7 @@ impl Finance {
         }
     }
 
-    fn numbering(&self) {
+    pub(super) fn numbering(&self) {
         let result = self.fault.map_or(
             Ok(vec![NumberingView {
                 id: None,
@@ -1727,7 +1820,7 @@ impl Finance {
         self.mock.queue("list_numbering", result);
     }
 
-    fn base_currency(&self) {
+    pub(super) fn base_currency(&self) {
         let result = self.fault.map_or(
             Ok(BaseCurrencyView {
                 currency: "EUR".to_owned(),
@@ -1743,7 +1836,7 @@ impl Finance {
 impl World {
     /// Scripts what the request returns, then runs it through the worker code
     /// of its feature.
-    fn finance_answer(&mut self, command: Command) -> Option<Event> {
+    pub(super) fn finance_answer(&mut self, command: Command) -> Option<Event> {
         if self.held {
             return None;
         }
@@ -1803,7 +1896,7 @@ impl World {
 }
 
 /// The amount of an invoice, credit or refund as the language writes it.
-fn written(language: Language, canonical: &str) -> String {
+pub(super) fn written(language: Language, canonical: &str) -> String {
     let italian = canonical == THOUSAND;
     match (language, italian) {
         (Language::It, true) => "1.000,00 EUR".to_owned(),
@@ -1814,9 +1907,14 @@ fn written(language: Language, canonical: &str) -> String {
 }
 
 /// What one step of the flow showed.
-type Shown = Vec<(&'static str, BTreeSet<String>)>;
+pub(super) type Shown = Vec<(&'static str, BTreeSet<String>)>;
 
-fn checkpoint(window: &mut Window, step: &'static str, report: &mut Report, shown: &mut Shown) {
+pub(super) fn checkpoint(
+    window: &mut Window,
+    step: &'static str,
+    report: &mut Report,
+    shown: &mut Shown,
+) {
     let failed = window.tr("shell.state.retry");
     assert!(
         !window.texts().contains(&failed),
@@ -1828,8 +1926,15 @@ fn checkpoint(window: &mut Window, step: &'static str, report: &mut Report, show
 }
 
 /// Draft, issue, pay, credit and refund, by keyboard alone.
-fn finance_flow(window: &mut Window, report: &mut Report) -> Shown {
+pub(super) fn finance_flow(window: &mut Window, report: &mut Report) -> Shown {
     let mut shown = Shown::new();
+    invoice_and_payment(window, report, &mut shown);
+    credit_and_refund(window, report, &mut shown);
+    shown
+}
+
+/// Draft and issue an invoice, then record the payment of it.
+pub(super) fn invoice_and_payment(window: &mut Window, report: &mut Report, shown: &mut Shown) {
     let language = window.language;
     let client = format!("Aster · {}", window.world.finance.client_code);
     let total = written(language, THOUSAND);
@@ -1839,14 +1944,14 @@ fn finance_flow(window: &mut Window, report: &mut Report) -> Shown {
     window.press("invoices.client.choose");
     window.press_named(&client);
     window.press_named(&format!("JB-3 · {total}"));
-    checkpoint(window, "invoice form", report, &mut shown);
+    checkpoint(window, "invoice form", report, shown);
     window.press("shell.commit.save");
-    checkpoint(window, "invoice draft", report, &mut shown);
+    checkpoint(window, "invoice draft", report, shown);
     window.press("invoices.review");
     window.press("invoices.review.plan");
-    checkpoint(window, "invoice review", report, &mut shown);
+    checkpoint(window, "invoice review", report, shown);
     window.press("invoices.issue");
-    checkpoint(window, "invoice issued", report, &mut shown);
+    checkpoint(window, "invoice issued", report, shown);
 
     window.go(Route::Payments);
     window.press("payments.record");
@@ -1861,20 +1966,22 @@ fn finance_flow(window: &mut Window, report: &mut Report) -> Shown {
     let name = window.required("payments.field.allocation_amount");
     window.enter(&name, "1000");
     window.press("payments.review");
-    checkpoint(window, "payment review", report, &mut shown);
+    checkpoint(window, "payment review", report, shown);
     window.press("payments.record.confirm");
-    checkpoint(window, "payment record", report, &mut shown);
+    checkpoint(window, "payment record", report, shown);
+}
 
+fn credit_and_refund(window: &mut Window, report: &mut Report, shown: &mut Shown) {
     window.go(Route::CreditNotes);
     window.press("credit_notes.new");
     window.press("credit_notes.invoice.choose");
     window.press_named("2026-0001 · Aster");
-    checkpoint(window, "credit form", report, &mut shown);
+    checkpoint(window, "credit form", report, shown);
     window.press("credit_notes.review");
     window.press("credit_notes.review.plan");
-    checkpoint(window, "credit review", report, &mut shown);
+    checkpoint(window, "credit review", report, shown);
     window.press("credit_notes.issue");
-    checkpoint(window, "credit record", report, &mut shown);
+    checkpoint(window, "credit record", report, shown);
 
     window.press("refunds.from_credit_note");
     let name = window.required("refunds.field.amount");
@@ -1882,14 +1989,13 @@ fn finance_flow(window: &mut Window, report: &mut Report) -> Shown {
     let name = window.required("refunds.field.allocation_amount");
     window.enter(&name, "400");
     window.press("refunds.review");
-    checkpoint(window, "refund review", report, &mut shown);
+    checkpoint(window, "refund review", report, shown);
     window.press("refunds.record.confirm");
-    checkpoint(window, "refund record", report, &mut shown);
-    shown
+    checkpoint(window, "refund record", report, shown);
 }
 
 /// The definitive writes the flow makes, each as a dry run and then a confirm.
-const WRITES: [&str; 4] = [
+pub(super) const WRITES: [&str; 4] = [
     "issue_invoice",
     "record_payment",
     "issue_credit_note",
@@ -1933,7 +2039,7 @@ fn draft_issue_pay_credit_and_refund_complete_by_keyboard_with_identical_amounts
 }
 
 /// The M4 views reached without a write, over finished documents.
-fn m4_views() -> Vec<(&'static str, Route, Kind, Steps)> {
+pub(super) fn m4_views() -> Vec<(&'static str, Route, Kind, Steps)> {
     use Kind::{List, Page};
     vec![
         ("invoices", Route::Invoices, List, |_| {}),
@@ -1964,7 +2070,7 @@ fn every_m4_module_is_named_unclipped_and_walked_by_tab_at_the_minimum_window() 
     assert!(report.is_empty(), "{report:#?}");
 }
 
-const M4_LISTS: [(Route, &str); 5] = [
+pub(super) const M4_LISTS: [(Route, &str); 5] = [
     (Route::Invoices, "2026-0001"),
     (Route::CreditNotes, "CN-0001"),
     (Route::Payments, "PY-1"),
@@ -1972,7 +2078,7 @@ const M4_LISTS: [(Route, &str); 5] = [
     (Route::Rates, "USD"),
 ];
 
-fn shows(window: &Window, context: &'static str) -> bool {
+pub(super) fn shows(window: &Window, context: &'static str) -> bool {
     let text = window.tr(context);
     window.texts().iter().any(|shown| shown.contains(&text))
 }
@@ -2023,14 +2129,14 @@ fn every_m4_list_tells_a_load_error_and_a_refusal_apart_from_no_data_and_retries
 }
 
 /// The record of each list, and a text only its record shows.
-const M4_RECORDS: [(Route, &str, &str); 4] = [
+pub(super) const M4_RECORDS: [(Route, &str, &str); 4] = [
     (Route::Invoices, "2026-0001", "JB-3"),
     (Route::CreditNotes, "CN-0001", "R-6"),
     (Route::Payments, "PY-1", "Bank transfer"),
     (Route::Refunds, "RF-1", "Bank transfer"),
 ];
 
-const FAULTS: [(BackendError, &str); 2] = [
+pub(super) const FAULTS: [(BackendError, &str); 2] = [
     (BackendError::Busy, "failure.busy"),
     (BackendError::AccessDenied, "failure.access_denied"),
 ];
@@ -2060,7 +2166,7 @@ fn every_m4_record_that_fails_to_load_says_why_and_retries() {
 }
 
 /// The valuation of the accounts, with the tab chosen and nothing asked yet.
-fn valuation_tab(language: Language) -> Window {
+pub(super) fn valuation_tab(language: Language) -> Window {
     let mut window = Window::open(language, 1.0);
     window.go(Route::Accounts);
     window.press("accounts.tab.valuation");
@@ -2108,5 +2214,22 @@ fn the_finance_settings_tell_loading_and_errors_apart() {
             // Numbering and base currency each say why.
             assert!(failed.count() >= 2, "{:?}", window.texts());
         }
+    }
+}
+
+#[test]
+fn fr_ux_01_no_demo() {
+    for language in LANGUAGES {
+        let window = Window::open(language, 1.0);
+        let texts = window.texts();
+        let lower: Vec<String> = texts.iter().map(|text| text.to_lowercase()).collect();
+        for banned in ["demo", "prototype", "prototipo", "counter", "contatore"] {
+            let found: Vec<_> = lower.iter().filter(|text| text.contains(banned)).collect();
+            assert!(found.is_empty(), "{language:?}: {banned} in {found:?}");
+        }
+        assert!(
+            texts.iter().any(|text| text.contains("WordLegger")),
+            "{language:?}: the product name is shown"
+        );
     }
 }

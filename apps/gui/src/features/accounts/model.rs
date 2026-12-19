@@ -440,6 +440,7 @@ impl Model {
                     })
                     .collect(),
                 next: page.next,
+                total: None,
             }),
             _ => Err(Failure::BackendUnavailable),
         });

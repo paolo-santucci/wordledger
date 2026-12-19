@@ -2,8 +2,9 @@
 //! stdout only (AD-18). No option takes a host path.
 
 use wl_backend_api::{
-    CancelToken, DocumentBackend, DocumentQuery, IdempotencyKey, PdfFormat, RecordId, RecordKind,
-    RecordRef, Regenerate, RenditionId, SaveWhat, TemplateVersionId,
+    BackendError, CancelToken, DocumentBackend, DocumentQuery, IdempotencyKey, Language, PdfFormat,
+    PreviewPages, PreviewRequest, PreviewSource, RecordId, RecordKind, RecordRef, Regenerate,
+    RenditionId, SaveWhat, TemplateVersionId,
 };
 
 use crate::args::{Paging, Target, language, record_id};
@@ -16,6 +17,9 @@ subcommands!(Documents {
     Get(Target) => DocumentGet,
     /// Compare the stored bytes with their hashes.
     Verify(Target) => DocumentVerify,
+    /// Write the pages as a Netpbm PAM stream to stdout, which must not be a
+    /// terminal; with --format json, the page count, sizes and SHA-256 only.
+    Preview(Preview) => DocumentPreview,
     /// A further rendition of the frozen facts; the original is kept.
     Regenerate(Again) => DocumentRegenerate,
     /// Write the stored PDF to stdout, which must not be a terminal.
@@ -31,6 +35,71 @@ pub struct List {
     record: Option<RecordRef>,
     #[command(flatten)]
     page: Paging,
+}
+
+/// The most pages one backend request renders.
+const PAGES_PER_REQUEST: u32 = 8;
+/// One pixel per point: 72 dots per inch.
+const PIXELS_PER_PT: &str = "1";
+
+#[derive(Debug, clap::Args)]
+pub struct Preview {
+    #[command(flatten)]
+    target: Target,
+    /// Only this page, counted from 1; without it, every page.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
+    page: Option<u32>,
+    /// it or en; without it, the language of the document.
+    #[arg(long, value_parser = language)]
+    language: Option<Language>,
+}
+
+/// The pages `preview` asks for, in as many requests as the backend needs.
+pub fn preview_pages(
+    backend: &dyn DocumentBackend,
+    preview: &Preview,
+) -> Result<PreviewPages, BackendError> {
+    let id = RenditionId(preview.target.id);
+    let language = match preview.language {
+        Some(language) => language,
+        None => backend.document_get(id)?.language,
+    };
+    let cancel = CancelToken::default();
+    let ask = |first_page: u32, last_page: u32| {
+        let request = PreviewRequest {
+            source: PreviewSource::Rendition(id),
+            doc_type: None,
+            period: None,
+            template: None,
+            params: None,
+            language,
+            first_page,
+            last_page,
+            pixels_per_pt: PIXELS_PER_PT.to_owned(),
+        };
+        backend.document_preview(&request, &cancel)
+    };
+    if let Some(page) = preview.page {
+        let shown = ask(page, page)?;
+        // The document ends before the page asked for.
+        return if shown.pages.is_empty() {
+            Err(BackendError::InvalidValue)
+        } else {
+            Ok(shown)
+        };
+    }
+    let mut all = ask(1, PAGES_PER_REQUEST)?;
+    let wanted = usize::try_from(all.page_count).map_err(|_| BackendError::InvalidValue)?;
+    while all.pages.len() < wanted {
+        let first = u32::try_from(all.pages.len() + 1).map_err(|_| BackendError::InvalidValue)?;
+        let more = ask(first, first + PAGES_PER_REQUEST - 1)?;
+        // A backend that counts pages it does not return would never end.
+        if more.pages.is_empty() {
+            return Err(BackendError::RenderFailed);
+        }
+        all.pages.extend(more.pages);
+    }
+    Ok(all)
 }
 
 #[derive(Debug, clap::Args)]
@@ -108,6 +177,7 @@ pub fn run<B: DocumentBackend>(backend: &B, action: Documents) -> Result<Answer<
             let cancel = CancelToken::default();
             Reply::of(&backend.document_regenerate(id, &request, &key, &cancel)?)
         }
+        Documents::Preview(preview) => return Ok(Answer::Pages { backend, preview }),
         Documents::ExportPdf(target) => return Ok(export(backend, target.id, SaveWhat::Pdf)),
         Documents::ExportBundle(target) => {
             return Ok(export(backend, target.id, SaveWhat::Bundle));

@@ -164,6 +164,14 @@ macro_rules! files_ports_impls {
                 ) -> Result<Vec<StoredJob>> {
                     unreachable!("no use case under test reaches it")
                 }
+                fn list_jobs_sorted(
+                    &mut self,
+                    _: &JobQuery,
+                    _: Option<&wl_application::query::ListAfter>,
+                    _: u16,
+                ) -> Result<wl_application::query::Listing<StoredJob>> {
+                    unreachable!("no use case under test reaches it")
+                }
                 fn insert_job(&mut self, _: &StoredJob) -> Result<()> {
                     unreachable!("no use case under test reaches it")
                 }

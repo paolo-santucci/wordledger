@@ -247,7 +247,11 @@ fn nodes(output: &egui::FullOutput) -> Vec<(accesskit::NodeId, accesskit::Node)>
 }
 
 fn page<T>(rows: Vec<T>) -> Page<T> {
-    Page { rows, next: None }
+    Page {
+        rows,
+        next: None,
+        total: None,
+    }
 }
 
 fn id(number: u8) -> RecordId {

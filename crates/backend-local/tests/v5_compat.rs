@@ -130,7 +130,7 @@ fn fr_file_06_v5_archive_upgrades() {
 
         assert_eq!(staged.schema_version, 5);
         assert_eq!(staged.summary.files.count, FILE_ROWS);
-        assert_eq!(profile.state(), DatasetState::Ready { schema: 6 });
+        assert_eq!(profile.state(), DatasetState::Ready { schema: 7 });
         let restored = profile.summary();
         let counted = RecordCounts {
             audit_event: restored.counts.audit_event,

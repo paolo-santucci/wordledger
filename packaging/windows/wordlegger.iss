@@ -2,21 +2,28 @@
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
+#ifndef ReleaseStatus
+  #define ReleaseStatus "unreleased"
+#endif
 
 [Setup]
 AppId={#AppId}
-AppName=WordLegger (development)
+AppName=WordLegger ({#ReleaseStatus})
 AppVersion={#AppVersion}
-AppVerName=WordLegger (development) {#AppVersion}
-DefaultDirName={localappdata}\Programs\WordLeggerDev
+AppVerName=WordLegger ({#ReleaseStatus}) {#AppVersion}
+DefaultDirName={localappdata}\Programs\WordLegger
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\dist
-OutputBaseFilename=WordLegger-dev-{#AppVersion}-x64
+OutputBaseFilename=WordLegger-{#ReleaseStatus}-{#AppVersion}-x64
 Compression=lzma2
 SolidCompression=yes
-UninstallDisplayName=WordLegger (development)
+UninstallDisplayName=WordLegger ({#ReleaseStatus})
+
+[Languages]
+Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\..\target\release\wordlegger.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -25,4 +32,4 @@ Source: "..\..\target\release\wordlegger-mcp.exe"; DestDir: "{app}"; Flags: igno
 Source: "..\..\target\release\wordlegger-render-worker.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\WordLegger (development)"; Filename: "{app}\wordlegger.exe"
+Name: "{autoprograms}\WordLegger ({#ReleaseStatus})"; Filename: "{app}\wordlegger.exe"

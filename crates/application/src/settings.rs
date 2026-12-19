@@ -161,7 +161,11 @@ pub fn list_special_statuses<S: BusinessStore, L: ProfileLock, G: AccessGate, F:
             .into_iter()
             .map(|status| status_view(status, epoch))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

@@ -3,25 +3,34 @@
 
 pub mod accounts;
 pub mod batch;
+pub mod calendar;
 pub mod catalog;
 pub mod clients;
 pub mod credit_notes;
+pub mod dashboard;
 pub mod documents;
 pub mod files;
 pub mod invoices;
 pub mod jobs;
+pub mod knowledge;
+pub mod migration;
 pub mod payments;
 pub mod prices;
 pub mod projects;
+pub mod proposals;
 pub mod quotes;
 pub mod rates;
 pub mod refunds;
+pub mod search;
 pub mod settings;
 pub mod templates;
+pub mod time;
+pub mod transfer;
 
 use eframe::egui;
 use wl_backend_api::Language;
 
+use crate::forms::records::{DraftId, RecordSummary};
 use crate::i18n::{self, Catalog};
 use crate::shell::{Leave, Route};
 use crate::worker::{Command, Tags};
@@ -66,6 +75,37 @@ impl<'a> Context<'a> {
     }
 }
 
+/// The modules that show finance records.
+const FINANCE: [Route; 6] = [
+    Route::Invoices,
+    Route::CreditNotes,
+    Route::Payments,
+    Route::Refunds,
+    Route::Batch,
+    Route::Accounts,
+];
+
+/// The records a module keeps open at once, each with its own draft (FR-39). The
+/// shell asks them by `DraftId`, so a guard, a save or a close concerns one
+/// record and never the module as a whole.
+pub trait RecordHost {
+    fn summaries(&self) -> Vec<RecordSummary>;
+
+    /// Sends the write of one record; unreadable input sends none.
+    fn save_record(&mut self, id: DraftId, cx: &mut Context);
+
+    fn discard_record(&mut self, id: DraftId);
+
+    fn close_record(&mut self, id: DraftId);
+
+    /// Brings one record to the front.
+    fn show_record(&mut self, id: DraftId);
+
+    /// The dataset was replaced: saves in flight fail, every draft is kept
+    /// and marked.
+    fn dataset_changed(&mut self);
+}
+
 /// What the shell needs of a module. The defaults are those of a module without
 /// an open form.
 pub trait Feature {
@@ -90,6 +130,11 @@ pub trait Feature {
     fn discard(&mut self) {}
 
     fn close_editor(&mut self) {}
+
+    /// The module's open records, if it keeps several.
+    fn records(&mut self) -> Option<&mut dyn RecordHost> {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -111,6 +156,14 @@ pub struct Features {
     pub files: files::Model,
     pub templates: templates::Model,
     pub documents: documents::Model,
+    pub proposals: proposals::Model,
+    pub dashboard: dashboard::Model,
+    pub search: search::Model,
+    pub calendar: calendar::Model,
+    pub time: time::Model,
+    pub knowledge: knowledge::Model,
+    pub transfer: transfer::Model,
+    pub migration: migration::Model,
 }
 
 impl Features {
@@ -134,21 +187,46 @@ impl Features {
             Route::Files => &mut self.files,
             Route::Templates => &mut self.templates,
             Route::Documents => &mut self.documents,
+            Route::Proposals => &mut self.proposals,
+            Route::Dashboard => &mut self.dashboard,
+            Route::Search => &mut self.search,
+            Route::Calendar => &mut self.calendar,
+            Route::Time => &mut self.time,
+            Route::Knowledge => &mut self.knowledge,
+            Route::Transfer => &mut self.transfer,
+            Route::Migration => &mut self.migration,
             Route::Home | Route::Protection => return None,
         })
     }
 
-    /// The module holding unsaved changes.
-    pub fn dirty(&mut self) -> Option<Route> {
-        Route::ALL
-            .into_iter()
-            .find(|&route| self.get(route).is_some_and(|feature| feature.is_dirty()))
+    /// What an executed proposal changed is read again by the modules that show it.
+    pub fn mark_stale(&mut self, stale: proposals::Stale) {
+        let mut routes = Vec::new();
+        if stale.clients {
+            routes.push(Route::Clients);
+        }
+        if stale.jobs {
+            routes.push(Route::Jobs);
+        }
+        if stale.finance {
+            routes.extend(FINANCE);
+        }
+        for route in routes {
+            if let Some(feature) = self.get(route) {
+                feature.invalidate();
+            }
+        }
     }
 
+    /// The dataset may have changed: every module drops what it read, and the
+    /// open records fail their saves in flight and keep their drafts (FR-43).
     pub fn invalidate(&mut self) {
         for route in Route::ALL {
             if let Some(feature) = self.get(route) {
                 feature.invalidate();
+                if let Some(records) = feature.records() {
+                    records.dataset_changed();
+                }
             }
         }
     }

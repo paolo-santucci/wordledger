@@ -2,10 +2,6 @@
 //! host keeps a [`PricingForm`] in its draft and its worker runs
 //! [`load_choices`] and [`preview`]. Every total shown is the backend's preview;
 //! nothing is computed here.
-#![allow(
-    dead_code,
-    reason = "used by the job and quote forms (TASK-38, TASK-39)"
-)]
 
 use eframe::egui;
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_decimal};

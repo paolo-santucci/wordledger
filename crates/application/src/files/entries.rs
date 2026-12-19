@@ -627,7 +627,11 @@ where
             .iter()
             .map(|entry| row(tx, entry))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

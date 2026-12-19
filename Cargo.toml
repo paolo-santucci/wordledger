@@ -37,6 +37,8 @@ libc = "=0.2.191"
 windows-sys = "=0.61.2"
 zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 unicode-normalization = "=0.1.26"
+pulldown-cmark = { version = "=0.13.6", default-features = false }
+quick-xml = "=0.42.0"
 
 [profile.dev]
 debug = 0

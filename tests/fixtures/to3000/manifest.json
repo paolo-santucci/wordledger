@@ -1,0 +1,23 @@
+{
+  "format": "wordlegger-to3000-fixture-manifest",
+  "format_version": 1,
+  "generator": "to3000.v1",
+  "files": [
+    {"dir": "source", "name": "CACCESSPOLICY.csv", "class": "excluded", "encoding": "utf-8-bom", "delimiter": ",", "eol": "lf", "rows": 2, "bytes": 115, "sha256": "a614d87bbed4a67038bb70f7dd640c64df0dd10554c93ddc64e9b847aaf3f88d"},
+    {"dir": "source", "name": "CCLIENT.csv", "class": "mapped", "encoding": "cp1252", "delimiter": ";", "eol": "crlf", "rows": 40, "bytes": 4364, "sha256": "7ebb10fde8369525e8233070defc62c69849d1ae71306cb48ecc1b5750d6df64"},
+    {"dir": "source", "name": "CCONTACT.csv", "class": "mapped", "encoding": "utf-16le-bom", "delimiter": ";", "eol": "crlf", "rows": 50, "bytes": 7580, "sha256": "e510b56b1277606275e6b7936f3b72b4727b098857a2bde2f1340ccf91cdcb6f"},
+    {"dir": "source", "name": "CCUSTOMFIELD.csv", "class": "opaque", "encoding": "utf-16le-bom", "delimiter": ",", "eol": "crlf", "rows": 15, "bytes": 1554, "sha256": "325eda765aac6464918c5594d0c8cd8d8e3c3659dce6d90cc5ac718c34432b96"},
+    {"dir": "source", "name": "CFINLINKS.csv", "class": "mapped", "encoding": "utf-8-bom", "delimiter": ",", "eol": "lf", "rows": 24, "bytes": 942, "sha256": "9355f46da6b33b85077a295feea934bb25693c304f7858c0fc58ea589954338f"},
+    {"dir": "source", "name": "CINVOICE.csv", "class": "mapped", "encoding": "cp1252", "delimiter": ";", "eol": "crlf", "rows": 60, "bytes": 4136, "sha256": "76af6f0b9eba2540cb8910715bf352b308407567590a870810120ca373d8a480"},
+    {"dir": "source", "name": "CJOB.csv", "class": "mapped", "encoding": "cp1252", "delimiter": ";", "eol": "crlf", "rows": 120, "bytes": 10919, "sha256": "cab697994f6cd35e42e73403019551cad52d0b3d4ae914393ed1f1366fd0457f"},
+    {"dir": "source", "name": "CKNOWLEDGE.csv", "class": "opaque", "encoding": "cp1252", "delimiter": ";", "eol": "crlf", "rows": 8, "bytes": 559, "sha256": "affe3ffb0054f66a43c9190cf6b85671d1c8514ecd44fa4b45bdfe06bd62f8d0"},
+    {"dir": "source", "name": "CMAILACCOUNT.csv", "class": "excluded", "encoding": "cp1252", "delimiter": ";", "eol": "crlf", "rows": 3, "bytes": 253, "sha256": "8b8c34f4637088276c6896d94a7cf3a9703616d40b232a5f872e0f847ebad5df"},
+    {"dir": "source", "name": "CPAYMENT.csv", "class": "mapped", "encoding": "utf-16le-bom", "delimiter": ";", "eol": "crlf", "rows": 22, "bytes": 2478, "sha256": "62185e901b237cb705332050b443e80f68967153f06dd85cce442f815944cf56"},
+    {"dir": "source", "name": "CPRICEITEM.csv", "class": "mapped", "encoding": "cp1252", "delimiter": ";", "eol": "crlf", "rows": 20, "bytes": 1230, "sha256": "a52872c3e04d3e08374a60433dd931a69901a4b6b66bad5cac84c23a1a46d0da"},
+    {"dir": "source", "name": "CPRICELIST.csv", "class": "mapped", "encoding": "utf-8-bom", "delimiter": ",", "eol": "lf", "rows": 5, "bytes": 261, "sha256": "396e84c83a0353d567b5b685741035e9f79e6976bae2eda6083662f04941df9e"},
+    {"dir": "source", "name": "CQUOTE.csv", "class": "mapped", "encoding": "utf-8-bom", "delimiter": ",", "eol": "lf", "rows": 30, "bytes": 1391, "sha256": "50cceb709803cdbeb7c9ed2edfcdc70480d5c937a1c18f796c7481dc64ef923d"},
+    {"dir": "source", "name": "CSAVEDFILTER.csv", "class": "opaque", "encoding": "utf-8-bom", "delimiter": ",", "eol": "lf", "rows": 6, "bytes": 398, "sha256": "358daa888f16491f3f57908e7cefda318a42f907271e6b6e4de8fad28ba1e6cd"},
+    {"dir": "edge", "name": "utf16le-no-bom.csv", "class": "edge", "encoding": "utf-16le-no-bom", "delimiter": ";", "eol": "crlf", "rows": 1, "bytes": 94, "sha256": "30755dbbcea51d54661760a00a375adc593570a143a381eb96aea209ad6c2b8a"},
+    {"dir": "edge", "name": "cp1252-undefined-bytes.csv", "class": "edge", "encoding": "cp1252-with-undefined-bytes", "delimiter": ";", "eol": "crlf", "rows": 1, "bytes": 51, "sha256": "8e622aa84415002c4b89b3b3bae3c38edc32c14f4ced6b55f8b0347e43eafb1a"}
+  ]
+}

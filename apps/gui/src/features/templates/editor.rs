@@ -156,12 +156,9 @@ impl Editor {
         }
     }
 
+    #[cfg(test)]
     pub fn revision(&self) -> i64 {
         self.revision
-    }
-
-    pub fn template(&self) -> TemplateId {
-        self.template
     }
 
     pub fn is_dirty(&self) -> bool {

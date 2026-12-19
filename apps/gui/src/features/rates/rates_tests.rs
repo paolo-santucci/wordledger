@@ -68,7 +68,11 @@ impl Desk {
     }
 
     fn listing(&self, rows: Vec<ExchangeRateView>) {
-        let page: std::result::Result<_, BackendError> = Ok(Page { rows, next: None });
+        let page: std::result::Result<_, BackendError> = Ok(Page {
+            rows,
+            next: None,
+            total: None,
+        });
         self.backend.queue("list_rates", page);
     }
 

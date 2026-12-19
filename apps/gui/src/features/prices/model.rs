@@ -548,5 +548,6 @@ fn choices(page: Page<(ClientId, String, String)>) -> Page<Choice<ClientId>> {
             .map(|(id, name, detail)| Choice { id, name, detail })
             .collect(),
         next: page.next,
+        total: None,
     }
 }

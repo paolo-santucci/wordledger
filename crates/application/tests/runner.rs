@@ -268,6 +268,7 @@ unused! { WorkTx {
     fn update_project(&StoredProject) -> ();
     fn count_projects() -> u64;
     fn list_jobs(&JobQuery, Option<&Keyset>, u16) -> Vec<StoredJob>;
+    fn list_jobs_sorted(&JobQuery, Option<&wl_application::query::ListAfter>, u16) -> wl_application::query::Listing<StoredJob>;
     fn insert_job(&StoredJob) -> ();
     fn count_jobs() -> u64;
     fn insert_membership_change(&StoredMembershipChange) -> ();
@@ -319,6 +320,7 @@ unused! { InvoiceTx {
     fn invoice_lines(InvoiceId) -> Vec<StoredInvoiceLine>;
     fn components(DocumentTarget) -> Vec<StoredComponent>;
     fn list_invoices(&InvoiceQuery, Option<&Keyset>, u16) -> Vec<StoredInvoice>;
+    fn list_invoices_sorted(&InvoiceQuery, Option<&wl_application::query::ListAfter>, u16) -> wl_application::query::Listing<wl_application::finance::ListedInvoice>;
     fn insert_invoice_draft(&StoredInvoice) -> ();
     fn replace_draft_lines(InvoiceId, &[StoredInvoiceLine]) -> ();
     fn replace_components(DocumentTarget, &[StoredComponent]) -> ();

@@ -15,6 +15,8 @@ MANIFEST=packaging/flatpak/io.github.paolosantucci.WordLegger.json
 FLATPAK_STAGE="$PWD/dist/flatpak-source"
 FLATPAK_BUILD="$PWD/flatpak-build"
 FLATPAK_REPO="$PWD/.flatpak-repo"
+RELEASE_STATUS_FILE=packaging/RELEASE-STATUS
+RELEASE_MARKER=not-releasable
 
 usage() {
   cat <<'HELP'
@@ -27,6 +29,41 @@ Usage: scripts/package.sh {flatpak|sources|windows}
   windows  Build the Inno Setup installer from the four MSVC executables.
            Requires Inno Setup (native Windows).
 HELP
+}
+
+# The marker line of packaging/RELEASE-STATUS; empty once a licence decision is recorded.
+release_status_text() {
+  [[ -f $RELEASE_STATUS_FILE ]] || die "Missing $RELEASE_STATUS_FILE."
+  grep -m 1 -E "^$RELEASE_MARKER" -- "$RELEASE_STATUS_FILE" || true
+}
+
+# The word injected into installer names and metainfo.
+release_status_slug() {
+  if [[ -n $(release_status_text) ]]; then
+    printf '%s\n' "$RELEASE_MARKER"
+  else
+    printf 'release\n'
+  fi
+}
+
+# WORDLEGGER_RELEASE_STATUS feeds option_env! in the About text at build time.
+export_release_status() {
+  WORDLEGGER_RELEASE_STATUS=$(release_status_text)
+  export WORDLEGGER_RELEASE_STATUS
+  if command -v python3 >/dev/null 2>&1; then
+    python3 tests/check_release_marker.py >&2 || die "The release marker check failed."
+  fi
+}
+
+inject_release_status() {
+  local metainfo slug
+  slug=$(release_status_slug)
+  for metainfo in "$FLATPAK_STAGE"/packaging/flatpak/*.metainfo.xml; do
+    [[ -f $metainfo ]] || continue
+    sed -i "s|\(<value key=\"release-status\">\)[^<]*|\1$slug|" -- "$metainfo"
+    grep -q "<value key=\"release-status\">$slug<" -- "$metainfo" ||
+      die "Release status was not injected into $metainfo"
+  done
 }
 
 app_version() {
@@ -57,9 +94,11 @@ stage_flatpak_sources() {
   done
   [[ -f "$FLATPAK_STAGE/packaging/flatpak/io.github.paolosantucci.WordLegger.desktop" ]] ||
     die "Flatpak desktop entry missing from the staging area."
+  inject_release_status
 }
 
 package_flatpak() {
+  export_release_status
   require_cmd flatpak-builder
   command -v eu-strip >/dev/null 2>&1 || die "Flatpak needs eu-strip. Install elfutils in the Ubuntu container."
   if command -v python3 >/dev/null 2>&1; then
@@ -79,6 +118,7 @@ package_flatpak() {
 
 package_windows() {
   local dir exe iscc
+  export_release_status
   case $(uname -s) in
     MINGW* | MSYS* | CYGWIN*) dir=target/release ;;
     *)
@@ -106,7 +146,7 @@ package_windows() {
     exit 3
   fi
   [[ -x $iscc || -f $iscc ]] || die "ISCC not found: $iscc"
-  "$iscc" "/DAppVersion=$(app_version)" packaging/windows/wordlegger.iss
+  "$iscc" "/DAppVersion=$(app_version)" "/DReleaseStatus=$(release_status_slug)" packaging/windows/wordlegger.iss
   compgen -G "dist/*.exe" >/dev/null || die "Inno Setup did not produce an installer in dist/"
   say "PASS: Windows installer built in dist/."
 }

@@ -20,6 +20,7 @@ fn page(rows: &[u8], next: Option<&str>) -> Result<Page<u8>, Failure> {
     Ok(Page {
         rows: rows.to_vec(),
         next: next.map(|cursor| Cursor(cursor.to_owned())),
+        total: None,
     })
 }
 
@@ -93,6 +94,39 @@ fn invalidation_drops_cached_pages_and_their_replies() {
     assert!(!list.accept(late, page(&[9], None)));
 }
 
+#[test]
+fn fr_ux_02_view_cursor_mismatch_restarts_at_page_one_with_no_mixed_rows() {
+    let mut tags = Tags::default();
+    let mut list = PagedList::default();
+    let tag = list.refresh(&mut tags, VIEW, true);
+    list.accept(tag, page(&[1, 2], Some("a")));
+    let (tag, _) = list.more(&mut tags, VIEW).expect("a next page");
+    let mismatch = Failure::from(BackendError::CursorMismatch);
+    assert!(list.accept(tag, Err(mismatch)));
+    assert!(list.rows().is_empty(), "no rows of the old query stay");
+    assert!(list.failure().is_none(), "a restart is not an error panel");
+    assert!(!list.has_more());
+    let tag = list.restart(&mut tags, VIEW).expect("a restart is due");
+    assert!(list.restart(&mut tags, VIEW).is_none(), "once");
+    assert_eq!(list.panel(), Some(Panel::Loading));
+    list.accept(tag, page(&[7], None));
+    assert_eq!(list.rows(), [7]);
+}
+
+#[test]
+fn fr_ux_02_view_the_list_keeps_the_total_the_backend_counted() {
+    let mut tags = Tags::default();
+    let mut list = PagedList::default();
+    let tag = list.refresh(&mut tags, VIEW, false);
+    let counted = Page {
+        rows: vec![1u8],
+        next: None,
+        total: Some(100_000),
+    };
+    list.accept(tag, Ok(counted));
+    assert_eq!(list.total(), Some(100_000));
+}
+
 fn render(ui: &mut egui::Ui) {
     let texts = catalog(Language::En);
     let mut text = String::new();
@@ -140,6 +174,7 @@ fn picker() -> Picker<u8> {
     let page = Page {
         rows: vec![choice],
         next: None,
+        total: None,
     };
     picker.choices.accept(tag, Ok(page));
     picker

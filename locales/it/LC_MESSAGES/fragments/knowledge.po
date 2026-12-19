@@ -1,0 +1,184 @@
+# Messages of the knowledge fragment of WordLegger.
+# Native Italian review: pending (FR-57, OQ-02). The strings are complete; no
+# native speaker has checked them yet.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-17 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "knowledge.title"
+msgid "Knowledgebase"
+msgstr "Base di conoscenza"
+
+msgctxt "knowledge.hint"
+msgid "Choose an article in the tree, or create a new one."
+msgstr "Scegli un articolo nell'albero oppure creane uno nuovo."
+
+msgctxt "knowledge.new"
+msgid "New article"
+msgstr "Nuovo articolo"
+
+msgctxt "knowledge.save"
+msgid "Save"
+msgstr "Salva"
+
+msgctxt "knowledge.discard"
+msgid "Discard changes"
+msgstr "Scarta le modifiche"
+
+msgctxt "knowledge.delete"
+msgid "Delete"
+msgstr "Elimina"
+
+msgctxt "knowledge.unsaved"
+msgid "Save or discard the changes of the open article first."
+msgstr "Salva o scarta prima le modifiche dell'articolo aperto."
+
+msgctxt "knowledge.parent.top"
+msgid "Top of the tree"
+msgstr "Primo livello"
+
+msgctxt "knowledge.tab.edit"
+msgid "Edit"
+msgstr "Modifica"
+
+msgctxt "knowledge.tab.preview"
+msgid "Preview"
+msgstr "Anteprima"
+
+msgctxt "knowledge.preview"
+msgid "Preview"
+msgstr "Anteprima"
+
+msgctxt "knowledge.preview.note"
+msgid "The preview shows the saved text. Links show their target and are never opened."
+msgstr "L'anteprima mostra il testo salvato. I collegamenti mostrano la destinazione e non vengono mai aperti."
+
+msgctxt "knowledge.tree.label"
+msgid "Topics"
+msgstr "Argomenti"
+
+msgctxt "knowledge.tree.expand"
+msgid "Expand {title}"
+msgstr "Espandi {title}"
+
+msgctxt "knowledge.tree.collapse"
+msgid "Collapse {title}"
+msgstr "Comprimi {title}"
+
+msgctxt "knowledge.tree.edited"
+msgid "Edited outside the app"
+msgstr "Modificato fuori dall'app"
+
+msgctxt "knowledge.attachments.title"
+msgid "Associated files"
+msgstr "File associati"
+
+msgctxt "knowledge.attachments.none"
+msgid "No files attached."
+msgstr "Nessun file allegato."
+
+msgctxt "knowledge.attachments.save_first"
+msgid "Save the article before attaching files."
+msgstr "Salva l'articolo prima di allegare file."
+
+msgctxt "knowledge.attachment.item"
+msgid "Attachment {id}"
+msgstr "Allegato {id}"
+
+msgctxt "knowledge.attach.path"
+msgid "Path of the file to attach"
+msgstr "Percorso del file da allegare"
+
+msgctxt "knowledge.attach"
+msgid "Attach file"
+msgstr "Allega file"
+
+msgctxt "knowledge.attach.note"
+msgid "Only the registration of the file is kept here; its content is never read or indexed."
+msgstr "Qui resta solo la registrazione del file: il contenuto non viene mai letto né indicizzato."
+
+msgctxt "knowledge.delete.title"
+msgid "Delete “{title}”?"
+msgstr "Eliminare «{title}»?"
+
+msgctxt "knowledge.delete.removed"
+msgid "Articles removed, with every article below it: {count}"
+msgstr "Articoli eliminati, compresi quelli sottostanti: {count}"
+
+msgctxt "knowledge.delete.accept"
+msgid "Delete article"
+msgstr "Elimina articolo"
+
+msgctxt "knowledge.conflict.title"
+msgid "Edited outside WordLegger"
+msgstr "Modificato fuori da WordLegger"
+
+msgctxt "knowledge.conflict.article"
+msgid "Article"
+msgstr "Articolo"
+
+msgctxt "knowledge.conflict.change"
+msgid "External change"
+msgstr "Modifica esterna"
+
+msgctxt "knowledge.conflict.detected"
+msgid "Detected"
+msgstr "Rilevata"
+
+msgctxt "knowledge.conflict.draft"
+msgid "Local draft"
+msgstr "Bozza locale"
+
+msgctxt "knowledge.conflict.draft_kept"
+msgid "Unsaved changes retained"
+msgstr "Modifiche non salvate conservate"
+
+msgctxt "knowledge.conflict.resolution"
+msgid "Resolution"
+msgstr "Risoluzione"
+
+msgctxt "knowledge.conflict.resolution_text"
+msgid "Compare the versions before choosing. Nothing is overwritten until you confirm."
+msgstr "Confronta le versioni prima di scegliere. Nulla viene sovrascritto finché non confermi."
+
+msgctxt "knowledge.conflict.disk"
+msgid "File on disk"
+msgstr "File su disco"
+
+msgctxt "knowledge.conflict.app"
+msgid "Your draft"
+msgstr "La tua bozza"
+
+msgctxt "knowledge.conflict.keep_editing"
+msgid "Keep editing"
+msgstr "Continua a modificare"
+
+msgctxt "knowledge.conflict.keep_disk"
+msgid "Keep disk version"
+msgstr "Mantieni la versione su disco"
+
+msgctxt "knowledge.conflict.keep_app"
+msgid "Keep app version"
+msgstr "Mantieni la versione dell'app"
+
+msgctxt "knowledge.conflict.app.title"
+msgid "Replace the file on disk?"
+msgstr "Sostituire il file su disco?"
+
+msgctxt "knowledge.conflict.app.consequence"
+msgid "The file on disk is rewritten with the app version; the text edited outside is lost."
+msgstr "Il file su disco viene riscritto con la versione dell'app: il testo modificato all'esterno andrà perso."
+
+msgctxt "knowledge.conflict.app.accept"
+msgid "Replace file"
+msgstr "Sostituisci il file"

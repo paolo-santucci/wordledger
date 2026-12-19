@@ -79,6 +79,10 @@ pub enum Reply {
         /// Read before a bundle is written, so that a gap is told.
         bundle: Option<Bundle>,
     },
+    #[allow(
+        dead_code,
+        reason = "the reply carries what the backend answered; the view reacts to its arrival and reads nothing from it"
+    )]
     Regenerated(Box<RenditionView>),
 }
 

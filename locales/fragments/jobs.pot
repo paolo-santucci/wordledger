@@ -184,3 +184,47 @@ msgstr ""
 msgctxt "jobs.special.none"
 msgid "No special status is defined for jobs."
 msgstr ""
+
+msgctxt "jobs.search"
+msgid "Search jobs"
+msgstr ""
+
+msgctxt "jobs.search.apply"
+msgid "Search"
+msgstr ""
+
+msgctxt "jobs.search.clear"
+msgid "Clear search"
+msgstr ""
+
+msgctxt "jobs.search.invalid"
+msgid "The search text is too long or has too many words."
+msgstr ""
+
+msgctxt "jobs.date.malformed"
+msgid "Enter dates as DD/MM/YYYY."
+msgstr ""
+
+msgctxt "jobs.date.inverted"
+msgid "The start date is after the end date."
+msgstr ""
+
+msgctxt "jobs.notice.editors_full"
+msgid "Twelve job editors have unsaved changes. Save or close one before opening another."
+msgstr ""
+
+msgctxt "jobs.notice.export"
+msgid "Exporting jobs is not available yet."
+msgstr ""
+
+msgctxt "jobs.folder.label"
+msgid "Folder access"
+msgstr ""
+
+msgctxt "jobs.folder.open"
+msgid "Open the files of this job"
+msgstr ""
+
+msgctxt "jobs.folder.save_first"
+msgid "Save the job first: it has no folder until then."
+msgstr ""

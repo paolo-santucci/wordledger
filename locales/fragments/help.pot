@@ -1,0 +1,226 @@
+# Messages of the help fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "help.topic.home"
+msgid "The overview of your work. Use the module menu to open clients, jobs, quotes and invoices."
+msgstr ""
+
+msgctxt "help.topic.clients"
+msgid "Clients and prospects, with their contacts and history. Open a client to edit it, or create a new one."
+msgstr ""
+
+msgctxt "help.topic.catalog"
+msgid "The service catalog: the groups, services, units and unit ratios that jobs and quotes use."
+msgstr ""
+
+msgctxt "help.topic.prices"
+msgid "Prices for services and clients. Open a price to review or change it."
+msgstr ""
+
+msgctxt "help.topic.projects"
+msgid "Projects group the jobs of a client. Open a project to see its jobs."
+msgstr ""
+
+msgctxt "help.topic.jobs"
+msgid "Jobs are the work you do for a client, with their pricing and status. Create a job, or open one to edit, complete or cancel it."
+msgstr ""
+
+msgctxt "help.topic.quotes"
+msgid "Quotes offer work to a client before it starts. Create a quote, record the decision and convert an accepted quote."
+msgstr ""
+
+msgctxt "help.topic.invoices"
+msgid "Invoices bill finished jobs. Prepare a draft, review the plan, then issue or void it."
+msgstr ""
+
+msgctxt "help.topic.credit_notes"
+msgid "Credit notes correct an issued invoice. Open one to review it, or create a new one."
+msgstr ""
+
+msgctxt "help.topic.payments"
+msgid "Payments record the money received for invoices."
+msgstr ""
+
+msgctxt "help.topic.refunds"
+msgid "Refunds record the money returned to a client after a credit note."
+msgstr ""
+
+msgctxt "help.topic.batch"
+msgid "Batch operations apply one action to several records at once. Review what changes before you confirm."
+msgstr ""
+
+msgctxt "help.topic.accounts"
+msgid "Client accounts show what each client was billed, has paid and still owes."
+msgstr ""
+
+msgctxt "help.topic.rates"
+msgid "Exchange rates convert amounts between currencies. Each rate keeps its date and source."
+msgstr ""
+
+msgctxt "help.topic.files"
+msgid "The files linked to your records and the folders where they are kept. A linked file stays where it is."
+msgstr ""
+
+msgctxt "help.topic.templates"
+msgid "Templates shape the documents you issue. Import, review and choose them here."
+msgstr ""
+
+msgctxt "help.topic.documents"
+msgid "Preview, issue and archive documents. A preview changes nothing until you issue the document."
+msgstr ""
+
+msgctxt "help.topic.proposals"
+msgid "Proposals are changes left by the command line or an assistant. Nothing changes until you accept one."
+msgstr ""
+
+msgctxt "help.topic.dashboard"
+msgid "What is open, due and owed, with a link to each record."
+msgstr ""
+
+msgctxt "help.topic.search"
+msgid "The results of the search across your records. Open a result to see the record."
+msgstr ""
+
+msgctxt "help.topic.calendar"
+msgid "Due dates, reminders and follow-ups on a calendar."
+msgstr ""
+
+msgctxt "help.topic.time"
+msgid "The timer and the time entries you record against jobs."
+msgstr ""
+
+msgctxt "help.topic.knowledge"
+msgid "Your knowledgebase of articles. Write in Markdown; the articles stay on this computer."
+msgstr ""
+
+msgctxt "help.topic.migration"
+msgid "Bring the data of the previous program into a separate dataset and compare it with the source before you switch."
+msgstr ""
+
+msgctxt "help.topic.transfer"
+msgid "Export your records to files and import them from files. Review the report before anything is applied."
+msgstr ""
+
+msgctxt "help.topic.settings"
+msgid "Language, regional formats, folders, numbering, document settings and the access of the command line and assistants."
+msgstr ""
+
+msgctxt "help.topic.protection"
+msgid "Backups and restore of your data. Check the last verified backup here."
+msgstr ""
+
+msgctxt "help.title"
+msgid "Help"
+msgstr ""
+
+msgctxt "help.close"
+msgid "Close"
+msgstr ""
+
+msgctxt "help.shortcuts.heading"
+msgid "Keyboard shortcuts"
+msgstr ""
+
+msgctxt "help.shortcut.help"
+msgid "Open the help of this screen"
+msgstr ""
+
+msgctxt "help.shortcut.save"
+msgid "Save the open form"
+msgstr ""
+
+msgctxt "help.shortcut.close_record"
+msgid "Close the open record"
+msgstr ""
+
+msgctxt "help.shortcut.back"
+msgid "Go back to the previous module"
+msgstr ""
+
+msgctxt "help.guided.heading"
+msgid "Guided creation"
+msgstr ""
+
+msgctxt "help.guided.intro"
+msgid "Each guide opens the same form as the module and saves with the same checks."
+msgstr ""
+
+msgctxt "help.flow.client"
+msgid "New client"
+msgstr ""
+
+msgctxt "help.flow.contact"
+msgid "New contact"
+msgstr ""
+
+msgctxt "help.flow.service"
+msgid "New service"
+msgstr ""
+
+msgctxt "help.flow.quote"
+msgid "New quote"
+msgstr ""
+
+msgctxt "help.flow.job"
+msgid "New job"
+msgstr ""
+
+msgctxt "help.flow.invoice"
+msgid "New invoice"
+msgstr ""
+
+msgctxt "help.step.choose_client"
+msgid "Open the client"
+msgstr ""
+
+msgctxt "help.step.client"
+msgid "Fill in the client"
+msgstr ""
+
+msgctxt "help.step.contact"
+msgid "Fill in the contact"
+msgstr ""
+
+msgctxt "help.step.service"
+msgid "Fill in the service"
+msgstr ""
+
+msgctxt "help.step.quote"
+msgid "Fill in the quote"
+msgstr ""
+
+msgctxt "help.step.job"
+msgid "Fill in the job"
+msgstr ""
+
+msgctxt "help.step.invoice"
+msgid "Fill in the invoice"
+msgstr ""
+
+msgctxt "help.guide.progress"
+msgid "Step {n} of {total}: {step}"
+msgstr ""
+
+msgctxt "help.guide.next"
+msgid "Next step"
+msgstr ""
+
+msgctxt "help.guide.next_blocked"
+msgid "Open a client in the list to continue."
+msgstr ""
+
+msgctxt "help.guide.end"
+msgid "End the guide"
+msgstr ""

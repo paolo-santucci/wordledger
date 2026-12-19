@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -184,3 +184,47 @@ msgstr "Il prezzo salvato è da verificare: è di sola lettura finché non lo mo
 msgctxt "jobs.special.none"
 msgid "No special status is defined for jobs."
 msgstr "Nessuno stato speciale definito per le commesse."
+
+msgctxt "jobs.search"
+msgid "Search jobs"
+msgstr "Cerca commesse"
+
+msgctxt "jobs.search.apply"
+msgid "Search"
+msgstr "Cerca"
+
+msgctxt "jobs.search.clear"
+msgid "Clear search"
+msgstr "Azzera la ricerca"
+
+msgctxt "jobs.search.invalid"
+msgid "The search text is too long or has too many words."
+msgstr "Il testo di ricerca è troppo lungo o ha troppe parole."
+
+msgctxt "jobs.date.malformed"
+msgid "Enter dates as DD/MM/YYYY."
+msgstr "Inserisci le date come GG/MM/AAAA."
+
+msgctxt "jobs.date.inverted"
+msgid "The start date is after the end date."
+msgstr "La data iniziale è successiva a quella finale."
+
+msgctxt "jobs.notice.editors_full"
+msgid "Twelve job editors have unsaved changes. Save or close one before opening another."
+msgstr "Dodici editor di commesse hanno modifiche non salvate. Salva o chiudi un editor prima di aprirne un altro."
+
+msgctxt "jobs.notice.export"
+msgid "Exporting jobs is not available yet."
+msgstr "L'esportazione delle commesse non è ancora disponibile."
+
+msgctxt "jobs.folder.label"
+msgid "Folder access"
+msgstr "Accesso alla cartella"
+
+msgctxt "jobs.folder.open"
+msgid "Open the files of this job"
+msgstr "Apri i file di questa commessa"
+
+msgctxt "jobs.folder.save_first"
+msgid "Save the job first: it has no folder until then."
+msgstr "Salva prima la commessa: finché non è salvata non ha una cartella."

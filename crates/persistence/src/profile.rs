@@ -82,6 +82,7 @@ impl SqliteProfileCatalog {
         let transaction = database
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(sql)?;
+        migrations::upgrade_profile(&transaction)?;
         let output = work(&transaction)?;
         transaction.commit().map_err(sql)?;
         Ok(output)
@@ -511,6 +512,7 @@ fn activate(transaction: &Transaction<'_>, change: &Activation, rel_path: &str) 
         DatasetOrigin::Adopted => "adopted",
         DatasetOrigin::Restored => "restored",
         DatasetOrigin::Fixture => "fixture",
+        DatasetOrigin::Imported => "imported",
     };
     let now = change.activated_at.to_rfc3339();
     transaction

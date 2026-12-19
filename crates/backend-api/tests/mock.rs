@@ -246,6 +246,7 @@ fn jobs_are_created_listed_and_updated() {
         client: Some(clients[0].id),
         membership: Some(MembershipFilter::Independent),
         status: Some(WorkStatus::Open),
+        ..Default::default()
     };
     let found = backend.list_jobs(&query, &page(None, None)).unwrap();
     assert_eq!(found.rows.len(), 1);
@@ -300,7 +301,7 @@ fn the_demo_record_requires_the_current_revision() {
 
 #[test]
 fn other_operations_are_unsupported() {
-    fn whole_contract<B: BusinessBackend>() {}
+    fn whole_contract<B: BusinessBackend + ProposalBackend>() {}
     whole_contract::<MockBackend>();
 
     let backend = MockBackend::new();
@@ -317,8 +318,168 @@ fn other_operations_are_unsupported() {
     assert_eq!(backend.workflow(), Err(BackendError::Unsupported));
     assert_eq!(
         backend.quote(QuoteId(unknown_id())),
+        Err(BackendError::NotFound)
+    );
+}
+
+fn unsupported<T>() -> Result<T> {
+    Err(BackendError::Unsupported)
+}
+
+fn not_found<T>() -> Result<T> {
+    Err(BackendError::NotFound)
+}
+
+/// An operation of the ancillary families that names no known record answers
+/// `NOT_FOUND`; one that names none answers `UNSUPPORTED` until a test queues
+/// a result. No family answers `UNSUPPORTED` for a record it cannot find.
+#[test]
+fn other_operations_are_unsupported_for_every_ancillary_family() {
+    fn whole_contract<B: BusinessBackend>() {}
+    whole_contract::<MockBackend>();
+
+    let backend = MockBackend::new();
+    let page = page(None, None);
+    let cancel = CancelToken::default();
+
+    let query = SearchQuery {
+        text: SearchText::new("acme").unwrap(),
+        kinds: Vec::new(),
+        include_archived: false,
+        limit: None,
+    };
+    assert_eq!(backend.search(&query), unsupported());
+
+    let session = TimeSessionId(unknown_id());
+    assert_eq!(backend.active_timer(), Ok(None));
+    assert_eq!(backend.start_timer(JobId(unknown_id())), not_found());
+    assert_eq!(backend.pause_timer(session, 0), not_found());
+    assert_eq!(backend.resume_timer(session, 0), not_found());
+    assert_eq!(backend.stop_timer(session, 0), not_found());
+    assert_eq!(
+        backend.list_time_entries(&TimeEntryQuery::default(), &page),
+        unsupported()
+    );
+
+    let article = ArticleId(unknown_id());
+    assert_eq!(backend.list_articles(None, &page), unsupported());
+    assert_eq!(backend.get_article(article), not_found());
+    assert_eq!(
+        backend.delete_article(article, 0, Execution::DryRun),
+        not_found()
+    );
+
+    let day = CivilDate::new(2026, 3, 1).unwrap();
+    let range = CalendarQuery {
+        from: day,
+        to: day,
+        kinds: Vec::new(),
+        statuses: Vec::new(),
+    };
+    assert_eq!(backend.calendar(&range), unsupported());
+    assert_eq!(
+        backend.list_reminders(&ReminderQuery::default(), &page),
+        unsupported()
+    );
+    assert_eq!(
+        backend.dismiss_reminder(ReminderId(unknown_id()), 0),
+        not_found()
+    );
+    assert_eq!(backend.dashboard(), unsupported());
+
+    assert_eq!(backend.import_get(ImportRunId(unknown_id())), not_found());
+    let export = ExportRecords {
+        format: TabularFormat::Csv,
+        query: ExportQuery::Clients(ClientQuery::default()),
+        columns: Vec::new(),
+    };
+    assert_eq!(backend.export_records(&export, &cancel), unsupported());
+
+    // The migration family (FR-90): the mock answers what a test queued.
+    let source = MigrationSource::Inline(vec![SourceFile {
+        name: "customers.dbf".to_owned(),
+        bytes: Vec::new(),
+    }]);
+    let key = IdempotencyKey("migration-key".to_owned());
+    let run = MigrationRunId(unknown_id());
+    assert_eq!(backend.migration_inventory(&source), unsupported());
+    assert_eq!(backend.migration_dry_run(&source, &cancel), unsupported());
+    assert_eq!(
+        backend.migration_stage(&source, key, Execution::DryRun, &cancel, &NoProgress),
+        unsupported()
+    );
+    // A run the mock does not know is not found; a known one reaches the script.
+    assert_eq!(backend.migration_report(run), not_found());
+    backend.know(run.0, 1);
+    assert_eq!(backend.migration_report(run), unsupported());
+    assert_eq!(
+        backend.migration_signoff(
+            run,
+            String::new(),
+            Signoff::Reject,
+            UserConfirmed::by_owner(),
+            &cancel,
+            &NoProgress
+        ),
+        unsupported()
+    );
+    assert_eq!(backend.migration_abandon(run), unsupported());
+}
+
+#[test]
+fn the_owner_only_ancillary_operations_of_the_mock_follow_the_contract_too() {
+    let backend = MockBackend::new();
+    let cancel = CancelToken::default();
+    let progress = NoProgress;
+    let session = TimeSessionId(unknown_id());
+    let article = ArticleId(unknown_id());
+
+    assert_eq!(
+        backend.rebuild_search_index(&cancel, &progress),
         Err(BackendError::Unsupported)
     );
+    assert_eq!(
+        backend.recover_timer(session, Recovery::KeepRunning, 0),
+        Err(BackendError::NotFound)
+    );
+    assert_eq!(
+        backend.resolve_conflict(article, Keep::Disk, 0),
+        Err(BackendError::NotFound)
+    );
+}
+
+#[test]
+fn a_queued_ancillary_result_is_returned_once_and_the_call_is_logged() {
+    let backend = MockBackend::new();
+    backend.queue(
+        "dashboard",
+        Ok(DashboardView {
+            widgets: Vec::new(),
+            as_of: CivilDate::new(2026, 3, 1).unwrap(),
+        }),
+    );
+    assert!(backend.dashboard().is_ok());
+    assert_eq!(backend.dashboard(), Err(BackendError::Unsupported));
+    assert_eq!(backend.calls().len(), 2);
+}
+
+struct NoProgress;
+
+impl ProgressSink for NoProgress {
+    fn stage(&self, _: OperationStage) {}
+}
+
+#[test]
+fn the_business_contract_includes_proposals() {
+    fn proposals<B: BusinessBackend>(backend: &B) -> Result<Page<ProposalView>> {
+        backend.list_proposals(&ProposalQuery::default())
+    }
+    let empty = Page {
+        rows: Vec::new(),
+        next: None,
+        total: None,
+    };
+    assert_eq!(proposals(&MockBackend::new()), Ok(empty));
 }
 
 fn draft_detail() -> InvoiceDetail {

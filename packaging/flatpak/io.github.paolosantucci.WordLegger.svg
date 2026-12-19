@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>WordLegger</title>
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="#1f3a5f"/>
+  <path d="M34 28h44l18 18v54a4 4 0 0 1-4 4H34a4 4 0 0 1-4-4V32a4 4 0 0 1 4-4z" fill="#f4f1e8"/>
+  <path d="M78 28v14a4 4 0 0 0 4 4h14z" fill="#c9c3b0"/>
+  <path d="M42 62h44M42 74h44M42 86h28" fill="none" stroke="#1f3a5f" stroke-width="5" stroke-linecap="round"/>
+</svg>

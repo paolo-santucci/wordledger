@@ -1,38 +1,37 @@
 schema-version: 2
-last-updated: "2026-12-14T03:23:00Z"
-active-plan: docs/plans/sp-20261214-wordlegger-m5-files-documents-plan.md
-last-plan: docs/plans/archive/sp-20261213-wordlegger-m4-financial-lifecycle-plan.md
+last-updated: "2026-12-17T22:10:00+00:00"
+active-plan: null
+last-plan: docs/plans/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-plan.md
 
 short-plan:
-  feature: >-
-    M5 "Folders, documents and templates" (LP plan docs/plans/lp-20261207-wordlegger-mvp-plan.md, LP spec docs/specs/lp-20261207-wordlegger-mvp-spec.md): implement folder automation, managed/linked files and the full Typst pipeline through immutable, validated issuance. FRs in scope: FR-FILE-01..06, FR-TPL-01..18, FR-I18N-04. NFRs: NFR-01, NFR-03, NFR-08, NFR-11. Risks AR-06, AR-17. Success criteria: MC-01 an issued invoice renders from its frozen snapshot in Italian and English with identical amounts, is independently validated as PDF/A-2u, and reproduces from the stored bundle; MC-02 template sandbox escape, path traversal, network, plugin and timeout attempts are denied, with evidence; MC-03 a regeneration produces a distinct rendition and never replaces the original PDF.
-  slug: "wordlegger-m5-files-documents"
-  auto: true
-  request-type: feature
-  workflow: canonical
-  parent:
-    spec: docs/specs/lp-20261207-wordlegger-mvp-spec.md
-    plan: docs/plans/lp-20261207-wordlegger-mvp-plan.md
-    milestone: 5
-    frs: "FR-FILE-01,FR-FILE-02,FR-FILE-03,FR-FILE-04,FR-FILE-05,FR-FILE-06,FR-TPL-01,FR-TPL-02,FR-TPL-03,FR-TPL-04,FR-TPL-05,FR-TPL-06,FR-TPL-07,FR-TPL-08,FR-TPL-09,FR-TPL-10,FR-TPL-11,FR-TPL-12,FR-TPL-13,FR-TPL-14,FR-TPL-15,FR-TPL-16,FR-TPL-17,FR-TPL-18,FR-I18N-04"
+  feature: null
+  slug: null
+  auto: false
+  request-type: null      # bug-fix | feature
+  workflow: null          # quick | canonical
+  parent:                 # null fields when standalone
+    spec: null            # LP-spec path
+    plan: null            # LP-plan path
+    milestone: null       # milestone number
+    frs: null             # comma-separated FR IDs from LP milestone brief
   paths:
-    spec: docs/specs/sp-20261214-wordlegger-m5-files-documents-spec.md
-    plan: docs/plans/sp-20261214-wordlegger-m5-files-documents-plan.md
-    assess-dir: docs/specs/sp-20261214-wordlegger-m5-files-documents-assessment
+    spec: null
+    plan: null
+    assess-dir: null
   phases:
-    brainstorm: skipped
-    assess: done
-    triage: done
-    spec: done
-    plan: done
+    brainstorm: pending   # pending | done | skipped
+    assess: pending
+    triage: pending
+    spec: pending
+    plan: pending
     build: pending
   approvals:
-    spec: approved
-    plan: approved
+    spec: null            # null | approved | "<rejection note>"
+    plan: null
   rejection-note: null
   build-progress:
-    current-wave: 9
-    waves-completed: [1, 2, 3, 4, 5, 6, 7, 8]
+    current-wave: null
+    waves-completed: []
 
 long-plan:
   feature: >-
@@ -65,41 +64,45 @@ long-plan:
 pending-consolidation: []
 
 recently-completed:
+  - date: 2026-12-17
+    summary: "Development container: Typst 0.14.2, official sqlite3 and PyYAML added, crate seed fixed (PR 9 merged)"
+  - date: 2026-12-16
+    summary: "M5 folders, documents and templates merged to main (PR 8); Linux and Windows CI and both cross-OS restores green"
+  - date: 2026-12-15
+    summary: "M5 built in 30 tasks: schema 6, managed files, staged issuance with an isolated Typst worker, templates, CLI and GUI, schema-6 recovery guides"
   - date: 2026-12-14
-    summary: "M4 financial lifecycle built (31 waves), plan archived, committed and pushed; local gate run, no CI yet"
+    summary: "M4 financial lifecycle built (31 waves) and later merged"
   - date: 2026-12-13
-    summary: "M2 and M3 merged to main (PRs 3, 4, 5) with a public README; container workflow limited to container changes"
-  - date: 2026-12-13
-    summary: "WordLegger licensed under AGPL-3.0-or-later"
-  - date: 2026-12-12
-    summary: "M3 CRM, pricing, workflow modes, projects, quotes and jobs across backend, CLI and GUI"
-  - date: 2026-12-12
-    summary: "M2 persistence, exact money, fixtures, diagnostics, backup, restore and recovery"
+    summary: "M2 and M3 merged to main (PRs 3, 4, 5) with a public README"
 
 in-progress:
-  - title: MVP long-plan for spec v0.18
-    state: M4 is committed and pushed on claude/m4-financial-lifecycle, with no pull request yet. An unrelated CONTAINER.md edit stays uncommitted in the tree.
-    touched: [docs/plans/lp-20261207-wordlegger-mvp-plan.md, docs/plans/archive/sp-20261213-wordlegger-m4-financial-lifecycle-plan.md]
-    next-step: Open the M4 pull request when the owner asks, then check CI.
+  - title: M6 commit, pull request and CI
+    state: Built, verified locally and closed; uncommitted on claude/m6-ux-interfaces-package, 23 build inputs staged.
+    touched: [docs/traceability/m6-run-log.md, docs/plans/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-plan.md]
+    next-step: Commit, merge main and open the PR when the owner asks.
     blocker: null
 
 next-steps:
-  - "Confirm the M4 assumed decisions (M4 spec section 8), above all numbering format, no withholding tax, drafts reserving jobs, and net-only receipts leaving a residual."
-  - "Decide whether the 2 s batch preview budget covers the GUI screen (3.70 s for 500 jobs; backend alone 79 ms)."
-  - "Choose one Italian term for job (Commessa, Incarico, Lavoro are all in use)."
-  - "Verify M4 recovery where age or rage and a sqlite3 with sqlite_dbpage exist; consider adding age to container/Containerfile."
-  - Try the M3 and M4 views in a real window, including screen reader, contrast, 200% text scale and keyboard.
-  - "Assign the business expense register to a milestone (M4 spec OQ-20)."
-  - "Confirm the M3 assumed decisions (M3 spec OQ-22 to OQ-40)."
-  - "Add MCP business tools; the MCP server still offers only the demo operations."
-  - Re-run M4 traceability rows against the committed tree and promote those CI proves.
-  - Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7.
+  - "Run the M6 CI jobs (Flatpak, Windows installer, native performance and accessibility, offline) and record their run ids."
+  - "Owner: release decision (project licence is AGPL-3.0-or-later; packaging stays not-releasable), native Italian review, UI canon ratification."
+  - "Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7."
+  - "Decide on the six deferred M5 GUI items: record picker, relocation clean-up listing, per-path plan rows, Reveal action, per-locale template defaults, default revision."
+  - "Add independent PDF/A validation (veraPDF with Java) to CI."
+  - "Verify the CMYK ICC profile licence in Compact-ICC-Profiles and the ICU data licence (inferred as Unicode-3.0)."
+  - "Bootstrap docs/canon/spec (canon-bootstrap) so spec deltas can be consolidated."
+  - "Add docs/sessions and the agent folders to .gitignore."
+  - "Try the GUI in a real window: screen reader, contrast, 200% text scale and keyboard."
+  - "Confirm the M3 and M4 assumed decisions (M3 spec OQ-22 to OQ-40, M4 spec section 8)."
 
 known-issues:
   - severity: warning
-    description: "M4 is unverified on Windows, Flatpak and CI; encrypted recovery and sqlite3 .recover were not exercised (tools missing)."
-    impact: high
-    workaround: "Local tests need WL_ALLOW_MISSING_AGE=1."
+    description: "M6 open owner items: release decision (licence is AGPL-3.0-or-later, metadata CC0-1.0; packaging stays marked not-releasable), native Italian review (the term for 'job' differs between catalogs), UI canon ratification, activated imports register as origin 'restored'."
+    impact: medium
+    workaround: "See docs/traceability/m6-run-log.md and the archived plan section 6."
+  - severity: warning
+    description: "M6 gates not run locally: packaged installs, Flatpak and Windows builds, native performance and accessibility, offline strace, veraPDF, desktop reminders. Proposal execution is not one transaction with its business write."
+    impact: medium
+    workaround: "Run the CI jobs added by TASK-108."
   - severity: warning
     description: A policy writer killed mid-write can leave a hot journal; the running GUI then gets AccessDenied for the policy until it restarts or reopens the profile.
     impact: medium

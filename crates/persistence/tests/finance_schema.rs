@@ -173,9 +173,9 @@ fn v3_and_v4_stores_reach_the_current_schema_keeping_every_legacy_row() {
         let tables = texts(&db, "SELECT name FROM sqlite_schema WHERE type = 'table'");
         let before = legacy_rows(&db, &tables);
 
-        assert_eq!(upgrade(&location), MigrationOutcome { from, to: 6 });
+        assert_eq!(upgrade(&location), MigrationOutcome { from, to: 7 });
 
-        assert_eq!(SUPPORTED_SCHEMA, 6);
+        assert_eq!(SUPPORTED_SCHEMA, 7);
         assert_eq!(schema_fingerprint(&db).unwrap(), SCHEMA_FINGERPRINT);
         let audited = "SELECT count(*) || '' FROM audit_event WHERE action = 'schema.migrate'";
         assert_eq!(texts(&db, audited), ["1"], "from {from}");
@@ -227,7 +227,7 @@ fn a_fresh_store_is_current_with_the_pinned_fingerprint() {
     let db = Connection::open(location.database()).unwrap();
     assert_eq!(
         texts(&db, "SELECT user_version || '' FROM pragma_user_version"),
-        ["6"]
+        ["7"]
     );
     assert_eq!(schema_fingerprint(&db).unwrap(), SCHEMA_FINGERPRINT);
     let tables = texts(

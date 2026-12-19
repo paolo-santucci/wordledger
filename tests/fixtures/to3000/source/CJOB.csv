@@ -1,0 +1,121 @@
+ID;CLIENT_ID;INVOICE_ID;TITLE;STATUS;SRC_LANG;TGT_LANG;WORDS;WORD_RATE;CURRENCY;DELIVERY
+J-0001;C-0001;INV-0001;Traduzione contratto – lotto 001;N;it;en;800;0,0800;EUR;01/01/2019
+J-0002;C-0002;INV-0002;Traduzione manuale – lotto 002;W;it;fr;837;0,0850;EUR;08/06/2020
+J-0003;C-0003;INV-0003;Traduzione brevetto – lotto 003;D;it;de;874;0,0900;EUR;15/11/2021
+J-0004;C-0004;INV-0004;Traduzione sito web – lotto 004;I;it;es;911;0,0950;EUR;22/04/2022
+J-0005;C-0005;INV-0005;Traduzione catalogo – lotto 005;N;it;en;948;0,1000;EUR;01/09/2023
+J-0006;C-0006;INV-0006;Traduzione contratto – lotto 006;W;it;fr;985;0,0800;EUR;08/02/2024
+J-0007;C-0007;INV-0007;Traduzione manuale – lotto 007;D;it;de;1022;0,0850;USD;15/07/2025
+J-0008;C-0008;INV-0008;Traduzione brevetto – lotto 008;I;it;es;1059;0,0900;GBP;22/12/2019
+J-0009;C-0009;INV-0009;Traduzione sito web – lotto 009;N;it;en;1096;0,0950;USD;01/05/2020
+J-0010;C-0010;NULL;Traduzione catalogo – lotto 010;W;it;fr;1133;0,1000;JPY;08/10/2021
+J-0011;C-0011;INV-0011;Traduzione contratto – lotto 011;D;it;de;1170;0,0800;EUR;15/03/2022
+J-0012;C-0012;INV-0012;Traduzione manuale – lotto 012;I;it;es;1207;0,0850;EUR;22/08/2023
+J-0013;C-0013;INV-0013;Traduzione brevetto – lotto 013;N;it;en;1244;0,0900;EUR;01/01/2024
+J-0014;C-0014;INV-0014;Traduzione sito web – lotto 014;W;it;fr;1281;0,0950;EUR;08/06/2025
+J-0015;C-0015;INV-0015;Traduzione catalogo – lotto 015;D;it;de;1318;0,1000;EUR;15/11/2019
+J-0016;C-0016;INV-0016;Traduzione contratto – lotto 016;I;it;es;1355;0,0800;EUR;22/04/2020
+J-0017;C-0017;INV-0017;Traduzione manuale – lotto 017;N;it;en;;0,0850;USD;01/09/2021
+J-0018;C-0018;INV-0018;Traduzione brevetto – lotto 018;W;it;fr;1429;0,0900;GBP;08/02/2022
+J-0019;C-0019;INV-0019;Traduzione sito web – lotto 019;D;it;de;1466;0,0950;USD;15/07/2023
+J-0020;C-0020;NULL;Traduzione catalogo – lotto 020;I;it;es;1503;0,1000;JPY;22/12/2024
+J-0021;C-0021;INV-0021;Traduzione contratto – lotto 021;N;it;en;1540;0,0800;EUR;01/05/2025
+J-0022;C-0022;INV-0022;Traduzione manuale – lotto 022;W;it;fr;1577;0,0850;EUR;08/10/2019
+J-0023;C-0023;INV-0023;Traduzione brevetto – lotto 023;D;it;de;1614;NULL;EUR;15/03/2020
+J-0024;C-0024;INV-0024;Traduzione sito web – lotto 024;I;it;es;1651;0,0950;EUR;22/08/2021
+J-0025;C-0025;INV-0025;Traduzione catalogo – lotto 025;N;it;en;1688;0,1000;EUR;01/01/2022
+J-0026;C-0026;INV-0026;Traduzione contratto – lotto 026;W;it;fr;1725;0,0800;EUR;08/06/2023
+J-0027;C-0027;INV-0027;Traduzione manuale – lotto 027;D;it;de;1762;0,0850;USD;15/11/2024
+J-0028;C-0028;INV-0028;Traduzione brevetto – lotto 028;I;it;es;1799;0,0900;GBP;22/04/2025
+J-0029;C-0029;INV-0029;Traduzione sito web – lotto 029;N;it;en;1836;0,0950;USD;01/09/2019
+J-0030;C-0030;NULL;Traduzione catalogo – lotto 030;W;it;fr;1873;0,1000;JPY;08/02/2020
+J-0031;C-0031;INV-0031;Traduzione contratto – lotto 031;D;it;de;1910;0,0800;EUR;15/07/2021
+J-0032;C-0032;INV-0032;Traduzione manuale – lotto 032;I;it;es;1947;0,0850;EUR;22/12/2022
+J-0033;C-0033;INV-0033;Traduzione brevetto – lotto 033;N;it;en;1984;0,0900;EUR;01/05/2023
+J-0034;C-0034;INV-0034;Traduzione sito web – lotto 034;W;it;fr;;0,0950;EUR;08/10/2024
+J-0035;C-0035;INV-0035;Traduzione catalogo – lotto 035;D;it;de;2058;0,1000;EUR;15/03/2025
+J-0036;C-0036;INV-0036;Traduzione contratto – lotto 036;I;it;es;2095;0,0800;EUR;22/08/2019
+J-0037;C-0037;INV-0037;Traduzione manuale – lotto 037;N;it;en;2132;0,0850;USD;01/01/2020
+J-0038;C-0038;INV-0038;Traduzione brevetto – lotto 038;W;it;fr;2169;0,0900;GBP;08/06/2021
+J-0039;C-0039;INV-0039;Traduzione sito web – lotto 039;D;it;de;2206;0,0950;USD;15/11/2022
+J-0040;C-0040;NULL;Traduzione catalogo – lotto 040;I;it;es;2243;0,1000;JPY;22/04/2023
+J-0041;C-0001;INV-0041;Traduzione contratto – lotto 041;N;it;en;2280;0,0800;EUR;01/09/2024
+J-0042;C-0002;INV-0042;Traduzione manuale – lotto 042;W;it;fr;2317;0,0850;EUR;08/02/2025
+J-0043;C-0003;INV-0043;Traduzione brevetto – lotto 043;D;it;de;2354;0,0900;EUR;15/07/2019
+J-0044;C-0004;INV-0044;Traduzione sito web – lotto 044;I;it;es;2391;0,0950;EUR;22/12/2020
+J-0045;C-0005;INV-0045;Traduzione catalogo – lotto 045;N;it;en;2428;0,1000;EUR;01/05/2021
+J-0046;C-0006;INV-0046;Traduzione contratto – lotto 046;W;it;fr;2465;NULL;EUR;08/10/2022
+J-0047;C-0007;INV-0047;Traduzione manuale – lotto 047;D;it;de;2502;0,0850;USD;15/03/2023
+J-0048;C-0008;INV-0048;Traduzione brevetto – lotto 048;I;it;es;2539;0,0900;GBP;22/08/2024
+J-0049;C-0009;INV-0049;Traduzione sito web – lotto 049;N;it;en;2576;0,0950;USD;01/01/2025
+J-0050;C-0010;NULL;Traduzione catalogo – lotto 050;W;it;fr;2613;0,1000;JPY;08/06/2019
+J-0051;C-0011;INV-0051;Traduzione contratto – lotto 051;D;it;de;;0,0800;EUR;15/11/2020
+J-0052;C-0012;INV-0052;Traduzione manuale – lotto 052;I;it;es;2687;0,0850;EUR;22/04/2021
+J-0053;C-0013;INV-0053;Traduzione brevetto – lotto 053;N;it;en;2724;0,0900;EUR;01/09/2022
+J-0054;C-0014;INV-0054;Traduzione sito web – lotto 054;W;it;fr;2761;0,0950;EUR;08/02/2023
+J-0055;C-0015;INV-0055;Traduzione catalogo – lotto 055;D;it;de;2798;0,1000;EUR;15/07/2024
+J-0056;C-0016;INV-0056;Traduzione contratto – lotto 056;I;it;es;2835;0,0800;EUR;22/12/2025
+J-0057;C-0017;INV-0057;Traduzione manuale – lotto 057;N;it;en;2872;0,0850;USD;01/05/2019
+J-0058;C-0018;INV-0058;Traduzione brevetto – lotto 058;W;it;fr;2909;0,0900;GBP;08/10/2020
+J-0059;C-0019;INV-0059;Traduzione sito web – lotto 059;D;it;de;2946;0,0950;USD;15/03/2021
+J-0060;C-0020;NULL;Traduzione catalogo – lotto 060;I;it;es;2983;0,1000;JPY;22/08/2022
+J-0061;C-0001;INV-0001;Traduzione contratto – lotto 061;N;it;en;3020;0,0800;EUR;01/01/2023
+J-0062;C-0002;INV-0002;Traduzione manuale – lotto 062;W;it;fr;3057;0,0850;EUR;08/06/2024
+J-0063;C-0003;INV-0003;Traduzione brevetto – lotto 063;D;it;de;3094;0,0900;EUR;15/11/2025
+J-0064;C-0004;INV-0004;Traduzione sito web – lotto 064;I;it;es;3131;0,0950;EUR;22/04/2019
+J-0065;C-0005;INV-0005;Traduzione catalogo – lotto 065;N;it;en;3168;0,1000;EUR;01/09/2020
+J-0066;C-0006;INV-0006;Traduzione contratto – lotto 066;W;it;fr;3205;0,0800;EUR;08/02/2021
+J-0067;C-0007;INV-0007;Traduzione manuale – lotto 067;D;it;de;3242;0,0850;USD;15/07/2022
+J-0068;C-0008;INV-0008;Traduzione brevetto – lotto 068;I;it;es;;0,0900;GBP;22/12/2023
+J-0069;C-0009;INV-0009;Traduzione sito web – lotto 069;N;it;en;3316;NULL;USD;01/05/2024
+J-0070;C-0010;NULL;Traduzione catalogo – lotto 070;W;it;fr;3353;0,1000;JPY;08/10/2025
+J-0071;C-0011;INV-0011;Traduzione contratto – lotto 071;D;it;de;3390;0,0800;EUR;15/03/2019
+J-0072;C-0012;INV-0012;Traduzione manuale – lotto 072;I;it;es;3427;0,0850;EUR;22/08/2020
+J-0073;C-0013;INV-0013;Traduzione brevetto – lotto 073;N;it;en;3464;0,0900;EUR;01/01/2021
+J-0074;C-0014;INV-0014;Traduzione sito web – lotto 074;W;it;fr;3501;0,0950;EUR;08/06/2022
+J-0075;C-0015;INV-0015;Traduzione catalogo – lotto 075;D;it;de;3538;0,1000;EUR;15/11/2023
+J-0076;C-0016;INV-0016;Traduzione contratto – lotto 076;I;it;es;3575;0,0800;EUR;22/04/2024
+J-0077;C-0017;INV-0017;Traduzione manuale – lotto 077;ZZ;it;en;3612;0,0850;USD;01/09/2025
+J-0078;C-0018;INV-0018;Traduzione brevetto – lotto 078;W;it;fr;3649;0,0900;GBP;08/02/2019
+J-0079;C-0019;INV-0019;Traduzione sito web – lotto 079;D;it;de;3686;0,0950;USD;15/07/2020
+J-0080;C-0020;NULL;Traduzione catalogo – lotto 080;I;it;es;3723;0,1000;JPY;22/12/2021
+J-0081;C-0021;INV-0021;Traduzione contratto – lotto 081;N;it;en;3760;0,0800;EUR;01/05/2022
+J-0082;C-0022;INV-0022;Traduzione manuale – lotto 082;W;it;fr;3797;0,0850;EUR;08/10/2023
+J-0083;C-0023;INV-0023;Traduzione brevetto – lotto 083;D;it;de;3834;0,0900;EUR;15/03/2024
+J-0084;C-0024;INV-0024;Traduzione sito web – lotto 084;I;it;es;3871;0,0950;EUR;22/08/2025
+J-0085;C-0025;INV-0025;Traduzione catalogo – lotto 085;N;it;en;;0,1000;EUR;01/01/2019
+J-0086;C-0026;INV-0026;Traduzione contratto – lotto 086;W;it;fr;3945;0,0800;EUR;08/06/2020
+J-0087;C-0027;INV-0027;Traduzione manuale – lotto 087;D;it;de;3982;0,0850;USD;15/11/2021
+J-0088;C-0028;INV-0028;Traduzione brevetto – lotto 088;I;it;es;4019;0,0900;GBP;22/04/2022
+J-0089;C-0029;INV-0029;Traduzione sito web – lotto 089;N;it;en;4056;0,0950;USD;01/09/2023
+J-0090;C-0030;NULL;Traduzione catalogo – lotto 090;W;it;fr;4093;0,1000;JPY;08/02/2024
+J-0091;C-0031;INV-0031;Traduzione contratto – lotto 091;D;it;de;4130;0,0800;EUR;15/07/2025
+J-0092;C-0032;INV-0032;Traduzione manuale – lotto 092;I;it;es;4167;NULL;EUR;22/12/2019
+J-0093;C-0033;INV-0033;Traduzione brevetto – lotto 093;N;it;en;4204;0,0900;EUR;01/05/2020
+J-0094;C-0034;INV-0034;Traduzione sito web – lotto 094;W;it;fr;4241;0,0950;EUR;08/10/2021
+J-0095;C-0035;INV-0035;Traduzione catalogo – lotto 095;D;it;de;4278;0,1000;EUR;15/03/2022
+J-0096;C-0036;INV-0036;Traduzione contratto – lotto 096;I;it;es;4315;0,0800;EUR;22/08/2023
+J-0097;C-0037;INV-0037;Traduzione manuale – lotto 097;N;it;en;4352;0,0850;USD;01/01/2024
+J-0098;C-0038;INV-0038;Traduzione brevetto – lotto 098;W;it;fr;4389;0,0900;GBP;08/06/2025
+J-0099;C-0039;INV-0039;Traduzione sito web – lotto 099;D;it;de;4426;0,0950;USD;15/11/2019
+J-0100;C-0040;NULL;Traduzione catalogo – lotto 100;I;it;es;4463;0,1000;JPY;22/04/2020
+J-0101;C-0001;INV-0041;Traduzione contratto – lotto 101;N;it;en;4500;0,0800;EUR;01/09/2021
+J-0102;C-0002;INV-0042;Traduzione manuale – lotto 102;W;it;fr;;0,0850;EUR;08/02/2022
+J-0103;C-0003;INV-0043;Traduzione brevetto – lotto 103;D;it;de;4574;0,0900;EUR;15/07/2023
+J-0104;C-0004;INV-0044;Traduzione sito web – lotto 104;I;it;es;4611;0,0950;EUR;22/12/2024
+J-0105;C-0005;INV-0045;Traduzione catalogo – lotto 105;N;it;en;4648;0,1000;EUR;01/05/2025
+J-0106;C-0006;INV-0046;Traduzione contratto – lotto 106;W;it;fr;4685;0,0800;EUR;08/10/2019
+J-0107;C-0007;INV-0047;Traduzione manuale – lotto 107;D;it;de;4722;0,0850;USD;15/03/2020
+J-0108;C-0008;INV-0048;Traduzione brevetto – lotto 108;I;it;es;4759;0,0900;GBP;22/08/2021
+J-0109;C-0009;INV-0049;Traduzione sito web – lotto 109;N;it;en;4796;0,0950;USD;01/01/2022
+J-0110;C-0010;NULL;Traduzione catalogo – lotto 110;W;it;fr;4833;0,1000;JPY;08/06/2023
+J-0111;C-0011;INV-0051;Traduzione contratto – lotto 111;D;it;de;4870;0,0800;EUR;15/11/2024
+J-0112;C-0012;INV-0052;Traduzione manuale – lotto 112;I;it;es;4907;0,0850;EUR;22/04/2025
+J-0113;C-0013;INV-0053;Traduzione brevetto – lotto 113;N;it;en;4944;0,0900;EUR;01/09/2019
+J-0114;C-0014;INV-0054;Traduzione sito web – lotto 114;W;it;fr;4981;0,0950;EUR;08/02/2020
+J-0115;C-0015;INV-0055;Traduzione catalogo – lotto 115;D;it;de;5018;NULL;EUR;15/07/2021
+J-0116;C-0016;INV-0056;Traduzione contratto – lotto 116;I;it;es;5055;0,0800;EUR;22/12/2022
+J-0117;C-0017;INV-0057;Traduzione manuale – lotto 117;N;it;en;5092;0,0850;USD;01/05/2023
+J-0118;C-0018;INV-0058;Traduzione brevetto – lotto 118;W;it;fr;5129;0,0900;GBP;08/10/2024
+J-0119;C-0019;INV-0059;Traduzione sito web – lotto 119;D;it;de;;0,0950;USD;15/03/2025
+J-0120;C-0020;NULL;Traduzione catalogo – lotto 120;I;it;es;5203;0,1000;JPY;22/08/2019

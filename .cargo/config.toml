@@ -3,3 +3,7 @@ wl-check = "check --workspace --all-targets --locked"
 
 # The setup environment supplies CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER.
 # Do not install a global linker or runner for native builds.
+
+# The C runtime is linked statically, so no Visual C++ redistributable is needed.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

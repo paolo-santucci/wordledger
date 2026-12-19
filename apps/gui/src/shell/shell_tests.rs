@@ -3,9 +3,12 @@
 use eframe::egui;
 use wl_backend_api::{BackendError, Language};
 
-use super::{Guard, Leave, Route, Routes, Shell, Tags};
-use crate::features::{Context, Feature};
+use super::guard::Subject;
+use super::records::{self, Dirty, Modules};
+use super::{Guard, Leave, Route, Routes, Shell, Tags, strip};
+use crate::features::{Context, Feature, RecordHost};
 use crate::forms::draft::Draft;
+use crate::forms::records::{DraftId, OpenRecords, RecordSummary};
 use crate::i18n::catalog;
 use crate::worker::Command;
 
@@ -147,6 +150,7 @@ fn a_stored_payment_drops_the_invoices_and_jobs_that_were_read() {
     let empty = || Page {
         rows: Vec::new(),
         next: None,
+        total: None,
     };
     let features = &mut app.shell.features;
     let tag = features.invoices.list.refresh(&mut tags, "invoices", false);
@@ -157,6 +161,7 @@ fn a_stored_payment_drops_the_invoices_and_jobs_that_were_read() {
         Ok(Page {
             rows: Vec::new(),
             next: None,
+            total: None,
         }),
     );
     assert!(!features.invoices.list.needs_load() && !features.jobs.list.needs_load());
@@ -178,6 +183,7 @@ fn credit_notes_refresh_with_the_invoices_and_payments_they_change() {
         Page {
             rows: Vec::new(),
             next: None,
+            total: None,
         }
     }
 
@@ -226,6 +232,7 @@ fn a_stored_refund_drops_the_credit_notes_and_invoices_that_were_read() {
         Ok(Page {
             rows: Vec::new(),
             next: None,
+            total: None,
         }),
     );
     let tag = features
@@ -237,6 +244,7 @@ fn a_stored_refund_drops_the_credit_notes_and_invoices_that_were_read() {
         Ok(Page {
             rows: Vec::new(),
             next: None,
+            total: None,
         }),
     );
     assert!(!features.invoices.list.needs_load() && !features.credit_notes.list.needs_load());
@@ -435,7 +443,9 @@ fn every_module_is_named_and_reached_by_tab_and_enter() {
     for route in Route::ALL {
         let name = catalog(Language::En).tr(route.title());
         let listed = found.iter().any(|label| label == name);
-        assert_eq!(listed, route != Route::Documents, "{name}: {found:?}");
+        let reached_elsewhere =
+            matches!(route, Route::Documents | Route::Search | Route::Migration);
+        assert_eq!(listed, !reached_elsewhere, "{name}: {found:?}");
     }
     let none = egui::Modifiers::NONE;
     // The second Tab reaches the second module.
@@ -590,4 +600,245 @@ fn every_posting_has_the_base_currency_lock_read_again() {
                 .needs_load()
         );
     }
+}
+
+// FR-UX-04: several open records, each with its own guard (FR-41).
+
+/// A module that keeps its job editors as open records.
+struct Jobs {
+    records: OpenRecords<String>,
+    commands: usize,
+}
+
+impl Feature for Jobs {
+    fn show(&mut self, _: &mut egui::Ui, _: &mut Context) {}
+    fn invalidate(&mut self) {}
+    fn is_dirty(&self) -> bool {
+        self.records.iter().any(|record| record.draft().is_dirty())
+    }
+    fn records(&mut self) -> Option<&mut dyn RecordHost> {
+        Some(self)
+    }
+}
+
+impl RecordHost for Jobs {
+    fn summaries(&self) -> Vec<RecordSummary> {
+        self.records.summaries()
+    }
+    fn save_record(&mut self, id: DraftId, _: &mut Context) {
+        self.commands += usize::from(self.records.get(id).is_some());
+    }
+    fn discard_record(&mut self, id: DraftId) {
+        if let Some(record) = self.records.get_mut(id) {
+            record.draft_mut().discard();
+        }
+    }
+    fn close_record(&mut self, id: DraftId) {
+        self.records.close(id);
+    }
+    fn show_record(&mut self, id: DraftId) {
+        self.records.show(id);
+    }
+    fn dataset_changed(&mut self) {
+        self.records.dataset_changed();
+    }
+}
+
+impl Modules for Jobs {
+    fn module(&mut self, route: Route) -> Option<&mut dyn Feature> {
+        (route == Route::Jobs).then_some(self as &mut dyn Feature)
+    }
+}
+
+/// Three job editors, all edited.
+fn three_job_editors() -> (Jobs, [DraftId; 3]) {
+    let mut jobs = Jobs {
+        records: OpenRecords::new(),
+        commands: 0,
+    };
+    let ids = [1_u8, 2, 3].map(|n| {
+        let opened = jobs
+            .records
+            .open("job", None, format!("J-{n}"), None, String::new());
+        let id = opened.expect("room").id;
+        jobs.records
+            .get_mut(id)
+            .expect("open")
+            .draft_mut()
+            .value_mut()
+            .push('x');
+        id
+    });
+    (jobs, ids)
+}
+
+/// Every text and name the last frame of the ctx drew.
+fn drawn(output: egui::FullOutput) -> Vec<String> {
+    let update = output.platform_output.accesskit_update.expect("a tree");
+    let nodes = update.nodes.iter();
+    nodes
+        .flat_map(|(_, node)| [node.label(), node.value()])
+        .flatten()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The guard of `leave` over `jobs`, drawn twice as the real one is.
+fn ask_about(jobs: &mut Jobs, leave: Leave) -> Vec<String> {
+    let guarded = records::dirty(jobs, leave);
+    let mut guard = Guard::default();
+    assert_eq!(guard.request(leave, !guarded.is_empty()), None);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let (mut tags, mut commands) = (Tags::default(), Vec::<Command>::new());
+    let mut output = None;
+    for _ in 0..2 {
+        output = Some(ctx.run(egui::RawInput::default(), |ctx| {
+            let mut subject = Dirty::new(jobs, &guarded);
+            let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+            guard.show(ctx, &mut subject, &mut cx);
+        }));
+    }
+    drawn(output.expect("a frame"))
+}
+
+#[test]
+fn fr_ux_04_guard() {
+    let (mut jobs, [_, _, three]) = three_job_editors();
+
+    let texts = ask_about(&mut jobs, Leave::Record(Route::Jobs, three));
+
+    let sentence = "Your edits to “J-3” have not been saved.";
+    assert!(texts.iter().any(|text| text == sentence), "{texts:?}");
+    assert!(
+        !texts
+            .iter()
+            .any(|text| text.contains("J-1") || text.contains("J-2"))
+    );
+    assert!(
+        !texts
+            .iter()
+            .any(|text| text == "Your edits have not been saved.")
+    );
+}
+
+#[test]
+fn fr_ux_04_closing_the_window_lists_every_dirty_record() {
+    let (mut jobs, _) = three_job_editors();
+
+    let texts = ask_about(&mut jobs, Leave::Close);
+
+    for name in ["J-1", "J-2", "J-3"] {
+        let line = format!("• {name}");
+        assert!(texts.contains(&line), "{name}: {texts:?}");
+    }
+}
+
+#[test]
+fn fr_ux_04_dirty_routes_are_reported_for_each_record() {
+    let (mut jobs, ids) = three_job_editors();
+
+    let guarded = records::dirty(&mut jobs, Leave::To(Route::Home));
+
+    let drafts: Vec<_> = guarded.iter().map(|item| item.draft).collect();
+    assert_eq!(drafts, ids.map(Some));
+    let one = records::dirty(&mut jobs, Leave::Record(Route::Jobs, ids[1]));
+    assert_eq!(one.len(), 1);
+    assert_eq!(one[0].draft, Some(ids[1]));
+}
+
+#[test]
+fn fr_ux_04_a_clean_record_closes_without_a_question() {
+    let (mut jobs, [one, ..]) = three_job_editors();
+    jobs.discard_record(one);
+
+    let guarded = records::dirty(&mut jobs, Leave::Record(Route::Jobs, one));
+
+    assert!(guarded.is_empty());
+    let mut guard = Guard::default();
+    let leave = Leave::Record(Route::Jobs, one);
+    assert_eq!(guard.request(leave, !guarded.is_empty()), Some(leave));
+}
+
+#[test]
+fn fr_ux_04_discard_and_save_act_on_the_guarded_record_only() {
+    let (mut jobs, [one, two, three]) = three_job_editors();
+    let guarded = records::dirty(&mut jobs, Leave::Record(Route::Jobs, three));
+    let (mut tags, mut commands) = (Tags::default(), Vec::<Command>::new());
+
+    let mut subject = Dirty::new(&mut jobs, &guarded);
+    subject.discard();
+    let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+    subject.save(&mut cx);
+
+    let dirty: Vec<_> = jobs
+        .summaries()
+        .iter()
+        .map(|summary| summary.dirty)
+        .collect();
+    assert_eq!(dirty, [true, true, false]);
+    assert_eq!(jobs.commands, 1);
+    let _ = (one, two);
+}
+
+fn strip_frame(entries: &[records::Entry]) -> Vec<String> {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut output = None;
+    for _ in 0..2 {
+        output = Some(ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                strip::show(ui, entries, Route::Jobs, catalog(Language::En));
+            });
+        }));
+    }
+    drawn(output.expect("a frame"))
+}
+
+#[test]
+fn fr_ux_04_the_strip_shows_only_while_several_records_are_open() {
+    let (mut jobs, [one, two, three]) = three_job_editors();
+    let entries = records::open(&mut jobs);
+
+    let texts = strip_frame(&entries);
+    assert!(
+        texts.contains(&"J-2, unsaved changes".to_owned()),
+        "{texts:?}"
+    );
+    assert!(texts.contains(&"Close J-2".to_owned()));
+
+    jobs.close_record(one);
+    jobs.close_record(three);
+    assert_eq!(jobs.summaries().len(), 1);
+    assert!(strip_frame(&records::open(&mut jobs)).is_empty());
+    let _ = two;
+}
+
+#[test]
+fn fr_ux_04_the_strip_marks_drafts_kept_from_another_dataset() {
+    let (mut jobs, _) = three_job_editors();
+    jobs.dataset_changed();
+
+    let texts = strip_frame(&records::open(&mut jobs));
+
+    assert!(
+        texts
+            .iter()
+            .any(|text| text.ends_with("kept from the previous data")),
+        "{texts:?}"
+    );
+    assert!(
+        texts
+            .iter()
+            .any(|text| text.contains("nothing was written"))
+    );
+}
+
+#[test]
+fn fr_ux_04_ctrl_w_without_an_open_record_leaves_nothing() {
+    let ctx = egui::Context::default();
+    let mut shell = Shell::default();
+    let key = Some((egui::Key::W, egui::Modifiers::COMMAND));
+    let (left, _) = navigate(&ctx, &mut shell, 1200.0, key);
+    assert_eq!(left, None);
 }

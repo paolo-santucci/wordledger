@@ -2,7 +2,6 @@
 //! updates, stored pricing, read-only legacy rows, lifecycle, reassignment,
 //! conflicts and stale replies.
 
-use eframe::egui;
 use wl_backend_api::mock::MockBackend;
 use wl_backend_api::*;
 
@@ -13,6 +12,8 @@ use crate::features::catalog::harness::{Frame, Screen};
 use crate::messages::Failure;
 use crate::shell::Leave;
 use crate::worker::{Command, RequestTag};
+
+mod ux_tests;
 
 fn id(n: u8) -> RecordId {
     RecordId::from_bytes([n; 16])
@@ -101,6 +102,7 @@ fn one<T>(row: T) -> Page<T> {
     Page {
         rows: vec![row],
         next: None,
+        total: None,
     }
 }
 
@@ -109,6 +111,8 @@ struct Desk {
     screen: Screen,
     model: Model,
     job: JobView,
+    /// The page the backend answers a list with, in its own order; the job when empty.
+    listing: Vec<(JobRow, String)>,
     services: Vec<ServiceView>,
     statuses: Vec<SpecialStatusView>,
     writes: Vec<(RequestTag, Write)>,
@@ -121,6 +125,7 @@ impl Desk {
             screen: Screen::new(language),
             model: Model::default(),
             job,
+            listing: Vec::new(),
             services: Vec::new(),
             statuses: Vec::new(),
             writes: Vec::new(),
@@ -156,6 +161,18 @@ impl Desk {
 
     fn answer(&self, request: &Request) -> Reply {
         match request {
+            Request::List { .. } if !self.listing.is_empty() => Reply::Page(Page {
+                rows: self
+                    .listing
+                    .iter()
+                    .map(|(row, client)| Listed {
+                        row: row.clone(),
+                        client: client.clone(),
+                    })
+                    .collect(),
+                next: None,
+                total: Some(self.listing.len() as u64),
+            }),
             Request::List { .. } => Reply::Page(one(Listed {
                 row: JobRow {
                     id: self.job.id,
@@ -432,6 +449,7 @@ fn the_list_is_narrowed_by_status_and_client_by_keyboard() {
         client: Some(ClientId(id(1))),
         membership: None,
         status: Some(WorkStatus::Completed),
+        ..Default::default()
     };
     let asked = |(_, read): &(RequestTag, Request)| matches!(read, Request::List { query, .. } if *query == narrowed);
     assert!(desk.reads.iter().any(asked));
@@ -679,7 +697,11 @@ fn a_conflict_is_compared_and_saving_again_uses_the_current_revision() {
     desk.job.revision = 4;
     desk.job.name = "Renamed elsewhere".to_owned();
     let shown = desk.refuse(tag, BackendError::Conflict);
-    assert!(shown.shows(&desk.screen.tr("shell.conflict.title")));
+    let title = desk
+        .screen
+        .tr("shell.conflict.title_record")
+        .replace("{record}", "JB-1");
+    assert!(shown.shows(&title), "{:?}", shown.texts);
     assert!(shown.shows("mine"));
     desk.press("shell.conflict.keep");
     let (_, write) = desk.save();
@@ -698,6 +720,8 @@ fn a_new_epoch_keeps_the_draft_and_fails_the_save_in_flight() {
     desk.new_job();
     let (tag, _) = desk.save();
     desk.model.invalidate();
+    // The window does what Features::invalidate does: the editors fail their saves.
+    desk.model.records().expect("records").dataset_changed();
     assert!(desk.model.is_dirty() && !desk.model.is_saving());
     desk.reply(tag, Ok(Reply::Saved(JobId(id(5)))));
     assert!(desk.model.is_dirty(), "the reply is stale");

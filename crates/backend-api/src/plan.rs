@@ -144,6 +144,12 @@ pub enum ConsequenceCode {
     FoldersRenamed,
     FilesTrashed,
     FilesDeletedPermanently,
+    ProposalPrepared,
+    ProposalExecuted,
+    /// A time entry was added to a job's quantity.
+    TimeApplied,
+    /// A migrated dataset was staged beside the active one.
+    DatasetStaged,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,6 +185,13 @@ pub enum RecordKind {
     Issuer,
     FsOperation,
     LegacySource,
+    Proposal,
+    TimeSession,
+    TimeEntry,
+    Reminder,
+    Article,
+    ImportRun,
+    MigrationRun,
 }
 
 impl RecordKind {
@@ -215,6 +228,13 @@ impl RecordKind {
             Self::Issuer => "issuer",
             Self::FsOperation => "fs_operation",
             Self::LegacySource => "legacy_source",
+            Self::Proposal => "proposal",
+            Self::TimeSession => "time_session",
+            Self::TimeEntry => "time_entry",
+            Self::Reminder => "reminder",
+            Self::Article => "article",
+            Self::ImportRun => "import_run",
+            Self::MigrationRun => "migration_run",
         }
     }
 }

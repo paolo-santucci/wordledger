@@ -19,4 +19,12 @@ English source, `msgstr` the text, `{name}` a placeholder. Both languages use th
 plural rule `n != 1`. Check with `cargo test -p wordlegger` and
 `msgfmt --check -o /dev/null <file>`.
 
-Formatting services and native Italian review are later work.
+`python3 tests/check_catalogs.py` is the completeness gate (CI job `catalogs`): every
+context in the shared catalog and each fragment must exist in Italian, English and
+the template, unfuzzy, unobsolete, used by the GUI sources, with equal `{name}`
+placeholders in every form and a non-empty Italian text. Italian texts equal to the
+English source are listed for the review. The Italian pass over the dashboard, search,
+calendar, time, knowledge, transfer, help and migration fragments follows the
+project glossary; native Italian review: pending.
+
+Formatting services are later work.

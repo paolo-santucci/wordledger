@@ -1,0 +1,54 @@
+# Messages of the search fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "search.title"
+msgid "Search"
+msgstr ""
+
+msgctxt "search.label"
+msgid "Search"
+msgstr ""
+
+msgctxt "search.clear"
+msgid "Clear search"
+msgstr ""
+
+msgctxt "search.hint"
+msgid "Type to search all your records and notes."
+msgstr ""
+
+msgctxt "search.searching"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "search.archived"
+msgid "Archived"
+msgstr ""
+
+msgctxt "search.truncated"
+msgid "More records matched than are shown. Narrow the text, or open the list with the same text."
+msgstr ""
+
+msgctxt "search.see_all"
+msgid "Show all in {module}"
+msgstr ""
+
+msgctxt "search.kind.note"
+msgid "Notes"
+msgstr ""
+
+msgctxt "search.kind.article"
+msgid "Articles"
+msgstr ""

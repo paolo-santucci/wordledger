@@ -1,0 +1,366 @@
+# Messages of the migration fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "migration.title"
+msgid "Migration"
+msgstr ""
+
+msgctxt "migration.step.source"
+msgid "Files"
+msgstr ""
+
+msgctxt "migration.step.mapping"
+msgid "Mapping"
+msgstr ""
+
+msgctxt "migration.step.stage"
+msgid "Staging"
+msgstr ""
+
+msgctxt "migration.step.signoff"
+msgid "Signoff"
+msgstr ""
+
+msgctxt "migration.source.heading"
+msgid "Files of the previous program"
+msgstr ""
+
+msgctxt "migration.source.hint"
+msgid "The files are opened read-only and are never changed. Their content is not copied into the program until you stage it."
+msgstr ""
+
+msgctxt "migration.source.none"
+msgid "No file chosen yet."
+msgstr ""
+
+msgctxt "migration.source.path"
+msgid "File path"
+msgstr ""
+
+msgctxt "migration.source.add"
+msgid "Add file"
+msgstr ""
+
+msgctxt "migration.source.remove"
+msgid "Remove {path}"
+msgstr ""
+
+msgctxt "migration.inventory.read"
+msgid "Read inventory"
+msgstr ""
+
+msgctxt "migration.inventory.heading"
+msgid "Inventory"
+msgstr ""
+
+msgctxt "migration.inventory.unknown"
+msgid "{n} file is not known to the mapping:"
+msgid_plural "{n} files are not known to the mapping:"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "migration.column.file"
+msgid "File"
+msgstr ""
+
+msgctxt "migration.column.encoding"
+msgid "Encoding"
+msgstr ""
+
+msgctxt "migration.column.rows"
+msgid "Rows"
+msgstr ""
+
+msgctxt "migration.column.size"
+msgid "Size (bytes)"
+msgstr ""
+
+msgctxt "migration.column.sha256"
+msgid "SHA-256"
+msgstr ""
+
+msgctxt "migration.column.table"
+msgid "Table"
+msgstr ""
+
+msgctxt "migration.column.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "migration.column.handling"
+msgid "Handling"
+msgstr ""
+
+msgctxt "migration.column.row"
+msgid "Row"
+msgstr ""
+
+msgctxt "migration.column.column"
+msgid "Column"
+msgstr ""
+
+msgctxt "migration.column.reason"
+msgid "Reason"
+msgstr ""
+
+msgctxt "migration.column.source"
+msgid "Source"
+msgstr ""
+
+msgctxt "migration.column.staged"
+msgid "Staged"
+msgstr ""
+
+msgctxt "migration.column.result"
+msgid "Result"
+msgstr ""
+
+msgctxt "migration.encoding.cp1252"
+msgid "Windows-1252"
+msgstr ""
+
+msgctxt "migration.encoding.utf16le"
+msgid "UTF-16 little-endian"
+msgstr ""
+
+msgctxt "migration.encoding.utf8"
+msgid "UTF-8"
+msgstr ""
+
+msgctxt "migration.check.help"
+msgid "The check maps the files and writes nothing. Tables the mapping does not interpret are kept unchanged."
+msgstr ""
+
+msgctxt "migration.check.run"
+msgid "Check the mapping"
+msgstr ""
+
+msgctxt "migration.mapping.heading"
+msgid "Mapping"
+msgstr ""
+
+msgctxt "migration.disposition.mapped"
+msgid "Mapped"
+msgstr ""
+
+msgctxt "migration.disposition.opaque"
+msgid "Kept unchanged, not interpreted"
+msgstr ""
+
+msgctxt "migration.disposition.excluded"
+msgid "Left out: {reason}"
+msgstr ""
+
+msgctxt "migration.skip.mail_credential"
+msgid "mail credentials"
+msgstr ""
+
+msgctxt "migration.skip.ftp_credential"
+msgid "FTP credentials"
+msgstr ""
+
+msgctxt "migration.skip.access_policy"
+msgid "access policy"
+msgstr ""
+
+msgctxt "migration.review.cells"
+msgid "{n} cell needs review"
+msgid_plural "{n} cells need review"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "migration.review.none"
+msgid "No cell needs review."
+msgstr ""
+
+msgctxt "migration.review.help"
+msgid "A code the mapping does not know is kept as it is and marked for review."
+msgstr ""
+
+msgctxt "migration.problems.none"
+msgid "No row has a problem."
+msgstr ""
+
+msgctxt "migration.problems.count"
+msgid "{n} row has a problem"
+msgid_plural "{n} rows have a problem"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "migration.problems.truncated"
+msgid "{n} more problems are not listed."
+msgstr ""
+
+msgctxt "migration.problems.no_values"
+msgid "Rows and columns are named; the values are never shown."
+msgstr ""
+
+msgctxt "migration.code.required"
+msgid "A required value is missing"
+msgstr ""
+
+msgctxt "migration.code.duplicate"
+msgid "The key appears more than once"
+msgstr ""
+
+msgctxt "migration.stage.help"
+msgid "Staging creates a separate dataset from the files. Your active dataset is not changed."
+msgstr ""
+
+msgctxt "migration.stage.run"
+msgid "Stage the dataset"
+msgstr ""
+
+msgctxt "migration.stage.running"
+msgid "Staging the dataset"
+msgstr ""
+
+msgctxt "migration.stage.cancel"
+msgid "Cancel staging"
+msgstr ""
+
+msgctxt "migration.stage.cancelling"
+msgid "Cancelling…"
+msgstr ""
+
+msgctxt "migration.stage.cancelled"
+msgid "Staging was cancelled. Nothing is activated."
+msgstr ""
+
+msgctxt "migration.stage.retry_hint"
+msgid "You can start staging again; a retry does not stage anything twice."
+msgstr ""
+
+msgctxt "migration.reconcile.heading"
+msgid "Reconciliation with the source"
+msgstr ""
+
+msgctxt "migration.reconcile.hash"
+msgid "Report hash: {hash}"
+msgstr ""
+
+msgctxt "migration.counts.heading"
+msgid "Record counts"
+msgstr ""
+
+msgctxt "migration.totals.heading"
+msgid "Posted totals per currency (minor units)"
+msgstr ""
+
+msgctxt "migration.verdict.matches"
+msgid "Matches"
+msgstr ""
+
+msgctxt "migration.verdict.differs"
+msgid "Differs"
+msgstr ""
+
+msgctxt "migration.discrepancies.none"
+msgid "Counts and totals match the source."
+msgstr ""
+
+msgctxt "migration.discrepancies.heading"
+msgid "{n} discrepancy"
+msgid_plural "{n} discrepancies"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "migration.discrepancies.blocked"
+msgid "Accept stays off while a discrepancy exists."
+msgstr ""
+
+msgctxt "migration.discrepancy.count"
+msgid "Count differs in {table}: source {source}, staged {staged}"
+msgstr ""
+
+msgctxt "migration.discrepancy.total"
+msgid "Total differs in {currency}: source {source}, staged {staged}"
+msgstr ""
+
+msgctxt "migration.skipped.heading"
+msgid "Tables left out"
+msgstr ""
+
+msgctxt "migration.skipped.none"
+msgid "No table was left out."
+msgstr ""
+
+msgctxt "migration.skipped.line"
+msgid "{table}: {reason}, {count} rows"
+msgstr ""
+
+msgctxt "migration.signoff.heading"
+msgid "Signoff"
+msgstr ""
+
+msgctxt "migration.signoff.help"
+msgid "Accepting activates the staged dataset. A backup is made first, and the dataset you use now is kept as the prior dataset."
+msgstr ""
+
+msgctxt "migration.signoff.phrase"
+msgid "ACTIVATE"
+msgstr ""
+
+msgctxt "migration.signoff.confirm"
+msgid "Type {phrase} to confirm"
+msgstr ""
+
+msgctxt "migration.signoff.accept"
+msgid "Accept and activate"
+msgstr ""
+
+msgctxt "migration.signoff.reject"
+msgid "Reject"
+msgstr ""
+
+msgctxt "migration.signoff.abandon"
+msgid "Abandon the staged dataset"
+msgstr ""
+
+msgctxt "migration.signoff.blocked"
+msgid "A discrepancy blocks Accept. You can reject or abandon."
+msgstr ""
+
+msgctxt "migration.signoff.sending"
+msgid "Sending your decision"
+msgstr ""
+
+msgctxt "migration.signoff.stale_hint"
+msgid "The latest report was loaded again. Read it, then confirm again."
+msgstr ""
+
+msgctxt "migration.done.activated"
+msgid "The migrated dataset is now active."
+msgstr ""
+
+msgctxt "migration.done.previous"
+msgid "Prior dataset kept: {name}"
+msgstr ""
+
+msgctxt "migration.done.previous_none"
+msgid "There was no prior dataset to keep."
+msgstr ""
+
+msgctxt "migration.done.backup"
+msgid "A backup was made before the activation."
+msgstr ""
+
+msgctxt "migration.done.rejected"
+msgid "The staged dataset was rejected. Your active dataset is unchanged."
+msgstr ""
+
+msgctxt "migration.done.abandoned"
+msgid "The staged dataset was abandoned. Your active dataset is unchanged."
+msgstr ""

@@ -4,11 +4,11 @@
 
 // <!-- CANON GAP: C34 has a Browse button, but no chooser reaches the GUI, so
 // the root is a typed path as in V124. -->
-// <!-- CANON GAP: V35 lists Incoming, Work and Outgoing only (OQ-16); the
-// client and Business-root subfolders are C27 fields too. A subfolder can be
-// renamed, not added or removed, because the default places are by position. -->
-// <!-- CANON GAP: V35 names no control for the unavailable root; it is a
-// warning line under the path. -->
+// UI-CANON-0.7 amendment AM-04 (awaiting ratification, docs/canon/ui-design-bible.md
+// section 22): V35 lists the client and Business-root subfolders as C27 fields; a
+// subfolder is renamed, not added or removed.
+// UI-CANON-0.7 amendment AM-04 (awaiting ratification, docs/canon/ui-design-bible.md
+// section 22): the unavailable root is a warning line under the path.
 
 use eframe::egui;
 use wl_backend_api::{

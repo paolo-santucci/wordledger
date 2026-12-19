@@ -120,6 +120,7 @@ impl Credits {
                     })
                     .collect(),
                 next: page.next,
+                total: None,
             }),
             _ => Err(Failure::BackendUnavailable),
         });
@@ -325,6 +326,7 @@ impl Model {
                             .map(|(id, name, detail)| Choice { id, name, detail })
                             .collect(),
                         next: page.next,
+                        total: None,
                     }),
                     _ => Err(OTHER),
                 });

@@ -8,9 +8,9 @@ use wl_backend_api::{
     AccessMode, ActivationReport, AddDestination, Backend, BackendError, BackupAdmin,
     BackupOverview, BackupRunReport, BackupSettingsView, BackupTrigger, CancelToken,
     CopyAsideReport, DamageReason, DatasetAdmin, DatasetState, DatasetStatus, DemoRecord,
-    DestinationId, DestinationStatus, Exposure, ExternalInterface, FieldId, Language, OperationId,
-    PolicyAdmin, PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin, Result, StageRestore,
-    StagedRestore, StagedRestoreId, UpgradeReport, UserConfirmed,
+    DestinationId, DestinationStatus, Exposure, ExternalInterface, FieldId, FormatRegion, Language,
+    OperationId, PolicyAdmin, PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin, Result,
+    StageRestore, StagedRestore, StagedRestoreId, UpgradeReport, UserConfirmed,
 };
 use wl_domain::{Clock, UtcTimestamp};
 use wl_persistence::{
@@ -24,11 +24,22 @@ mod blobs;
 mod business;
 mod diagnostics;
 mod document_ports;
+mod import_activation;
+mod imports;
 mod renderer;
 mod restores;
+mod search_index;
 mod startup;
 mod validator;
+mod view_codec;
 mod working_copy;
+
+/// The current time from the production clock (`wl_platform::SystemClock`),
+/// for adapters that must compare a typed time with now before asking the
+/// backend; the backend still checks it against its own clock.
+pub fn utc_now() -> UtcTimestamp {
+    SystemClock.now()
+}
 
 pub use diagnostics::{
     ArchiveProtection, DiagnosticsBackend, DiagnosticsBackup, DiagnosticsRestore,
@@ -37,6 +48,10 @@ pub use diagnostics::{
 /// a use case over the same profile.
 #[doc(hidden)]
 pub use document_ports::JsonSnapshots;
+pub use view_codec::{
+    MAX_VIEW_QUERY_BYTES, StoredQuery, ViewCodecError, decode_invoice_query, decode_job_query,
+    encode_invoice_query, encode_job_query,
+};
 
 /// A version-1 store (`tests/fixtures/schema/m1.sql` in WAL mode). No shipped code
 /// can create one any more.
@@ -57,6 +72,50 @@ mod recovery_audit_tests;
 mod restore_kill_tests;
 #[cfg(test)]
 mod restore_tests;
+
+/// A cheap read and write that every external interface is offered. `demo.*`
+/// is hidden from MCP, so tests of what the composition does for any interface
+/// (policy, store state, locks) probe through the client operations instead.
+#[cfg(test)]
+pub(crate) mod probe {
+    use wl_backend_api::{
+        ClientQuery, ClientView, CrmBackend, NewClient, PageRequest, PartyKind, Result,
+    };
+
+    /// `client.list`.
+    pub(crate) fn read(backend: &dyn CrmBackend) -> Result<()> {
+        backend
+            .list_clients(&ClientQuery::default(), &PageRequest::default())
+            .map(|_| ())
+    }
+
+    /// `client.create`, the cheapest write that MCP is offered.
+    pub(crate) fn write(backend: &dyn CrmBackend) -> Result<ClientView> {
+        let client = NewClient {
+            kind: PartyKind::Client,
+            name: "Probe client".into(),
+            company: None,
+            salutation: None,
+            address: None,
+            country: None,
+            website: None,
+            application_info: None,
+            vat_id: None,
+            tax_code: None,
+            categories: Vec::new(),
+            notes: None,
+            locale: None,
+            emails: Vec::new(),
+            phones: Vec::new(),
+            currency: None,
+            minimum_fee: None,
+            invoice_threshold: None,
+            invoice_period: None,
+            payment_terms_days: None,
+        };
+        backend.create_client(&client, None)
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Caller {
@@ -152,6 +211,18 @@ impl LocalBackend {
             reviews: Arc::default(),
             worker: None,
         }
+    }
+    /// The operations `interface` is offered under the policy as it stands now.
+    /// The policy is read on every call and nothing is cached; `Disabled` offers
+    /// nothing, and a missing or unreadable policy fails closed with
+    /// `AccessDenied`.
+    pub fn offered(&self, interface: ExternalInterface) -> Result<Vec<OperationId>> {
+        let mode = wl_authorization::read_policy(&self.policy_path(), interface)?.mode;
+        Ok(OperationId::ALL
+            .iter()
+            .copied()
+            .filter(|&op| offer(op, interface).0.permits(mode))
+            .collect())
     }
     fn gate(&self) -> CallerGate {
         CallerGate {
@@ -264,6 +335,7 @@ impl GuiBackend {
         startup::clean_up(&layout, &backend.catalog(), backend.clock.now());
         startup::recover_issues(&backend);
         startup::recover_file_operations(&backend);
+        business::recover_interrupted_timer(&backend);
         Ok(Self(backend))
     }
 
@@ -272,6 +344,14 @@ impl GuiBackend {
     #[doc(hidden)]
     pub fn with_render_worker(mut self, program: PathBuf) -> Self {
         self.0.worker = Some(program);
+        self
+    }
+
+    /// Composition for tests: reads the time from `clock` instead of the
+    /// system. No request can name it.
+    #[doc(hidden)]
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.0.clock = clock;
         self
     }
 
@@ -337,6 +417,17 @@ impl PreferenceAdmin for GuiBackend {
     fn set_language(&self, language: Language) -> Result<()> {
         let _held = self.0.locks()?.acquire(LockKind::MaintenanceExclusive)?;
         self.0.catalog().set_language(language)
+    }
+    /// A damaged registry cannot tell the choice: the default region is used.
+    fn format_region(&self) -> Result<FormatRegion> {
+        match self.0.catalog().format_region() {
+            Err(BackendError::DatasetDamaged) => Ok(FormatRegion::default()),
+            region => region,
+        }
+    }
+    fn set_format_region(&self, region: FormatRegion) -> Result<()> {
+        let _held = self.0.locks()?.acquire(LockKind::MaintenanceExclusive)?;
+        self.0.catalog().set_format_region(region)
     }
 }
 impl BackupAdmin for GuiBackend {
@@ -484,16 +575,15 @@ mod tests {
                 set(&gui, Cli, cm, true).unwrap();
                 set(&gui, Mcp, mm, true).unwrap();
                 for (b, mode) in [(&cli, cm), (&mcp, mm)] {
-                    assert_eq!(b.read_demo().is_ok(), mode != Disabled);
-                    let revision = gui.read_demo().unwrap().revision;
-                    assert_eq!(b.increment_demo(revision).is_ok(), mode == ReadWrite);
+                    assert_eq!(probe::read(b).is_ok(), mode != Disabled);
+                    assert_eq!(probe::write(b).is_ok(), mode == ReadWrite);
                 }
             }
         }
         let old = gui.read_demo().unwrap().revision;
         set(&gui, Mcp, Disabled, false).unwrap();
         assert!(matches!(
-            mcp.increment_demo(old),
+            probe::write(&mcp),
             Err(BackendError::AccessDenied)
         ));
         assert!(matches!(

@@ -347,6 +347,15 @@ Crates: 332 third-party crates. Direct: 11.
 | zune-jpeg | 0.4.21 | MIT OR Apache-2.0 OR Zlib | transitive |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | transitive |
 
+## Crates added by M6 outside the render worker
+
+Third-party crates in the normal-dependency closure of `wl-application`, `wl-tabular` and `wl-migration` that the render worker does not link (AD-46, NFR-M6-14). Checked by `python3 tests/check_architecture.py` like the table above: a crate added, removed or relicensed fails the check until this table is updated. The licences are those the crates declare; no licence was accepted on the owner's behalf and compatibility with the AGPL-3.0-or-later distribution stays an owner review item. `wl-tabular` itself is an AGPL-3.0-or-later workspace member and adds no other crate: `csv`, `zip` and `quick-xml 0.42.0` are already inventoried above.
+
+| Crate | Version | Licence | Role |
+| --- | --- | --- | --- |
+| pulldown-cmark | 0.13.6 | MIT | direct (wl-application, default features off) |
+| unicase | 2.10.0 | MIT OR Apache-2.0 | transitive (pulldown-cmark) |
+
 ## Fonts
 
 The worker gives the compiler exactly the files returned by `typst_assets::fonts()` (`apps/render-worker/src/world.rs`); no host, template or user font is loaded (spec AD-09, FR-13). `fonts_sha256` of the snapshot identifies this set.

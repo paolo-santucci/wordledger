@@ -110,13 +110,18 @@ fn job() -> JobRow {
 }
 
 fn page<T>(rows: Vec<T>) -> Page<T> {
-    Page { rows, next: None }
+    Page {
+        rows,
+        next: None,
+        total: None,
+    }
 }
 
 fn further<T>(rows: Vec<T>) -> Page<T> {
     Page {
         rows,
         next: Some(Cursor("next".to_owned())),
+        total: None,
     }
 }
 

@@ -12922,3 +12922,149 @@ Additional technical references: [SQLCipher](https://github.com/sqlcipher/sqlcip
 
 Decisions requiring verification/approval: multiple business profiles are explicitly excluded (EXCL-MULTIBUSINESS), not an open decision; approved §10.10–10.14 catalogue, CAP-01–04, CLI-02–04, MCP-03–06 and PROP-01–04; exact typed tool/command schemas, bounded pagination, field registry, proposal expiration/retention, revocation coordination and execution recovery require implementation validation; no direct definitive financial operations through MCP; approved Ubuntu LTS/Podman, cargo-xwin/MSVC, Wine/Vulkan, native Windows GitHub Actions and physical Windows 11 final acceptance only; exact pinned toolchain/SDK, Wine compatibility and Inno Setup integration still to validate; no Windows VM required; 5D DDL, inventories, all trigger bodies and internal schema version acquired; record-level mapping/reconciliation and separate 3D migration coverage remain unverified; egui/eframe/wgpu version compatibility, GPU backends, Flatpak runtime, Windows packaging, performance, accessibility, HIG-informed layout/usability, lightweight design-system and desktop integration validation; approved TPL-01–20 architecture, both editing modes and PDF/A-2u default; pin compiler and resource limits, validate restricted World and worker protocol, choose offline per-output PDF/A validator packaging and validate the approved explicit ordinary-PDF alternative, verify template usability, independent reproduction and active RTF conversion fidelity; approved default Disabled for both interfaces and local per-profile policy storage; approved SQLite rollback-journal policy guard and service-ready backend contract; lock fairness, timeouts, read-only hot-journal behavior and platform concurrency remain to be tested; approved age archive architecture with packaging and cross-platform recovery still to validate; SQLCipher and Option B jointly prioritized immediately after MVP; key wrapping, protected GUI identity/user-presence, distinct external caller identities, IPC protocol, secure key storage under service identity, host service packaging for Flatpak, upgrade-policy default and inner snapshot encryption strategy require validation or owner approval as stated in §10.8; approved separate GUI/CLI/MCP executables, joint installer/update, shared policy enforcement and Windows/Flatpak launch validation (exact executable names provisional); editable ODT/DOCX deferred outside MVP; printable account statements and all three workflow modes approved, Mixed default; common discount/tax bases and representative financial fixtures established; payment FX and VOID/DELETE turnover semantics confirmed, FIN-06–11 approved for MVP (cumulative residual allocation, symmetric negative ties, credit-note/refund FX, cross-currency settlement, non-destructive as-of valuation and separate bank fees); these product decisions are closed, while implementation/property tests, historical as-of data completeness, migrated rate/amount evidence, remaining source precision edge cases, manual phantom storage, proposed adjustment-history UX improvement and source numbering edge cases require validation or approval as applicable; existing WordLegger issued-number non-reuse policy retained; Italian electronic invoicing and SDI are approved product exclusions (EXCL-FISCAL), not open implementation decisions; approved ancillary MVP baseline, managed/linked document policy, CSV/XLSX imports and CSV/JSON/XLSX exports, 24-hour encrypted backup defaults with 14/8/12 retention and 48-hour staleness warning, per-user Inno Setup and Flatpak distribution; implementation validation for external-file reconciliation, source numbering/status compatibility, notification support, import/export correctness, recovery, provider folders and packaging remains necessary. Owner decisions still to close: source code licence, detailed source-to-target migration mapping and development/specification organization; previously identified post-MVP security design choices and remaining financial migration/compatibility questions are retained as applicable. No production code, encryption/key recovery, cloud-folder synchronization, access-control implementation, Typst worker/validation or renderer compatibility, migration or benchmarks tested by this specification update. Original full research report unavailable; reconcile this baseline against it if recovered.
 ````
+## 22. UI-CANON-0.7 amendment (awaiting ratification)
+
+**Status: PROPOSED, awaiting ratification.** Sections 1 to 21 are the ratified UI-CANON-0.6 and are not edited. Ratification is an owner decision (OQ-03) and stays an open blocker; until the owner approves it, every row below is a proposal and the coverage matrix marks the rows it resolves PROPOSED, never COVERED. Nothing here adds a token, a product scope or a requirement: each rule uses the roles of 2.2, the scale of 2.4 and the components of section 9, and it records what M6 (FR-58) built or needs.
+
+**Amendment ID:** `UI-CANON-0.7-PROPOSED`. **Base:** `UI-CANON-0.6-20261212`. **Answers:** OQ-16 (missing actions and states; template transfer and folder layout) and OQ-28 (issuer identity and validator settings). **Records:** the components and states that the M6 views added (grid, saved views, open-record strip, job-progress rows, proposals, migration reconciliation).
+
+### 22.1 Gap index
+
+| Anchor | Question | Resolves | Source of the gap |
+|---|---|---|---|
+| [AM-01](#am-01) | OQ-28 | V32 has no issuer identity group | `features/settings/issuer.rs` |
+| [AM-02](#am-02) | OQ-28 | V32 has no validator setting | `features/settings/documents.rs` |
+| [AM-03](#am-03) | OQ-16 | V28 and V118 have no action that exports a template bundle | `features/templates/transfer.rs` |
+| [AM-04](#am-04) | OQ-16 | V35 lists three folders only and names no unavailable-root state | `features/settings/folders.rs` |
+| [AM-05](#am-05) | M6 | C38 to C42 grid on the shared widget | `widgets/grid/view.rs`, `legacy.rs` |
+| [AM-06](#am-06) | M6 | Saved-view bar (no component names it) | `widgets/grid/view_bar.rs` |
+| [AM-07](#am-07) | M6 | Module navigation holds every module | `shell/routes.rs` |
+| [AM-08](#am-08) | M6 | C66 words and states | `shell/strip.rs` |
+| [AM-09](#am-09) | M6 | C48 with several jobs | `executor/strip.rs` |
+| [AM-10](#am-10) | M6 | V100 to V102 and C75 as built | `features/proposals/view.rs`, `review.rs` |
+| [AM-11](#am-11) | M6 | C60 reconciliation as built | `features/migration/view_report.rs` |
+
+Gaps that this amendment does not resolve keep their `CANON GAP` comment: native file choosers (C34), the "Now" shortcut (C20), the workflow-mode and field-type items of 14.5 and every gap not named in 22.1. They are listed for the owner in 22.4.
+
+### 22.2 Resolved gaps
+
+<a id="am-01"></a>
+#### AM-01 Issuer identity group in V32 (OQ-28)
+
+V32 Business settings gains one **Issuer** group, a C55 group between "Document numbering" and "Documents". Geometry: C55 (max 900, rows 56-64, section spacing 24). Fields, each a C27 single-line input except the address and payment details, which are C28: legal name (required), address, country, VAT ID, tax code, e-mail, phone, payment details, logo. The logo is a path (C34 typed, with a stored-logo line and a Remove action) until a native chooser exists; the path is read by the backend, never by the view.
+
+| State | Rule (roles of 2.2) |
+|---|---|
+| Default | Read-only rows: `muted` label, `text` value, one Edit button; an unset value is a not-set word in `faint` |
+| Hover / focus | Edit button as C01 secondary; 2pt `focus` outline, never clipped by the row |
+| Active | Edit opens the same group as editable rows; Save is the only primary action (`accent`, `on_accent`) |
+| Disabled | `disabled`, `disabled_text`, with the reason in words when the owner lacks the Business root |
+| Loading | One loading line in `muted`; the group keeps its place in the list |
+| Error | A missing required field names the field in a `danger` line with an icon beside the control; Save stays reachable; a refused save changes nothing |
+| Empty | A new profile shows the rows as not set, with the Edit button; the legal name is requested before the first document is issued |
+| Dark | Same roles; no hex in view code |
+
+Rule: a save is one explicit transaction (C55); nothing is written while typing.
+
+<a id="am-02"></a>
+#### AM-02 PDF/A validator setting in V32 (OQ-28)
+
+V32 gains a **Documents** group (C55) that holds the offline PDF/A validator: state (ready, not configured, not runnable, version unreadable), path, version, Change and Remove. The path is typed (C34 interim). A state is always a word plus an icon, never colour alone: ready uses `success`, the three unavailable states use `warning`. An unavailable validator never blocks the ordinary-PDF alternative; it only states that PDF/A-2u output is "not evidenced" until a validator runs. States as AM-01; Empty is "not configured" with the Change action as the single next step.
+
+<a id="am-03"></a>
+#### AM-03 Template bundle export (OQ-16)
+
+V118 (version history) gains one action per version: **Export bundle**. It opens an inline step in the same route (no modal): back link, title naming the version number, a typed path field (C34 interim), one primary Export button and a result line. V119 (import) keeps its rule that a refused bundle stores nothing and an accepted bundle is stored as a **draft**, never published; its result reports the file count and the font and warning lists.
+
+| State | Rule |
+|---|---|
+| Default | Path empty, Export disabled until a path is typed |
+| Hover / focus / active | Standard C01 states; focus outline 2pt `focus` |
+| Disabled | Export off while the path is empty or an export runs |
+| Loading | An exporting line in `muted`; Back stays enabled; the work runs on the worker |
+| Error | Refusal in a `danger` line with its reason (path unusable, unsafe entry, too large) and no partial file |
+| Empty | A template with no published version offers no export; the line says so |
+| Done | One `success` line with icon and a done word; the path remains editable |
+| Dark | Same roles |
+
+<a id="am-04"></a>
+#### AM-04 Folder layout in V35 (OQ-16)
+
+V35 lists, besides Incoming, Work and Outgoing, the **client**, **project**, **job** and **Business-root** subfolder names as C27 fields. A subfolder is renamed, never added or removed, because default places are positional. Renaming shows a preview line with the count of folders that would be renamed before Save. An **unavailable root** is one `warning` line with icon under the path, next to Relocate; it blocks nothing except actions that need the root, and each such action names the reason beside it (C41 rule). A profile with no root shows one choose-root action as its empty state.
+
+<a id="am-05"></a>
+#### AM-05 Shared grid (C38 to C42, M6)
+
+The grid widget implements C38 to C42 with these recorded departures, which become the rule until a table dependency is approved:
+
+- The table is a virtualized `ScrollArea` with fixed row height (36 standard), not egui_extras `TableBuilder`; only visible rows are laid out.
+- Sorting is **single-key**, across all matches on the backend; Shift multi-sort (C39) is withdrawn. A header menu is the keyboard alternative and states the direction in words.
+- The footer (C42) states the loaded count and, for counted lists only, the total. A scoped amount total is not shown for a list the backend does not total; it is never a sum across currencies.
+- Default column widths sum to at most 750pt plus the 36pt check column so the M3/M4 minimum window (960pt) shows every default column.
+- Selection is by row ID, capped (500); "all matches" is an explicit second step (C41) and any filter change cancels it.
+
+| State | Rule |
+|---|---|
+| Default | Header 36 (`subtle`, `muted` label), rows 36 (`surface`), 1pt `line` separators |
+| Hover / selected | Hover tint `subtle`; selected `selection` plus a leading check, never tint alone |
+| Focus | 2pt `focus` outline on the focused row or header, visible over selection |
+| Active | Pressed header shows the sort arrow in `accent` |
+| Disabled | Controls `disabled`/`disabled_text` with the reason; a locked column shows no resizer |
+| Loading | First page: a single "Loading" row; next pages: footer says "Loading more" and rows stay |
+| Error | A `danger` line above the rows with a Retry action; loaded rows stay readable |
+| Empty | "No matching records" (V42) when filtered; the module's own empty text otherwise |
+| Dark | Same roles |
+
+<a id="am-06"></a>
+#### AM-06 Saved-view bar (M6)
+
+No canon component names it. It is defined as a **C28 menu plus C29 field plus C51 confirmation** above the grid: Apply (menu), Save as, Update, Rename, Delete. Delete asks C51 and never runs on Enter. A view stores the column layout, group, filter and sort; applying a view whose column no longer exists drops that column and says so in one `info` line. States: Default (menu closed, current view name in `text`); Hover/focus/active as C28; Disabled when the backend refuses views (reason beside it); Loading while the list loads; Error is a `danger` line naming the problem code's message and keeping the grid unchanged; Empty reads "No saved views" with the Save action only; Dark: same roles.
+
+<a id="am-07"></a>
+#### AM-07 Module navigation list (M6)
+
+The navigation (216 expanded, 56 rail) lists the modules in one flat order: Home, Clients, Catalog, Prices, Projects, Jobs, Quotes, Invoices, Credit notes, Payments, Refunds, Batch, Accounts, Rates, Files, Templates, Proposals, Dashboard, Calendar, Time, Knowledge, Transfer, Settings and Protection. Documents has no module of its own (section 10), the search results open from the search box, and Migration stays out of the list until its owner-approved entry exists. Section 10 links to batch, accounts and rates from records and from settings stay the preferred paths; the list entries remain until those links exist. The order is a code constant matched by the navigation tests; each entry's accessible name is its title.
+
+<a id="am-08"></a>
+#### AM-08 Open-record strip words and states (C66)
+
+C66 is shown only while more than one record is open. Each tab is 120 to 240 wide and 36 high: title (ellipsized, full title in the accessible name), a close button and a dirty dot. Every state is also in the accessible name, so no state rests on colour or the dot alone: **unsaved**, **conflict** (`danger` icon and word) and **other dataset** (`warning` icon and word). One `info` line under the strip states that drafts were kept from another dataset; C50's banner is not drawn. Hover: `subtle`; focus: 2pt `focus`; active tab: `selection` with an `accent` underline of 2pt; disabled: not applicable (a tab is always closable; closing a dirty tab asks C51). Loading and Empty: not applicable, the strip is absent with one record. Dark: same roles. Words (close, unsaved, conflict) belong to the message catalog in both languages.
+
+<a id="am-09"></a>
+#### AM-09 Job progress rows (C48 with several jobs)
+
+C48 shows the stage of a running job and the way to cancel it. With several jobs, **one row per running job** that has announced a stage is stacked above the module content: a spinner, the stage as text (never an invented percentage) and a Cancel button. Cancel is a secondary button, disabled once cancelling has started (`disabled_text`). A job that has not announced a stage has no row; a finished job leaves its row and its outcome is reported through C49 and the module. Failure text uses `danger` with an icon. Default, Hover, Focus and Active follow C01; Loading is the stage text itself; Empty means no rows (the region takes no height); Dark: same roles.
+
+<a id="am-10"></a>
+#### AM-10 Action proposals as built (V100 to V102, V135, C75, C76)
+
+- **Inbox (V100/C75):** columns action, target, origin, created, state; rows 40; one filter, by state (prepared, approved, rejected, executed, stale, expired), default All. Created shows the stored instant as UTC text until a regional time zone exists. A state is a word, never colour alone. Selecting or pressing Enter on a row opens its review and never executes (C75 acceptance).
+- **Review (V101/C76):** the stored plan stands beside a fresh dry run; every figure is the backend's. Each decision button is enabled only when the backend review allows it and shows the refusal reason when not; Enter never decides (C51). Where the record a proposal changes cannot be opened, the panel states the reason and the next step in words (V102). Batch commit proposals list their consequences and leave item tables to the batch module.
+- **Outcome (V135):** one result line with icon: executed (`success`), refused or stale (`warning`), failed (`danger`).
+
+| State | Rule |
+|---|---|
+| Default / hover / focus / active | C75 rows with `selection` on selection; 2pt `focus`; buttons per C01 |
+| Disabled | Approve, Reject and Execute are `disabled` with the backend's reason |
+| Loading | "Loading" in the inbox; in the review the stored plan shows and the fresh plan says "Checking the current record" |
+| Error | `danger` line with Retry; the stored plan stays readable |
+| Empty | "No proposals" with one sentence on where proposals come from |
+| Dark | Same roles |
+
+<a id="am-11"></a>
+#### AM-11 Migration reconciliation as built (V77, V107, C60)
+
+The reconciliation lists, per table and per currency, the source count and the staged count as exact numbers (the money totals are posted minor units, shown as integers under a heading that says so). A row states **whether the backend listed a discrepancy**; the interface does not compute a difference or a reason, because the contract gives none and a difference would be a financial formula in the adapter. While any discrepancy is listed, **Accept stays disabled** and the reason is on the row. The confirmation names the retained prior dataset in words. States: Default (rows 36, exact numeric text right-aligned); Hover/focus/active as C40; Disabled (Accept with reason in `disabled_text`); Loading (stage text and Cancel, as AM-09); Error (`danger` line, nothing activated); Empty ("Nothing to reconcile", Accept disabled); Dark: same roles. Needs-review cells keep the C40 amendment of 14.5.
+
+### 22.3 Consequences for the coverage matrix and the source
+
+- `docs/traceability/canon-coverage-matrix.md` marks the rows of FILE-01, TPL-03 and TPL-12/TPL-13 **PROPOSED** and cites AM-01 to AM-04. Rows that this amendment does not resolve (TPL-06, TPL-18) keep PARTIAL.
+- Each resolved `CANON GAP` comment in the source now cites `UI-CANON-0.7 amendment AM-nn` and keeps no other text of the gap; the comments are text only and change no code.
+- Tests: `tests/test_canon_amendment.py` pins the digest of sections 1 to 21 and checks this section, its anchors and the citations.
+
+### 22.4 Open items and blockers
+
+- **Ratification (OQ-03): open, owner decision.** Until approved, this section is not normative; implementation follows it only as a record of what shipped.
+- Not resolved here and kept as `CANON GAP`: native choosers (C34), the "Now" shortcut and local time zone (C20), editable import mapping (C67), per-value review links (V99), a language and a currency as finite choices, and the items listed as outstanding in 14.5.
+- No mockup exists for any amended or added view or state in this section; no runtime, theme, width, keyboard or screen-reader review was run for it (14.2 step 4). Native Italian review of the catalog words is pending (OQ-02).
+- The Italian term for "job" differs across catalogs (incarico, commessa, lavoro); the owner has not chosen one.

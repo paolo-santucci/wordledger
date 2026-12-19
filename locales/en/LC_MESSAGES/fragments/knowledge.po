@@ -1,0 +1,182 @@
+# Messages of the knowledge fragment of WordLegger.
+msgid ""
+msgstr ""
+"Project-Id-Version: WordLegger\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"Last-Translator: none\n"
+"Language-Team: none\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "knowledge.title"
+msgid "Knowledgebase"
+msgstr "Knowledgebase"
+
+msgctxt "knowledge.hint"
+msgid "Choose an article in the tree, or create a new one."
+msgstr "Choose an article in the tree, or create a new one."
+
+msgctxt "knowledge.new"
+msgid "New article"
+msgstr "New article"
+
+msgctxt "knowledge.save"
+msgid "Save"
+msgstr "Save"
+
+msgctxt "knowledge.discard"
+msgid "Discard changes"
+msgstr "Discard changes"
+
+msgctxt "knowledge.delete"
+msgid "Delete"
+msgstr "Delete"
+
+msgctxt "knowledge.unsaved"
+msgid "Save or discard the changes of the open article first."
+msgstr "Save or discard the changes of the open article first."
+
+msgctxt "knowledge.parent.top"
+msgid "Top of the tree"
+msgstr "Top of the tree"
+
+msgctxt "knowledge.tab.edit"
+msgid "Edit"
+msgstr "Edit"
+
+msgctxt "knowledge.tab.preview"
+msgid "Preview"
+msgstr "Preview"
+
+msgctxt "knowledge.preview"
+msgid "Preview"
+msgstr "Preview"
+
+msgctxt "knowledge.preview.note"
+msgid "The preview shows the saved text. Links show their target and are never opened."
+msgstr "The preview shows the saved text. Links show their target and are never opened."
+
+msgctxt "knowledge.tree.label"
+msgid "Topics"
+msgstr "Topics"
+
+msgctxt "knowledge.tree.expand"
+msgid "Expand {title}"
+msgstr "Expand {title}"
+
+msgctxt "knowledge.tree.collapse"
+msgid "Collapse {title}"
+msgstr "Collapse {title}"
+
+msgctxt "knowledge.tree.edited"
+msgid "Edited outside the app"
+msgstr "Edited outside the app"
+
+msgctxt "knowledge.attachments.title"
+msgid "Associated files"
+msgstr "Associated files"
+
+msgctxt "knowledge.attachments.none"
+msgid "No files attached."
+msgstr "No files attached."
+
+msgctxt "knowledge.attachments.save_first"
+msgid "Save the article before attaching files."
+msgstr "Save the article before attaching files."
+
+msgctxt "knowledge.attachment.item"
+msgid "Attachment {id}"
+msgstr "Attachment {id}"
+
+msgctxt "knowledge.attach.path"
+msgid "Path of the file to attach"
+msgstr "Path of the file to attach"
+
+msgctxt "knowledge.attach"
+msgid "Attach file"
+msgstr "Attach file"
+
+msgctxt "knowledge.attach.note"
+msgid "Only the registration of the file is kept here; its content is never read or indexed."
+msgstr "Only the registration of the file is kept here; its content is never read or indexed."
+
+msgctxt "knowledge.delete.title"
+msgid "Delete “{title}”?"
+msgstr "Delete “{title}”?"
+
+msgctxt "knowledge.delete.removed"
+msgid "Articles removed, with every article below it: {count}"
+msgstr "Articles removed, with every article below it: {count}"
+
+msgctxt "knowledge.delete.accept"
+msgid "Delete article"
+msgstr "Delete article"
+
+msgctxt "knowledge.conflict.title"
+msgid "Edited outside WordLegger"
+msgstr "Edited outside WordLegger"
+
+msgctxt "knowledge.conflict.article"
+msgid "Article"
+msgstr "Article"
+
+msgctxt "knowledge.conflict.change"
+msgid "External change"
+msgstr "External change"
+
+msgctxt "knowledge.conflict.detected"
+msgid "Detected"
+msgstr "Detected"
+
+msgctxt "knowledge.conflict.draft"
+msgid "Local draft"
+msgstr "Local draft"
+
+msgctxt "knowledge.conflict.draft_kept"
+msgid "Unsaved changes retained"
+msgstr "Unsaved changes retained"
+
+msgctxt "knowledge.conflict.resolution"
+msgid "Resolution"
+msgstr "Resolution"
+
+msgctxt "knowledge.conflict.resolution_text"
+msgid "Compare the versions before choosing. Nothing is overwritten until you confirm."
+msgstr "Compare the versions before choosing. Nothing is overwritten until you confirm."
+
+msgctxt "knowledge.conflict.disk"
+msgid "File on disk"
+msgstr "File on disk"
+
+msgctxt "knowledge.conflict.app"
+msgid "Your draft"
+msgstr "Your draft"
+
+msgctxt "knowledge.conflict.keep_editing"
+msgid "Keep editing"
+msgstr "Keep editing"
+
+msgctxt "knowledge.conflict.keep_disk"
+msgid "Keep disk version"
+msgstr "Keep disk version"
+
+msgctxt "knowledge.conflict.keep_app"
+msgid "Keep app version"
+msgstr "Keep app version"
+
+msgctxt "knowledge.conflict.app.title"
+msgid "Replace the file on disk?"
+msgstr "Replace the file on disk?"
+
+msgctxt "knowledge.conflict.app.consequence"
+msgid "The file on disk is rewritten with the app version; the text edited outside is lost."
+msgstr "The file on disk is rewritten with the app version; the text edited outside is lost."
+
+msgctxt "knowledge.conflict.app.accept"
+msgid "Replace file"
+msgstr "Replace file"

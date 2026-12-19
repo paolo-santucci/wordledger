@@ -64,6 +64,8 @@ impl Feature for Model {
             self.issuer.show(ui, cx);
             ui.add_space(SECTION_GAP);
             self.documents.show(ui, cx);
+            ui.add_space(SECTION_GAP);
+            self.preferences.show(ui, cx);
             intent
         };
         let confirmed = self

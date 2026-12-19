@@ -2,15 +2,19 @@
 
 use std::collections::{BTreeSet, HashSet};
 
+use wl_backend_api::registry::mcp_class_ok;
 use wl_backend_api::{
-    AccessMode, CapabilityClass as C, Exposure as E, FieldId, OperationId, RevisionRule,
+    AccessMode, CapabilityClass as C, Exposure as E, FieldId, OperationId, OperationSpec,
+    RevisionRule,
 };
 
 /// Operation codes, class, CLI exposure, MCP exposure.
 #[rustfmt::skip]
 const TABLE: &[(&str, C, E, E)] = &[
-    ("session.check demo.read", C::Read, E::Read, E::Read),
-    ("demo.increment", C::Write, E::Write, E::Write),
+    ("session.check", C::Read, E::Read, E::Read),
+    // M6 AD-23: the demo record is a CLI smoke path only; MCP offers business tools.
+    ("demo.read", C::Read, E::Read, E::Hidden),
+    ("demo.increment", C::Write, E::Write, E::Hidden),
     ("client.list client.get contact.list contact.get history.list", C::Read, E::Read, E::Read),
     ("client.create client.update client.convert_prospect", C::Write, E::Write, E::Write),
     ("client.archive", C::Destructive, E::Confirm, E::Hidden),
@@ -42,7 +46,33 @@ const TABLE: &[(&str, C, E, E)] = &[
     // M5; the revision rules and keys are checked in `m5_contract.rs`.
     ("document.list document.get document.verify template.list template.variables", C::Read, E::Read, E::Hidden),
     // Spec 5.1.6 names no CLI command for these; the owner kept them GUI only.
-    ("document.preview issuer.get template.get template.resolve", C::Read, E::Hidden, E::Hidden),
+    // M6 FR-CLI-01: the CLI reads these four; MCP does not.
+    ("document.preview issuer.get template.get template.resolve", C::Read, E::Read, E::Hidden),
+    // M6 W1 (spec 5.1.1): proposals. Only the GUI approves, rejects and executes.
+    ("proposal.simulate proposal.list proposal.get", C::Read, E::Read, E::Read),
+    ("proposal.create", C::Write, E::Write, E::Write),
+    ("proposal.approve proposal.reject", C::Write, E::Hidden, E::Hidden),
+    ("proposal.execute", C::Financial, E::Hidden, E::Hidden),
+    ("view.list", C::Read, E::Hidden, E::Hidden),
+    ("view.save view.rename view.delete", C::Write, E::Hidden, E::Hidden),
+    // M6 W4 (spec 5.1.1): search, dashboard, calendar, reminders and time.
+    ("search.records dashboard.get calendar.range reminder.list timer.get time_entry.list", C::Read, E::Read, E::Read),
+    ("reminder.save reminder.dismiss timer.start timer.pause timer.resume timer.stop", C::Write, E::Write, E::Write),
+    ("time_entry.correct", C::Write, E::Confirm, E::Hidden),
+    ("timer.recover time_entry.apply", C::Write, E::Hidden, E::Hidden),
+    ("search.rebuild", C::Maintenance, E::Hidden, E::Hidden),
+    // M6 W4 (spec 5.1.1): the knowledgebase and structured import and export.
+    ("kb.list kb.get", C::Read, E::Read, E::Read),
+    ("kb.save", C::Write, E::Write, E::Write),
+    ("kb.delete", C::Destructive, E::Confirm, E::Hidden),
+    ("kb.resolve_conflict kb.attach", C::Write, E::Hidden, E::Hidden),
+    ("export.records", C::Export, E::Read, E::Hidden),
+    ("import.dry_run import.get", C::Read, E::Read, E::Hidden),
+    ("import.run", C::Maintenance, E::Confirm, E::Hidden),
+    // M6 W5 (spec 5.1.1): the TO3000 migration. Only the GUI signs off and activates.
+    ("migration.inventory migration.dry_run migration.report", C::Read, E::Read, E::Hidden),
+    ("migration.stage", C::Maintenance, E::Confirm, E::Hidden),
+    ("migration.signoff migration.abandon", C::Maintenance, E::Hidden, E::Hidden),
     ("document.export_pdf document.export_bundle", C::Export, E::Read, E::Hidden),
     ("document.regenerate", C::Write, E::Write, E::Hidden),
     ("document.capture_facts", C::Financial, E::Hidden, E::Hidden),
@@ -62,7 +92,7 @@ const KEYED: &str = "client.create contact.create history.create service_group.c
     credit_note.create_draft batch.invoice_commit invoice.issue credit_note.issue payment.record \
     refund.record payment.allocate refund.allocate adjustment.record fx_rate.add batch.payment_commit \
     document.regenerate document.generate document.capture_facts relocation.run \
-    folders.bulk_rename";
+    folders.bulk_rename proposal.create proposal.execute import.run migration.stage";
 
 /// Audited operations that create records and so check no expected revision.
 const CREATES: &str = "client.create contact.create history.create service_group.create \
@@ -73,7 +103,7 @@ const CREATES: &str = "client.create contact.create history.create service_group
     document.generate template.derive template.customize template.import legacy.catalogue \
     legacy.map validator.set business_root.set folders.ensure folder.adopt files.associate \
     files.rescan files.reconcile relocation.run folders.bulk_rename files.recover \
-    files.sweep_orphans";
+    files.sweep_orphans proposal.create timer.start search.rebuild import.run migration.stage";
 
 const FIN: [&str; 5] = [
     "client.currency",
@@ -136,6 +166,12 @@ const FIELDS: &[(&str, &str)] = &[
     ("rate", "currency rate rate_on note"),
     ("batch", "selection components items"),
     ("summary", "to"),
+    ("proposal", "kind payload note"),
+    ("reminder", "subject due_at note"),
+    ("timer", "job"),
+    ("time", "seconds reason"),
+    ("kb", "parent title body"),
+    ("import", "scenario mapping locale"),
 ];
 
 fn operation(code: &str) -> OperationId {
@@ -288,6 +324,16 @@ fn each_mutation_lists_the_writable_fields_of_its_request() {
     );
     assert_fields("quote.decide", "decision");
     assert_fields("quote.convert", "target");
+    assert_fields("proposal.create", "kind payload note");
+    assert_fields("reminder.save", "subject due_at note");
+    assert_fields("timer.start", "job");
+    assert_fields("kb.save", "parent title body");
+    assert_fields("import.run", "scenario mapping locale");
+    // The correction's fields belong to `time`, not to the `time_entry` operation.
+    assert_eq!(
+        codes(operation("time_entry.correct").spec().cli_fields),
+        BTreeSet::from(["time.seconds", "time.reason"])
+    );
     for code in [
         "demo.increment",
         "client.archive",
@@ -388,6 +434,66 @@ fn an_issue_also_writes_the_document_options() {
         let found: BTreeSet<String> = found.into_iter().map(str::to_owned).collect();
         assert_eq!(found, own.union(&options).cloned().collect(), "{code}");
     }
+}
+
+#[test]
+fn fr_cli_01_flipped_reads() {
+    for code in [
+        "document.preview",
+        "issuer.get",
+        "template.get",
+        "template.resolve",
+    ] {
+        let spec = operation(code).spec();
+        assert_eq!((spec.cli, spec.mcp), (E::Read, E::Hidden), "{code}");
+    }
+}
+
+#[test]
+fn fr_mcp_02_class_invariant() {
+    assert!(mcp_class_ok(OperationId::TABLE));
+    for class in [
+        C::Financial,
+        C::Destructive,
+        C::Maintenance,
+        C::Admin,
+        C::Export,
+    ] {
+        let row = |mcp| OperationSpec {
+            code: "synthetic.row",
+            capability: class,
+            cli: E::Hidden,
+            mcp,
+            cli_fields: &[],
+            mcp_fields: &[],
+            revision: RevisionRule::None,
+            keyed: false,
+            audited: false,
+        };
+        assert!(mcp_class_ok(&[row(E::Hidden)]), "{class:?} hidden");
+        for offered in [E::Read, E::Write, E::Confirm] {
+            assert!(!mcp_class_ok(&[row(offered)]), "{class:?} {offered:?}");
+        }
+    }
+}
+
+#[test]
+fn fr_prop_01_rows() {
+    for code in ["proposal.approve", "proposal.reject", "proposal.execute"] {
+        let spec = operation(code).spec();
+        assert_eq!((spec.cli, spec.mcp), (E::Hidden, E::Hidden), "{code}");
+        assert_eq!(spec.revision, RevisionRule::Expected, "{code}");
+    }
+    let create = operation("proposal.create").spec();
+    assert_eq!(
+        (create.capability, create.cli, create.mcp, create.keyed),
+        (C::Write, E::Write, E::Write, true)
+    );
+    assert_eq!(
+        codes(create.mcp_fields),
+        BTreeSet::from(["proposal.kind", "proposal.note", "proposal.payload"])
+    );
+    assert!(FieldId::ALL.iter().any(|f| f.code() == "proposal.payload"));
 }
 
 #[test]

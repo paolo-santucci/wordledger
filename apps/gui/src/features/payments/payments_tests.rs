@@ -175,7 +175,11 @@ fn refused(error: BackendError) -> Result<Outcome<CashView>> {
 }
 
 fn page(rows: Vec<CashRow>) -> Result<Page<CashRow>> {
-    Ok(Page { rows, next: None })
+    Ok(Page {
+        rows,
+        next: None,
+        total: None,
+    })
 }
 
 fn new_client() -> NewClient {

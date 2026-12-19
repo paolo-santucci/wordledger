@@ -3,18 +3,26 @@
 //! stored values as they are: status and kind codes stay text, and nothing is
 //! summed in SQL.
 
+use std::sync::OnceLock;
+
 use rusqlite::{Connection, OptionalExtension, Params, Row, named_params, params, types::FromSql};
+use wl_application::finance::ListedInvoice;
 use wl_application::{
     IssueStamp, StoredClientFacts, StoredComponent, StoredInvoice, StoredInvoiceLine, StoredJob,
-    StoredJobBilling, StoredNumberRef, StoredPosting, StoredVoid, VoidStamp, WorkTx, query::Keyset,
+    StoredJobBilling, StoredNumberRef, StoredPosting, StoredVoid, VoidStamp, WorkTx,
+    query::{Keyset, ListAfter, Listing},
 };
 use wl_backend_api::{
-    BackendError, BillableQuery, ClientId, CreditNoteId, DocumentTarget, InvoiceId, InvoiceLineId,
-    InvoiceQuery, JobId, Result, RuleViolation,
+    BackendError, BillableQuery, ClientId, CreditNoteId, DocumentTarget, InvoiceDateField,
+    InvoiceId, InvoiceLineId, InvoiceQuery, InvoiceSortKey, JobId, LegacyInvoiceId, Result,
+    RuleViolation,
 };
-use wl_domain::{CivilDate, CodeSet, DomainError, HumanCode, JobStatus, RecordId, UtcTimestamp};
+use wl_domain::{
+    CivilDate, CodeSet, CurrencyTable, DomainError, HumanCode, JobStatus, RecordId, UtcTimestamp,
+};
 
 use super::legacy::BILLING;
+use crate::repo::list_query::{self, Column, Filter, Order, Source};
 use crate::{SqliteBusinessTx, error::sql};
 
 // The posting columns have the same names on invoices and credit notes.
@@ -96,6 +104,149 @@ pub(super) fn list_invoices(
         },
         invoice_row,
     )
+}
+
+/// The invoices of both schemas that `query` selects, in the order of its sort,
+/// after `after`, and how many the query selects in all. The rows are the
+/// identifiers; the caller reads each row from the schema it belongs to.
+pub(super) fn list_invoices_sorted(
+    tx: &mut SqliteBusinessTx<'_>,
+    query: &InvoiceQuery,
+    after: Option<&ListAfter>,
+    limit: u16,
+) -> Result<Listing<ListedInvoice>> {
+    let order = Order {
+        group: query.sort.group.map(sort_column),
+        key: sort_column(query.sort.key),
+        direction: query.sort.direction,
+    };
+    list_query::list(
+        tx.connection(),
+        &Source {
+            table: invoice_union(),
+            columns: "kind, id",
+            id: "id",
+            tie: "tie",
+        },
+        &list_filter(query),
+        &order,
+        after,
+        limit,
+        |row| {
+            let id = record_id(row, "id")?;
+            Ok(match get::<String>(row, "kind")?.as_str() {
+                "n" => ListedInvoice::New(InvoiceId(id)),
+                _ => ListedInvoice::Legacy(LegacyInvoiceId(id)),
+            })
+        },
+    )
+}
+
+/// The expression an invoice list sorts by. A missing date or total is the
+/// empty text, which precedes every value; names compare in ASCII lower case.
+fn sort_column(key: InvoiceSortKey) -> Column {
+    match key {
+        InvoiceSortKey::Number => Column::text("number_key"),
+        InvoiceSortKey::IssueOn => Column::text("COALESCE(issue_on, '')"),
+        InvoiceSortKey::DueOn => Column::text("COALESCE(due_on, '')"),
+        InvoiceSortKey::Client => Column::text("client_key"),
+        InvoiceSortKey::Total => Column::text("total_key"),
+        InvoiceSortKey::Status => Column::text("doc_status"),
+    }
+}
+
+/// Where the search text of an invoice list looks.
+const LIST_SEARCH: [&str; 3] = ["number_text", "code", "client_name"];
+
+fn list_filter(query: &InvoiceQuery) -> Filter {
+    let mut filter = Filter::default();
+    if let Some(client) = query.client {
+        filter.equals("client_id", client.0.to_string());
+    }
+    if let Some(status) = query.status {
+        filter.equals("doc_status", status.code().to_owned());
+    }
+    if query.overdue_only {
+        // Only an issued invoice of the current schema can be overdue; whether
+        // it is, depends on its balance and on today, which are the caller's.
+        filter.fixed("(kind = 'n' AND doc_status = 'issued')");
+    }
+    if let Some(text) = &query.search {
+        filter.search(&LIST_SEARCH, text);
+    }
+    if let Some(range) = &query.date {
+        let column = match range.field {
+            InvoiceDateField::IssueOn => "issue_on",
+            InvoiceDateField::DueOn => "due_on",
+        };
+        filter.date_range(
+            column,
+            range.from.map(|date| date.to_string()),
+            range.to.map(|date| date.to_string()),
+        );
+    }
+    filter
+}
+
+/// The invoices of both schemas as one table of the columns a list sorts and
+/// filters by. A schema-3 invoice has no legal number and no due date; its
+/// code stands for the number and its status is read as a document status.
+fn invoice_union() -> &'static str {
+    static TABLE: OnceLock<String> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let new_total = total_key("d.total_minor", "d.scale");
+        let legacy_total = total_key("max(i.total_minor, 0)", &legacy_scale());
+        format!(
+            "(SELECT 'n' AS kind, d.id AS id, d.client_id AS client_id,
+                lower(c.display_name) AS client_key, c.display_name AS client_name,
+                COALESCE(n.number, '') AS number_key, n.number AS number_text,
+                d.code AS code, d.status AS doc_status, d.issue_on AS issue_on,
+                d.due_on AS due_on, {new_total} AS total_key,
+                d.created_at || printf('%019d', d.rowid) || 'n' AS tie
+                FROM fin_invoice d JOIN client c ON c.id = d.client_id
+                LEFT JOIN fin_document_number n ON n.id = d.number_id
+            UNION ALL
+            SELECT 'l', i.id, i.client_id, lower(c.display_name), c.display_name,
+                i.code, NULL, i.code,
+                CASE i.status WHEN 'draft' THEN 'draft' WHEN 'void' THEN 'void'
+                    ELSE 'issued' END,
+                i.issue_date, NULL, {legacy_total},
+                i.created_at || printf('%019d', i.rowid) || 'l'
+                FROM invoice i JOIN client c ON c.id = i.client_id) AS inv"
+        )
+    })
+}
+
+/// A text of fixed width that orders as the exact decimal `minor / 10^scale`
+/// does, whatever the scale (0 to 4): the whole part to 19 digits, then the
+/// fraction at the finest scale. No division of the value is ever rounded, and
+/// the integer arithmetic cannot overflow. No total is the empty text.
+fn total_key(minor: &str, scale: &str) -> String {
+    let unit = format!(
+        "(CASE {scale} WHEN 0 THEN 1 WHEN 1 THEN 10 WHEN 2 THEN 100 WHEN 3 THEN 1000
+            ELSE 10000 END)"
+    );
+    format!(
+        "CASE WHEN {minor} IS NULL THEN '' ELSE
+            printf('%019d%04d', {minor} / {unit}, ({minor} % {unit}) * (10000 / {unit})) END"
+    )
+}
+
+/// The scale of the currency of a schema-3 invoice; a code the table does not
+/// know has two digits, as the list shows it without a total.
+fn legacy_scale() -> String {
+    let known: String = CurrencyTable::builtin()
+        .currencies()
+        .iter()
+        .map(|currency| {
+            format!(
+                " WHEN '{}' THEN {}",
+                currency.code().as_str(),
+                currency.scale()
+            )
+        })
+        .collect();
+    format!("(CASE i.currency{known} ELSE 2 END)")
 }
 
 pub(super) fn insert_invoice_draft(
@@ -674,4 +825,90 @@ pub(super) fn optional_id(row: &Row<'_>, column: &str) -> Result<Option<RecordId
 
 pub(super) fn timestamp(row: &Row<'_>, column: &str) -> Result<UtcTimestamp> {
     parsed(row, column, UtcTimestamp::parse_rfc3339)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The labels of `rows` (label, minor units, scale) in the order of their
+    /// total key.
+    fn order_of(rows: &[(&'static str, i64, u8)]) -> Vec<&'static str> {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE d(label TEXT, total_minor INTEGER, scale INTEGER)")
+            .unwrap();
+        for (label, minor, scale) in rows {
+            connection
+                .execute(
+                    "INSERT INTO d VALUES (?1, ?2, ?3)",
+                    params![label, minor, scale],
+                )
+                .unwrap();
+        }
+        let query = format!(
+            "SELECT label FROM d ORDER BY {}, label",
+            total_key("total_minor", "scale")
+        );
+        let mut statement = connection.prepare(&query).unwrap();
+        statement
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .map(|label| {
+                let label = label.unwrap();
+                rows.iter().find(|row| row.0 == label).unwrap().0
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_total_key_orders_exact_decimals_across_scales_and_not_as_text() {
+        // Inserted out of order. Written in value order: 0.01, 9.5, 9.99,
+        // 9.9999, 10, 100.00, 922337203685477.5807, 9223372036854775807.
+        let shuffled = [
+            ("max whole", i64::MAX, 0),
+            ("hundred", 10_000, 2),
+            ("nine point nine nine", 999, 2),
+            ("max cents", i64::MAX, 4),
+            ("ten", 10, 0),
+            ("one cent", 1, 2),
+            ("nine point nine nine nine nine", 99_999, 4),
+            ("nine and a half", 95, 1),
+        ];
+        assert_eq!(
+            order_of(&shuffled),
+            [
+                "one cent",
+                "nine and a half",
+                "nine point nine nine",
+                "nine point nine nine nine nine",
+                "ten",
+                "hundred",
+                "max cents",
+                "max whole",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_total_key_of_equal_decimals_is_equal_and_a_missing_total_is_empty() {
+        let connection = Connection::open_in_memory().unwrap();
+        let key = |minor: Option<i64>, scale: Option<u8>| -> String {
+            connection
+                .query_row(
+                    &format!(
+                        "SELECT {} FROM (SELECT ?1 AS m, ?2 AS s)",
+                        total_key("m", "s")
+                    ),
+                    params![minor, scale],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        // 1.00 and 1 are the same decimal.
+        assert_eq!(key(Some(100), Some(2)), key(Some(1), Some(0)));
+        assert!(key(Some(0), Some(0)) < key(Some(1), Some(4)));
+        assert_eq!(key(None, None), "");
+        assert_eq!(key(Some(1), Some(4)).len(), 23);
+    }
 }

@@ -1,32 +1,35 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 #[cfg(test)]
+mod a11y_dump_m6;
+#[cfg(test)]
+mod acceptance_m6_tests;
+#[cfg(test)]
 mod acceptance_tests;
 mod app;
 mod backup;
 mod backup_model;
 mod backup_view;
 mod backup_worker;
-#[allow(dead_code, unused_imports, reason = "the feature views use these")]
+mod executor;
 mod features;
-#[allow(dead_code, reason = "the feature views use these")]
 mod forms;
+mod help;
 mod i18n;
 mod main_view;
 mod manual;
 mod messages;
-#[allow(dead_code, reason = "the document and template views use these")]
+#[cfg(test)]
+mod perf_m6;
 mod preview_thread;
 #[cfg(test)]
 mod recovery_guide_tests;
 mod restore;
 mod restore_view;
-#[allow(dead_code, reason = "the feature views use these")]
 mod shell;
 mod startup;
 mod startup_view;
 mod view_model;
-#[allow(dead_code, unused_imports, reason = "the feature views use these")]
 mod widgets;
 mod worker;
 

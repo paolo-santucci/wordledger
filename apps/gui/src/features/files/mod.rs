@@ -17,7 +17,9 @@ pub mod worker;
 mod worker_tests;
 
 use eframe::egui;
-use wl_backend_api::{FolderSettingsView, RecordRef, RescanReport};
+#[cfg(test)]
+use wl_backend_api::RecordRef;
+use wl_backend_api::{FolderSettingsView, RescanReport};
 
 use crate::features::{Context, Feature};
 use crate::messages::Failure;
@@ -121,10 +123,7 @@ impl Model {
 
     /// Opens the association of files with one record, for the views of a
     /// record to start from.
-    #[allow(
-        dead_code,
-        reason = "the record views call it once they link to this module"
-    )]
+    #[cfg(test)]
     pub fn add_files_for(&mut self, record: RecordRef) {
         self.page = Page::Files;
         self.form = Some(associate::Form::new(record));

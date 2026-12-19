@@ -1,11 +1,10 @@
 //! The invoices calls, run on the worker thread.
 
 use wl_backend_api::{
-    BillableJob, BillableQuery, CancelToken, CivilDate, ClientId, ClientQuery, CrmBackend, Cursor,
+    BillableJob, BillableQuery, CivilDate, ClientId, ClientQuery, CrmBackend, Cursor,
     ExclusionReason, Execution, FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceDraftPatch,
-    InvoiceId, InvoiceQuery, InvoiceRow, IssueInvoice, LegacyInvoiceId, LegacyInvoiceView,
-    NewInvoiceDraft, Outcome, Page, PageRequest, Plan, SettlementId, SettlementView, VoidDocument,
-    WorkBackend,
+    InvoiceId, InvoiceQuery, InvoiceRow, LegacyInvoiceId, LegacyInvoiceView, NewInvoiceDraft,
+    Outcome, Page, PageRequest, Plan, SettlementId, SettlementView, VoidDocument, WorkBackend,
 };
 
 use crate::features::documents::TemplateChoice;
@@ -137,6 +136,7 @@ pub fn handle(
             Reply::Clients(Page {
                 rows: rows.map(|row| (row.id, row.name, row.code)).collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Currency(id) => Reply::Currency(backend.client(id)?.currency),

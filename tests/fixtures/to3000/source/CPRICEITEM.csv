@@ -1,0 +1,21 @@
+ID;PRICELIST_ID;SERVICE;UNIT;PRICE;VALID_FROM;NOTE
+PI-001;PL-001;Traduzione;parola;0,0400;01/01/2019;tariffa minima 25,00 €
+PI-002;PL-002;Revisione;ora;0,0525;08/06/2020;NULL
+PI-003;PL-003;Correzione;cartella;0,0650;15/11/2021;
+PI-004;PL-004;Interpretariato;pagina;0,0775;22/04/2022;
+PI-005;PL-005;Traduzione;parola;0,0900;01/09/2023;tariffa minima 25,00 €
+PI-006;PL-001;Revisione;ora;;08/02/2024;NULL
+PI-007;PL-002;Correzione;cartella;0,1150;15/07/2025;
+PI-008;PL-003;Interpretariato;pagina;0,1275;22/12/2019;
+PI-009;PL-004;Traduzione;parola;0,1400;01/05/2020;tariffa minima 25,00 €
+PI-010;PL-005;Revisione;ora;0,1525;08/10/2021;NULL
+PI-011;PL-001;Correzione;cartella;0,1650;15/03/2022;
+PI-012;PL-002;Interpretariato;pagina;0,1775;22/08/2023;
+PI-013;PL-003;Traduzione;parola;0,1900;01/01/2024;tariffa minima 25,00 €
+PI-014;PL-004;Revisione;X?;0,2025;08/06/2025;NULL
+PI-015;PL-005;Correzione;cartella;0,2150;15/11/2019;
+PI-016;PL-001;Interpretariato;pagina;0,2275;22/04/2020;
+PI-017;PL-002;Traduzione;parola;0,2400;01/09/2021;tariffa minima 25,00 €
+PI-018;PL-003;Revisione;ora;0,2525;08/02/2022;NULL
+PI-019;PL-004;Correzione;cartella;0,2650;15/07/2023;
+PI-020;PL-005;Interpretariato;pagina;0,2775;22/12/2024;

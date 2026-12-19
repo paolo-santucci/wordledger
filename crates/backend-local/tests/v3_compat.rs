@@ -294,7 +294,7 @@ fn m2_archive_restores_on_the_m2_build() {
         // REG-9: the staged copy was migrated and verified at 5.
         assert_eq!(
             profile.state(),
-            DatasetState::Ready { schema: 6 },
+            DatasetState::Ready { schema: 7 },
             "the restored copy"
         );
         assert_eq!(fs::read(&archive).unwrap(), original);
@@ -565,12 +565,12 @@ fn a_schema_3_store_is_archived_at_3_then_upgraded_keeping_every_row() {
 
             let report = upgrade().unwrap();
 
-            assert_eq!((report.from, report.to), (3, 6));
+            assert_eq!((report.from, report.to), (3, 7));
             assert!(matches!(
                 report.pre_operation,
                 PreOperationBackup::Archive(_)
             ));
-            assert_eq!(profile.state(), DatasetState::Ready { schema: 6 });
+            assert_eq!(profile.state(), DatasetState::Ready { schema: 7 });
             assert_eq!(old_rows(&profile.database()), before);
             assert_eq!(
                 sqlite3(

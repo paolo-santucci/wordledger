@@ -71,6 +71,7 @@ pub fn handle(
             Reply::Clients(Page {
                 rows: rows.map(|row| (row.id, row.name, row.code)).collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Account(query) => Reply::Account(Box::new(backend.client_account(&query)?)),

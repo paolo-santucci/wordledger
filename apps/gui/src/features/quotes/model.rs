@@ -296,6 +296,7 @@ impl Model {
                         .map(|(id, name, detail)| Choice { id, name, detail })
                         .collect(),
                     next: page.next,
+                    total: None,
                 })
             }
             _ => None,

@@ -189,6 +189,7 @@ fn fr_file_10_an_open_incident_comes_with_the_entry_it_is_about() {
         Ok(Page {
             rows: vec![incident, blob],
             next: None,
+            total: None,
         }),
     );
     backend.queue("file_get", Ok(view(4, "INV-2026-042.pdf")));

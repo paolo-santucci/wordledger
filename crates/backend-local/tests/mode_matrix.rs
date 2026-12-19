@@ -4,17 +4,20 @@
 
 #[path = "support/profile.rs"]
 mod profile;
-#[path = "support/samples.rs"]
+#[path = "support/samples/mod.rs"]
 mod samples;
 
 use std::{
     collections::BTreeMap,
     fs,
+    panic::{self, AssertUnwindSafe},
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use profile::{Profile, isolated};
-use samples::{Call, Refusal, World, sample, unknown};
+use samples::{Call, Coverage, Exemption, ExemptionReason, Refusal, World, sample, unknown};
+use wl_application::ProfileCatalog;
 use wl_backend_api::{
     AccessMode, Amount, ArchivedFilter, Backend, BackendError, CapabilityClass, CatalogQuery,
     ClientPatch, ClientQuery, ContactQuery, CrmBackend, Cursor, Execution, Exposure,
@@ -24,6 +27,7 @@ use wl_backend_api::{
     ServiceQuery, UserConfirmed, WorkBackend,
 };
 use wl_backend_local::LocalBackend;
+use wl_persistence::SqliteProfileCatalog;
 
 const MODES: [AccessMode; 3] = [
     AccessMode::Disabled,
@@ -117,30 +121,22 @@ fn every_operation_has_a_success_and_a_refusal() {
             match sample.success {
                 // Only an external interface has a session to check.
                 Call::Session => assert_eq!(op, OperationId::SessionCheck),
-                Call::External(run) => assert_eq!(run(&profile.gui), Ok(()), "{code}"),
+                Call::External(run) => {
+                    // The owner has no external interface to prepare a proposal for.
+                    let expected = match op {
+                        OperationId::ProposalCreate => Err(BackendError::AccessDenied),
+                        _ => Ok(()),
+                    };
+                    assert_eq!(run(&profile.gui), expected, "{code}");
+                }
                 Call::Owner(run) => assert_eq!(run(&profile.gui), Ok(()), "{code}"),
             }
             match sample.refusal {
                 // Nothing in the request can be wrong; the mode matrix refuses these.
-                Refusal::AccessOnly => assert!(matches!(
-                    op,
-                    OperationId::SessionCheck
-                        | OperationId::DemoRead
-                        | OperationId::WorkflowGet
-                        | OperationId::FinanceToday
-                        | OperationId::FxRateSuggest
-                        | OperationId::NumberingList
-                        | OperationId::SettingsGetBaseCurrency
-                        | OperationId::IssuerGet
-                        | OperationId::TemplateVariables
-                        | OperationId::TemplateResolve
-                        | OperationId::ValidatorStatus
-                        | OperationId::ValidatorSet
-                        | OperationId::FolderTemplateList
-                        | OperationId::FilesRecover
-                        | OperationId::FilesReconcile
-                        | OperationId::FilesSweepOrphans
-                )),
+                Refusal::AccessOnly => assert!(
+                    samples::takes_no_request(op),
+                    "{code} has a request that could be wrong"
+                ),
                 Refusal::Request(Call::External(run), expected) => {
                     refused(profile, expected, code, || run(&profile.gui));
                 }
@@ -230,7 +226,8 @@ fn nothing_is_offered_when_disabled_and_no_write_when_read_only() {
 #[test]
 fn an_exempt_operation_is_offered_to_no_external_interface() {
     assert!(!samples::EXEMPT.is_empty());
-    for (op, reason) in samples::EXEMPT {
+    for (op, exemption) in samples::EXEMPT {
+        let reason = exemption.reason;
         for interface in INTERFACES {
             for mode in MODES {
                 let case = format!("{} ({reason:?}) for {interface:?} in {mode:?}", op.code());
@@ -637,4 +634,315 @@ fn two_hundred_and_fifty_jobs_page_by_the_default_size() {
             assert_eq!(cli.read_demo().map(|demo| demo.revision), Ok(0));
         },
     );
+}
+
+/// The registry's own lookup of an operation by its code: no trimming, no case
+/// folding, no path normalisation.
+fn by_code(name: &str) -> Option<OperationId> {
+    OperationId::ALL
+        .iter()
+        .copied()
+        .find(|op| op.code() == name)
+}
+
+/// The same lookup by tool name, the code with `.` replaced by `_`.
+fn by_tool_name(name: &str) -> Option<OperationId> {
+    OperationId::ALL
+        .iter()
+        .copied()
+        .find(|op| op.code().replace('.', "_") == name)
+}
+
+fn audit_rows(profile: &Profile) -> String {
+    let active = SqliteProfileCatalog::new(profile.root.clone()).active();
+    let database = active.unwrap().unwrap().location.database();
+    let output = Command::new("sqlite3")
+        .arg("-bail")
+        .arg(database)
+        .arg("SELECT count(*) FROM audit_event;")
+        .output()
+        .expect("sqlite3 is missing");
+    assert!(output.status.success(), "sqlite3: {output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// FR-05: whatever the registry hides from an interface is refused to it in
+/// every mode, and leaves no trace; a name that is not exactly a code is not an
+/// operation.
+#[test]
+fn fr_cap_01_unknown_denied() {
+    isolated("fr_cap_01_unknown_denied", |profile| {
+        let world = World::new(&profile.gui);
+        let mut hidden_cases = 0;
+        for mode in MODES {
+            profile.set_mode(ExternalInterface::Cli, mode);
+            profile.set_mode(ExternalInterface::Mcp, mode);
+            for interface in INTERFACES {
+                let backend = caller(interface);
+                let offered = backend.offered(interface).unwrap();
+                for op in OperationId::ALL.iter().copied() {
+                    if exposure(op, interface) != Exposure::Hidden {
+                        continue;
+                    }
+                    hidden_cases += 1;
+                    let case = format!("{} hidden from {interface:?} in {mode:?}", op.code());
+                    assert!(!offered.contains(&op), "{case} is offered");
+                    if samples::is_exempt(op) {
+                        continue;
+                    }
+                    // The owner prepares the request first, which is audited.
+                    let call = sample(op, &world).success;
+                    let audit = audit_rows(profile);
+                    match call {
+                        Call::External(run) => {
+                            refused(profile, BackendError::AccessDenied, &case, || run(&backend));
+                        }
+                        // Only the graphical interface has a method to call.
+                        Call::Owner(_) => {}
+                        Call::Session => panic!("{case}: a session check is never hidden"),
+                    }
+                    assert_eq!(audit_rows(profile), audit, "{case}: an audit row appeared");
+                }
+            }
+        }
+        assert!(hidden_cases > 0, "the registry hides nothing");
+
+        let unknown_names = [
+            "job_list ",
+            "JOB.LIST",
+            "../job.list",
+            "job.list\0",
+            "job_list\0",
+            "",
+        ];
+        let audit = audit_rows(profile);
+        for name in unknown_names {
+            assert_eq!(by_code(name), None, "{name:?} resolved as a code");
+            assert_eq!(by_tool_name(name), None, "{name:?} resolved as a tool");
+        }
+        assert_eq!(audit_rows(profile), audit);
+        for op in OperationId::ALL.iter().copied() {
+            let tool = op.code().replace('.', "_");
+            assert_eq!(by_code(op.code()), Some(op), "{}", op.code());
+            assert_eq!(by_tool_name(&tool), Some(op), "{tool}");
+        }
+    });
+}
+
+/// The operation families of the search, dashboard, calendar, reminder, time,
+/// knowledgebase and transfer modules (TASK-89).
+fn is_ancillary(op: OperationId) -> bool {
+    const FAMILIES: [&str; 9] = [
+        "search.",
+        "dashboard.",
+        "calendar.",
+        "reminder.",
+        "timer.",
+        "time_entry.",
+        "kb.",
+        "export.",
+        "import.",
+    ];
+    FAMILIES.iter().any(|family| op.code().starts_with(family))
+}
+
+/// FR-18, FR-19, FR-05: every ancillary operation has a sample or a typed
+/// exemption; the allowed mode succeeds and the refused one is ACCESS_DENIED
+/// with no audit row, for both external interfaces.
+#[test]
+fn fr_arch_06_ancillary_complete() {
+    let ancillary: Vec<OperationId> = OperationId::ALL
+        .iter()
+        .copied()
+        .filter(|op| is_ancillary(*op))
+        .collect();
+    assert!(
+        ancillary.len() >= 26,
+        "{} ancillary operations",
+        ancillary.len()
+    );
+    let pending: Vec<_> = ancillary
+        .iter()
+        .filter(|op| samples::coverage(**op) == Coverage::Pending)
+        .map(|op| op.code())
+        .collect();
+    assert!(
+        pending.is_empty(),
+        "ancillary operations without a sample: {pending:?}"
+    );
+    let exempt: Vec<_> = ancillary
+        .iter()
+        .filter(|op| samples::is_exempt(**op))
+        .map(|op| op.code())
+        .collect();
+    assert_eq!(
+        exempt,
+        [
+            "timer.recover",
+            "time_entry.apply",
+            "search.rebuild",
+            "kb.resolve_conflict",
+            "kb.attach"
+        ]
+    );
+
+    isolated("fr_arch_06_ancillary_complete", |profile| {
+        let world = World::new(&profile.gui);
+        let mut allowed = 0;
+        let mut denied = 0;
+        for op in ancillary
+            .iter()
+            .copied()
+            .filter(|op| !samples::is_exempt(*op))
+        {
+            for interface in INTERFACES {
+                for mode in MODES {
+                    let case = format!("{} as {interface:?} in {mode:?}", op.code());
+                    profile.set_mode(interface, mode);
+                    let permitted = offered(op, interface, mode);
+                    let run = match sample(op, &world).success {
+                        Call::External(run) => run,
+                        // Only the owner has the method: the registry hides it.
+                        Call::Owner(_) => {
+                            assert_eq!(exposure(op, interface), Exposure::Hidden, "{case}");
+                            continue;
+                        }
+                        Call::Session => panic!("{case}: not a session check"),
+                    };
+                    // The sample has prepared its records: nothing below may add a row.
+                    let audit = audit_rows(profile);
+                    if permitted {
+                        allowed += 1;
+                        assert_eq!(run(&caller(interface)), Ok(()), "{case}");
+                    } else {
+                        denied += 1;
+                        refused(profile, BackendError::AccessDenied, &case, || {
+                            run(&caller(interface))
+                        });
+                        assert_eq!(audit_rows(profile), audit, "{case}: an audit row appeared");
+                    }
+                }
+            }
+        }
+        assert!(
+            allowed > 0 && denied > 0,
+            "{allowed} allowed, {denied} denied"
+        );
+    });
+}
+
+/// FR-18, FR-19: no migration operation lacks a sample or a typed exemption.
+/// Signoff and abandon are the graphical interface's alone; the other four are
+/// offered to the command line and to no MCP caller, and the allowed mode
+/// succeeds while the refused one is ACCESS_DENIED with no audit row.
+#[test]
+fn fr_arch_06_migration_complete() {
+    let family: Vec<OperationId> = OperationId::ALL
+        .iter()
+        .copied()
+        .filter(|op| op.code().starts_with("migration."))
+        .collect();
+    assert_eq!(family.len(), 6, "{family:?}");
+    let unresolved: Vec<_> = family
+        .iter()
+        .filter(|op| samples::coverage(**op) == Coverage::Pending)
+        .map(|op| op.code())
+        .collect();
+    assert!(
+        unresolved.is_empty(),
+        "migration without a sample: {unresolved:?}"
+    );
+    let exempt: Vec<_> = family
+        .iter()
+        .filter(|op| samples::is_exempt(**op))
+        .map(|op| (op.code(), samples::coverage(*op)))
+        .collect();
+    let reason = Coverage::Exempt(Exemption {
+        reason: ExemptionReason::GuiOnlyMaintenance,
+    });
+    assert_eq!(
+        exempt,
+        [("migration.signoff", reason), ("migration.abandon", reason)]
+    );
+
+    isolated("fr_arch_06_migration_complete", |profile| {
+        let world = World::new(&profile.gui);
+        let (mut allowed, mut denied) = (0, 0);
+        for op in family.iter().copied().filter(|op| !samples::is_exempt(*op)) {
+            assert_eq!(exposure(op, ExternalInterface::Mcp), Exposure::Hidden);
+            for interface in INTERFACES {
+                for mode in MODES {
+                    let case = format!("{} as {interface:?} in {mode:?}", op.code());
+                    profile.set_mode(interface, mode);
+                    let Call::External(run) = sample(op, &world).success else {
+                        panic!("{case}: the sample is not an external call");
+                    };
+                    let audit = audit_rows(profile);
+                    if offered(op, interface, mode) {
+                        allowed += 1;
+                        assert_eq!(run(&caller(interface)), Ok(()), "{case}");
+                    } else {
+                        denied += 1;
+                        refused(profile, BackendError::AccessDenied, &case, || {
+                            run(&caller(interface))
+                        });
+                        assert_eq!(audit_rows(profile), audit, "{case}: an audit row appeared");
+                    }
+                }
+            }
+        }
+        assert!(
+            allowed > 0 && denied > 0,
+            "{allowed} allowed, {denied} denied"
+        );
+    });
+}
+
+/// FR-18: an operation has a sample, or a typed exemption, or is listed as
+/// pending; the closed reasons replace a hand-written `matches!` list.
+#[test]
+fn fr_arch_06_exemption_enum() {
+    let source = include_str!("mode_matrix.rs");
+    let alternation = format!("| {}::", "OperationId");
+    assert!(
+        !source
+            .lines()
+            .any(|l| l.trim_start().starts_with(&alternation)),
+        "a hand-written list of operations is back in mode_matrix.rs"
+    );
+    assert!(!samples::EXEMPT.is_empty());
+    for (op, _) in samples::EXEMPT {
+        assert!(
+            !samples::PENDING_W1.contains(op),
+            "{} is both exempt and pending",
+            op.code()
+        );
+    }
+    assert_eq!(ExemptionReason::ALL.len(), 4);
+
+    isolated("fr_arch_06_exemption_enum", |profile| {
+        let world = World::new(&profile.gui);
+        let (mut missing, mut stale) = (Vec::new(), Vec::new());
+        let hook = panic::take_hook();
+        panic::set_hook(Box::new(|_| {}));
+        for op in OperationId::ALL.iter().copied() {
+            let sampled = panic::catch_unwind(AssertUnwindSafe(|| drop(sample(op, &world))));
+            match (samples::coverage(op), sampled.is_ok()) {
+                (Coverage::Sampled, true) => {}
+                (Coverage::Sampled, false) => missing.push(op.code()),
+                (Coverage::Exempt(_), true) => stale.push(op.code()),
+                // PENDING(W1): a sample may exist before its entry is removed.
+                (Coverage::Pending | Coverage::Exempt(_), _) => {}
+            }
+        }
+        panic::set_hook(hook);
+        assert!(
+            missing.is_empty(),
+            "operations with neither a sample nor an Exemption: {missing:?}"
+        );
+        assert!(
+            stale.is_empty(),
+            "exempt operations that have a sample: {stale:?}"
+        );
+    });
 }

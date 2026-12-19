@@ -263,6 +263,7 @@ fn fr_tpl_21_a_template_of_the_library_is_offered_beside_the_default() {
         Ok(Page {
             rows: vec![row],
             next: None,
+            total: None,
         }),
     );
     desk.backend

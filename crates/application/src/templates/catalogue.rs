@@ -165,7 +165,11 @@ impl<'a, C: SnapshotCodec, F: Filesystem> TemplateLibrary<'a, C, F> {
                 )?),
                 _ => None,
             };
-            Ok(Page { rows, next })
+            Ok(Page {
+                rows,
+                next,
+                total: None,
+            })
         })
     }
 

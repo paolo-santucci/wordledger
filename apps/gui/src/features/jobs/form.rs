@@ -4,9 +4,9 @@
 
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_date_time};
 use wl_backend_api::{
-    CivilDateTime, ClientId, ContactId, FieldError, FieldId, FieldReason, ItemPricing, JobId,
-    JobPatch, Language, NewJob, Patch, PriceSource, PricingMode, PricingView, ProjectId, RecordId,
-    ServiceGroupId, ServiceId, SpecialStatusId, UnitRatioView,
+    CivilDateTime, ClientId, Coded, ContactId, FieldError, FieldId, FieldReason, ItemPricing,
+    JobId, JobPatch, Language, NewJob, Patch, PriceSource, PricingMode, PricingView, ProjectId,
+    RecordId, ServiceGroupId, ServiceId, SpecialStatusId, UnitRatioView, WorkStatus,
 };
 
 use super::worker::{Record, Write};
@@ -47,6 +47,8 @@ pub const STATUS_SEPARATOR: &str = ",";
 pub struct Saved {
     pub form: JobForm,
     pub pricing: PricingView,
+    /// The work status as read: the editor shows it, the lifecycle changes it.
+    pub status: Coded<WorkStatus>,
 }
 
 /// A stored price this version does not reprice on its own: a legacy row or an
@@ -123,6 +125,7 @@ impl JobForm {
         let saved = Saved {
             form: form.clone(),
             pricing: job.pricing.clone(),
+            status: job.status.clone(),
         };
         Self {
             saved: Some(Box::new(saved)),

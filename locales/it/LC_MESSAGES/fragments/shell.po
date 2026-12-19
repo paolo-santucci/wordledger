@@ -182,3 +182,39 @@ msgstr "Manca nelle impostazioni dell’attività: Indirizzo."
 msgctxt "issuer_gaps.both"
 msgid "Missing in Business settings: Legal name and Address."
 msgstr "Mancano nelle impostazioni dell’attività: Ragione sociale e Indirizzo."
+
+msgctxt "shell.unsaved.body_record"
+msgid "Your edits to “{record}” have not been saved."
+msgstr "Le modifiche a “{record}” non sono state salvate."
+
+msgctxt "shell.unsaved.body_many"
+msgid "These records have edits that have not been saved:"
+msgstr "Queste schede hanno modifiche non salvate:"
+
+msgctxt "shell.conflict.title_record"
+msgid "“{record}” was changed elsewhere"
+msgstr "“{record}” è stato modificato altrove"
+
+msgctxt "shell.strip.unsaved"
+msgid "unsaved changes"
+msgstr "modifiche non salvate"
+
+msgctxt "shell.strip.conflict"
+msgid "changed elsewhere"
+msgstr "modificato altrove"
+
+msgctxt "shell.strip.other_dataset"
+msgid "kept from the previous data"
+msgstr "conservata dai dati precedenti"
+
+msgctxt "shell.strip.close"
+msgid "Close {record}"
+msgstr "Chiudi {record}"
+
+msgctxt "shell.record.dataset_changed"
+msgid "The data changed while saving: saves in progress failed and nothing was written. Your drafts are kept and cannot be saved into the data now open."
+msgstr "I dati sono cambiati durante il salvataggio: i salvataggi in corso non sono riusciti e nulla è stato scritto. Le bozze sono conservate e non possono essere salvate nei dati ora aperti."
+
+msgctxt "shell.record.dataset_refused"
+msgid "This draft belongs to data that is no longer open and cannot be saved here."
+msgstr "Questa bozza appartiene a dati non più aperti e non può essere salvata qui."

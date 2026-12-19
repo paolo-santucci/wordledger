@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use wl_backend_api::{
-    Amount, BackendError, CancelToken, CivilDate, ClientId, CreditNoteId, CreditNotePatch,
-    CreditNoteQuery, CreditNoteRow, CreditNoteView, CrmBackend, Cursor, DifferenceKind,
-    DocumentStatus, Execution, FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceId,
-    InvoiceQuery, IssueCreditNote, NewCreditNoteDraft, Outcome, Page, PageRequest, Plan,
-    RecordKind, RuleViolation, SettlementId, SettlementKindView, SettlementView, VoidDocument,
+    Amount, BackendError, CivilDate, ClientId, CreditNoteId, CreditNotePatch, CreditNoteQuery,
+    CreditNoteRow, CreditNoteView, CrmBackend, Cursor, DifferenceKind, DocumentStatus, Execution,
+    FinanceBackend, IdempotencyKey, InvoiceDetail, InvoiceId, InvoiceQuery, NewCreditNoteDraft,
+    Outcome, Page, PageRequest, Plan, RecordKind, RuleViolation, SettlementId, SettlementKindView,
+    SettlementView, VoidDocument,
 };
 
 use crate::features::documents::TemplateChoice;
@@ -93,6 +93,10 @@ pub enum Reply {
     Refused(Failure, Why),
     /// The note issued, at its new revision, with what the backend stored of
     /// its document.
+    #[allow(
+        dead_code,
+        reason = "the reply carries what the backend answered; the view reacts to its arrival and reads nothing from it"
+    )]
     Issued(CreditNoteId, i64, Box<Evidence>),
     /// The versions the document can be made with.
     Choices(Vec<TemplateChoice>),
@@ -257,6 +261,7 @@ pub fn handle(
             Reply::Page(Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Record(id) => Reply::Record(Box::new(record(backend, id)?)),
@@ -266,6 +271,7 @@ pub fn handle(
                 client: None,
                 status: Some(DocumentStatus::Issued),
                 overdue_only: false,
+                ..Default::default()
             };
             let page = backend.list_invoices(&query, &page_after(cursor))?;
             let search = search.to_lowercase();
@@ -286,6 +292,7 @@ pub fn handle(
             Reply::Invoices(Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Invoice(id) => Reply::Invoice(Box::new(backend.invoice(id)?)),

@@ -134,6 +134,7 @@ pub fn handle(
             Reply::Page(Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Record(Target::Payment(id)) => {
@@ -157,6 +158,7 @@ pub fn handle(
             Reply::Clients(Page {
                 rows: rows.map(|row| (row.id, row.name, row.code)).collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Pay(movement, key, execution) => {
@@ -174,6 +176,7 @@ pub fn handle(
                 client: Some(client),
                 status: Some(DocumentStatus::Issued),
                 overdue_only: false,
+                ..Default::default()
             };
             let page = backend.list_invoices(&query, &page_after(cursor))?;
             let search = search.to_lowercase();
@@ -194,6 +197,7 @@ pub fn handle(
             Reply::Invoices(Page {
                 rows: rows.collect(),
                 next: page.next,
+                total: None,
             })
         }
         Request::Revision(id) => Reply::Revision(backend.invoice(id)?.revision),

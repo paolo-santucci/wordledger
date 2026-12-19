@@ -15,7 +15,7 @@ use wl_domain::{
     RecordId,
 };
 
-use crate::query::{Keyset, decode_cursor, encode_cursor};
+use crate::query::list_page;
 use crate::revision::expose;
 use crate::runner::{Audited, Ctx, PlanBody, UseCase};
 use crate::settings::{WorkRecord, check_assignment};
@@ -37,36 +37,30 @@ pub fn list_jobs<S: BusinessStore>(
     page: &PageRequest,
 ) -> Result<Page<JobRow>> {
     let op = OperationId::JobList;
+    if query
+        .date
+        .is_some_and(|range| range.from.zip(range.to).is_some_and(|(from, to)| from > to))
+    {
+        return Err(BackendError::InvalidValue);
+    }
     run.read(op, |tx, _| {
-        let limit = page.limit()?;
-        let after = page
-            .cursor
-            .as_ref()
-            .map(|cursor| decode_cursor(op, cursor))
-            .transpose()?;
-        // One row more than the page tells whether another page follows.
-        let mut found = tx.list_jobs(query, after.as_ref(), limit + 1)?;
-        let more = found.len() > usize::from(limit);
-        found.truncate(usize::from(limit));
-        let next = match found.last() {
-            Some(last) if more => Some(encode_cursor(
-                op,
-                &Keyset {
-                    key: last.created_at.to_rfc3339(),
-                    id: last.id.0,
-                },
-            )?),
-            _ => None,
-        };
+        let found = list_page(run.fingerprinter(), query, page, |after, limit| {
+            tx.list_jobs_sorted(query, after, limit)
+        })?;
         let epoch = tx.epoch()?;
         let rows = found
+            .rows
             .into_iter()
             .map(|job| {
                 let billing = billing_of(tx, job.id)?;
                 job_row(job, epoch, billing)
             })
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next: found.next,
+            total: found.total,
+        })
     })
 }
 
@@ -525,7 +519,7 @@ fn current_job(tx: &mut (impl WorkTx + BusinessTx), id: JobId, revision: i64) ->
 }
 
 /// [`current_job`], refusing a cancelled one.
-fn changeable_job(
+pub(crate) fn changeable_job(
     tx: &mut (impl WorkTx + BusinessTx),
     id: JobId,
     revision: i64,
@@ -556,7 +550,10 @@ fn cancellable_job(
 }
 
 /// Refuses a job that a document, of this or of an earlier schema, bills.
-fn require_unbilled(tx: &mut (impl InvoiceTx + LegacyFinanceTx), id: JobId) -> Result<()> {
+pub(crate) fn require_unbilled(
+    tx: &mut (impl InvoiceTx + LegacyFinanceTx),
+    id: JobId,
+) -> Result<()> {
     if tx.job_billing(id)?.is_some() || !tx.legacy_billing(id)?.is_empty() {
         return Err(BackendError::Rule(RuleViolation::JobBilled));
     }
@@ -606,7 +603,7 @@ fn require_transition(allowed: bool) -> Result<()> {
 }
 
 /// Writes a changed job under its next revision.
-fn save_job(
+pub(crate) fn save_job(
     tx: &mut (impl WorkTx + BusinessTx + InvoiceTx + LegacyFinanceTx),
     mut job: StoredJob,
 ) -> Result<JobView> {

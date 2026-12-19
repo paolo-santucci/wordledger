@@ -8,364 +8,31 @@
 //! (`GuiBackend::open_profile` + `PolicyAdmin`); the adapter itself only ever
 //! sees the `Backend` view.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::path::PathBuf;
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use wl_backend_api::{
-    AccessMode, CivilDateTime, CrmBackend, DatasetAdmin, ExternalInterface, FinanceBackend,
-    InvoiceDetail, ItemPricing, NewClient, NewInvoiceDraft, NewJob, PartyKind, PolicyAdmin,
-    PricingMode, RateChoice, UserConfirmed, WorkBackend,
+    AccessMode, CivilDateTime, CrmBackend, FinanceBackend, InvoiceDetail, ItemPricing, NewClient,
+    NewInvoiceDraft, NewJob, OperationId, PartyKind, PricingMode, RateChoice, WorkBackend,
 };
 use wl_backend_local::GuiBackend;
-use wl_platform::{DEVELOPMENT_PROFILE_ENV, development_profile_dir};
 
 #[path = "../../cli/tests/support/bad_dataset.rs"]
 mod bad_dataset;
-#[path = "../../../tests/support/executable.rs"]
-mod executable;
+#[allow(dead_code)]
+#[path = "support/session.rs"]
+mod session;
 
 use bad_dataset::{BadDataset, data_files};
+use session::{
+    Profile, Session, assert_success, assert_tool_error, expect_startup_rejection, new_client,
+    payload, registry_tools,
+};
 
-const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
-
-struct Profile {
-    name: String,
-    path: PathBuf,
-}
-
-impl Profile {
-    /// A profile with the MCP mode set and a dataset created by its owner.
-    fn new(mode: AccessMode) -> Self {
-        let profile = Self::without_dataset(mode);
-        GuiBackend::open_profile(&profile.name)
-            .unwrap()
-            .create_dataset(UserConfirmed::by_owner())
-            .unwrap();
-        profile
-    }
-
-    fn without_dataset(mode: AccessMode) -> Self {
-        let token = tempfile::Builder::new()
-            .prefix("mcp-")
-            .rand_bytes(20)
-            .tempdir()
-            .unwrap();
-        let name = token
-            .path()
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .to_ascii_lowercase();
-        let path = development_profile_dir(&name).unwrap();
-
-        // Composition-root fixture: initializes the policy store and seeds the
-        // MCP mode. The child process only reads the resulting policy.
-        {
-            let gui = GuiBackend::open_profile(&name).unwrap();
-            let current = gui.policy(ExternalInterface::Mcp).unwrap();
-            gui.set_policy(ExternalInterface::Mcp, mode, current.revision, true)
-                .unwrap();
-        }
-
-        Self { name, path }
-    }
-}
-
-impl Drop for Profile {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
-    }
-}
-
-struct Session {
-    profile: Profile,
-    child: Child,
-    stdin: Option<ChildStdin>,
-    lines: Receiver<Option<String>>,
-    stderr: Option<JoinHandle<String>>,
-    next_id: i64,
-}
-
-impl Session {
-    fn spawn(mode: AccessMode) -> Self {
-        Self::start(Profile::new(mode))
-    }
-
-    fn start(profile: Profile) -> Self {
-        let mut child = Command::new(executable::built_executable(env!(
-            "CARGO_BIN_EXE_wordlegger-mcp"
-        )))
-        .env(DEVELOPMENT_PROFILE_ENV, &profile.name)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("launch wordlegger-mcp");
-
-        let stdin = child.stdin.take().expect("child stdin");
-        let stdout = child.stdout.take().expect("child stdout");
-        let stderr = child.stderr.take().expect("child stderr");
-
-        let (sender, lines) = mpsc::channel();
-        let _reader = std::thread::spawn(move || {
-            let mut reader = BufReader::new(stdout);
-            loop {
-                let mut line = String::new();
-                match reader.read_line(&mut line) {
-                    Ok(0) | Err(_) => {
-                        let _ = sender.send(None);
-                        break;
-                    }
-                    Ok(_) => {
-                        if sender.send(Some(line)).is_err() {
-                            break;
-                        }
-                    }
-                }
-            }
-        });
-        let stderr = std::thread::spawn(move || {
-            let mut text = String::new();
-            let _ = BufReader::new(stderr).read_to_string(&mut text);
-            text
-        });
-
-        let mut session = Self {
-            profile,
-            child,
-            stdin: Some(stdin),
-            lines,
-            stderr: Some(stderr),
-            next_id: 0,
-        };
-        session.initialize();
-        session
-    }
-
-    fn initialize(&mut self) {
-        let response = self.request(
-            "initialize",
-            json!({
-                "protocolVersion": "2025-06-18",
-                "capabilities": {},
-                "clientInfo": { "name": "wordlegger-phase0-test", "version": "0.0.0" }
-            }),
-        );
-        assert!(
-            response.get("error").is_none(),
-            "initialize failed: {response}"
-        );
-        self.notify("notifications/initialized", json!({}));
-    }
-
-    fn request(&mut self, method: &str, params: Value) -> Value {
-        self.next_id += 1;
-        let id = self.next_id;
-        self.send(json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "method": method,
-            "params": params
-        }));
-        loop {
-            let line = self.recv_line();
-            let message: Value = serde_json::from_str(line.trim_end()).unwrap_or_else(|_| {
-                panic!("stdout carried non-protocol data instead of JSON-RPC: {line:?}")
-            });
-            if message.get("id") == Some(&json!(id)) {
-                return message;
-            }
-        }
-    }
-
-    fn notify(&mut self, method: &str, params: Value) {
-        self.send(json!({
-            "jsonrpc": "2.0",
-            "method": method,
-            "params": params
-        }));
-    }
-
-    fn send(&mut self, message: Value) {
-        let stdin = self.stdin.as_mut().expect("stdin is open");
-        writeln!(stdin, "{message}").expect("write request");
-        stdin.flush().expect("flush request");
-    }
-
-    fn recv_line(&self) -> String {
-        match self.lines.recv_timeout(REPLY_TIMEOUT) {
-            Ok(Some(line)) => line,
-            Ok(None) => panic!("server closed stdout before replying"),
-            Err(error) => panic!("timed out waiting for a server reply: {error}"),
-        }
-    }
-
-    fn read_line(&self) -> Option<String> {
-        match self.lines.recv_timeout(REPLY_TIMEOUT) {
-            Ok(line) => line,
-            Err(error) => panic!("timed out waiting for the session to end: {error}"),
-        }
-    }
-
-    fn tools(&mut self) -> Vec<String> {
-        let response = self.request("tools/list", json!({}));
-        assert!(
-            response.get("error").is_none(),
-            "tools/list failed: {response}"
-        );
-        response["result"]["tools"]
-            .as_array()
-            .expect("tools array")
-            .iter()
-            .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
-            .collect()
-    }
-
-    fn call(&mut self, name: &str, arguments: Value) -> Value {
-        let response = self.request(
-            "tools/call",
-            json!({ "name": name, "arguments": arguments }),
-        );
-        assert!(
-            response.get("error").is_none(),
-            "protocol error calling {name}: {response}"
-        );
-        response["result"].clone()
-    }
-
-    fn set_mode(&self, desired: AccessMode) {
-        let gui = GuiBackend::open_profile(&self.profile.name).unwrap();
-        let current = gui.policy(ExternalInterface::Mcp).unwrap();
-        gui.set_policy(ExternalInterface::Mcp, desired, current.revision, true)
-            .unwrap();
-    }
-
-    fn shutdown(mut self) {
-        drop(self.stdin.take());
-        while self.read_line().is_some() {}
-        let status = self.child.wait().expect("wait for server exit");
-        let stderr = self
-            .stderr
-            .take()
-            .and_then(|handle| handle.join().ok())
-            .unwrap_or_default();
-        assert!(status.success(), "server exited with {status}: {stderr}");
-    }
-
-    fn expect_terminated(mut self) {
-        // Keep stdin open: only the revocation supervisor may end the session.
-        while self.read_line().is_some() {}
-        let status = self.child.wait().expect("wait for server exit");
-        let stderr = self
-            .stderr
-            .take()
-            .and_then(|handle| handle.join().ok())
-            .unwrap_or_default();
-        assert!(status.success(), "server exited with {status}: {stderr}");
-        assert!(
-            self.stdin.is_some(),
-            "the test must keep stdin open until the supervisor terminates"
-        );
-    }
-}
-
-impl Drop for Session {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        if let Some(handle) = self.stderr.take() {
-            let _ = handle.join();
-        }
-    }
-}
-
-fn expect_startup_rejection(profile: Profile) {
-    let mut child = Command::new(executable::built_executable(env!(
-        "CARGO_BIN_EXE_wordlegger-mcp"
-    )))
-    .env(DEVELOPMENT_PROFILE_ENV, &profile.name)
-    .stdin(Stdio::null())
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped())
-    .spawn()
-    .expect("launch wordlegger-mcp");
-
-    let deadline = Duration::from_secs(10);
-    let mut waited = Duration::ZERO;
-    let status = loop {
-        if let Some(status) = child.try_wait().expect("poll server") {
-            break status;
-        }
-        if waited >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("server did not reject startup");
-        }
-        std::thread::sleep(Duration::from_millis(50));
-        waited += Duration::from_millis(50);
-    };
-
-    let mut stdout = String::new();
-    child
-        .stdout
-        .take()
-        .expect("stdout")
-        .read_to_string(&mut stdout)
-        .expect("read stdout");
-    let mut stderr = String::new();
-    child
-        .stderr
-        .take()
-        .expect("stderr")
-        .read_to_string(&mut stderr)
-        .expect("read stderr");
-    let _ = child.wait();
-
-    assert!(
-        !status.success(),
-        "server accepted invalid startup: {status}"
-    );
-    assert!(
-        stdout.is_empty(),
-        "protocol stdout must stay clean: {stdout:?}"
-    );
-    assert!(
-        stderr.contains("ACCESS_DENIED"),
-        "unexpected startup diagnostics: {stderr:?}"
-    );
-}
-
-/// Read the structured payload, tolerating a client-visible text fallback.
-fn payload(result: &Value) -> Value {
-    if let Some(value) = result.get("structuredContent") {
-        return value.clone();
-    }
-    let text = result["content"][0]["text"].as_str().expect("text content");
-    serde_json::from_str(text).expect("JSON payload")
-}
-
-fn assert_tool_error(result: &Value, code: &str) {
-    assert_eq!(
-        result["isError"],
-        json!(true),
-        "expected tool error: {result}"
-    );
-    assert_eq!(payload(result)["error"], json!(code), "{result}");
-}
-
-fn assert_success(result: &Value) -> Value {
-    assert_ne!(
-        result["isError"],
-        json!(true),
-        "unexpected tool error: {result}"
-    );
-    payload(result)
+/// The code of a call that did not fit its tool: a structured tool error.
+fn protocol_error(response: &Value) -> &Value {
+    assert_eq!(response["result"]["isError"], json!(true), "{response}");
+    &response["result"]["structuredContent"]["code"]
 }
 
 #[test]
@@ -385,11 +52,11 @@ fn read_only_serves_reads_and_denies_writes() {
     let mut session = Session::spawn(AccessMode::ReadOnly);
 
     assert_eq!(
-        assert_success(&session.call("read_demo", json!({}))),
-        json!({ "value": 0, "revision": 0 })
+        assert_success(&session.call("client_list", json!({}))),
+        json!({ "rows": [], "next": null })
     );
     assert_tool_error(
-        &session.call("increment_demo", json!({ "expected_revision": 0 })),
+        &session.call("client_create", new_client("read-only")),
         "ACCESS_DENIED",
     );
 
@@ -403,11 +70,11 @@ fn read_rejects_unexpected_arguments_and_identity() {
     let response = session.request(
         "tools/call",
         json!({
-            "name": "read_demo",
+            "name": "client_list",
             "arguments": { "interface": "mcp" }
         }),
     );
-    assert_eq!(response["error"]["message"], json!("UNKNOWN_ARGUMENT"));
+    assert_eq!(protocol_error(&response), &json!("UNKNOWN_ARGUMENT"));
 
     session.shutdown();
 }
@@ -415,23 +82,24 @@ fn read_rejects_unexpected_arguments_and_identity() {
 #[test]
 fn runtime_mode_changes_apply_per_call_and_stale_discovery_is_denied() {
     let mut session = Session::spawn(AccessMode::ReadOnly);
-    assert_success(&session.call("read_demo", json!({})));
+    assert_success(&session.call("client_list", json!({})));
 
     // Re-enabling takes effect without restarting the session.
     session.set_mode(AccessMode::ReadWrite);
-    let first = session.call("increment_demo", json!({ "expected_revision": 0 }));
-    assert_eq!(assert_success(&first), json!({ "value": 1, "revision": 1 }));
+    let first = session.call("client_create", new_client("mode-change"));
+    assert_eq!(assert_success(&first)["revision"], json!(0));
 
     // This catalogue is now known to the client under Read & write.
-    assert_eq!(session.tools(), vec!["read_demo", "increment_demo"]);
+    assert_eq!(session.tools(), registry_tools(AccessMode::ReadWrite));
 
     // Downgrade: the discovered write tool no longer has a right.
     session.set_mode(AccessMode::ReadOnly);
     assert_tool_error(
-        &session.call("increment_demo", json!({ "expected_revision": 1 })),
+        &session.call("client_create", new_client("mode-change-denied")),
         "ACCESS_DENIED",
     );
-    assert_success(&session.call("read_demo", json!({})));
+    assert_success(&session.call("client_list", json!({})));
+    assert_eq!(session.tools(), registry_tools(AccessMode::ReadOnly));
 
     session.shutdown();
 }
@@ -439,7 +107,7 @@ fn runtime_mode_changes_apply_per_call_and_stale_discovery_is_denied() {
 #[test]
 fn runtime_disable_terminates_the_session() {
     let mut session = Session::spawn(AccessMode::ReadOnly);
-    assert_success(&session.call("read_demo", json!({})));
+    assert_success(&session.call("client_list", json!({})));
 
     session.set_mode(AccessMode::Disabled);
     session.expect_terminated();
@@ -449,29 +117,52 @@ fn runtime_disable_terminates_the_session() {
 fn write_is_revision_checked_and_input_is_narrow() {
     let mut session = Session::spawn(AccessMode::ReadWrite);
 
-    assert_success(&session.call("increment_demo", json!({ "expected_revision": 0 })));
+    let created = assert_success(&session.call("client_create", new_client("revision")));
+    let id = created["id"].clone();
+    let revision = created["revision"].clone();
+
+    let renamed = session.call(
+        "client_update",
+        json!({ "id": id, "expected_revision": revision, "name": "Renamed" }),
+    );
+    assert_eq!(assert_success(&renamed)["name"], json!("Renamed"));
     assert_tool_error(
-        &session.call("increment_demo", json!({ "expected_revision": 0 })),
+        &session.call(
+            "client_update",
+            json!({ "id": id, "expected_revision": revision, "name": "Stale" }),
+        ),
         "REVISION_CONFLICT",
     );
 
     let missing = session.request(
         "tools/call",
-        json!({ "name": "increment_demo", "arguments": {} }),
+        json!({ "name": "client_update", "arguments": { "id": id, "name": "No revision" } }),
     );
-    assert_eq!(missing["error"]["message"], json!("MISSING_ARGUMENT"));
+    assert_eq!(protocol_error(&missing), &json!("MISSING_ARGUMENT"));
 
     let unknown = session.request(
         "tools/call",
         json!({
-            "name": "increment_demo",
-            "arguments": { "expected_revision": 1, "interface": "mcp" }
+            "name": "client_update",
+            "arguments": { "id": id, "expected_revision": 1, "interface": "mcp" }
         }),
     );
-    assert_eq!(unknown["error"]["message"], json!("UNKNOWN_ARGUMENT"));
+    assert_eq!(protocol_error(&unknown), &json!("UNKNOWN_ARGUMENT"));
 
+    // A revision beyond 2^53 cannot be one a JSON client read.
+    let beyond = session.request(
+        "tools/call",
+        json!({
+            "name": "client_update",
+            "arguments": { "id": id, "expected_revision": 9_007_199_254_740_993_u64 }
+        }),
+    );
+    assert_eq!(protocol_error(&beyond), &json!("INVALID_ARGUMENT"));
+
+    // The session continues after every refusal.
     let unknown_tool = session.request("tools/call", json!({ "name": "run_sql", "arguments": {} }));
-    assert_eq!(unknown_tool["error"]["message"], json!("UNKNOWN_TOOL"));
+    assert_eq!(protocol_error(&unknown_tool), &json!("UNKNOWN_TOOL"));
+    assert_success(&session.call("client_list", json!({})));
 
     session.shutdown();
 }
@@ -496,11 +187,8 @@ fn an_absent_or_empty_store_is_never_created_or_changed() {
         }
         let mut session = Session::start(profile);
 
-        assert_tool_error(&session.call("read_demo", json!({})), code);
-        assert_tool_error(
-            &session.call("increment_demo", json!({ "expected_revision": 0 })),
-            code,
-        );
+        assert_tool_error(&session.call("client_list", json!({})), code);
+        assert_tool_error(&session.call("client_create", new_client("absent")), code);
 
         assert_eq!(
             std::fs::read(&store).ok(),
@@ -524,15 +212,11 @@ fn every_bad_dataset_is_refused_per_call_and_left_unchanged() {
         let mut session = Session::start(profile);
 
         for result in [
-            session.call("read_demo", json!({})),
-            session.call("increment_demo", json!({ "expected_revision": 0 })),
+            session.call("client_list", json!({})),
+            session.call("client_create", new_client("bad-dataset")),
         ] {
             assert_eq!(result["isError"], json!(true), "{case:?}: {result}");
-            assert_eq!(
-                payload(&result),
-                json!({ "error": case.code() }),
-                "{case:?}"
-            );
+            assert_eq!(payload(&result), json!({ "code": case.code() }), "{case:?}");
         }
 
         assert_eq!(data_files(&root), before, "{case:?}");
@@ -561,9 +245,9 @@ fn a_busy_or_damaged_dataset_keeps_the_session_until_it_is_disabled() {
     // Longer than the policy monitor's poll.
     std::thread::sleep(Duration::from_millis(1200));
 
-    assert_tool_error(&session.call("read_demo", json!({})), "MAINTENANCE_BUSY");
+    assert_tool_error(&session.call("client_list", json!({})), "MAINTENANCE_BUSY");
     drop(held);
-    assert_success(&session.call("read_demo", json!({})));
+    assert_success(&session.call("client_list", json!({})));
 
     let dataset = std::fs::read_dir(root.join("datasets"))
         .unwrap()
@@ -572,7 +256,7 @@ fn a_busy_or_damaged_dataset_keeps_the_session_until_it_is_disabled() {
         .unwrap();
     std::fs::write(dataset.path().join("business.sqlite"), b"not a database").unwrap();
     std::thread::sleep(Duration::from_millis(1200));
-    assert_tool_error(&session.call("read_demo", json!({})), "DATASET_DAMAGED");
+    assert_tool_error(&session.call("client_list", json!({})), "DATASET_DAMAGED");
 
     session.set_mode(AccessMode::Disabled);
     session.expect_terminated();
@@ -651,36 +335,237 @@ fn no_finance_tool_is_listed_and_a_definitive_call_changes_nothing() {
     let before = data_files(&root);
     let mut session = Session::start(profile);
 
-    assert_eq!(session.tools(), ["read_demo", "increment_demo"]);
+    let listed = session.tools();
+    assert_eq!(listed, registry_tools(AccessMode::ReadWrite));
+    for forbidden in [
+        "invoice_issue",
+        "invoice_void",
+        "payment_record",
+        "refund_record",
+    ] {
+        assert!(!listed.iter().any(|name| name == forbidden), "{forbidden}");
+    }
     let target = json!({ "id": draft.id, "expected_revision": draft.revision });
     for name in [
         "issue_invoice",
         "invoice.issue",
-        "void_invoice",
-        "record_payment",
-        "record_refund",
-        "allocate_payment",
-        "record_adjustment",
+        "invoice_issue",
+        "invoice_void",
+        "payment_record",
+        "payment_allocate",
+        "adjustment_record",
+        "proposal_approve",
+        "proposal_reject",
+        "proposal_execute",
+        "demo_read",
+        "read_demo",
     ] {
         let response = session.request(
             "tools/call",
             json!({ "name": name, "arguments": target.clone() }),
         );
-        assert_eq!(
-            response["error"]["message"],
-            json!("UNKNOWN_TOOL"),
-            "{name}"
-        );
+        assert_eq!(protocol_error(&response), &json!("UNKNOWN_TOOL"), "{name}");
     }
     let generic = session.request(
         "tools/call",
         json!({
-            "name": "increment_demo",
-            "arguments": { "expected_revision": 0, "operation": "invoice.issue" }
+            "name": "client_list",
+            "arguments": { "operation": "invoice.issue" }
         }),
     );
-    assert_eq!(generic["error"]["message"], json!("UNKNOWN_ARGUMENT"));
+    assert_eq!(protocol_error(&generic), &json!("UNKNOWN_ARGUMENT"));
     // Read before the session, which owns the profile, removes it.
     assert_eq!(data_files(&root), before);
+    session.shutdown();
+}
+
+/// FR-01: the advertised tools are the registry's offer, for each mode as it is now.
+#[test]
+fn fr_mcp_01_list_over_the_wire_equals_offered() {
+    let mut session = Session::spawn(AccessMode::ReadOnly);
+    assert_eq!(session.tools(), registry_tools(AccessMode::ReadOnly));
+
+    session.set_mode(AccessMode::ReadWrite);
+    let response = session.request("tools/list", json!({}));
+    let tools = response["result"]["tools"].as_array().expect("tools");
+    let names: Vec<&str> = tools
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(names, registry_tools(AccessMode::ReadWrite));
+    for tool in tools {
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["type"], json!("object"), "{tool}");
+        assert_eq!(schema["additionalProperties"], json!(false), "{tool}");
+        assert!(
+            tool["description"]
+                .as_str()
+                .is_some_and(|text| !text.is_empty()),
+            "{tool}"
+        );
+    }
+
+    // The demo record is a smoke path of the CLI, not an MCP tool.
+    for name in ["read_demo", "increment_demo", "demo_read", "demo_increment"] {
+        assert!(!names.contains(&name), "{name}");
+    }
+    session.shutdown();
+}
+
+/// FR-01 and FR-06: a tool that is not offered in this mode is absent and refused by name.
+#[test]
+fn fr_mcp_01_read_only_refuses_proposal_create_by_name() {
+    let mut session = Session::spawn(AccessMode::ReadOnly);
+    let listed = session.tools();
+    assert!(listed.iter().any(|name| name == "proposal_get"));
+    assert!(!listed.iter().any(|name| name == "proposal_create"));
+
+    let action = json!({
+        "kind": "client.archive",
+        "payload": { "id": "0".repeat(32), "expected_revision": 0 },
+        "idempotency_key": "read-only-proposal"
+    });
+    assert_tool_error(&session.call("proposal_create", action), "ACCESS_DENIED");
+    session.shutdown();
+}
+
+/// FR-01, FR-06: every operation is either routed to a typed call or an unknown tool.
+#[test]
+fn fr_mcp_01_every_operation_is_routed_or_unknown() {
+    let mut session = Session::spawn(AccessMode::ReadWrite);
+    for op in OperationId::ALL {
+        let name = op.code().replace('.', "_");
+        let response = session.request("tools/call", json!({ "name": name, "arguments": {} }));
+        let unknown = response["result"]["structuredContent"]["code"] == json!("UNKNOWN_TOOL");
+        let hidden = op.spec().mcp == wl_backend_api::Exposure::Hidden;
+        assert_eq!(unknown, hidden, "{}: {response}", op.code());
+    }
+    // None of those calls ended the session.
+    assert_success(&session.call("client_list", json!({})));
+    session.shutdown();
+}
+
+/// FR-02: a keyed create needs its key, and repeating it creates one record.
+#[test]
+fn fr_mcp_02_keyed_create_replays_and_requires_the_key() {
+    let mut session = Session::spawn(AccessMode::ReadWrite);
+
+    let without = session.request(
+        "tools/call",
+        json!({ "name": "client_create", "arguments": { "kind": "client", "name": "No key" } }),
+    );
+    assert_eq!(protocol_error(&without), &json!("MISSING_ARGUMENT"));
+
+    let first = assert_success(&session.call("client_create", new_client("replay")));
+    let second = assert_success(&session.call("client_create", new_client("replay")));
+    assert_eq!(first["id"], second["id"]);
+    let rows = assert_success(&session.call("client_list", json!({})));
+    assert_eq!(rows["rows"].as_array().map(Vec::len), Some(1));
+
+    let reused = json!({ "kind": "client", "name": "Other", "idempotency_key": "replay" });
+    assert_tool_error(
+        &session.call("client_create", reused),
+        "IDEMPOTENCY_KEY_REUSED",
+    );
+    session.shutdown();
+}
+
+/// FR-02, FR-03: lists are bounded pages and the page size has a ceiling.
+#[test]
+fn fr_mcp_03_list_pages_are_bounded() {
+    let mut session = Session::spawn(AccessMode::ReadWrite);
+    for index in 0..3 {
+        assert_success(&session.call("client_create", new_client(&format!("page-{index}"))));
+    }
+
+    let page = assert_success(&session.call("client_list", json!({ "limit": 2 })));
+    assert_eq!(page["rows"].as_array().map(Vec::len), Some(2));
+    let cursor = page["next"].clone();
+    assert!(cursor.is_string(), "{page}");
+    let rest =
+        assert_success(&session.call("client_list", json!({ "limit": 2, "cursor": cursor })));
+    assert_eq!(rest["rows"].as_array().map(Vec::len), Some(1));
+
+    for limit in [101, 0] {
+        let refused = session.call("client_list", json!({ "limit": limit }));
+        assert_eq!(refused["isError"], json!(true), "{limit}: {refused}");
+        assert_eq!(payload(&refused)["reason"], json!("PAGE_SIZE"), "{limit}");
+    }
+    session.shutdown();
+}
+
+/// FR-02: the schema names of the registry fields are the names the typed requests read.
+#[test]
+fn fr_mcp_02_typed_writes_round_trip() {
+    let mut session = Session::spawn(AccessMode::ReadWrite);
+    let client = assert_success(&session.call("client_create", new_client("flow-client")));
+
+    let contact = assert_success(&session.call(
+        "contact_create",
+        json!({ "client": client["id"], "name": "Ada", "idempotency_key": "flow-contact" }),
+    ));
+    let renamed = session.call(
+        "contact_update",
+        json!({ "id": contact["id"], "expected_revision": contact["revision"], "role": "Buyer" }),
+    );
+    assert_eq!(assert_success(&renamed)["role"], json!("Buyer"));
+
+    assert_success(&session.call(
+        "history_create",
+        json!({
+            "client": client["id"], "kind": "note", "occurred_on": "2001-02-03",
+            "text": "Met", "idempotency_key": "flow-history"
+        }),
+    ));
+
+    let project = assert_success(&session.call(
+        "project_create",
+        json!({ "client": client["id"], "name": "Synthetic project", "idempotency_key": "flow-project" }),
+    ));
+    let job = assert_success(&session.call(
+        "job_create",
+        json!({
+            "client": client["id"], "project": project["id"], "name": "Synthetic job",
+            "pricing": { "mode": "flat", "rate": { "manual": "12.50" } },
+            "idempotency_key": "flow-job"
+        }),
+    ));
+    let reassigned = session.call(
+        "job_reassign",
+        json!({ "id": job["id"], "expected_revision": job["revision"], "membership": "independent" }),
+    );
+    let job = assert_success(&reassigned);
+    let completed = session.call(
+        "job_complete",
+        json!({ "id": job["id"], "expected_revision": job["revision"], "completed_at": "2001-02-03T04:05" }),
+    );
+    let job = assert_success(&completed);
+
+    let draft = assert_success(&session.call(
+        "invoice_create_draft",
+        json!({
+            "client": client["id"], "currency": "EUR", "jobs": [job["id"]],
+            "idempotency_key": "flow-invoice"
+        }),
+    ));
+    let detail = assert_success(&session.call("invoice_get", json!({ "id": draft["id"] })));
+    assert_eq!(detail["id"], draft["id"]);
+    let updated = session.call(
+        "invoice_update_draft",
+        json!({
+            "id": draft["id"], "expected_revision": draft["revision"],
+            "remove_jobs": [job["id"]], "notes": "Synthetic"
+        }),
+    );
+    assert_ne!(updated["isError"], json!(true), "{updated}");
+
+    let quote = assert_success(&session.call(
+        "quote_create",
+        json!({ "client": client["id"], "title": "Synthetic quote", "idempotency_key": "flow-quote" }),
+    ));
+    assert_success(&session.call(
+        "quote_clone",
+        json!({ "id": quote["id"], "idempotency_key": "flow-quote-clone" }),
+    ));
     session.shutdown();
 }

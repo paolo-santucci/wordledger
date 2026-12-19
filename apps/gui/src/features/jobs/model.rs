@@ -2,19 +2,24 @@
 //! model turns them into tagged requests and applies only the latest replies.
 
 use wl_backend_api::{
-    BackendError, ClientId, ContactId, Cursor, FieldId, FieldReason, ItemPreview, JobId, JobQuery,
-    Language, Membership, ProjectId, RecordId, SpecialStatusId, WorkStatus,
+    BackendError, ClientId, ContactId, Cursor, FieldId, FieldReason, ItemPreview, JobId, Language,
+    Membership, ProjectId, RecordId, SpecialStatusId, WorkStatus,
 };
 
+use super::editors::Editors;
 use super::form::JobForm;
+use super::grid::Browse;
 use super::worker::{Listed, Record, Refs, Reply, Request, Write};
 use crate::features::Context;
-use crate::features::catalog::editing::{EditIntent, Editing, Finished, Target};
 use crate::forms::input::Input;
 use crate::forms::pricing_editor::{Item, PricingEditor};
+use crate::forms::records::{DraftId, OpenRefusal, SaveOutcome};
 use crate::messages::Failure;
+use crate::shell::Route;
+use crate::widgets::conflict::Resolution;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
+use crate::widgets::state::Panel as ListState;
 use crate::worker::{Command, RequestTag};
 
 const LIST: &str = "jobs_list";
@@ -28,11 +33,23 @@ const WRITE: &str = "jobs_write";
 const ACTION: &str = "jobs_action";
 const CURRENT: &str = "jobs_current";
 
-/// What narrows the list.
-#[derive(Default)]
-pub struct Filter {
-    pub status: Option<WorkStatus>,
-    pub client: Option<(ClientId, String)>,
+/// What the module shows: the list (V01), a job read (V02) or an open editor
+/// (V03, V04). Open editors stay open behind the other two.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Front {
+    #[default]
+    List,
+    Record,
+    Editor,
+}
+
+/// Why something asked for did not happen, said beside the list or the editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notice {
+    /// Twelve editors hold unsaved changes: nothing is closed to make room (C50).
+    EditorsFull,
+    /// The list can be exported only once the export exists.
+    ExportUnavailable,
 }
 
 /// The review open over a record.
@@ -65,7 +82,13 @@ pub enum Pick {
 
 #[derive(Debug, Clone)]
 pub enum Intent {
-    Select(usize),
+    /// The grid asked for page 1 of the query it now holds.
+    Requery,
+    /// The dates typed in the range chip; `None` clears the range.
+    Dates(Option<(String, String)>),
+    Search,
+    ClearSearch,
+    Export,
     Open(JobId),
     More,
     Retry,
@@ -80,7 +103,11 @@ pub enum Intent {
     ClearContact,
     ChangePricing,
     ToggleStatus(SpecialStatusId),
-    Editor(EditIntent),
+    Save,
+    CancelEdit,
+    Resolve(Resolution),
+    /// To the files of the job in the Files module.
+    OpenFolder,
     AskComplete,
     AskReassign,
     AskCancel,
@@ -94,14 +121,15 @@ pub enum Intent {
 
 #[derive(Default)]
 pub struct Model {
-    pub filter: Filter,
+    pub browse: Browse,
     pub list: PagedList<Listed>,
-    pub selected: Option<usize>,
+    pub front: Front,
+    pub notice: Option<Notice>,
     /// The job whose record is shown.
     pub shown: Option<JobId>,
     pub record: Remote<Box<Record>>,
     pub refs: Remote<Box<Refs>>,
-    pub edit: Editing<JobForm>,
+    pub editors: Editors,
     pub pricing: PricingEditor,
     pub panel: Option<Panel>,
     pub picker: Picker<RecordId>,
@@ -111,9 +139,9 @@ pub struct Model {
     /// The currency of the client of a new job.
     currency: Remote<String>,
     action: Option<RequestTag>,
-    current: Remote<Box<Record>>,
-    wanted: Option<JobId>,
     language: Option<Language>,
+    /// The editor the price, the currency and the picker belong to.
+    owner: Option<DraftId>,
 }
 
 /// A reply of the wrong kind is a failure of the worker, never data.
@@ -140,12 +168,33 @@ impl Model {
         self.action.is_some()
     }
 
+    /// The form of the editor in front.
+    pub fn active_form(&self) -> Option<&JobForm> {
+        self.editors.active().map(|open| open.draft().value())
+    }
+
     /// The currency the open form is priced in.
     pub fn currency(&self) -> Option<&str> {
-        let open = self.edit.open.as_ref()?;
-        match &open.draft.value().saved {
+        match &self.active_form()?.saved {
             Some(saved) => Some(&saved.pricing.currency),
             None => self.currency.value().map(String::as_str),
+        }
+    }
+
+    /// Asks for page 1 of the query the grid holds. The footer has no count
+    /// while it is on its way: it never states the count of another query.
+    fn restart_list(&mut self) {
+        self.list.invalidate();
+        self.browse.grid.load_failed();
+    }
+
+    /// What the footer says follows what was loaded, never what was asked.
+    fn sync_footer(&mut self) {
+        let loaded = self.list.rows().len();
+        match self.list.panel() {
+            Some(ListState::Loading) => {}
+            Some(ListState::Error(_)) => self.browse.grid.load_failed(),
+            _ => self.browse.grid.loaded(loaded, self.list.total()),
         }
     }
 
@@ -157,7 +206,9 @@ impl Model {
                     Reply::Page(page) => Some(page),
                     _ => None,
                 });
-                self.list.accept(tag, page);
+                if self.list.accept(tag, page) {
+                    self.sync_footer();
+                }
             }
             RECORD => {
                 self.record.accept(tag, record_of(result));
@@ -216,6 +267,7 @@ impl Model {
                         .map(|(id, name, detail)| Choice { id, name, detail })
                         .collect(),
                     next: page.next,
+                    total: None,
                 })
             }
             _ => None,
@@ -228,20 +280,32 @@ impl Model {
             Reply::Saved(id) => Some(id),
             _ => None,
         });
-        let finished = self.edit.finished(tag, saved.map(drop));
-        match finished {
-            Finished::Stale => {}
-            Finished::Done => {
-                if let Ok(id) = saved {
-                    self.show_record(id);
-                }
-                self.list.invalidate();
-            }
-            Finished::Conflict(target) => {
-                self.wanted = Some(JobId(target.id));
-                self.current.invalidate();
-            }
-            Finished::Failed => {}
+        let Some((draft, outcome)) = self.editors.reply(tag, saved.map(drop)) else {
+            return;
+        };
+        // A conflict is read again by `load`; a refusal stays in the editor.
+        if let (SaveOutcome::Saved, Ok(job)) = (outcome, saved) {
+            self.saved(draft, job);
+        }
+    }
+
+    /// The editor of a saved job closes, unless something was typed meanwhile:
+    /// that stays, to be saved against the revision it will meet.
+    fn saved(&mut self, draft: DraftId, job: JobId) {
+        self.restart_list();
+        let typed_meanwhile = self
+            .editors
+            .get_mut(draft)
+            .is_some_and(|open| open.draft().is_dirty());
+        if typed_meanwhile {
+            return;
+        }
+        let in_front = self.front == Front::Editor && self.editors.active_id() == Some(draft);
+        self.editors.close(draft);
+        if in_front {
+            self.show_job(job);
+        } else {
+            self.settle_front();
         }
     }
 
@@ -264,21 +328,13 @@ impl Model {
             Some(_) => return,
         }
         self.record.invalidate();
-        self.list.invalidate();
+        self.restart_list();
     }
 
+    /// The job as it is now, read for the editor in conflict that asked.
     fn apply_current(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
-        if !self.current.accept(tag, record_of(result)) {
-            return;
-        }
-        self.wanted = None;
-        // Saving again meets the conflict again, which reads the record again.
-        self.edit.failure = self.current.failure().or(self.edit.failure);
-        if let Some(record) = self.current.value() {
-            let target = target_of(record);
-            let form = self.form_of(record);
-            self.edit.compare(target, form);
-        }
+        let read = record_of(result).map(|record| (record.job.revision, self.form_of(&record)));
+        self.editors.compared(tag, read);
     }
 
     fn form_of(&self, record: &Record) -> JobForm {
@@ -287,40 +343,59 @@ impl Model {
         JobForm::of(record, ratios, self.language())
     }
 
-    fn show_record(&mut self, id: JobId) {
+    fn show_job(&mut self, id: JobId) {
         self.shown = Some(id);
+        self.front = Front::Record;
         self.record.invalidate();
         self.panel = None;
         self.failure = None;
         self.action = None;
     }
 
+    /// Back to what is still there once the editor in front is gone.
+    pub(super) fn settle_front(&mut self) {
+        if self.front == Front::Editor && self.editors.active_id().is_none() {
+            self.front = if self.shown.is_some() {
+                Front::Record
+            } else {
+                Front::List
+            };
+        }
+    }
+
     /// A new epoch: what was read is dropped, what was typed stays.
     pub fn invalidate_reads(&mut self) {
-        self.list.invalidate();
-        self.selected = None;
+        self.restart_list();
         self.record.invalidate();
         self.refs.invalidate();
         self.pricing.invalidate();
         self.currency.invalidate();
-        self.current.invalidate();
         self.picker = Picker::default();
         self.panel = None;
         self.action = None;
         self.failure = None;
-        self.edit.invalidate();
+    }
+
+    /// The dataset was replaced: the selection names jobs of another one.
+    pub fn dataset_changed(&mut self) {
+        self.browse.grid.selection_mut().clear();
+        self.editors.dataset_changed();
     }
 
     /// Sends what the view is missing.
     pub fn load(&mut self, cx: &mut Context) {
         self.language = Some(cx.language);
-        if self.edit.open.is_some() || self.shown.is_some() {
+        self.follow_editor();
+        let refs = self.refs.value().map(|refs| &**refs);
+        self.editors.refresh_differences(cx.texts, refs);
+        if self.front == Front::List {
+            if self.list.needs_load() {
+                let filtered = self.browse.is_filtered();
+                let tag = self.list.refresh(cx.tags, LIST, filtered);
+                self.send_list(tag, None, cx);
+            }
+        } else {
             self.load_references(cx);
-        } else if self.list.needs_load() {
-            let filtered = self.filter.status.is_some() || self.filter.client.is_some();
-            self.selected = None;
-            let tag = self.list.refresh(cx.tags, LIST, filtered);
-            self.send_list(tag, None, cx);
         }
         if let Some(id) = self.shown
             && self.record.needs_load()
@@ -328,13 +403,24 @@ impl Model {
             let tag = self.record.begin(cx.tags, RECORD);
             cx.send(Command::Jobs(tag, Request::Record(id)));
         }
-        if let Some(id) = self.wanted
-            && self.current.needs_load()
-        {
-            let tag = self.current.begin(cx.tags, CURRENT);
-            cx.send(Command::Jobs(tag, Request::Record(id)));
+        for (tag, job) in self.editors.reads(cx.tags, CURRENT) {
+            cx.send(Command::Jobs(tag, Request::Record(JobId(job))));
         }
         self.load_price(cx);
+    }
+
+    /// The price, the currency and the picker are those of the editor in
+    /// front: another editor starts from none of them.
+    fn follow_editor(&mut self) {
+        let active = self.editors.active_id();
+        if self.owner == active {
+            return;
+        }
+        self.owner = active;
+        self.pricing = PricingEditor::default();
+        self.currency.invalidate();
+        self.picker = Picker::default();
+        self.pick = None;
     }
 
     fn load_references(&mut self, cx: &mut Context) {
@@ -350,10 +436,13 @@ impl Model {
 
     /// The client currency of a new job and the preview of its price.
     fn load_price(&mut self, cx: &mut Context) {
-        let Some(open) = &self.edit.open else {
+        if self.front != Front::Editor {
+            return;
+        }
+        let active = self.editors.active();
+        let Some(form) = active.map(|open| open.draft().value()) else {
             return;
         };
-        let form = open.draft.value();
         let Some((client, _)) = form.client else {
             return;
         };
@@ -383,18 +472,30 @@ impl Model {
     }
 
     fn send_list(&self, tag: RequestTag, cursor: Option<Cursor>, cx: &mut Context) {
-        let query = JobQuery {
-            client: self.filter.client.as_ref().map(|(id, _)| *id),
-            membership: None,
-            status: self.filter.status,
-        };
+        let query = self.browse.query().clone();
         cx.send(Command::Jobs(tag, Request::List { query, cursor }));
     }
 
     pub fn act(&mut self, intent: Intent, cx: &mut Context) {
         match intent {
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::Open(id) => self.show_record(id),
+            Intent::Requery => self.restart_list(),
+            Intent::Dates(typed) => {
+                if self.browse.set_dates(cx.language, typed) {
+                    self.restart_list();
+                }
+            }
+            Intent::Search => {
+                if self.browse.apply_search() {
+                    self.restart_list();
+                }
+            }
+            Intent::ClearSearch => {
+                if self.browse.clear_search() {
+                    self.restart_list();
+                }
+            }
+            Intent::Export => self.notice = Some(Notice::ExportUnavailable),
+            Intent::Open(id) => self.show_job(id),
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
                     self.send_list(tag, Some(cursor), cx);
@@ -402,16 +503,19 @@ impl Model {
             }
             Intent::Retry => self.retry(),
             Intent::Status(status) => {
-                self.filter.status = status;
-                self.list.invalidate();
+                if self.browse.set_status(status) {
+                    self.restart_list();
+                }
             }
             Intent::AllClients => {
-                self.filter.client = None;
-                self.list.invalidate();
+                if self.browse.set_client(None) {
+                    self.restart_list();
+                }
             }
-            Intent::New => self.start(None, JobForm::default()),
+            Intent::New => self.start_new(),
             Intent::Back => {
                 self.shown = None;
+                self.front = Front::List;
                 self.panel = None;
                 self.failure = None;
                 self.action = None;
@@ -439,9 +543,17 @@ impl Model {
                     form.toggle(status);
                 }
             }
-            Intent::Editor(intent) => {
-                if let Some((tag, write)) = self.edit.act(intent, cx, WRITE) {
-                    cx.send(Command::Jobs(tag, Request::Write(write)));
+            Intent::Save => {
+                if let Some(draft) = self.editors.active_id() {
+                    self.save_draft(draft, cx);
+                }
+            }
+            Intent::CancelEdit => cx.leave_editor(),
+            Intent::OpenFolder => cx.navigate(Route::Files),
+            Intent::Resolve(resolution) => {
+                let refs = self.refs.value().map(|refs| &**refs);
+                if let Some(draft) = self.editors.active_id() {
+                    self.editors.resolve(draft, resolution, cx.texts, refs);
                 }
             }
             Intent::AskComplete => self.ask(Panel::Complete {
@@ -480,34 +592,57 @@ impl Model {
     fn retry(&mut self) {
         self.failure = None;
         self.refs.invalidate();
-        if self.shown.is_some() {
-            self.record.invalidate();
-        } else {
-            self.list.invalidate();
+        self.editors.retry_reads();
+        match self.front {
+            Front::List => self.restart_list(),
+            Front::Record | Front::Editor => {
+                if self.shown.is_some() {
+                    self.record.invalidate();
+                }
+            }
         }
     }
 
-    fn start(&mut self, target: Option<Target>, form: JobForm) {
-        self.currency.invalidate();
-        self.pricing = PricingEditor::default();
+    /// Sends the write of one editor; unreadable input sends none.
+    pub fn save_draft(&mut self, draft: DraftId, cx: &mut Context) {
+        let sent = self.editors.submit(draft, cx.language, cx.tags, WRITE);
+        if let Some((tag, write)) = sent {
+            cx.send(Command::Jobs(tag, Request::Write(write)));
+        }
+    }
+
+    fn start_new(&mut self) {
+        let title = crate::i18n::catalog(self.language()).tr("jobs.form.new");
+        self.start(None, title.to_owned(), JobForm::default());
+    }
+
+    /// Opens an editor, or shows the one already open for the same job.
+    fn start(&mut self, job: Option<(RecordId, i64)>, title: String, form: JobForm) {
         self.panel = None;
         self.failure = None;
         // Status definitions may have changed since they were read.
         self.refs.invalidate();
-        self.edit.start(target, form);
+        match self.editors.open(job, title, form) {
+            Ok(_) => {
+                self.front = Front::Editor;
+                self.notice = None;
+            }
+            Err(OpenRefusal::Full) => self.notice = Some(Notice::EditorsFull),
+        }
     }
 
     fn edit_shown(&mut self) {
         let Some(record) = self.record.value() else {
             return;
         };
-        let (target, form) = (target_of(record), self.form_of(record));
-        self.start(Some(target), form);
+        let job = (record.job.id.0, record.job.revision);
+        let (title, form) = (record.job.code.clone(), self.form_of(record));
+        self.start(Some(job), title, form);
     }
 
     fn form_mut(&mut self) -> Option<&mut JobForm> {
-        let open = self.edit.open.as_mut()?;
-        Some(open.draft.value_mut())
+        let open = self.editors.active_mut()?;
+        Some(open.draft_mut().value_mut())
     }
 
     fn ask(&mut self, panel: Panel) {
@@ -568,7 +703,7 @@ impl Model {
         match self.pick {
             Some(Pick::Move) => self.record.value().map(|record| record.job.client),
             _ => {
-                let form = self.edit.open.as_ref()?.draft.value();
+                let form = self.active_form()?;
                 form.client.as_ref().map(|(id, _)| *id)
             }
         }
@@ -627,8 +762,9 @@ impl Model {
         let name = found.map(|row| row.name.clone()).unwrap_or_default();
         match self.pick {
             Some(Pick::Filter) => {
-                self.filter.client = Some((ClientId(id), name));
-                self.list.invalidate();
+                if self.browse.set_client(Some((ClientId(id), name))) {
+                    self.restart_list();
+                }
             }
             Some(Pick::Client) => self.choose_client(ClientId(id), name),
             Some(Pick::Project) => {
@@ -663,13 +799,6 @@ impl Model {
         form.project = None;
         form.contact = None;
         self.currency.invalidate();
-    }
-}
-
-fn target_of(record: &Record) -> Target {
-    Target {
-        id: record.job.id.0,
-        revision: record.job.revision,
     }
 }
 

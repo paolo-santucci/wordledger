@@ -19,32 +19,45 @@ macro_rules! subcommands {
 }
 
 pub mod batch;
+pub mod calendar;
 pub mod catalog;
 pub mod clients;
 pub mod contacts;
 pub mod credit_notes;
+pub mod dashboard;
 pub mod demo;
 pub mod documents;
+pub mod export;
 pub mod finance;
 pub mod history;
+pub mod import;
 pub mod invoices;
+pub mod issuer;
+pub mod kb;
+pub mod migration;
 pub mod payments;
 pub mod prices;
+pub mod proposal;
 pub mod quotes;
 pub mod rates;
 pub mod refunds;
+pub mod reminder;
+pub mod search;
 pub mod settlements;
 pub mod templates;
+pub mod time;
+pub mod timer;
 pub mod work;
 
 use wl_backend_api::{
-    BackendError, BusinessBackend, DocumentBackend, ExportFormat, ExportRequest, ExportedFile,
-    FinanceBackend, RenditionId, ReportKind, SaveWhat, TemplateBackend,
+    BackendError, BusinessBackend, CancelToken, DocumentBackend, ExportFormat, ExportRecords,
+    ExportRequest, ExportedFile, FinanceBackend, ProposalBackend, RenditionId, ReportKind,
+    SaveWhat, TemplateBackend, TransferBackend,
 };
 
 use crate::args::Command;
 use crate::exit::{Failure, INCOMPLETE_BUNDLE_STATUS};
-use crate::output::{Format, Reply};
+use crate::output::{self, Format, Reply};
 
 /// What a command leaves to print.
 pub enum Answer<'a> {
@@ -62,6 +75,18 @@ pub enum Answer<'a> {
         id: RenditionId,
         what: SaveWhat,
     },
+    /// The records of a module as one file, asked for only when stdout can take
+    /// it.
+    Records {
+        backend: &'a dyn TransferBackend,
+        request: ExportRecords,
+    },
+    /// The pages of a document, rendered only when stdout can take them (as a
+    /// Netpbm stream) or when the metadata alone is asked for.
+    Pages {
+        backend: &'a dyn DocumentBackend,
+        preview: documents::Preview,
+    },
 }
 
 /// What one command writes.
@@ -77,6 +102,13 @@ impl Printed {
     fn text(text: String) -> Self {
         Self {
             stdout: text.into_bytes(),
+            incomplete: None,
+        }
+    }
+
+    fn bytes(stdout: Vec<u8>) -> Self {
+        Self {
+            stdout,
             incomplete: None,
         }
     }
@@ -118,6 +150,10 @@ impl std::fmt::Debug for Answer<'_> {
             Self::File { id, what, .. } => {
                 formatter.debug_tuple("File").field(id).field(what).finish()
             }
+            Self::Records { request, .. } => {
+                formatter.debug_tuple("Records").field(request).finish()
+            }
+            Self::Pages { preview, .. } => formatter.debug_tuple("Pages").field(preview).finish(),
         }
     }
 }
@@ -128,9 +164,23 @@ impl<'a> Answer<'a> {
     }
 
     /// Everything for stdout. `terminal` says that stdout is one, which
-    /// refuses the bytes of a document.
-    pub fn render(&self, format: Format, terminal: bool) -> Result<Printed, Failure> {
+    /// refuses the bytes of a document. Without a `format` the answer is JSON,
+    /// except for the pages of a preview, which are then the stream.
+    pub fn render(&self, format: Option<Format>, terminal: bool) -> Result<Printed, Failure> {
+        let stream = format.is_none();
+        let format = format.unwrap_or_default();
         match self {
+            Self::Pages { .. } if stream && terminal => Err(BackendError::StdoutIsTerminal.into()),
+            Self::Pages { backend, preview } => {
+                let pages = documents::preview_pages(*backend, preview)?;
+                if stream {
+                    output::pam(&pages.pages).map(Printed::bytes)
+                } else {
+                    output::page_metadata(&pages)?
+                        .render(format)
+                        .map(Printed::text)
+                }
+            }
             Self::Reply(reply) => reply.render(format).map(Printed::text),
             Self::Export { backend, report } => {
                 let request = ExportRequest {
@@ -139,7 +189,13 @@ impl<'a> Answer<'a> {
                 };
                 Ok(Printed::text(backend.export_report(&request)?.content))
             }
-            Self::File { .. } if terminal => Err(BackendError::StdoutIsTerminal.into()),
+            Self::File { .. } | Self::Records { .. } if terminal => {
+                Err(BackendError::StdoutIsTerminal.into())
+            }
+            Self::Records { backend, request } => {
+                let file = backend.export_records(request, &CancelToken::default())?;
+                Ok(Printed::file(file))
+            }
             Self::File { backend, id, what } => {
                 let file = match what {
                     SaveWhat::Pdf => backend.document_export_pdf(*id),
@@ -160,7 +216,9 @@ fn export_format(format: Format) -> Result<ExportFormat, Failure> {
     }
 }
 
-pub fn run<B: BusinessBackend + DocumentBackend + TemplateBackend>(
+pub fn run<
+    B: BusinessBackend + DocumentBackend + TemplateBackend + ProposalBackend + TransferBackend,
+>(
     backend: &B,
     command: Command,
 ) -> Result<Answer<'_>, Failure> {
@@ -191,7 +249,19 @@ pub fn run<B: BusinessBackend + DocumentBackend + TemplateBackend>(
         Command::Numbering { action } => rates::numbering(backend, action),
         Command::Demo { action } => demo::run(backend, action),
         Command::Document { action } => return documents::run(backend, action),
+        Command::Issuer { action } => issuer::run(backend, action),
         Command::Template { action } => templates::run(backend, action),
+        Command::Proposal { action } => proposal::run(backend, action),
+        Command::Search(args) => search::run(backend, args),
+        Command::Dashboard(args) => dashboard::run(backend, args),
+        Command::Calendar(args) => calendar::run(backend, args),
+        Command::Reminder(args) => reminder::run(backend, args),
+        Command::Timer(args) => timer::run(backend, args),
+        Command::Time(args) => time::run(backend, args),
+        Command::Kb(args) => kb::run(backend, args),
+        Command::Export(args) => return export::run(backend, args),
+        Command::Import(args) => import::run(backend, args),
+        Command::Migration(args) => migration::run(backend, args),
     };
     reply.map(Answer::Reply)
 }
@@ -204,6 +274,11 @@ mod tests {
     use clap::Parser;
     use std::collections::HashSet;
     use wl_backend_api::{Exposure, OperationId, mock::MockBackend};
+
+    mod preview;
+    mod proposals;
+    mod search_cal;
+    mod transfer;
 
     /// Run by `main` before any command.
     const PREFLIGHT: OperationId = OperationId::SessionCheck;
@@ -242,7 +317,19 @@ mod tests {
             batch::Payments::OPERATIONS,
             demo::Demo::OPERATIONS,
             documents::Documents::OPERATIONS,
+            issuer::Issuer::OPERATIONS,
             templates::Templates::OPERATIONS,
+            proposal::Proposals::OPERATIONS,
+            search::Search::OPERATIONS,
+            dashboard::Dashboard::OPERATIONS,
+            calendar::Calendar::OPERATIONS,
+            reminder::Reminders::OPERATIONS,
+            timer::Timers::OPERATIONS,
+            time::Entries::OPERATIONS,
+            kb::Articles::OPERATIONS,
+            export::OPERATIONS,
+            import::Imports::OPERATIONS,
+            migration::Migrations::OPERATIONS,
         ]
         .concat()
         .into_iter()
@@ -263,8 +350,20 @@ mod tests {
     }
 
     fn text(answer: &Answer<'_>, format: Format) -> Result<String, Failure> {
-        let printed = answer.render(format, false)?;
+        let printed = answer.render(Some(format), false)?;
         Ok(String::from_utf8(printed.stdout).unwrap())
+    }
+
+    #[test]
+    fn the_migration_report_reaches_the_backend() {
+        // The run is known and nothing is queued, so it is not supported (exit 10).
+        let mock = MockBackend::new();
+        mock.know(wl_backend_api::RecordId::parse(ID).unwrap(), 1);
+        let failure = parse_and_run(&mock, &["migration", "report", ID])
+            .and_then(|answer| text(&answer, Format::Json))
+            .unwrap_err();
+        assert_eq!(failure.status(), 10);
+        assert_eq!(mock.calls()[0].method, "migration_report");
     }
 
     #[test]
@@ -290,11 +389,25 @@ mod tests {
 
     /// The one finance call the command made, as `method(arguments)`.
     fn call_of(arguments: &[&str]) -> String {
+        call_with_status(arguments, 10)
+    }
+
+    /// The one call of a read of a single record: with nothing queued the mock
+    /// answers `NOT_FOUND` (exit 4), not `UNSUPPORTED` (exit 10).
+    fn record_read_call_of(arguments: &[&str]) -> String {
+        call_with_status(arguments, 4)
+    }
+
+    fn call_with_status(arguments: &[&str], status: u8) -> String {
         let mock = MockBackend::new();
         let failure = parse_and_run(&mock, arguments)
             .and_then(|answer| text(&answer, Format::Json))
             .unwrap_err();
-        assert_eq!(failure.status(), 10, "nothing is queued on the mock");
+        assert_eq!(
+            failure.status(),
+            status,
+            "nothing is queued on the mock: {arguments:?}"
+        );
         match mock.calls().as_slice() {
             [call] => format!("{}{}", call.method, call.arguments),
             calls => panic!("expected one call, got {calls:?}"),
@@ -689,6 +802,7 @@ mod tests {
             Ok(Page::<CashRow> {
                 rows: Vec::new(),
                 next: None,
+                total: None,
             }),
         );
         let text = json_of(&mock, &["payments", "list"]);
@@ -758,7 +872,7 @@ mod tests {
             mock.queue(method, Ok(exported_file(bytes.clone(), Vec::new())));
             let answer = parse_and_run(&mock, &["document", command, ID]).unwrap();
 
-            let printed = answer.render(Format::Json, false).unwrap();
+            let printed = answer.render(Some(Format::Json), false).unwrap();
 
             assert_eq!(printed.stdout, bytes, "{command}");
             assert_eq!(printed.incomplete, None);
@@ -772,7 +886,7 @@ mod tests {
             let mock = MockBackend::new();
             let answer = parse_and_run(&mock, &["document", command, ID]).unwrap();
 
-            let failure = answer.render(Format::Json, true).unwrap_err();
+            let failure = answer.render(Some(Format::Json), true).unwrap_err();
 
             assert_eq!(failure.status(), 2);
             assert!(failure.line().contains(r#""code":"STDOUT_IS_TERMINAL""#));
@@ -787,7 +901,7 @@ mod tests {
         mock.queue("document_export_bundle", Ok(file));
         let answer = parse_and_run(&mock, &["document", "export-bundle", ID]).unwrap();
 
-        let printed = answer.render(Format::Json, false).unwrap();
+        let printed = answer.render(Some(Format::Json), false).unwrap();
 
         // The bytes are still written; only the status and stderr tell.
         assert_eq!(printed.stdout, b"PK");
@@ -811,18 +925,29 @@ mod tests {
     #[test]
     fn each_document_and_template_read_calls_its_method() {
         let record = format!("invoice:{ID}");
-        let cases: [(&[&str], &str); 5] = [
-            (&["document", "list", "--record", &record], "document_list("),
-            (&["document", "get", ID], "document_get("),
-            (&["document", "verify", ID], "document_verify("),
-            (&["template", "list"], "template_list("),
+        // A list or a reference table with nothing queued is unsupported; a
+        // read of one rendition is not found.
+        let cases: [(&[&str], &str, bool); 5] = [
+            (
+                &["document", "list", "--record", &record],
+                "document_list(",
+                false,
+            ),
+            (&["document", "get", ID], "document_get(", true),
+            (&["document", "verify", ID], "document_verify(", true),
+            (&["template", "list"], "template_list(", false),
             (
                 &["template", "variables", "credit_note"],
                 "template_variables(",
+                false,
             ),
         ];
-        for (arguments, method) in cases {
-            let call = call_of(arguments);
+        for (arguments, method, one_record) in cases {
+            let call = if one_record {
+                record_read_call_of(arguments)
+            } else {
+                call_of(arguments)
+            };
             assert!(call.starts_with(method), "{arguments:?}: {call}");
         }
     }
@@ -842,7 +967,7 @@ mod tests {
             (&["--format", "table"], &[], "format: None"),
         ];
         for (before, after, format) in cases {
-            let call = call_of(&[before, &regenerate[..], after].concat());
+            let call = record_read_call_of(&[before, &regenerate[..], after].concat());
             assert!(call.starts_with("document_regenerate("), "{call}");
             assert!(call.contains(format), "{format}: {call}");
             assert!(call.contains(r#"IdempotencyKey("K")"#), "{call}");

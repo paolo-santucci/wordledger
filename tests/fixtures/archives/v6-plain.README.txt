@@ -1,0 +1,54 @@
+v6-plain.zip - unencrypted schema-6 archive of a synthetic dataset
+
+Purpose: pins data written by the M5 build (schema 6) before the M6 schema
+bump (SUPPORTED_SCHEMA 6 -> 7), so a later build must still restore and
+upgrade it. Do not regenerate it with a later build. Synthetic data only.
+
+SHA-256:  343a272ad07967d3c1e51b50fef322f067727ca7a285b87b0bafb7157629b49b
+Size:     445451 bytes (206 entries)
+Base commit: f8f29d5a8ceae4b76e1aebcc44879068db66b106 (branch
+  claude/m6-ux-interfaces-package; crates/persistence at SUPPORTED_SCHEMA 6;
+  the working tree carried unrelated uncommitted edits to
+  crates/authorization, crates/domain and crates/backend-local/src/lib.rs
+  that do not touch persistence or the schema).
+
+Generation (Linux, XDG_DATA_HOME set to an empty temporary directory; the same
+method as v5-plain.zip, with no hand-written rows):
+
+  cargo build -p wordlegger-diagnostics
+  wordlegger-diagnostics seed --profile v6gen --size small     (seed 20261212)
+  wordlegger-diagnostics backup --profile v6gen --destination <dir> --plaintext
+
+then the published archive was copied to archives/v6-plain.zip. No generator
+is kept in the tree.
+
+Reproducibility: archives embed a timestamped name and metadata, so two runs
+are not byte-identical (run 1: 343a272a..., run 2: 09f8b4e9..., 445460 bytes).
+Both restore to identical table counts and the same manifest_sha256
+(385da59ecf790add622ec5150cf304b879777f357a37da68f2df83a9ca36ddb5).
+
+Expected restore result (checked by hand with the current schema-6 code):
+  wordlegger-diagnostics restore --profile <p> --archive v6-plain.zip --confirm
+  gives schema_version 6, and a summary equal to the seeded counts below,
+  except audit_event, which is 3 after the restore (one audit row is added by
+  the restore itself).
+
+Counts (DatasetSummary counts; unknown_values 3):
+  client 20, job 200, invoice 0, invoice_line 0, payment 0, allocation 0,
+  file 60, audit_event 2 (3 after restore), contact 20, party_channel 40,
+  client_category 20, client_history 20, service_group 4, service 6, unit 4,
+  unit_ratio 1, price 11, special_status 3, project 15, quote 20,
+  quote_item 25, job_special_status 11, project_special_status 5,
+  job_membership_change 12, idempotency_record 15,
+  fin_bank_fee 4, fin_batch_item 0, fin_batch_run 0, fin_cash_reversal 0,
+  fin_component 70, fin_credit_note 8, fin_credit_note_line 8,
+  fin_document_number 48, fin_exchange_rate 5, fin_invoice 44,
+  fin_invoice_line 86, fin_job_billing 78, fin_numbering_counter 2,
+  fin_numbering_sequence 2, fin_payment 25, fin_rate_snapshot 40,
+  fin_refund 4, fin_reversal 0, fin_settlement 33, fin_settlement_leg 66,
+  fin_share_adjustment 0,
+  doc_facts 0, doc_issue_journal 0, doc_issuer 1, doc_rendition 0,
+  fs_entry 0, fs_entry_version 0, fs_folder_template 0, fs_incident 0,
+  fs_operation 0, fs_operation_step 0, fs_record_folder 0,
+  tpl_default 0, tpl_legacy_source 0, tpl_template 0, tpl_version 0,
+  tpl_version_file 0.

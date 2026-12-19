@@ -11,6 +11,7 @@ mod core;
 mod crm;
 mod documents;
 mod finance;
+mod m6;
 mod pricing;
 mod quotes;
 mod snapshot;
@@ -97,11 +98,14 @@ const fn column(
 }
 
 /// In name order, each with its columns in schema order.
-const TABLES: [Table; 69] = [
+const TABLES: [Table; 87] = [
+    m6::ACT_PROPOSAL,
+    m6::ACT_PROPOSAL_TARGET,
     core::ALLOCATION,
     core::AUDIT_EVENT,
     documents::BLOB,
     core::BUSINESS_SETTING,
+    m6::CAL_REMINDER,
     crm::CLIENT,
     crm::CLIENT_CATEGORY,
     crm::CLIENT_HISTORY,
@@ -144,11 +148,21 @@ const TABLES: [Table; 69] = [
     documents::FS_OPERATION_STEP,
     documents::FS_RECORD_FOLDER,
     core::IDEMPOTENCY_RECORD,
+    m6::IMP_ROW,
+    m6::IMP_RUN,
     core::INVOICE,
     core::INVOICE_LINE,
     work::JOB,
     work::JOB_MEMBERSHIP_CHANGE,
     work::JOB_SPECIAL_STATUS,
+    m6::KB_ARTICLE,
+    m6::KB_ATTACHMENT,
+    m6::MIG_ID_MAP,
+    m6::MIG_PAYLOAD,
+    m6::MIG_RUN,
+    m6::MIG_SIGNOFF,
+    m6::MIG_SKIPPED,
+    m6::MIG_SOURCE_FILE,
     crm::PARTY_CHANNEL,
     core::PAYMENT,
     pricing::PRICE,
@@ -160,11 +174,16 @@ const TABLES: [Table; 69] = [
     pricing::SERVICE,
     pricing::SERVICE_GROUP,
     work::SPECIAL_STATUS,
+    m6::TIME_ENTRY,
+    m6::TIME_ENTRY_CORRECTION,
+    m6::TIME_INTERVAL,
+    m6::TIME_SESSION,
     documents::TPL_DEFAULT,
     documents::TPL_LEGACY_SOURCE,
     documents::TPL_TEMPLATE,
     documents::TPL_VERSION,
     documents::TPL_VERSION_FILE,
+    m6::UI_SAVED_VIEW,
     pricing::UNIT,
     pricing::UNIT_RATIO,
 ];

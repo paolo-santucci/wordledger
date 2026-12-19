@@ -178,6 +178,7 @@ def check_requirement_matrix(text, cargo_tests):
             _classification_errors(row, ident in lp_ids, briefs)
             + _reference_errors(row, cargo_tests)
             + _naming_errors(row)
+            + _stem_reference_errors(row)
             + _status_errors(row)
             + _forbidden_evidence(row.values())
         )
@@ -278,10 +279,31 @@ def _id_pattern(ident):
 
 def _not_built_here(name):
     if sys.platform.startswith("linux"):
-        return False
+        return name in contract.WINDOWS_ONLY_RUST_REFS
     if name in contract.LINUX_ONLY_RUST_REFS:
         return True
-    return sys.platform == "win32" and name in contract.UNIX_ONLY_RUST_REFS
+    if sys.platform == "win32":
+        return name in contract.UNIX_ONLY_RUST_REFS
+    return name in contract.WINDOWS_ONLY_RUST_REFS
+
+
+def exemption_errors():
+    """Errors in the platform exemption tables of the contract (OQ-41)."""
+    tables = {
+        "UNIX_ONLY_RUST_REFS": contract.UNIX_ONLY_RUST_REFS,
+        "WINDOWS_ONLY_RUST_REFS": contract.WINDOWS_ONLY_RUST_REFS,
+        "LINUX_ONLY_RUST_REFS": contract.LINUX_ONLY_RUST_REFS,
+    }
+    errors, owner = [], {}
+    for table, entries in tables.items():
+        for name, reason in entries.items():
+            if not reason.strip():
+                errors.append(f"{table}: exemption {name} needs a reason")
+            if name in owner:
+                errors.append(
+                    f"{table}: {name} is exempt in more than one table ({owner[name]})")
+            owner.setdefault(name, table)
+    return errors
 
 
 def _is_repository_file(target):
@@ -301,6 +323,81 @@ def _is_ci_job(target):
     return re.search(rf"^  {re.escape(job)}:\s*$", section, re.MULTILINE) is not None
 
 
+def stem_row(name):
+    """The parent row a test name proves by its M6 stem, or None."""
+    leaf = name.rsplit("::", 1)[-1]
+    stem = next((s for s in contract.M6_TEST_STEMS if leaf.startswith(f"{s}_")), None)
+    return None if stem is None else _stem_ident(stem)
+
+
+def _stem_ident(stem):
+    return stem.upper().replace("_", "-")
+
+
+def spec_stems():
+    """The stems listed in the parent-row table of the M6 spec, section 7.1."""
+    text = read_source(contract.M6_SPEC)
+    table = re.search(r"Parent-row stems:(.*?)\n", text)
+    if not table:
+        raise ValueError("no 'Parent-row stems:' table in the M6 spec")
+    return frozenset(re.findall(r"`([a-z0-9_]+)`", table[1]))
+
+
+def stem_errors():
+    """Errors in the M6 stem table: each stem must name a known row or gate."""
+    known = frozenset().union(*expected_requirement_ids().values())
+    known |= contract.GATE_STEM_ROWS
+    errors = [
+        f"stem {stem} names no known row ({_stem_ident(stem)})"
+        for stem in contract.M6_TEST_STEMS if _stem_ident(stem) not in known
+    ]
+    listed = spec_stems()
+    errors += [f"stem {s} is in the M6 spec but not in the contract"
+               for s in sorted(listed - set(contract.M6_TEST_STEMS))]
+    errors += [f"stem {s} is in the contract but not in the M6 spec"
+               for s in sorted(set(contract.M6_TEST_STEMS) - listed)]
+    return errors
+
+
+def _stem_reference_errors(row):
+    ident = row["ID"]
+    accepted = {ident, *contract.PROOF_NAME_IDS.get(ident, ())}
+    errors = []
+    for reference in _split(row["Test reference"]):
+        if not reference.startswith("rust:"):
+            continue
+        name = reference.removeprefix("rust:").strip()
+        owner = stem_row(name)
+        if owner is not None and owner not in accepted:
+            errors.append(f"rust:{name} belongs to row {owner}")
+    return errors
+
+
+def gate_job_errors():
+    """Every CI job a gate row may name must exist in the workflow."""
+    return [
+        f"gate row {ident}: CI job {job} not found in {contract.CI_WORKFLOW}"
+        for ident, jobs in contract.GATE_ROW_JOBS.items() for job in jobs
+        if not _is_ci_job(f"{contract.CI_WORKFLOW}#{job}")
+    ]
+
+
+def _gate_errors(row):
+    jobs = contract.GATE_ROW_JOBS.get(row["ID"])
+    if not jobs:
+        return []
+    evidence = " ".join(row[name] for name in ("Command", "Result", "Environment"))
+    named_in = f"{row['Result']} {row['Environment']}"
+    if row["Status"] == "PASS" and not contract.CI_RUN_ID.search(evidence):
+        return ["a packaged or native gate PASS needs a CI run id "
+                "(CI run <n>, gh run view <n> or an actions/runs/<n> URL)"]
+    named = any(
+        re.search(rf"(?<![\w-]){re.escape(job)}(?![\w-])", named_in) for job in jobs)
+    if row["Status"] == "PARTIAL" and not named:
+        return [f"a packaged or native gate PARTIAL must name its CI job, one of {', '.join(jobs)}"]
+    return []
+
+
 def _status_errors(row):
     status, commit = row["Status"], row["Commit"]
     hex_commit = contract.COMMIT.match(commit) is not None
@@ -317,7 +414,7 @@ def _status_errors(row):
         errors += _planned_errors(row)
     if row["ID"] in contract.PHASE0_EVIDENCE_IDS:
         errors += _phase0_errors(row)
-    return errors + _independent_errors(row)
+    return errors + _independent_errors(row) + _gate_errors(row)
 
 
 def _independent_errors(row):
@@ -480,7 +577,15 @@ def _check_requirements_file(text, test_list):
     except (OSError, subprocess.CalledProcessError) as error:
         label = _label(contract.REQUIREMENT_MATRIX)
         return [f"{label}: cargo test list unavailable ({type(error).__name__})"]
-    return check_requirement_matrix(text, tests)
+    return (
+        check_requirement_matrix(text, tests)
+        + [f"{_label(contract.TRACEABILITY_DIR / 'traceability_contract.py')}: {message}"
+           for message in _contract_errors()]
+    )
+
+
+def _contract_errors():
+    return exemption_errors() + stem_errors() + gate_job_errors()
 
 
 def _check_file(path, check):

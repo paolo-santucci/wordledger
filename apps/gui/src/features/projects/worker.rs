@@ -111,6 +111,7 @@ fn list(
     Ok(Page {
         rows,
         next: page.next,
+        total: None,
     })
 }
 

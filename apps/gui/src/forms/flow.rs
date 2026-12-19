@@ -37,6 +37,10 @@ pub trait Dated: Typed {
 
 /// What a reply did to a flow.
 pub enum Answer {
+    #[allow(
+        dead_code,
+        reason = "the reply carries what the backend answered; the view reacts to its arrival and reads nothing from it"
+    )]
     Planned(Box<Plan>),
     Saved,
 }

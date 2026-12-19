@@ -1,16 +1,17 @@
 use crate::audit::append_audit;
 use crate::error::PersistenceError;
-use crate::migrations::{CHAIN, Migration, checksum, migrate_chain};
+use crate::migrations::{CHAIN, Migration, archive_schema, checksum, migrate_chain};
 use crate::{
     SCHEMA_FINGERPRINT, SUPPORTED_SCHEMA, SqliteDatasetFiles, connection, schema_fingerprint,
 };
+use crate::{dictionary, records};
 use rusqlite::{Connection, ffi};
 use wl_application::{
     AuditAction, AuditActor, AuditEntry, AuditOutcome, AuditSubject, DatasetFiles, DatasetLocation,
     MigrationOutcome, NewDatasetInfo,
 };
 use wl_backend_api::BackendError;
-use wl_domain::{RecordId, UtcTimestamp};
+use wl_domain::{RecordCounts, RecordId, UtcTimestamp};
 
 const M1: &str = include_str!("../../../tests/fixtures/schema/m1.sql");
 const WLGD: i64 = 1_464_616_772;
@@ -95,9 +96,105 @@ fn chain_with(step: usize, sql: String) -> [Migration; SUPPORTED_SCHEMA as usize
 #[test]
 fn chain_is_contiguous_and_starts_with_the_m1_schema() {
     let versions: Vec<u32> = CHAIN.iter().map(|step| step.version).collect();
-    assert_eq!(versions, [1, 2, 3, 4, 5, 6]);
-    assert_eq!(SUPPORTED_SCHEMA, 6);
+    assert_eq!(versions, [1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(SUPPORTED_SCHEMA, 7);
     assert!(M1.starts_with(CHAIN[0].sql));
+}
+
+const M6_TABLES: [&str; 18] = [
+    "act_proposal",
+    "act_proposal_target",
+    "ui_saved_view",
+    "time_session",
+    "time_interval",
+    "time_entry",
+    "time_entry_correction",
+    "kb_article",
+    "kb_attachment",
+    "cal_reminder",
+    "imp_run",
+    "imp_row",
+    "mig_run",
+    "mig_source_file",
+    "mig_id_map",
+    "mig_payload",
+    "mig_skipped",
+    "mig_signoff",
+];
+
+/// The fingerprint of the first `schema` steps of the chain, built by plain SQL.
+fn fingerprint_of_chain(schema: usize) -> String {
+    let c = Connection::open_in_memory().unwrap();
+    for step in &CHAIN[..schema] {
+        c.execute_batch(&step.sql.replace("\r\n", "\n")).unwrap();
+    }
+    schema_fingerprint(&c).unwrap()
+}
+
+/// A schema-6 manifest: none of the schema-7 counters is written.
+const SCHEMA_6_COUNTS_JSON: &str = concat!(
+    r#"{"client":"1","job":"2","invoice":"3","invoice_line":"4","payment":"5","#,
+    r#""allocation":"6","file":"7","audit_event":"8","contact":"0","party_channel":"0","#,
+    r#""client_category":"0","client_history":"0","service_group":"0","service":"0","#,
+    r#""unit":"0","unit_ratio":"0","price":"0","special_status":"0","project":"0","#,
+    r#""quote":"0","quote_item":"0","job_special_status":"0","project_special_status":"0","#,
+    r#""job_membership_change":"0","idempotency_record":"0","doc_issuer":"1"}"#,
+);
+
+#[test]
+fn fr_arch_06_schema7() {
+    assert_eq!(SUPPORTED_SCHEMA, 7);
+    let versions: Vec<u32> = CHAIN.iter().map(|step| step.version).collect();
+    assert_eq!(versions, [1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(CHAIN[6].name, "m6");
+
+    // The pinned constants are the fingerprints of the chain, and the older
+    // archive schemas keep theirs.
+    assert_eq!(fingerprint_of_chain(7), SCHEMA_FINGERPRINT);
+    for schema in 3..=7 {
+        let pinned = archive_schema(schema).unwrap().fingerprint;
+        assert_eq!(fingerprint_of_chain(schema as usize), pinned, "{schema}");
+    }
+    assert!(archive_schema(8).is_none());
+
+    // A fresh store counts every new table as empty.
+    let directory = tempfile::tempdir().unwrap();
+    let location = DatasetLocation::new(directory.path());
+    SqliteDatasetFiles.create(&location, new_info()).unwrap();
+    let c = raw(&location);
+    assert_eq!(number(&c, "PRAGMA user_version"), 7);
+    assert_eq!(schema_fingerprint(&c).unwrap(), SCHEMA_FINGERPRINT);
+    let summary = records::summary(&c).unwrap();
+    let counts = serde_json::to_value(summary.counts).unwrap();
+    for table in M6_TABLES {
+        assert_eq!(counts[table], "0", "{table}");
+    }
+
+    // A manifest written at schema 6 reads the new counters as zero.
+    let old: RecordCounts = serde_json::from_str(SCHEMA_6_COUNTS_JSON).unwrap();
+    assert_eq!((old.client, old.audit_event, old.doc_issuer), (1, 8, 1));
+    let read = serde_json::to_value(old).unwrap();
+    for table in M6_TABLES {
+        assert_eq!(read[table], "0", "{table}");
+    }
+
+    // Every table is counted (so the bulk load refuses a non-empty one) and
+    // described, from schema 7 and not before.
+    let counted = read.as_object().unwrap();
+    let described7: Vec<&str> = dictionary::tables_at(7).map(|t| t.name).collect();
+    let described6: Vec<&str> = dictionary::tables_at(6).map(|t| t.name).collect();
+    for table in M6_TABLES {
+        assert!(counted.contains_key(table), "{table} is not counted");
+        assert!(described7.contains(&table), "{table} is not described");
+        assert!(!described6.contains(&table), "{table} predates schema 7");
+    }
+    assert_eq!(described7.len(), described6.len() + M6_TABLES.len());
+    let in_database: Vec<String> = rows(
+        &c,
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite~_%' ESCAPE '~'
+            ORDER BY name",
+    );
+    assert_eq!(in_database, described7);
 }
 
 #[test]
@@ -115,10 +212,10 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
     let outcome = SqliteDatasetFiles
         .migrate(&location, upgrade_audit())
         .unwrap();
-    assert_eq!(outcome, MigrationOutcome { from: 1, to: 6 });
+    assert_eq!(outcome, MigrationOutcome { from: 1, to: 7 });
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 6);
+    assert_eq!(number(&c, "PRAGMA user_version"), 7);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(
         rows(
@@ -131,7 +228,8 @@ fn a_version_1_store_is_upgraded_keeping_its_demo_record() {
             format!("3 {NOW}"),
             format!("4 {NOW}"),
             format!("5 {NOW}"),
-            format!("6 {NOW}")
+            format!("6 {NOW}"),
+            format!("7 {NOW}")
         ]
     );
     assert_eq!(
@@ -166,7 +264,7 @@ fn create_builds_a_fresh_current_schema() {
     SqliteDatasetFiles.create(&location, new_info()).unwrap();
 
     let c = raw(&location);
-    assert_eq!(number(&c, "PRAGMA user_version"), 6);
+    assert_eq!(number(&c, "PRAGMA user_version"), 7);
     assert_eq!(number(&c, "PRAGMA application_id"), WLGD);
     assert_eq!(rows(&c, "PRAGMA journal_mode"), ["wal"]);
     assert_eq!(
@@ -174,7 +272,7 @@ fn create_builds_a_fresh_current_schema() {
             &c,
             "SELECT count(*) FROM schema_migration WHERE applied_at IS NOT NULL"
         ),
-        6
+        7
     );
     assert_eq!(
         rows(
@@ -269,7 +367,7 @@ fn a_kill_before_commit_leaves_a_schema_3_store_that_can_be_upgraded() {
 
         assert_eq!(identity(&raw(&location)), before, "{point}");
         let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
-        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 6 }), "{point}");
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 3, to: 7 }), "{point}");
     }
 }
 
@@ -294,7 +392,7 @@ fn a_kill_during_migration_5_leaves_a_schema_4_store_that_can_be_upgraded() {
 
         assert_eq!(identity(&raw(&location)), before, "{point}");
         let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
-        assert_eq!(outcome, Ok(MigrationOutcome { from: 4, to: 6 }), "{point}");
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 4, to: 7 }), "{point}");
     }
 }
 
@@ -426,7 +524,7 @@ fn fr_file_06_the_upgrade_registers_one_blob_per_digest() {
 
     let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
 
-    assert_eq!(outcome, Ok(MigrationOutcome { from: 5, to: 6 }));
+    assert_eq!(outcome, Ok(MigrationOutcome { from: 5, to: 7 }));
     let c = raw(&location);
     let registered = "SELECT byte_len || ' ' || created_at FROM blob WHERE sha256 GLOB 'e*'";
     assert_eq!(rows(&c, registered), ["4 2027-01-01T00:00:00.000Z"]);
@@ -450,7 +548,7 @@ fn fr_file_06_conflicting_blob_length_aborts() {
 
 #[test]
 fn a_kill_during_migration_6_leaves_a_schema_5_store_that_can_be_upgraded() {
-    for point in ["after-step-6", "before-commit"] {
+    for point in ["after-step-6", "after-step-7", "before-commit"] {
         let (directory, location) = v5_store_with_two_file_rows([4, 4]);
         let before = identity(&raw(&location));
 
@@ -458,14 +556,14 @@ fn a_kill_during_migration_6_leaves_a_schema_5_store_that_can_be_upgraded() {
 
         assert_eq!(identity(&raw(&location)), before, "{point}");
         let outcome = SqliteDatasetFiles.migrate(&location, upgrade_audit());
-        assert_eq!(outcome, Ok(MigrationOutcome { from: 5, to: 6 }), "{point}");
+        assert_eq!(outcome, Ok(MigrationOutcome { from: 5, to: 7 }), "{point}");
     }
 }
 
 #[test]
 fn migrate_refuses_stores_it_must_not_touch() {
     let cases = [
-        ("PRAGMA user_version=7", BackendError::SchemaTooNew),
+        ("PRAGMA user_version=8", BackendError::SchemaTooNew),
         ("PRAGMA user_version=0", BackendError::DatasetForeign),
         ("PRAGMA application_id=99", BackendError::DatasetForeign),
     ];

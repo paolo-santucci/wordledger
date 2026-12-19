@@ -1,0 +1,13 @@
+[package]
+name = "wl-tabular"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# AD-46: csv, zip and quick-xml are the only external crates this crate may use.
+# quick-xml and zip serve the XLSX reader and writer.
+[dependencies]
+csv.workspace = true
+quick-xml.workspace = true
+zip.workspace = true

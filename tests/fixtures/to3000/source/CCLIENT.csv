@@ -1,0 +1,42 @@
+ID;NAME;VAT_NO;COUNTRY;CURRENCY;STATUS;CREATED;NOTES;XCUSTOM1
+C-0001;Alderià Linguistica (synthetic);SYN-0000-0001;IT;EUR;A;01/01/2019;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0001
+C-0002;Brunvik Linguistica (synthetic);SYN-0000-0002;IT;EUR;A;08/06/2020;Referente: l’ufficio acquisti;legacy-flag-0002
+C-0003;Calvessa Linguistica (synthetic);SYN-0000-0003;IT;EUR;A;15/11/2021;;legacy-flag-0003
+C-0004;Dörinth Linguistica (synthetic);NULL;FR;EUR;A;22/04/2022;NULL;legacy-flag-0004
+C-0005;Évarelle Linguistica (synthetic);SYN-0000-0005;DE;EUR;A;01/09/2023;"Prima riga
+Seconda riga con ""virgolette""";legacy-flag-0005
+C-0006;Fanshaw Linguistica (synthetic);;IT;EUR;S;08/02/2024;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0006
+C-0007;Gorvané Linguistica (synthetic);SYN-0000-0007;US;USD;A;15/07/2025;Referente: l’ufficio acquisti;legacy-flag-0007
+C-0008;Halvick Linguistica (synthetic);SYN-0000-0008;GB;GBP;A;22/12/2019;;legacy-flag-0008
+C-0009;Istrel Linguistica (synthetic);SYN-0000-0009;US;USD;A;01/05/2020;NULL;legacy-flag-0009
+C-0010;Jorvane Linguistica (synthetic);SYN-0000-0010;JP;JPY;A;08/10/2021;Cliente sintetico n. 10;legacy-flag-0010
+C-0011;Alderià Traduzioni (synthetic);NULL;IT;EUR;A;15/03/2022;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0011
+C-0012;Brunvik Traduzioni (synthetic);SYN-0000-0012;IT;EUR;S;22/08/2023;Referente: l’ufficio acquisti;legacy-flag-0012
+C-0013;Calvessa Traduzioni (synthetic);SYN-0000-0013;IT;EUR;X9;01/01/2024;;legacy-flag-0013
+C-0014;Dörinth Traduzioni (synthetic);SYN-0000-0014;FR;EUR;A;08/06/2025;NULL;legacy-flag-0014
+C-0015;Évarelle Traduzioni (synthetic);SYN-0000-0015;DE;EUR;A;15/11/2019;Cliente sintetico n. 15;legacy-flag-0015
+C-0016;Fanshaw Traduzioni (synthetic);SYN-0000-0016;IT;EUR;A;22/04/2020;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0016
+C-0017;Gorvané Traduzioni (synthetic);;US;USD;A;01/09/2021;Referente: l’ufficio acquisti;legacy-flag-0017
+C-0018;Halvick Traduzioni (synthetic);NULL;GB;GBP;S;08/02/2022;;legacy-flag-0018
+C-0019;Istrel Traduzioni (synthetic);SYN-0000-0019;US;USD;A;15/07/2023;NULL;legacy-flag-0019
+C-0020;Jorvane Traduzioni (synthetic);SYN-0000-0020;JP;JPY;A;22/12/2024;Cliente sintetico n. 20;legacy-flag-0020
+C-0021;Alderià Editoria (synthetic);SYN-0000-0021;IT;EUR;A;01/05/2025;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0021
+C-0022;Brunvik Editoria (synthetic);SYN-0000-0022;IT;EUR;A;08/10/2019;Referente: l’ufficio acquisti;legacy-flag-0022
+C-0023;Calvessa Editoria (synthetic);SYN-0000-0023;IT;EUR;A;15/03/2020;;legacy-flag-0023
+C-0024;Dörinth Editoria (synthetic);SYN-0000-0024;FR;EUR;S;22/08/2021;NULL;legacy-flag-0024
+C-0025;Évarelle Editoria (synthetic);NULL;DE;EUR;A;01/01/2022;Cliente sintetico n. 25;legacy-flag-0025
+C-0026;Fanshaw Editoria (synthetic);SYN-0000-0026;IT;EUR;A;08/06/2023;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0026
+C-0027;Gorvané Editoria (synthetic);SYN-0000-0027;US;USD;A;15/11/2024;Referente: l’ufficio acquisti;legacy-flag-0027
+C-0028;Halvick Editoria (synthetic);;GB;GBP;A;22/04/2025;;legacy-flag-0028
+C-0029;Istrel Editoria (synthetic);SYN-0000-0029;US;USD;A;01/09/2019;NULL;legacy-flag-0029
+C-0030;Jorvane Editoria (synthetic);SYN-0000-0030;JP;JPY;S;08/02/2020;Cliente sintetico n. 30;legacy-flag-0030
+C-0031;Alderià Servizi (synthetic);SYN-0000-0031;IT;EUR;A;15/07/2021;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0031
+C-0032;Brunvik Servizi (synthetic);NULL;IT;EUR;A;22/12/2022;Referente: l’ufficio acquisti;legacy-flag-0032
+C-0033;Calvessa Servizi (synthetic);SYN-0000-0033;IT;EUR;A;01/05/2023;;legacy-flag-0033
+C-0034;Dörinth Servizi (synthetic);SYN-0000-0034;FR;EUR;A;08/10/2024;NULL;legacy-flag-0034
+C-0035;Évarelle Servizi (synthetic);SYN-0000-0035;DE;EUR;A;15/03/2025;Cliente sintetico n. 35;legacy-flag-0035
+C-0036;Fanshaw Servizi (synthetic);SYN-0000-0036;IT;EUR;S;22/08/2019;Paga a 30 giorni – tariffa 0,08 €/parola;legacy-flag-0036
+C-0037;Gorvané Servizi (synthetic);SYN-0000-0037;US;USD;A;01/01/2020;Referente: l’ufficio acquisti;legacy-flag-0037
+C-0038;Halvick Servizi (synthetic);SYN-0000-0038;GB;GBP;A;08/06/2021;;legacy-flag-0038
+C-0039;Istrel Servizi (synthetic);NULL;US;USD;A;15/11/2022;NULL;legacy-flag-0039
+C-0040;Jorvane Servizi (synthetic);SYN-0000-0040;JP;JPY;A;22/04/2023;Cliente sintetico n. 40;legacy-flag-0040

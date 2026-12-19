@@ -22,16 +22,30 @@ pub enum Route {
     Templates,
     /// The preview, issue and archive views, reached from records.
     Documents,
+    /// What a command-line or MCP caller left for the owner to decide.
+    Proposals,
+    /// The overview of what is open, due and owed (V44).
+    Dashboard,
+    /// The results of the global search (V39); the search box opens them.
+    Search,
+    Calendar,
+    /// The timer and the time entries.
+    Time,
+    Knowledge,
+    /// Export and import.
+    Transfer,
+    /// Bringing in the data of the previous program (FR-90).
+    Migration,
     Settings,
     Protection,
 }
 
 impl Route {
     /// Every module, in the order of the module navigation.
-    // <!-- CANON GAP: canon section 10 reaches batch operations and client
-    // accounts from their records and exchange rates from the settings; they
-    // are listed here until those links exist. -->
-    pub const ALL: [Self; 19] = [
+    // UI-CANON-0.7 amendment AM-07 (awaiting ratification,
+    // docs/canon/ui-design-bible.md section 22): the navigation lists batch,
+    // accounts and rates until record links exist.
+    pub const ALL: [Self; 27] = [
         Self::Home,
         Self::Clients,
         Self::Catalog,
@@ -49,14 +63,23 @@ impl Route {
         Self::Files,
         Self::Templates,
         Self::Documents,
+        Self::Proposals,
+        Self::Dashboard,
+        Self::Search,
+        Self::Calendar,
+        Self::Time,
+        Self::Knowledge,
+        Self::Transfer,
+        Self::Migration,
         Self::Settings,
         Self::Protection,
     ];
 
     /// Whether the module navigation names it. Canon section 10 has no
-    /// documents module.
+    /// documents module, the search results are reached from the search box, and
+    /// the migration module stays unlisted until its views exist (TASK-98).
     pub fn is_listed(self) -> bool {
-        self != Self::Documents
+        !matches!(self, Self::Documents | Self::Search | Self::Migration)
     }
 
     /// The catalog context of the module name.
@@ -79,6 +102,14 @@ impl Route {
             Self::Files => "files.title",
             Self::Templates => "templates.title",
             Self::Documents => "documents.title",
+            Self::Proposals => "proposals.title",
+            Self::Dashboard => "dashboard.title",
+            Self::Search => "search.title",
+            Self::Calendar => "calendar.title",
+            Self::Time => "time.title",
+            Self::Knowledge => "knowledge.title",
+            Self::Transfer => "transfer.title",
+            Self::Migration => "migration.title",
             Self::Settings => "settings.title",
             Self::Protection => "app.page.protection",
         }

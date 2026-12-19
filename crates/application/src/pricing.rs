@@ -64,7 +64,11 @@ pub fn list_prices<S: BusinessStore, L: ProfileLock, G: AccessGate, F: Fingerpri
             .into_iter()
             .map(|price| price_view(epoch, price))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

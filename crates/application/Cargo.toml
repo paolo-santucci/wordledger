@@ -8,6 +8,5 @@ publish.workspace = true
 [dependencies]
 wl-backend-api = { path = "../backend-api" }
 wl-domain = { path = "../domain" }
-
-[dev-dependencies]
+pulldown-cmark.workspace = true
 serde_json.workspace = true

@@ -127,6 +127,7 @@ fn one<T>(row: T) -> Page<T> {
     Page {
         rows: vec![row],
         next: None,
+        total: None,
     }
 }
 

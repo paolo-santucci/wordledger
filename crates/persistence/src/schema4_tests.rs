@@ -24,7 +24,7 @@ const UNCOUNTED: [&str; 7] = [
 const UNIT_PRICES: [&str; 2] = ["invoice_line.unit_price_minor", "job.unit_price_minor"];
 
 /// Text columns named like a code that hold no closed set of codes of the data.
-const NOT_CODED: [&str; 29] = [
+const NOT_CODED: [&str; 40] = [
     "audit_event.detail_code",
     "audit_event.subject_kind",
     "client.tax_code",
@@ -56,6 +56,19 @@ const NOT_CODED: [&str; 29] = [
     "fs_operation.kind",
     "fs_record_folder.mode",
     "tpl_legacy_source.kind",
+    // Schema 7: closed sets that the schema itself refuses to leave, record
+    // kinds and the reason codes of one run.
+    "act_proposal.kind",
+    "act_proposal.source",
+    "act_proposal_target.record_kind",
+    "cal_reminder.subject_kind",
+    "imp_row.reason_code",
+    "imp_row.record_kind",
+    "mig_id_map.target_kind",
+    "mig_skipped.reason_code",
+    "time_entry.source",
+    "time_interval.end_kind",
+    "ui_saved_view.kind",
 ];
 
 fn current_store() -> (tempfile::TempDir, Connection) {
@@ -109,7 +122,7 @@ fn a_new_store_has_the_current_schema_and_the_business_defaults() {
             &database,
             "SELECT user_version || '' FROM pragma_user_version"
         ),
-        ["6"]
+        ["7"]
     );
     assert_eq!(
         texts(
@@ -272,7 +285,7 @@ fn every_code_column_is_checked_for_unknown_values() {
 #[test]
 fn every_table_and_column_is_described_in_italian_and_english_since_its_schema() {
     let (_directory, database) = current_store();
-    let dictionary = serde_json::to_value(dictionary::document(&database, 6).unwrap()).unwrap();
+    let dictionary = serde_json::to_value(dictionary::document(&database, 7).unwrap()).unwrap();
     let described = dictionary["tables"].as_array().unwrap();
     assert_eq!(described.len(), tables(&database).len());
     for table in described {
@@ -293,8 +306,11 @@ fn every_table_and_column_is_described_in_italian_and_english_since_its_schema()
     assert!(!dictionary::has_column(4, "fin_invoice.status"));
     assert!(dictionary::has_column(5, "fin_invoice.status"));
     assert_eq!(dictionary::tables_at(6).count(), 69);
+    assert_eq!(dictionary::tables_at(7).count(), 87);
     assert!(!dictionary::has_column(5, "doc_rendition.role"));
     assert!(dictionary::has_column(6, "doc_rendition.role"));
+    assert!(!dictionary::has_column(6, "act_proposal.kind"));
+    assert!(dictionary::has_column(7, "act_proposal.kind"));
 }
 
 #[test]

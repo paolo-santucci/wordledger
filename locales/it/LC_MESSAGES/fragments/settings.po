@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-13 00:00+0000\n"
+"PO-Revision-Date: 2026-12-16 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -415,7 +415,7 @@ msgstr "Schema del nome della cartella progetto"
 
 msgctxt "settings.folders.job_pattern"
 msgid "Independent job folder pattern"
-msgstr "Schema del nome della cartella lavoro"
+msgstr "Schema del nome della cartella lavoro indipendente"
 
 msgctxt "settings.folders.subfolder"
 msgid "{folder}: subfolder {n}"
@@ -507,7 +507,7 @@ msgstr "Documenti"
 
 msgctxt "settings.validator.explanation"
 msgid "A veraPDF program checks archival PDF/A documents. Nothing is downloaded."
-msgstr "Un programma veraPDF verifica i documenti d’archivio PDF/A. Non viene scaricato nulla."
+msgstr "Un programma veraPDF verifica i documenti d'archivio PDF/A. Non viene scaricato nulla."
 
 msgctxt "settings.validator.state"
 msgid "PDF/A validator"
@@ -544,3 +544,51 @@ msgstr "Cambia validatore"
 msgctxt "settings.validator.remove"
 msgid "Remove validator"
 msgstr "Rimuovi validatore"
+
+msgctxt "settings.preferences.title"
+msgid "Language and formats"
+msgstr "Lingua e formati"
+
+msgctxt "settings.preferences.explanation"
+msgid "These choices are stored on this computer, apart from your business data. Each one is independent of the others."
+msgstr "Queste scelte sono salvate su questo computer, separate dai dati dell'attività. Ciascuna è indipendente dalle altre."
+
+msgctxt "settings.preferences.language_note"
+msgid "The interface language is chosen with the selector at the top of the window. It is stored now and applies in full after the application is restarted."
+msgstr "La lingua dell'interfaccia si sceglie con il selettore in alto nella finestra. Viene salvata subito e si applica per intero dopo il riavvio dell'applicazione."
+
+msgctxt "settings.preferences.client_note"
+msgid "The document language of a client and the currency are set on the client, not here."
+msgstr "La lingua dei documenti di un cliente e la valuta si impostano sul cliente, non qui."
+
+msgctxt "settings.region.label"
+msgid "Number and date format"
+msgstr "Formato di numeri e date"
+
+msgctxt "settings.region.it"
+msgid "Italian"
+msgstr "Italiano"
+
+msgctxt "settings.region.en_gb"
+msgid "English (United Kingdom)"
+msgstr "Inglese (Regno Unito)"
+
+msgctxt "settings.region.en_us"
+msgid "English (United States)"
+msgstr "Inglese (Stati Uniti)"
+
+msgctxt "settings.region.failed"
+msgid "The format could not be saved. The previous format stays in use."
+msgstr "Impossibile salvare il formato. Resta in uso il formato precedente."
+
+msgctxt "settings.timezone.label"
+msgid "Time zone"
+msgstr "Fuso orario"
+
+msgctxt "settings.timezone.system"
+msgid "The time zone of the operating system"
+msgstr "Il fuso orario del sistema operativo"
+
+msgctxt "settings.language.failed"
+msgid "The language could not be saved. The previous language stays in use."
+msgstr "Impossibile salvare la lingua. Resta in uso la lingua precedente."

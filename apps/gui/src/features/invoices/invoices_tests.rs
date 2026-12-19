@@ -194,7 +194,11 @@ fn legacy() -> LegacyInvoiceView {
 }
 
 pub(super) fn page(rows: Vec<InvoiceRow>) -> Result<Page<InvoiceRow>> {
-    Ok(Page { rows, next: None })
+    Ok(Page {
+        rows,
+        next: None,
+        total: None,
+    })
 }
 
 /// The window over the module and the scripted mock behind its worker.
@@ -322,7 +326,7 @@ fn a_filter_with_no_match_keeps_the_filter() {
     assert!(desk.shows(&frame, "shell.state.no_matches"));
     assert!(!desk.shows(&frame, "shell.state.no_data"));
     assert!(desk.shows(&frame, "invoices.filter.overdue"));
-    assert!(desk.model.filter.overdue_only);
+    assert!(desk.model.grid.query().overdue_only);
     let asked = desk.backend.calls().pop().expect("a call").arguments;
     assert!(asked.contains("overdue_only: true"), "{asked}");
 
@@ -395,9 +399,39 @@ fn reading_writes_nothing_and_offers_only_the_actions_of_the_record() {
     ];
     let mut expected: BTreeSet<String> = listed.into_iter().map(tr).collect();
     let list = desk.controls();
-    let rows: Vec<_> = list.difference(&expected).collect();
-    assert_eq!(rows.len(), 1, "only the row beside the filters: {rows:?}");
-    assert!(rows[0].starts_with("2026-0005"));
+    // The grid adds its own reads: the toolbar, the headers, the resizers and
+    // one row with its check box. No control changes a record.
+    let chrome = [
+        "invoices.search.label",
+        "invoices.search.apply",
+        "invoices.filter.on_issue",
+        "invoices.filter.on_due",
+        "invoices.column.invoice",
+        "invoices.field.client",
+        "invoices.field.issue_on",
+        "invoices.field.due_on",
+        "invoices.field.total",
+        "invoices.field.outstanding",
+        "invoices.field.status",
+        "grid.columns.menu",
+        "grid.group.menu",
+        "grid.export.menu",
+        "grid.select.all",
+    ]
+    .map(|context| desk.screen.tr(context));
+    let rows: Vec<&String> = list
+        .difference(&expected)
+        .filter(|name| !chrome.contains(name))
+        .filter(|name| !name.starts_with("Resize column ") && !name.starts_with("Issue date: "))
+        .collect();
+    assert_eq!(rows.len(), 2, "the row and its check box only: {rows:?}");
+    assert_eq!(
+        rows.iter()
+            .filter(|name| name.starts_with("Select 2026-0005"))
+            .count(),
+        1
+    );
+    assert!(rows.iter().any(|name| name.starts_with("2026-0005")));
 
     desk.open("2026-0005");
     expected = ["invoices.back", "invoices.void"]

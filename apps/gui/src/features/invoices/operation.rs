@@ -415,7 +415,7 @@ impl Model {
             }
             Ok(Reply::Discarded) => {
                 self.shown = None;
-                self.selected = None;
+                self.grid.selection_mut().clear();
                 self.record.invalidate();
             }
             Ok(_) => self.action.failure = Some(Failure::BackendUnavailable),

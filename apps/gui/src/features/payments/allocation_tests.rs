@@ -22,6 +22,7 @@ fn choices() -> Result<Page<InvoiceRow>> {
             revision: 3,
         }],
         next: None,
+        total: None,
     })
 }
 

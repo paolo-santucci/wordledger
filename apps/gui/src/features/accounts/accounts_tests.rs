@@ -3,7 +3,6 @@
 //! currency, date and exposure and marks the total incomplete; no open position
 //! is the empty state; an export goes to the path the owner typed.
 
-use eframe::egui;
 use wl_backend_api::mock::MockBackend;
 use wl_backend_api::*;
 
@@ -46,7 +45,11 @@ fn ok<T>(value: T) -> std::result::Result<T, BackendError> {
 }
 
 fn page<T>(rows: Vec<T>) -> std::result::Result<Page<T>, BackendError> {
-    Ok(Page { rows, next: None })
+    Ok(Page {
+        rows,
+        next: None,
+        total: None,
+    })
 }
 
 fn reference(kind: RecordKind, n: u8, code: &str) -> RecordRef {

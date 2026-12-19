@@ -8,7 +8,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use wl_application::files::DesktopPort;
+use wl_application::{
+    calendar::{NotifyOutcome, ReminderNotifier, StoredReminder},
+    files::DesktopPort,
+};
 use wl_backend_api::{BackendError, DesktopOutcome, DesktopUnavailable, Result, UserChosenPath};
 use wl_domain::{IdSource, files::RelPath};
 
@@ -56,6 +59,15 @@ pub trait Shell: Send + Sync {
     fn reveal(&self, path: &Path) -> Result<DesktopOutcome>;
     fn choose_file(&self) -> Result<Option<PathBuf>>;
     fn choose_folder(&self) -> Result<Option<PathBuf>>;
+    /// Shows a desktop notification. `id` names it, so showing the same one
+    /// again replaces it. A system with no notification service, and Windows in
+    /// M6 (OQ-30), answer `Unavailable`; the application then shows the reminder
+    /// itself.
+    fn notify(&self, _id: &str, _title: &str, _body: &str) -> Result<DesktopOutcome> {
+        Ok(DesktopOutcome::Unavailable(
+            DesktopUnavailable::PortalMissing,
+        ))
+    }
 }
 
 /// The shell of the running system. Calls block until the user has answered.
@@ -102,6 +114,23 @@ impl Desktop {
 impl<S: Shell> Desktop<S> {
     pub fn with_shell(outbox: PathBuf, shell: S) -> Self {
         Self { outbox, shell }
+    }
+}
+
+/// The title of every reminder notification: the wording around a reminder is the
+/// owner's note, which is the only text of it that is not ours to translate.
+const NOTIFICATION_TITLE: &str = "WordLegger";
+
+impl<S: Shell> ReminderNotifier for Desktop<S> {
+    fn notify(&self, reminder: &StoredReminder) -> Result<NotifyOutcome> {
+        let note = reminder.record.note.as_deref().unwrap_or_default();
+        let shown = self
+            .shell
+            .notify(&reminder.id.0.to_string(), NOTIFICATION_TITLE, note)?;
+        Ok(match shown {
+            DesktopOutcome::Done => NotifyOutcome::Delivered,
+            DesktopOutcome::Unavailable(_) => NotifyOutcome::Unavailable,
+        })
     }
 }
 

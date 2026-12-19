@@ -120,6 +120,7 @@ fn a_page_ends_without_a_cursor() {
     let page = Page::<u8> {
         rows: Vec::new(),
         next: None,
+        total: None,
     };
     let json = serde_json::to_string(&page).expect("serializable");
     assert_eq!(json, r#"{"rows":[],"next":null}"#);
@@ -172,7 +173,7 @@ fn an_unknown_stored_code_has_no_value() {
 #[test]
 fn the_contract_is_versioned_and_reads_regional_input() {
     use input::ForLanguage;
-    assert_eq!(CONTRACT_VERSION, 3);
+    assert_eq!(CONTRACT_VERSION, 4);
     let italian = input::RegionalFormat::for_language(Language::It);
     assert_eq!(italian, input::RegionalFormat::It);
     let english = input::RegionalFormat::for_language(Language::En);

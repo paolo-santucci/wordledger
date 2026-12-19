@@ -7,8 +7,8 @@ use crate::{
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use std::path::PathBuf;
 use wl_application::{
-    AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, CodeSeries, InspectDepth,
-    ProfileCatalog, StoredDemo, refusal,
+    AuditActor, AuditEntry, AuditSeq, BusinessStore, BusinessTx, CodeSeries, DatasetLocation,
+    InspectDepth, ProfileCatalog, StoredDemo, refusal,
 };
 use wl_backend_api::{BackendError, DatasetState, Result};
 use wl_domain::{DatasetSummary, FixtureBatch, HumanCode, KnownValueProbe, UtcTimestamp};
@@ -21,6 +21,8 @@ enum Source {
     Registered(SqliteProfileCatalog),
     /// A copy of a dataset at the current schema, only ever read.
     Snapshot(PathBuf),
+    /// A dataset at the current schema that no registry names yet.
+    Staged(DatasetLocation),
 }
 
 /// The business repository. It never creates the file: every transaction opens
@@ -52,6 +54,15 @@ impl SqliteBusinessStore {
         }
     }
 
+    /// A dataset that is not registered: a TO3000 import stages into one and the
+    /// owner's signoff reads and moves its run. It must be ready at the current
+    /// schema, like the active dataset; its audit trail is written as usual.
+    pub fn staged(location: DatasetLocation) -> Self {
+        Self {
+            source: Source::Staged(location),
+        }
+    }
+
     /// The active dataset of a profile.
     pub fn registered(catalog: SqliteProfileCatalog) -> Self {
         Self {
@@ -72,6 +83,7 @@ impl SqliteBusinessStore {
                 epoch: 0,
                 audited: false,
             }),
+            Source::Staged(location) => open_staged(location, access),
         }
     }
 
@@ -95,6 +107,19 @@ impl SqliteBusinessStore {
         tx.transaction.commit().map_err(sql)?;
         Ok(output)
     }
+}
+
+/// Opens a staged dataset only if it is ready, as an active one must be.
+fn open_staged(location: &DatasetLocation, access: Access) -> Result<Opened> {
+    let state = inspection::inspect(location, InspectDepth::Ordinary);
+    if !matches!(state, DatasetState::Ready { .. }) {
+        return Err(refusal(state));
+    }
+    Ok(Opened {
+        connection: connection::open(&location.database(), access).map_err(sql)?,
+        epoch: 0,
+        audited: true,
+    })
 }
 
 /// Runs the cheap checks and opens the store only if it is ready.

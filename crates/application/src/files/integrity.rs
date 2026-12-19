@@ -79,7 +79,11 @@ where
             .iter()
             .map(|incident| incident_view(tx, incident))
             .collect::<Result<_>>()?;
-        Ok(Page { rows, next })
+        Ok(Page {
+            rows,
+            next,
+            total: None,
+        })
     })
 }
 

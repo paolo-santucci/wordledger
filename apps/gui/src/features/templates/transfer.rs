@@ -4,8 +4,9 @@
 // <!-- CANON GAP: V119 stages a bundle and validates it before anything is stored.
 // The library validates and stores in one call, and what it stores is a draft:
 // nothing is published, and a refused bundle stores nothing. -->
-// <!-- CANON GAP: no canon view exports a template bundle (OQ-16); the action is a
-// path field and a button of the existing components. -->
+// UI-CANON-0.7 amendment AM-03 (awaiting ratification, docs/canon/ui-design-bible.md
+// section 22): the export of a template bundle is a path field and a button of the
+// existing components.
 
 use eframe::egui;
 use wl_backend_api::{

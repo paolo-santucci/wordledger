@@ -1,6 +1,7 @@
 //! The window shell: owns the startup state and the channel to the worker.
 
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use eframe::egui;
@@ -8,9 +9,11 @@ use wl_backend_api::{DocumentBackend, Language};
 use wl_backend_local::GuiBackend;
 
 use crate::backup::{Action as BackupAction, BackupEvent, BackupState, Page};
+use crate::executor::business::{Dispatch, Refused, Shared, Slot};
+use crate::executor::{CancelOutcome, JobId, stale, strip};
 use crate::features::documents::{self, Landed};
 use crate::i18n::{self, Catalog};
-use crate::main_view::{Busy, Confirmation, DemoState, PolicyView, initial_policies};
+use crate::main_view::{Busy, Confirmation, PolicyView, initial_policies};
 use crate::messages::Failure;
 use crate::preview_thread::{DEBOUNCE, Previews};
 use crate::restore::{Effect, RestoreState};
@@ -19,13 +22,17 @@ use crate::startup::{Action, CloseDecision, CopyEnd, Job, Startup};
 use crate::startup_view;
 use crate::view_model::{ViewModel, ViewState, view};
 use crate::widgets::scroll;
-use crate::worker::{self, Command, Event, Notice, Records};
+use crate::worker::{self, Command, Event, Notice, Preference, Records};
 use crate::{backup_model, backup_view, manual, restore_view};
 
 pub struct Worker {
+    /// What only the backend thread serves: the dataset, the policies, the
+    /// backups and the restore.
     pub commands: Sender<Command>,
     events: Receiver<Event>,
     previews: Previews,
+    /// Every business command runs here, as a job.
+    jobs: Dispatch,
 }
 
 /// A screen opened over the startup check or the main window.
@@ -44,15 +51,20 @@ pub struct App {
     pub startup: Startup,
     graphics: Option<wgpu::AdapterInfo>,
     pub language: Language,
+    /// The language asked of the preference store and not yet answered.
+    language_pending: Option<Language>,
+    /// Why the last choice of language was not stored.
+    language_failure: Option<Failure>,
     /// The startup screen whose heading already received the initial focus.
     focused: Option<ViewState>,
-    pub demo: DemoState,
     pub policies: [PolicyView; 2],
     pub busy: Option<Busy>,
     pub confirmation: Option<Confirmation>,
     pub notice: Option<Notice>,
     pub backup: BackupState,
     pub shell: Shell,
+    /// F1 help and the guided creation flows.
+    pub help: crate::help::Help,
     /// The page whose safe default already received the initial focus.
     shown_page: Option<Page>,
     overlay: Overlay,
@@ -90,20 +102,23 @@ impl App {
         worker: Worker,
         graphics: Option<wgpu::AdapterInfo>,
     ) -> Self {
+        crate::widgets::palette::install(&ctx);
         Self {
             ctx,
             worker,
             startup,
             graphics,
             language: Language::default(),
+            language_pending: None,
+            language_failure: None,
             focused: None,
-            demo: DemoState::Loading,
             policies: initial_policies(),
             busy: None,
             confirmation: None,
             notice: None,
             backup: BackupState::default(),
             shell: Shell::default(),
+            help: crate::help::Help::default(),
             shown_page: None,
             overlay: Overlay::None,
             overlay_entered: false,
@@ -119,6 +134,10 @@ impl App {
         commands: Sender<Command>,
         events: Receiver<Event>,
     ) -> Self {
+        // The jobs hand each business command to the channel the test serves.
+        let forward = crate::executor::business::Forward(std::sync::Mutex::new(commands.clone()));
+        let slot: Slot = Arc::new(OnceLock::new());
+        let _ = slot.set(Arc::new(forward));
         Self::assemble(
             ctx.clone(),
             Startup::new(),
@@ -126,9 +145,19 @@ impl App {
                 commands,
                 events,
                 previews: Previews::default(),
+                jobs: Dispatch::new(repaint_hook(ctx), slot),
             },
             None,
         )
+    }
+
+    /// Waits until every job has answered, so the test that plays the backend
+    /// sees what the window asked for.
+    #[cfg(test)]
+    pub fn settle_jobs(&mut self) {
+        for event in self.worker.jobs.settle() {
+            self.apply(event);
+        }
     }
 
     /// Opens the profile again with a new worker.
@@ -136,11 +165,11 @@ impl App {
         self.startup.restart();
         self.worker = spawn_worker(&self.ctx, &mut self.startup);
         self.focused = None;
-        self.demo = DemoState::Loading;
         self.policies = initial_policies();
         self.busy = None;
         self.confirmation = None;
         self.notice = None;
+        self.language_pending = None;
         self.folder_failure = None;
         self.linked_missing = 0;
         // A run of the replaced worker must not go on unseen.
@@ -163,7 +192,9 @@ impl App {
 
     fn proceed(&mut self, leave: Leave) {
         match leave {
-            Leave::To(_) | Leave::Back | Leave::Editor => self.shell.arrive(leave),
+            Leave::To(_) | Leave::Back | Leave::Editor | Leave::Record(..) => {
+                self.shell.arrive(leave);
+            }
             Leave::Close => self.close_window(),
             Leave::Retry => self.retry(),
             Leave::Restore => self.open(Overlay::Restore(RestoreState::open())),
@@ -178,6 +209,19 @@ impl App {
         if let Some(leave) = leave {
             self.proceed(leave);
         }
+    }
+
+    /// F1 and the guided flows, once a dataset is ready.
+    fn show_help(&mut self, ctx: &egui::Context) {
+        let covered = !matches!(self.overlay, Overlay::None);
+        let ready = !covered && view(&self.startup, self.texts()).is_none();
+        if !ready {
+            return;
+        }
+        let mut commands = Vec::new();
+        self.help
+            .pass(ctx, self.language, &mut self.shell, &mut commands);
+        self.send_all(commands);
     }
 
     fn send_all(&mut self, commands: Vec<Command>) {
@@ -209,9 +253,28 @@ impl App {
             Command::CancelPreview => return self.worker.previews.cancel(),
             other => other,
         };
+        let command = match self.worker.jobs.submit(command) {
+            Ok(_) => return,
+            Err(Refused::Unavailable) => return self.backend_lost(),
+            // The view hears that its request was refused.
+            Err(Refused::Rejected(reply)) => return self.apply(*reply),
+            Err(Refused::Foreign(command)) => *command,
+        };
         if self.worker.commands.send(command).is_err() {
-            self.close_overlay();
-            self.startup.unavailable(Failure::BackendUnavailable);
+            self.backend_lost();
+        }
+    }
+
+    fn backend_lost(&mut self) {
+        self.close_overlay();
+        self.startup.unavailable(Failure::BackendUnavailable);
+    }
+
+    /// Cancel of a running job, from its row.
+    fn cancel_job(&mut self, job: JobId) {
+        if self.worker.jobs.cancel(job) == CancelOutcome::Unknown {
+            // It finished first; its reply is on the way.
+            self.ctx.request_repaint();
         }
     }
 
@@ -229,6 +292,9 @@ impl App {
     }
 
     fn drain_events(&mut self) {
+        for event in self.worker.jobs.take() {
+            self.apply(event);
+        }
         loop {
             match self.worker.events.try_recv() {
                 Ok(event) => self.apply(event),
@@ -242,6 +308,14 @@ impl App {
     }
 
     pub(crate) fn apply(&mut self, event: Event) {
+        let written = stale::written(&event);
+        self.land(event);
+        if let Some((operation, writer)) = written {
+            stale::mark(&mut self.shell.features, operation, writer);
+        }
+    }
+
+    fn land(&mut self, event: Event) {
         let features = &mut self.shell.features;
         match event {
             Event::Clients(tag, reply) => features.clients.apply(tag, reply),
@@ -250,113 +324,29 @@ impl App {
             Event::Projects(tag, reply) => features.projects.apply(tag, reply),
             Event::Jobs(tag, reply) => features.jobs.apply(tag, reply),
             Event::Quotes(tag, reply) => features.quotes.apply(tag, reply),
-            Event::Invoices(tag, reply) => {
-                use crate::features::invoices::worker::Reply;
-                let wrote = matches!(
-                    reply,
-                    Ok(Reply::Saved(_) | Reply::Issued(..) | Reply::Discarded)
-                );
-                features.invoices.apply(tag, reply);
-                if wrote {
-                    features.accounts.invalidate_reports();
-                    features.settings.base_currency.reload();
-                }
-            }
+            Event::Invoices(tag, reply) => features.invoices.apply(tag, reply),
             Event::Accounts(tag, reply) => features.accounts.apply(tag, reply),
-            Event::CreditNotes(tag, reply) => {
-                use crate::features::credit_notes::worker::Reply;
-                let wrote = matches!(
-                    reply,
-                    Ok(Reply::Saved(..) | Reply::Issued(..) | Reply::Discarded)
-                );
-                features.credit_notes.apply(tag, reply);
-                // A credit note changes the balances of its invoice and what
-                // its payments may give back.
-                if wrote {
-                    features.accounts.invalidate_reports();
-                    features.settings.base_currency.reload();
-                    features.invoices.list.invalidate();
-                    features.invoices.record.invalidate();
-                    features.payments.list.invalidate();
-                    features.payments.record.invalidate();
-                }
-            }
-            Event::Payments(tag, reply) => {
-                use crate::features::payments::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Posted));
-                features.payments.apply(tag, reply);
-                // A posting changes balances and billing shown elsewhere.
-                if wrote {
-                    features.accounts.invalidate_reports();
-                    features.settings.base_currency.reload();
-                    features.invoices.list.invalidate();
-                    features.invoices.record.invalidate();
-                    features.jobs.list.invalidate();
-                    features.jobs.record.invalidate();
-                    features.credit_notes.list.invalidate();
-                    features.credit_notes.record.invalidate();
-                    // A refund shows what the invoice payments realized.
-                    features.refunds.record.invalidate();
-                }
-            }
-            Event::Refunds(tag, reply) => {
-                use crate::features::refunds::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved(_) | Reply::Posted));
-                features.refunds.apply(tag, reply);
-                // A refund takes from the refundable credit that the credit
-                // notes and their invoices show.
-                if wrote {
-                    features.accounts.invalidate_reports();
-                    features.settings.base_currency.reload();
-                    features.credit_notes.list.invalidate();
-                    features.credit_notes.record.invalidate();
-                    features.invoices.list.invalidate();
-                    features.invoices.record.invalidate();
-                }
-            }
-            Event::Batch(tag, reply) => {
-                use crate::features::batch::worker::Reply;
-                // A commit that failed may have applied some of its items.
-                let wrote = matches!(reply, Ok(Reply::Done(_)) | Err(_));
-                features.batch.apply(tag, reply);
-                if wrote {
-                    features.accounts.invalidate_reports();
-                    features.settings.base_currency.reload();
-                    features.invoices.list.invalidate();
-                    features.invoices.record.invalidate();
-                    features.jobs.list.invalidate();
-                    features.jobs.record.invalidate();
-                    features.payments.list.invalidate();
-                    features.payments.record.invalidate();
-                    features.credit_notes.list.invalidate();
-                    features.credit_notes.record.invalidate();
-                    features.refunds.record.invalidate();
-                }
-            }
+            Event::CreditNotes(tag, reply) => features.credit_notes.apply(tag, reply),
+            Event::Payments(tag, reply) => features.payments.apply(tag, reply),
+            Event::Refunds(tag, reply) => features.refunds.apply(tag, reply),
+            Event::Batch(tag, reply) => features.batch.apply(tag, reply),
             Event::Settings(tag, reply) => features.settings.apply(tag, reply),
-            Event::Rates(tag, reply) => {
-                use crate::features::rates::worker::Reply;
-                let wrote = matches!(reply, Ok(Reply::Saved));
-                features.rates.apply(tag, reply);
-                // The valuation reads the catalogue.
-                if wrote {
-                    features.accounts.invalidate_reports();
-                }
-            }
+            Event::Rates(tag, reply) => features.rates.apply(tag, reply),
             Event::Numbering(tag, reply) => features.settings.numbering.apply(tag, reply),
-            Event::BaseCurrency(tag, reply) => {
-                use crate::features::settings::base_currency::Reply;
-                let changed = matches!(reply, Ok(Reply::Changed));
-                features.settings.base_currency.apply(tag, reply);
-                // Every report is in the base currency, and a draft in another
-                // one now needs a rate.
-                if changed {
-                    features.accounts.invalidate_reports();
-                    features.rates.list.invalidate();
-                    features.invoices.list.invalidate();
-                    features.invoices.record.invalidate();
-                }
+            Event::BaseCurrency(tag, reply) => features.settings.base_currency.apply(tag, reply),
+            Event::Proposals(tag, reply) => {
+                features.proposals.apply(tag, reply);
+                // An executed proposal changed records that other modules show.
+                let stale = features.proposals.take_stale();
+                features.mark_stale(stale);
             }
+            Event::Dashboard(tag, reply) => features.dashboard.apply(tag, reply),
+            Event::Search(tag, reply) => features.search.apply(tag, reply),
+            Event::Calendar(tag, reply) => features.calendar.apply(tag, reply),
+            Event::Time(tag, reply) => features.time.apply(tag, reply),
+            Event::Knowledge(tag, reply) => features.knowledge.apply(tag, reply),
+            Event::Transfer(tag, reply) => features.transfer.apply(tag, reply),
+            Event::Migration(tag, reply) => features.migration.apply(tag, reply),
             Event::Files(tag, reply) => features.files.apply(tag, reply),
             Event::Templates(tag, reply) => features.templates.apply(tag, reply),
             // An issue runs on the library lane; its reply goes to the module that asked.
@@ -377,11 +367,16 @@ impl App {
             }
             Event::Rescanned(result) => features.files.rescanned(result),
             Event::FolderNotCreated(failure) => self.folder_failure = Some(failure),
+            Event::Preference(preference) => self.preference(preference),
             Event::Loaded {
                 generation,
                 language,
+                format_region,
                 status,
             } => {
+                if let Some(region) = format_region {
+                    features.settings.preferences.loaded(region);
+                }
                 // Only at start: a retry keeps the language chosen meanwhile.
                 if generation == 0
                     && let Some(language) = language
@@ -527,18 +522,7 @@ impl App {
 
     fn ui(&mut self, ui: &mut egui::Ui) {
         ui.heading("WordLegger");
-        ui.label(self.tr("app.prototype_notice"));
-        let language_before = self.language;
-        let italian = self.tr("app.language.italian");
-        let english = self.tr("app.language.english");
-        ui.horizontal(|ui| {
-            ui.radio_value(&mut self.language, Language::It, italian);
-            ui.radio_value(&mut self.language, Language::En, english);
-        });
-        if language_before != self.language {
-            // Redraw the labels rendered before the selector this pass.
-            ui.ctx().request_repaint();
-        }
+        self.show_language(ui);
         ui.separator();
         if !matches!(self.overlay, Overlay::None) {
             return self.show_overlay(ui);
@@ -546,6 +530,50 @@ impl App {
         match view(&self.startup, self.texts()) {
             Some(model) => self.show_startup(ui, &model),
             None => self.show_ready(ui),
+        }
+    }
+
+    /// C16: the radio shows the stored language. A choice goes to the preference
+    /// store and applies once it is stored, never only in memory (FR-49).
+    fn show_language(&mut self, ui: &mut egui::Ui) {
+        let italian = self.tr("app.language.italian");
+        let english = self.tr("app.language.english");
+        let mut chosen = self.language;
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut chosen, Language::It, italian);
+            ui.radio_value(&mut chosen, Language::En, english);
+        });
+        if let Some(failure) = self.language_failure {
+            let color = ui.visuals().error_fg_color;
+            let text = self.tr("settings.language.failed");
+            ui.colored_label(color, format!("⚠ {text} {}", failure.message(self.texts())));
+        }
+        if chosen != self.language && self.language_pending != Some(chosen) {
+            self.language_pending = Some(chosen);
+            self.language_failure = None;
+            self.send(Command::SetLanguage(chosen));
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn preference(&mut self, preference: Preference) {
+        match preference {
+            Preference::Language(language, stored) => {
+                self.language_pending = None;
+                match stored {
+                    Ok(()) => {
+                        self.language = language;
+                        self.language_failure = None;
+                    }
+                    Err(failure) => self.language_failure = Some(failure),
+                }
+                // Labels drawn before the selector this pass change.
+                self.ctx.request_repaint();
+            }
+            Preference::FormatRegion(region, stored) => {
+                let settings = &mut self.shell.features.settings;
+                settings.preferences.apply(region, stored);
+            }
         }
     }
 
@@ -601,7 +629,18 @@ impl App {
         if page != self.backup.page {
             self.act_backup(BackupAction::Open(page));
         }
-        egui::CentralPanel::default().show_inside(ui, |ui| self.show_route(ui, route));
+        egui::CentralPanel::default().show_inside(ui, |ui| {
+            self.show_jobs(ui);
+            self.show_route(ui, route);
+        });
+    }
+
+    /// C48: the stage of each running job, with its Cancel.
+    fn show_jobs(&mut self, ui: &mut egui::Ui) {
+        let texts = self.texts();
+        if let Some(job) = strip::show(ui, self.worker.jobs.board(), texts) {
+            self.cancel_job(job);
+        }
     }
 
     fn show_route(&mut self, ui: &mut egui::Ui, route: Route) {
@@ -728,6 +767,7 @@ impl App {
         egui::CentralPanel::default().show(ctx, |ui| self.ui(ui));
         self.show_confirmation(ctx);
         self.show_guard(ctx);
+        self.show_help(ctx);
         let texts = self.texts();
         if let Some(action) = backup_view::confirm_plaintext(ctx, &mut self.backup, texts) {
             self.act_backup(action);
@@ -737,6 +777,7 @@ impl App {
         {
             self.send_job(job);
         }
+        crate::widgets::palette::paint_focus(ctx);
     }
 }
 
@@ -745,11 +786,13 @@ fn spawn_worker(ctx: &egui::Context, startup: &mut Startup) -> Worker {
     let (event_tx, events) = mpsc::channel();
     let previews = Previews::default();
     let generation = startup.generation();
-    let ctx = ctx.clone();
     let served = previews.clone();
+    let slot: Slot = Arc::new(OnceLock::new());
+    let jobs = Dispatch::new(repaint_hook(ctx), Arc::clone(&slot));
+    let ctx = ctx.clone();
     let spawned = thread::Builder::new()
         .name("wordlegger-gui-backend".to_owned())
-        .spawn(move || run_worker(ctx, generation, command_rx, event_tx, &served));
+        .spawn(move || run_worker(ctx, generation, command_rx, event_tx, &served, &slot));
     if spawned.is_err() {
         startup.unavailable(Failure::BackendUnavailable);
     }
@@ -757,7 +800,14 @@ fn spawn_worker(ctx: &egui::Context, startup: &mut Startup) -> Worker {
         commands,
         events,
         previews,
+        jobs,
     }
+}
+
+/// The executor wakes the window with this once a job has something to show.
+fn repaint_hook(ctx: &egui::Context) -> crate::executor::Repaint {
+    let ctx = ctx.clone();
+    Arc::new(move || ctx.request_repaint())
 }
 
 /// Ends the preview thread however the worker ends.
@@ -775,6 +825,7 @@ fn run_worker(
     commands: Receiver<Command>,
     events: Sender<Event>,
     previews: &Previews,
+    slot: &Slot,
 ) {
     let emit = move |event| {
         // A closed window no longer listens; the job still completes.
@@ -783,10 +834,13 @@ fn run_worker(
     };
     match GuiBackend::open() {
         Ok(backend) => {
+            let backend = Arc::new(backend);
+            // Before the dataset is reported: the window sends nothing earlier.
+            let _ = slot.set(Arc::new(Shared(Arc::clone(&backend))));
             let records = Records {
-                business: &backend,
-                settings: &backend,
-                library: &backend,
+                business: &*backend,
+                settings: &*backend,
+                library: &*backend,
             };
             thread::scope(|scope| {
                 scope.spawn(|| {
@@ -797,12 +851,13 @@ fn run_worker(
                     );
                 });
                 let _closing = Closing(previews);
-                worker::run(&backend, records, generation, &commands, &emit);
+                worker::run(&*backend, records, generation, &commands, &emit);
             });
         }
         Err(error) => emit(Event::Loaded {
             generation,
             language: None,
+            format_region: None,
             status: Err(Failure::from(error)),
         }),
     }
@@ -828,6 +883,7 @@ mod tests {
         let tag = RequestTag {
             view: "templates_preview",
             seq: 1,
+            draft: None,
         };
         let request = PreviewRequest {
             source: PreviewSource::Sample(wl_backend_api::DocumentType::Invoice),

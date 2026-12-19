@@ -520,3 +520,51 @@ msgstr ""
 msgctxt "invoices.warning.rate_date"
 msgid "The rate date is after the issue date."
 msgstr ""
+
+msgctxt "invoices.filter.on_issue"
+msgid "Filter by issue date"
+msgstr ""
+
+msgctxt "invoices.filter.on_due"
+msgid "Filter by due date"
+msgstr ""
+
+msgctxt "invoices.filter.clear"
+msgid "Clear filters"
+msgstr ""
+
+msgctxt "invoices.search.label"
+msgid "Search invoices"
+msgstr ""
+
+msgctxt "invoices.search.apply"
+msgid "Search"
+msgstr ""
+
+msgctxt "invoices.search.invalid"
+msgid "The search text must have 1 to 256 characters and at most 16 words."
+msgstr ""
+
+msgctxt "invoices.date.invalid"
+msgid "Enter dates as DD/MM/YYYY."
+msgstr ""
+
+msgctxt "invoices.date.reversed"
+msgid "The first date is after the last one."
+msgstr ""
+
+msgctxt "invoices.date.open_end"
+msgid "no limit"
+msgstr ""
+
+msgctxt "invoices.date.range"
+msgid "{from} to {to}"
+msgstr ""
+
+msgctxt "invoices.bulk.settle"
+msgid "Record payments"
+msgstr ""
+
+msgctxt "invoices.bulk.settle_unavailable"
+msgid "Only issued invoices with an amount outstanding can be settled in a batch."
+msgstr ""

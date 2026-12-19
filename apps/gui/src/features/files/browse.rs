@@ -54,7 +54,6 @@ struct Filter {
 struct Removal {
     id: FileEntryId,
     revision: i64,
-    name: String,
     managed: bool,
 }
 
@@ -391,7 +390,6 @@ impl Browse {
         let removal = Removal {
             id: row.id,
             revision: row.revision,
-            name: row.name.clone(),
             managed: row.mode == FileMode::Managed,
         };
         if view.protected {
