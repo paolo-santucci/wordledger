@@ -66,7 +66,7 @@ WordLegger has a validated walking skeleton and a complete requirements document
 | Physical Windows 11 x86-64 machine | Owner | M7 | pending |
 | Sanitized TO3000 5D dataset | Owner | M7 | pending |
 | Native Italian reviewer | Owner | M6 exit, M7 | pending |
-| Source-code licence decision | Owner | M6 packaging (blocks distribution) | pending |
+| Source-code licence decision | Owner | M6 packaging (blocks distribution) | decided: AGPL-3.0-or-later (metadata CC0-1.0); release marker still owner-held |
 | UI canon ratification against v0.18 | Owner | M6 | pending |
 | PDF/A validator packaging (veraPDF candidate) | Agent + owner approval | M5 | pending |
 
@@ -330,4 +330,4 @@ input_from_previous: "Packaged MVP from M6; owner dataset and Windows 11 machine
 - 2026-12-12 — SP m1-baseline-traceability — M1 completed; matrices in `docs/traceability/`. It records FR-ARCH-03, FR-BUILD-02 and FR-TEST-03 as FAIL; FR-ARCH-03 has no fix milestone yet. — Owner decisions listed in `docs/traceability/README.md`.
 - 2026-12-16 — SP m6-ux-interfaces-package — TASK-80/TASK-81 deviations: the GUI calendar tick has day granularity (backend finance_today) because apps/gui may not read the system clock directly; the apply-to-job-line dry-run quantity is a duplicated formula in the GUI worker layer (the Plan contract carries no quantity). — impact: native desktop reminders (OTHER) stay PARTIAL until the platform clock seam is wired to a reminder tick; M7 should consider moving the quantity into the contract.
 - 2026-12-17 — SP m6-ux-interfaces-package — TASK-100 deviation: the profile registry CHECK (crates/persistence/migrations/profile/0001_profile.sql) has no 'imported' dataset origin, so an activated TO3000 import is registered with origin 'restored'; provenance stays in the dataset's mig_run row and audit trail. — impact: M7 reconciliation against the sanitized real 5D dataset needs a profile-registry migration widening that CHECK (owner decision) before the origin can read 'imported'.
-- 2026-12-17 — SP m6-ux-interfaces-package — M6 build verified (all mandatory commands pass) with open owner items: licence decision, native Italian review, canon ratification; proposal execution is not one transaction with its business write (two commits, the guard against a second run is the stale state). — impact: M7 and the release depend on those owner decisions and on the CI run of the packaging, native performance, accessibility and offline jobs.
+- 2026-12-17 — SP m6-ux-interfaces-package — M6 build verified (all mandatory commands pass) with open owner items: release decision, native Italian review, canon ratification; proposal execution is not one transaction with its business write (two commits, the guard against a second run is the stale state). — impact: M7 and the release depend on those owner decisions and on the CI run of the packaging, native performance, accessibility and offline jobs.

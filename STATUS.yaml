@@ -77,13 +77,12 @@ recently-completed:
 
 in-progress:
   - title: M6 commit, pull request and CI
-    state: Built, verified locally and closed; uncommitted on claude/m6-ux-interfaces-package, 23 build inputs staged.
+    state: PR 10 merged (218de77) after CI run 50396467700 (013f9bd) passed all 13 jobs. Matrix rows not yet promoted to PASS.
     touched: [docs/traceability/m6-run-log.md, docs/plans/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-plan.md]
-    next-step: Commit, merge main and open the PR when the owner asks.
+    next-step: Promotion pass for M6 matrix rows (re-run evidence at a commit, cite the run id).
     blocker: null
 
 next-steps:
-  - "Run the M6 CI jobs (Flatpak, Windows installer, native performance and accessibility, offline) and record their run ids."
   - "Owner: release decision (project licence is AGPL-3.0-or-later; packaging stays not-releasable), native Italian review, UI canon ratification."
   - "Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7."
   - "Decide on the six deferred M5 GUI items: record picker, relocation clean-up listing, per-path plan rows, Reveal action, per-locale template defaults, default revision."
