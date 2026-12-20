@@ -22,6 +22,7 @@ use crate::startup::{Action, CloseDecision, CopyEnd, Job, Startup};
 use crate::startup_view;
 use crate::view_model::{ViewModel, ViewState, view};
 use crate::widgets::scroll;
+use crate::widgets::status::{self, Tone};
 use crate::worker::{self, Command, Event, Notice, Preference, Records};
 use crate::{backup_model, backup_view, manual, restore_view};
 
@@ -43,6 +44,19 @@ enum Overlay {
     /// Canon V124, reached from a blocked upgrade.
     Destination,
     ManualRecovery,
+}
+
+/// C02: the status footer height.
+const STATUS_FOOTER: f32 = 28.0;
+/// C05: the content inset of a page.
+const CONTENT_INSET: f32 = 24.0;
+
+/// The C02 footer: `surface` with a 1pt line above, 24pt side padding.
+fn footer_frame(ui: &egui::Ui) -> egui::Frame {
+    let surface = crate::widgets::palette::color(ui, crate::widgets::palette::ColorRole::Surface);
+    egui::Frame::side_top_panel(ui.style())
+        .fill(surface)
+        .inner_margin(egui::Margin::symmetric(24, 0))
 }
 
 pub struct App {
@@ -521,15 +535,19 @@ impl App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
+        let model = view(&self.startup, self.texts());
+        if matches!(self.overlay, Overlay::None) && model.is_none() {
+            // C01–C04: the shell frame carries the product name and language.
+            return self.show_ready(ui);
+        }
         ui.heading("WordLegger");
         self.show_language(ui);
         ui.separator();
         if !matches!(self.overlay, Overlay::None) {
             return self.show_overlay(ui);
         }
-        match view(&self.startup, self.texts()) {
-            Some(model) => self.show_startup(ui, &model),
-            None => self.show_ready(ui),
+        if let Some(model) = model {
+            self.show_startup(ui, &model);
         }
     }
 
@@ -617,6 +635,22 @@ impl App {
     /// A ready dataset: the module navigation beside the warning and the
     /// current module.
     fn show_ready(&mut self, ui: &mut egui::Ui) {
+        // The footer is drawn last so that Tab reaches it after the page,
+        // but its 28pt are kept free first (C02).
+        let whole = ui.available_rect_before_wrap();
+        let (body, footer) = whole.split_top_bottom_at_y(whole.bottom() - STATUS_FOOTER);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
+            self.show_body(ui)
+        });
+        ui.scope_builder(egui::UiBuilder::new().max_rect(footer), |ui| {
+            footer_frame(ui).show(ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                self.show_status(ui);
+            });
+        });
+    }
+
+    fn show_body(&mut self, ui: &mut egui::Ui) {
         let texts = self.texts();
         if let Some(leave) = self.shell.navigation(ui, texts) {
             self.leave(leave);
@@ -629,9 +663,48 @@ impl App {
         if page != self.backup.page {
             self.act_backup(BackupAction::Open(page));
         }
-        egui::CentralPanel::default().show_inside(ui, |ui| {
-            self.show_jobs(ui);
-            self.show_route(ui, route);
+        let content = egui::Frame::central_panel(ui.style()).inner_margin(CONTENT_INSET);
+        egui::CentralPanel::default()
+            .frame(content)
+            .show_inside(ui, |ui| {
+                let mut commands = Vec::new();
+                self.shell.header(ui, self.language, &mut commands);
+                self.send_all(commands);
+                self.show_jobs(ui);
+                self.show_route(ui, route);
+            });
+    }
+
+    /// C02 status footer: backup health, the database kind and the language.
+    fn show_status(&mut self, ui: &mut egui::Ui) {
+        let texts = self.texts();
+        // The footer is 28pt (C02): its controls are compact.
+        ui.spacing_mut().interact_size.y = STATUS_FOOTER - 4.0;
+        ui.horizontal_centered(|ui| {
+            if let Some(overview) = self.backup.current() {
+                let tone = if overview.health == wl_backend_api::BackupHealth::Healthy {
+                    Tone::Success
+                } else {
+                    Tone::Warning
+                };
+                let text = backup_model::health_text(overview.health, texts);
+                status::label(ui, tone, text);
+                ui.add_space(24.0);
+            }
+            let database = ui.small(texts.tr("backup.database.plain"));
+            if let Some(adapter) = &self.graphics {
+                let backend = format!("{:?}", adapter.backend);
+                let args = [("name", adapter.name.as_str()), ("backend", &backend)];
+                database.on_hover_text(texts.tr_args("main.adapter", &args));
+            }
+            crate::widgets::align::right(ui, "status-right", |ui| {
+                if let Some(at) = self.backup.current().and_then(|view| view.last_verified_at) {
+                    let label = texts.tr("backup.row.last_verified");
+                    ui.small(format!("{label}: {}", at.to_rfc3339()));
+                    ui.add_space(24.0);
+                }
+                self.show_language(ui);
+            });
         });
     }
 
@@ -655,7 +728,6 @@ impl App {
             Route::Home => {
                 self.shown_page = Some(Page::Home);
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    self.show_adapter(ui);
                     self.show_main(ui);
                 });
             }
@@ -742,14 +814,6 @@ impl App {
             self.act(action, model);
         }
     }
-
-    fn show_adapter(&self, ui: &mut egui::Ui) {
-        if let Some(adapter) = &self.graphics {
-            let backend = format!("{:?}", adapter.backend);
-            let args = [("name", adapter.name.as_str()), ("backend", &backend)];
-            ui.small(self.texts().tr_args("main.adapter", &args));
-        }
-    }
 }
 
 impl eframe::App for App {
@@ -764,7 +828,16 @@ impl App {
         scroll::pass_over(ctx);
         self.drain_events();
         self.guard_close();
-        egui::CentralPanel::default().show(ctx, |ui| self.ui(ui));
+        // The shell frame fills the window; startup pages keep egui's margin.
+        let ready =
+            matches!(self.overlay, Overlay::None) && view(&self.startup, self.texts()).is_none();
+        let mut frame = egui::Frame::central_panel(&ctx.style());
+        if ready {
+            frame = frame.inner_margin(0);
+        }
+        egui::CentralPanel::default()
+            .frame(frame)
+            .show(ctx, |ui| self.ui(ui));
         self.show_confirmation(ctx);
         self.show_guard(ctx);
         self.show_help(ctx);

@@ -250,3 +250,7 @@ msgstr "Ctrl+Z"
 msgctxt "shell.undo.dismiss"
 msgid "Dismiss"
 msgstr "Chiudi"
+
+msgctxt "shell.brand.workspace"
+msgid "Local workspace"
+msgstr "Area di lavoro locale"

@@ -113,7 +113,6 @@ fn page(
     texts: &'static Catalog,
 ) -> Option<Intent> {
     let mut intent = banners(ui, model, language, texts);
-    ui.heading(texts.tr("calendar.title"));
     intent = intent.or(toolbar(ui, model, language, texts));
     if let Some(failure) = model.failure {
         failed(ui, failure, texts);

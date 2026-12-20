@@ -511,7 +511,6 @@ fn copy_of(name: &LocalizedText) -> LocalizedText {
 
 impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
-        ui.heading(cx.texts.tr("templates.title"));
         match self.screen {
             Screen::Tabs => self.show_tabs(ui, cx),
             Screen::History => self.show_history(ui, cx),

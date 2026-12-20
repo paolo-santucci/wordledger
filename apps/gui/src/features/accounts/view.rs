@@ -38,7 +38,6 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
-        ui.heading(texts.tr("accounts.title"));
         sections(ui, self.tab, texts, &mut intents);
         client(ui, self, texts, &mut intents);
         filters(ui, self, texts, &mut intents);

@@ -28,7 +28,6 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
         let mut acts = Vec::new();
-        ui.heading(texts.tr("transfer.title"));
         tabs(ui, &mut self.tab, texts);
         ui.separator();
         let page = egui::ScrollArea::vertical()

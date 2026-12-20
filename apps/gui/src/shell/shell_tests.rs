@@ -511,7 +511,7 @@ fn every_finance_module_is_reached_by_tab_and_enter() {
 }
 
 #[test]
-fn every_finance_module_draws_its_own_translated_heading() {
+fn every_finance_module_is_headed_by_its_translated_title() {
     for route in FINANCE {
         for language in [Language::It, Language::En] {
             let title = catalog(language).tr(route.title());
@@ -523,6 +523,7 @@ fn every_finance_module_draws_its_own_translated_heading() {
             let mut commands = Vec::new();
             let output = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
+                    shell.header(ui, language, &mut commands);
                     assert_eq!(shell.feature(ui, language, &mut commands), None);
                 });
             });

@@ -29,7 +29,6 @@ const FILTERS: [(ArchivedFilter, &str); 3] = [
 impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
-        ui.heading(cx.texts.tr("prices.title"));
         let texts = cx.texts;
         let mut intent = if self.edit.open.is_some() {
             editor(ui, self, texts)

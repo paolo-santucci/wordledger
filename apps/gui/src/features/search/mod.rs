@@ -212,7 +212,6 @@ impl Model {
 
 impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
-        ui.heading(cx.texts.tr("search.title"));
         view::results(ui, self, cx.texts);
     }
 

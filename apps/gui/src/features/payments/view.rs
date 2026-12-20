@@ -24,7 +24,6 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
-        ui.heading(texts.tr("payments.title"));
         if self.undoing.is_some() {
             view_record::undo(ui, self, texts, &mut intents);
         } else if self.allocating.is_some() {

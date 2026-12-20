@@ -33,7 +33,6 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
-        ui.heading(texts.tr("quotes.title"));
         if self.item.is_some() {
             view_form::item(ui, self, texts, &mut intents);
         } else if self.edit.open.is_some() {

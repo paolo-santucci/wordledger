@@ -33,7 +33,6 @@ const STATES: [ProposalState; 6] = [
 pub fn show(model: &Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
     let texts = cx.texts;
     let mut intents = Vec::new();
-    ui.heading(texts.tr("proposals.title"));
     review::outcome(ui, model, texts, &mut intents);
     if model.selected.is_some() {
         review::show(ui, model, cx.language, texts, &mut intents);

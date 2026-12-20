@@ -32,7 +32,6 @@ const TILE_VALUE_SIZE: f32 = 28.0;
 pub fn show(model: &Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
     let texts = cx.texts;
     let mut intents = Vec::new();
-    ui.heading(texts.tr("dashboard.title"));
     if let Some(failure) = model.notice() {
         let color = ui.visuals().error_fg_color;
         ui.colored_label(color, format!("⚠ {}", failure.message(texts)));

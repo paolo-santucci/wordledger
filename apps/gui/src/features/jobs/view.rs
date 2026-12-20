@@ -39,7 +39,6 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
-        ui.heading(texts.tr("jobs.title"));
         notice(ui, self.notice, texts);
         match self.front {
             Front::Editor if self.editors.active().is_some() => {

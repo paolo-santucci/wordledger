@@ -20,6 +20,9 @@ use crate::features::{Context, Feature, Features};
 use crate::forms::records::DraftId;
 use crate::i18n::Catalog;
 use crate::worker::Command;
+
+/// The space above and below the line under the header bar (C03, C05).
+const HEADER_GAP: f32 = 8.0;
 pub use crate::worker::Tags;
 
 #[derive(Default)]
@@ -111,6 +114,22 @@ impl Shell {
             .or(record)
     }
 
+    /// C03 header bar: the title of the current module on the left and the
+    /// global search on the right, above every page.
+    pub fn header(&mut self, ui: &mut egui::Ui, language: Language, commands: &mut Vec<Command>) {
+        let texts = crate::i18n::catalog(language);
+        let title = texts.tr(self.routes.current().title());
+        ui.horizontal(|ui| {
+            ui.heading(title);
+            crate::widgets::align::right(ui, "header-search", |ui| {
+                self.search_box(ui, language, commands);
+            });
+        });
+        ui.add_space(HEADER_GAP);
+        ui.separator();
+        ui.add_space(HEADER_GAP);
+    }
+
     /// Draws the current feature and returns where it asks to go.
     pub fn feature(
         &mut self,
@@ -119,7 +138,6 @@ impl Shell {
         commands: &mut Vec<Command>,
     ) -> Option<Leave> {
         let strip = self.strip(ui, language);
-        self.search_box(ui, language, commands);
         let feature: &mut dyn Feature = self.features.get(self.routes.current())?;
         let mut cx = Context::new(language, &mut self.tags, commands);
         feature.show(ui, &mut cx);

@@ -115,7 +115,6 @@ impl Feature for Model {
             texts: cx.texts,
         };
         let mut intents = Vec::new();
-        ui.heading(page.texts.tr("credit_notes.title"));
         if self.operation.as_ref().is_some_and(|o| o.is_issue()) {
             view_review::show(ui, self, page, &mut intents);
         } else if self.editor.is_some() {

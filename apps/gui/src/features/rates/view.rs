@@ -27,7 +27,6 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
-        ui.heading(texts.tr("rates.title"));
         ui.label(texts.tr("rates.direction"));
         let language = cx.language;
         let intent = if let Some(open) = &mut self.editor {

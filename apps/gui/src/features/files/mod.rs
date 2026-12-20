@@ -209,7 +209,6 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
-        ui.heading(texts.tr("files.title"));
         if let Some(failure) = self.root.failure() {
             if let Some(PanelAction::Retry) = state::error(ui, failure, texts) {
                 self.root.invalidate();

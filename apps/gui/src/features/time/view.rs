@@ -66,7 +66,6 @@ impl Model {
     pub(super) fn draw(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
         self.load_if_needed(cx);
-        ui.heading(texts.tr("time.title"));
         self.show_notice(ui, texts);
         let busy = self.is_busy();
         let mut intents = Vec::new();

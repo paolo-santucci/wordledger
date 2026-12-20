@@ -33,7 +33,6 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
-        ui.heading(texts.tr("settings.title"));
         // The numbering editor takes the page, as a record editor does.
         if self.numbering.editor.is_some() {
             return self.numbering.show(ui, cx);

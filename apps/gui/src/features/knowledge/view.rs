@@ -40,7 +40,6 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
-        ui.heading(texts.tr("knowledge.title"));
         let items = self.items();
         let top = self.top_state();
         let choices = self.parent_choices();

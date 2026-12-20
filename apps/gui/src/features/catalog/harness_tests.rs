@@ -34,6 +34,40 @@ impl Frame {
     }
 }
 
+/// The nodes of an update depth first from the root, then any not reached.
+fn tree_order(update: &accesskit::TreeUpdate) -> Vec<&accesskit::Node> {
+    let by_id: std::collections::HashMap<_, _> =
+        update.nodes.iter().map(|(id, node)| (*id, node)).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut ordered = Vec::new();
+    let children: std::collections::HashSet<_> = update
+        .nodes
+        .iter()
+        .flat_map(|(_, node)| node.children().iter().copied())
+        .collect();
+    let mut stack: Vec<accesskit::NodeId> = update
+        .nodes
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| !children.contains(id))
+        .collect();
+    stack.reverse();
+    while let Some(id) = stack.pop() {
+        let Some(node) = by_id.get(&id) else { continue };
+        if !seen.insert(id) {
+            continue;
+        }
+        ordered.push(*node);
+        stack.extend(node.children().iter().rev().copied());
+    }
+    for (id, node) in &update.nodes {
+        if seen.insert(*id) {
+            ordered.push(node);
+        }
+    }
+    ordered
+}
+
 fn name_of(update: &accesskit::TreeUpdate, node: &accesskit::Node) -> String {
     let own = node.label().or_else(|| node.value());
     let labelled = node.labelled_by().iter().find_map(|id| {
@@ -79,17 +113,19 @@ impl Screen {
         let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
         Frame {
             focused: focused.map_or_else(String::new, |(_, node)| name_of(&update, node)),
-            texts: update
-                .nodes
-                .iter()
-                .map(|(_, node)| name_of(&update, node))
-                .chain(
-                    update
-                        .nodes
-                        .iter()
-                        .filter_map(|(_, node)| node.value().map(str::to_owned)),
-                )
-                .collect(),
+            texts: {
+                // In tree order, so that a test can read the order of rows.
+                let nodes = tree_order(&update);
+                nodes
+                    .iter()
+                    .map(|node| name_of(&update, node))
+                    .chain(
+                        nodes
+                            .iter()
+                            .filter_map(|node| node.value().map(str::to_owned)),
+                    )
+                    .collect()
+            },
         }
     }
 
