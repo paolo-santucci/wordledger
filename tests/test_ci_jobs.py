@@ -195,7 +195,8 @@ class CiJobTests(unittest.TestCase):
         self.assertIn("job offline installs veraPDF", workflow_problems(seeded))
 
     def test_fr_build_02_ci_jobs_seeded_unpinned_action_fails(self):
-        seeded = self.text.replace("actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683", "actions/checkout@v4", 1)
+        seeded = re.sub(r"actions/checkout@[0-9a-f]{40}", "actions/checkout@v4", self.text, count=1)
+        self.assertNotEqual(self.text, seeded)
         self.assertTrue(any("not pinned" in p for p in workflow_problems(seeded)))
 
     def test_fr_build_02_ci_jobs_no_script_installs_verapdf(self):
