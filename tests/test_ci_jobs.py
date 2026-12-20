@@ -15,7 +15,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+WORKFLOWS = ROOT / ".github" / "workflows"
+WORKFLOW = WORKFLOWS / "ci.yml"
 SCRIPTS = ROOT / "scripts" / "ci"
 
 UBUNTU = "ubuntu-24.04"
@@ -29,6 +30,7 @@ EXPECTED_RUNNERS = {
     "offline": {UBUNTU},
 }
 INSTALLER_STEPS = ["install", "session-check-it", "session-check-en", "uninstall", "data-dir-assert"]
+LOCAL_CALL = re.compile(r"^    uses:\s*\./(\S+\.yml)\s*$", re.MULTILINE)
 PINNED_ACTION = re.compile(r"uses:\s*[\w./-]+@[0-9a-f]{40}\b")
 ANY_ACTION = re.compile(r"uses:\s*(\S+)")
 STATUS_NOTE = "Evidence: PARTIAL ({job}) until a CI run exists."
@@ -57,7 +59,20 @@ def parse_jobs(text):
         header = job["text"].split("\n    steps:")[0]
         job["runners"] = set(re.findall(r"(?:ubuntu|windows)-\d+(?:\.\d+)?", header))
         job["steps"] = parse_steps(body)
+        inline_called_workflow(job)
     return jobs
+
+
+def inline_called_workflow(job):
+    """A job that calls a local reusable workflow has that workflow's jobs."""
+    call = LOCAL_CALL.search(job["text"])
+    if call is None:
+        return
+    called = parse_jobs((ROOT / call[1]).read_text(encoding="utf-8"))
+    for inner in called.values():
+        job["text"] += "\n" + inner["text"]
+        job["runners"] |= inner["runners"]
+        job["steps"] += inner["steps"]
 
 
 def parse_steps(lines):
@@ -115,6 +130,11 @@ def workflow_problems(text, scripts_dir=SCRIPTS):
     offline = jobs.get("offline")
     if offline is not None and not re.search(r"strace\b.*-e trace=network", offline["text"] + _script_text(offline, scripts_dir)):
         problems.append("job offline does not run strace -e trace=network")
+    return problems + pin_problems(text)
+
+
+def pin_problems(text):
+    problems = []
     for line in text.splitlines():
         action = ANY_ACTION.search(line)
         if action and not PINNED_ACTION.search(line) and not action[1].startswith("./"):
@@ -151,6 +171,10 @@ class CiJobTests(unittest.TestCase):
 
     def test_fr_build_02_ci_jobs(self):
         self.assertEqual([], workflow_problems(self.text))
+
+    def test_fr_build_02_ci_jobs_every_workflow_is_pinned(self):
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            self.assertEqual([], pin_problems(path.read_text(encoding="utf-8")), path.name)
 
     def test_fr_build_02_ci_jobs_runners(self):
         jobs = parse_jobs(self.text)
@@ -195,7 +219,8 @@ class CiJobTests(unittest.TestCase):
         self.assertIn("job offline installs veraPDF", workflow_problems(seeded))
 
     def test_fr_build_02_ci_jobs_seeded_unpinned_action_fails(self):
-        seeded = self.text.replace("actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683", "actions/checkout@v4", 1)
+        seeded = re.sub(r"actions/checkout@[0-9a-f]{40}", "actions/checkout@v4", self.text, count=1)
+        self.assertNotEqual(self.text, seeded)
         self.assertTrue(any("not pinned" in p for p in workflow_problems(seeded)))
 
     def test_fr_build_02_ci_jobs_no_script_installs_verapdf(self):
@@ -203,7 +228,8 @@ class CiJobTests(unittest.TestCase):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)verapdf", path.name)
 
     def test_fr_build_02_ci_jobs_referenced_scripts_exist(self):
-        referenced = set(re.findall(r"scripts/ci/([\w.-]+)", self.text))
+        every = "".join(path.read_text(encoding="utf-8") for path in WORKFLOWS.glob("*.yml"))
+        referenced = set(re.findall(r"scripts/ci/([\w.-]+)", every))
         self.assertTrue(referenced)
         for name in referenced:
             self.assertTrue((SCRIPTS / name).is_file(), name)

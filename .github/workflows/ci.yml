@@ -20,7 +20,7 @@ jobs:
   native:
     name: Native (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The Windows tests alone take about 70 minutes before the release build.
+    # The Windows tests alone take about 70 minutes.
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -42,7 +42,7 @@ jobs:
             typst_sha256: 51353994ac83218c3497052e89b2c432c53b9d4439cdc1b361e2ea4798ebfc13
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Linux build dependencies
         if: runner.os == 'Linux'
@@ -139,7 +139,7 @@ jobs:
           rustup default "$toolchain"
 
       - name: Cache cargo and build outputs
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -172,7 +172,7 @@ jobs:
 
       # Synthetic data and a throwaway identity, kept for one day.
       - name: Upload the cross-OS recovery archive
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: recovery-${{ matrix.os }}
           path: ${{ runner.temp }}/recovery-exchange
@@ -220,7 +220,7 @@ jobs:
 
       - name: Upload Linux release binaries
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wordlegger-linux-release
           path: |
@@ -230,36 +230,9 @@ jobs:
             target/release/wordlegger-render-worker
           if-no-files-found: error
 
-      - name: Windows release build
-        if: runner.os == 'Windows'
-        run: cargo build --workspace --release --locked
-
-      - name: Verify four Windows executables
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          foreach ($exe in @('wordlegger','wordlegger-cli','wordlegger-mcp','wordlegger-render-worker')) {
-            if (-not (Test-Path "target/release/$exe.exe")) { throw "Missing $exe.exe" }
-          }
-
-      - name: Build Windows installer
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"').Matches[0].Groups[1].Value
-          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
-          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-          if (-not (Test-Path $iscc)) { throw "Inno Setup missing" }
-          & $iscc "/DAppVersion=$version" packaging/windows/wordlegger.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Upload Windows installer
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: wordlegger-windows-installer
-          path: dist/*.exe
-          if-no-files-found: error
+  windows-build:
+    name: Windows build
+    uses: ./.github/workflows/windows-build.yml
 
   cross-restore:
     name: Cross-OS restore (${{ matrix.from }} to ${{ matrix.os }})
@@ -282,7 +255,7 @@ jobs:
             sqlite_sha3: 44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Linux recovery tools
         if: runner.os == 'Linux'
@@ -329,7 +302,7 @@ jobs:
           rustup default "$toolchain"
 
       - name: Cache cargo and build outputs
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -340,7 +313,7 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Download the other system's archive
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: recovery-${{ matrix.from }}
           path: ${{ runner.temp }}/recovery-exchange
@@ -356,7 +329,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: gettext tools
         run: |
@@ -387,7 +360,7 @@ jobs:
 
       - name: Upload the catalog report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: catalog-report
           path: catalog-report.txt
@@ -395,56 +368,21 @@ jobs:
 
   # Evidence: PARTIAL (flatpak) until a CI run exists.
   flatpak:
-    name: Flatpak build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Flatpak tooling
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder appstream elfutils librsvg2-common
-
-      - name: Flatpak runtime and Rust extension (25.08)
-        run: |
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub \
-            org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 \
-            org.freedesktop.Sdk.Extension.rust-stable//25.08
-
-      - name: Toolchain (pinned by rust-toolchain.toml)
-        shell: bash
-        run: |
-          toolchain=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -n 1)
-          test -n "$toolchain"
-          rustup toolchain install "$toolchain" --profile minimal --no-self-update
-          rustup default "$toolchain"
-
-      - name: Build offline, bundle and validate
-        run: scripts/ci/flatpak.sh "$RUNNER_TEMP/flatpak-out"
-
-      - name: Upload the Flatpak bundle, build log and validation output
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: flatpak
-          path: ${{ runner.temp }}/flatpak-out
-          if-no-files-found: error
+    name: Flatpak
+    uses: ./.github/workflows/flatpak.yml
 
   # Evidence: PARTIAL (windows-installer) until a CI run exists.
   windows-installer:
     name: Windows installer smoke run
-    needs: native
+    needs: [native, windows-build]
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download the installer built by the native job
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: Download the installer built by the windows-build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wordlegger-windows-installer
           path: dist
@@ -476,7 +414,7 @@ jobs:
 
       - name: Upload the installer logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer-logs
           path: ${{ runner.temp }}/installer-logs
@@ -485,15 +423,15 @@ jobs:
   # Evidence: PARTIAL (packaged-gates) until a CI run exists.
   packaged-gates:
     name: Packaged-install gates
-    needs: native
+    needs: [native, windows-build]
     runs-on: windows-2022
     timeout-minutes: 150
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download the installer built by the native job
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: Download the installer built by the windows-build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wordlegger-windows-installer
           path: dist
@@ -548,7 +486,7 @@ jobs:
           rustup default "$toolchain"
 
       - name: Cache cargo and build outputs
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -564,7 +502,7 @@ jobs:
 
       - name: Upload the suite logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packaged-gates
           path: ${{ runner.temp }}/packaged-gates
@@ -581,7 +519,7 @@ jobs:
         os: [ubuntu-24.04, windows-2022]
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Linux build dependencies
         if: runner.os == 'Linux'
@@ -602,7 +540,7 @@ jobs:
           rustup default "$toolchain"
 
       - name: Cache cargo and build outputs
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -618,7 +556,7 @@ jobs:
 
       - name: Upload the benchmark JSON
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-perf-${{ matrix.os }}
           path: ${{ runner.temp }}/perf
@@ -635,7 +573,7 @@ jobs:
         os: [ubuntu-24.04, windows-2022]
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Linux build dependencies
         if: runner.os == 'Linux'
@@ -656,7 +594,7 @@ jobs:
           rustup default "$toolchain"
 
       - name: Cache cargo and build outputs
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -672,7 +610,7 @@ jobs:
 
       - name: Upload the tree dumps and keyboard-walk logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-a11y-${{ matrix.os }}
           path: ${{ runner.temp }}/a11y
@@ -685,7 +623,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: strace
         run: |
@@ -701,7 +639,7 @@ jobs:
           rustup default "$toolchain"
 
       - name: Cache cargo and build outputs
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -719,7 +657,7 @@ jobs:
 
       - name: Upload the strace log and verdict
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: offline
           path: ${{ runner.temp }}/offline

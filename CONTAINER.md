@@ -266,8 +266,8 @@ cache goes to `~/.local/share/wordlegger-dev/xwin-cache`. Both are in your
 home, so a new container with the same home does not ask again. This needs
 network access and disk space. The SDK/CRT is never uploaded to GHCR: do not
 copy the cache into an image or a CI artifact. Native Windows 11 validation
-and the Inno Setup installer stay in the Windows job of `ci.yml`; Wine is not
-a substitute for them.
+stays in the Windows job of `ci.yml` and the Inno Setup installer is built by
+`windows-build.yml`; Wine is not a substitute for them.
 
 ## Independent environment probes
 
