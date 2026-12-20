@@ -387,3 +387,4 @@ The GUI embeds these files with `include_bytes!` (`apps/gui/src/widgets/palette.
 | Font | Files | Licence | Source |
 | --- | --- | --- | --- |
 | Inter 4.1 | apps/gui/assets/fonts/Inter-{Regular,Medium,SemiBold}.ttf | OFL-1.1 (`apps/gui/assets/fonts/Inter-OFL.txt`) | github.com/rsms/inter release v4.1, `extras/ttf` |
+| Lucide icons 1.94.0, 32-glyph subset | apps/gui/assets/fonts/Lucide-subset.ttf | ISC (`apps/gui/assets/fonts/Lucide-ISC.txt`, which also carries the MIT notice for the icons derived from Feather) | npm `lucide-static` 1.94.0, `font/lucide.ttf`, subset with fontTools to the code points in `apps/gui/src/widgets/icon.rs` |

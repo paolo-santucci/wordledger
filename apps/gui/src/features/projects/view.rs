@@ -22,7 +22,6 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let mut intents = Vec::new();
-        ui.heading(cx.texts.tr("projects.title"));
         if self.editor.is_some() {
             view_form::show(ui, self, cx.texts, &mut intents);
         } else if self.record.is_some() {

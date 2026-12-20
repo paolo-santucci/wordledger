@@ -43,7 +43,6 @@ const KINDS: [(UnitKind, &str); 5] = [
 impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
-        ui.heading(cx.texts.tr("catalog.title"));
         let mut intent = if self.edit.open.is_some() {
             editor(ui, self, cx.texts)
         } else {

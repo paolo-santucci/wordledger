@@ -62,6 +62,17 @@ pub const SMALL_SECTION_LABEL: &str = "small-section-label";
 
 /// `text` in the canon text style `name`, or in the body style where the
 /// theme is not installed (a bare context, as in the headless tests).
+/// A font of a bundled family, or the proportional one where the bundled
+/// fonts are not installed (a bare test context).
+pub fn family_font(ui: &egui::Ui, size: f32, family: &str) -> egui::FontId {
+    let family = FontFamily::Name(family.into());
+    if ui.fonts(|fonts| fonts.families().contains(&family)) {
+        egui::FontId::new(size, family)
+    } else {
+        egui::FontId::proportional(size)
+    }
+}
+
 pub fn styled(ui: &egui::Ui, text: impl Into<String>, name: &str) -> egui::RichText {
     let style = TextStyle::Name(name.into());
     let text = egui::RichText::new(text);
@@ -91,6 +102,9 @@ fn font(style: tokens::TextStyle) -> FontId {
 
 /// Inter in the three canon weights, ahead of egui's bundled fonts, which stay
 /// as the fallback for symbols and scripts Inter lacks.
+/// The font data name of the bundled Lucide subset.
+const ICONS: &str = "Lucide";
+
 fn fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     let fallback = fonts
@@ -127,6 +141,15 @@ fn fonts() -> egui::FontDefinitions {
     if let Some(mono) = fonts.families.get_mut(&FontFamily::Monospace) {
         mono.push("Inter-Regular".to_owned());
     }
+    // Lucide line icons (ISC, canon 2.5) in a family of their own (`widgets::icon`).
+    fonts.font_data.insert(
+        ICONS.to_owned(),
+        egui::FontData::from_static(include_bytes!("../../assets/fonts/Lucide-subset.ttf")).into(),
+    );
+    fonts.families.insert(
+        FontFamily::Name(crate::widgets::icon::FAMILY.into()),
+        vec![ICONS.to_owned()],
+    );
     fonts
 }
 

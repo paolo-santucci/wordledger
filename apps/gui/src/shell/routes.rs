@@ -1,5 +1,7 @@
 //! The modules and the way back through the ones visited.
 
+use crate::widgets::icon::Icon;
+
 /// A module; its records and editors are the feature's own.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Route {
@@ -121,6 +123,37 @@ impl Route {
             Self::Migration => "migration.title",
             Self::Settings => "settings.title",
             Self::Protection => "app.page.protection",
+        }
+    }
+
+    /// The canon 2.5 line icon beside the title in the navigation.
+    pub fn icon(self) -> Icon {
+        match self {
+            Self::Home => Icon::HOUSE,
+            Self::Dashboard => Icon::DASHBOARD,
+            Self::Calendar => Icon::CALENDAR,
+            Self::Clients => Icon::USER,
+            Self::Projects => Icon::FOLDER,
+            Self::Jobs => Icon::CLIPBOARD_CHECK,
+            Self::Quotes => Icon::FILE,
+            Self::Time => Icon::TIMER,
+            Self::Invoices | Self::Documents => Icon::FILE_TEXT,
+            Self::CreditNotes => Icon::FILE_MINUS,
+            Self::Payments => Icon::ARROW_DOWN_LEFT,
+            Self::Refunds => Icon::ARROW_UP_RIGHT,
+            Self::Accounts => Icon::LANDMARK,
+            Self::Batch => Icon::LAYERS,
+            Self::Prices => Icon::TAG,
+            Self::Rates => Icon::ARROW_LEFT_RIGHT,
+            Self::Files => Icon::FOLDER_OPEN,
+            Self::Templates => Icon::FILE_CODE,
+            Self::Knowledge => Icon::BOOK_OPEN,
+            Self::Catalog => Icon::PACKAGE,
+            Self::Proposals => Icon::LIST_CHECKS,
+            Self::Transfer | Self::Migration => Icon::ARROW_DOWN_UP,
+            Self::Settings => Icon::SETTINGS,
+            Self::Protection => Icon::SHIELD_CHECK,
+            Self::Search => Icon::SEARCH,
         }
     }
 }

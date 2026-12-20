@@ -188,7 +188,6 @@ impl Feature for Model {
         let texts = cx.texts;
         match &mut self.view {
             View::Nothing => {
-                ui.heading(texts.tr("documents.title"));
                 ui.label(texts.tr("documents.nothing"));
             }
             View::Preview(preview) => {

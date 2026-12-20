@@ -13100,3 +13100,9 @@ Reference images: [Light](mockups/AM15-archive-undo-light.png) · [Dark](mockups
 ![AM15-archive-undo — light](mockups/AM15-archive-undo-light.png)
 
 ![AM15-archive-undo — dark](mockups/AM15-archive-undo-dark.png)
+
+<a id="am-16"></a>
+#### AM-16 Shell frame and icons (C02, C03, C04, 2.5)
+
+The ready window follows the 3.1 shell and the mockups: the sidebar (`sidebar` fill) starts with the temporary "W" tile, the product name and "Local workspace"; each module row carries its Lucide line icon (ISC, a bundled subset) left of its title, and the icon is decoration, never the accessible name. A header bar above every page holds the module title (24/600) and, on the right, the global search; the line under it separates the page. A 28pt status footer on `surface` shows the backup health with its mark, the database kind (its tooltip names the graphics adapter, which no longer sits on the home page), the last verified backup and the language choice. Tab runs sidebar, header, page, footer. On a rail the menu button comes first and the tile under it carries the product name. The startup and recovery pages keep the product title and the language choice at the top, as before. Module titles are drawn by the header only, not again by the module.
+

@@ -39,7 +39,6 @@ impl Feature for Model {
         let texts = cx.texts;
         let mut intents = Vec::new();
         let mut actions = Vec::new();
-        ui.heading(texts.tr("invoices.title"));
         if self.editor.is_some() {
             view_draft::show(ui, self, texts, &mut intents);
         } else if view_review::is_review(self) {

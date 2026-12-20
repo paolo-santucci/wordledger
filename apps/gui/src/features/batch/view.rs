@@ -31,7 +31,6 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
-        ui.heading(texts.tr("batch.title"));
         let page = egui::ScrollArea::vertical()
             .scroll_source(scroll::SOURCE)
             .id_salt("batch")

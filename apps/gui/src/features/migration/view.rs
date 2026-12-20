@@ -47,7 +47,6 @@ impl Feature for Model {
         let texts = cx.texts;
         self.staging.flush(cx);
         let mut acts = Vec::new();
-        ui.heading(texts.tr("migration.title"));
         steps(ui, self.step(), texts);
         let page = egui::ScrollArea::vertical()
             .scroll_source(scroll::SOURCE)
