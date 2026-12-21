@@ -30,7 +30,8 @@
         "install -Dm755 target/release/wordlegger-render-worker /app/bin/wordlegger-render-worker",
         "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.desktop /app/share/applications/io.github.paolosantucci.WordLegger.desktop",
         "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.metainfo.xml /app/share/metainfo/io.github.paolosantucci.WordLegger.metainfo.xml",
-        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.svg /app/share/icons/hicolor/scalable/apps/io.github.paolosantucci.WordLegger.svg"
+        "install -Dm644 packaging/flatpak/io.github.paolosantucci.WordLegger.svg /app/share/icons/hicolor/scalable/apps/io.github.paolosantucci.WordLegger.svg",
+        "install -Dm644 apps/gui/assets/fonts/NotoSansCJK-OFL.txt /app/share/licenses/io.github.paolosantucci.WordLegger/NotoSansCJK-OFL.txt"
       ],
       "sources": [
         {

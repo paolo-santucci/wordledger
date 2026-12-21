@@ -30,6 +30,7 @@ Source: "..\..\target\release\wordlegger.exe"; DestDir: "{app}"; Flags: ignoreve
 Source: "..\..\target\release\wordlegger-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\wordlegger-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\wordlegger-render-worker.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\apps\gui\assets\fonts\NotoSansCJK-OFL.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\WordLegger ({#ReleaseStatus})"; Filename: "{app}\wordlegger.exe"

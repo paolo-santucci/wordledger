@@ -123,6 +123,13 @@ def build_inputs():
 
 @unittest.skipUnless(shutil.which("bash"), "package.sh needs bash")
 class PackageSourcesTest(unittest.TestCase):
+    def test_fr_15_cjk_font_and_licence_are_staged(self):
+        listing = subprocess.check_output(
+            ["bash", "scripts/package.sh", "sources"], cwd=ROOT, encoding="utf-8",
+        ).splitlines()
+        for name in ("NotoSansCJKsc-Regular.otf", "NotoSansCJK-OFL.txt"):
+            self.assertIn(f"apps/gui/assets/fonts/{name}", listing)
+
     def test_build_inputs_are_staged(self):
         listing = subprocess.check_output(
             ["bash", "scripts/package.sh", "sources"], cwd=ROOT, encoding="utf-8",
