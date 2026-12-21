@@ -53,22 +53,17 @@ pub(super) fn documents(op: OperationId, world: &World) -> Sample {
         Op::DocumentExportBundle => found(world.rendition(), |b, id| {
             b.document_export_bundle(id).map(drop)
         }),
-        Op::DocumentPreview => {
-            // Issuing the first invoice is what installs the sample data of the
-            // built-in templates; a preview of a sample needs it.
-            world.rendition();
-            both(
-                external(|b| {
-                    let cancel = CancelToken::default();
-                    b.document_preview(&preview_of(1, 1), &cancel).map(drop)
-                }),
-                external(|b| {
-                    let cancel = CancelToken::default();
-                    b.document_preview(&preview_of(0, 1), &cancel).map(drop)
-                }),
-                BackendError::InvalidValue,
-            )
-        }
+        Op::DocumentPreview => both(
+            external(|b| {
+                let cancel = CancelToken::default();
+                b.document_preview(&preview_of(1, 1), &cancel).map(drop)
+            }),
+            external(|b| {
+                let cancel = CancelToken::default();
+                b.document_preview(&preview_of(0, 1), &cancel).map(drop)
+            }),
+            BackendError::InvalidValue,
+        ),
         Op::DocumentRegenerate => {
             let id = world.rendition();
             both(

@@ -576,7 +576,7 @@ pub enum BackendError {
     /// Empty after normalisation, over 256 characters or over 16 terms.
     SearchQueryInvalid,
     // Search, time tracking and the calendar.
-    /// The search index is missing or far behind; a rebuild was started.
+    /// The search index is missing or behind; the owner must rebuild it.
     SearchIndexRebuilding,
     /// A timer is already running, paused or waiting for recovery.
     TimerActive,

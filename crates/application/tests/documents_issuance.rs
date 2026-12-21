@@ -174,6 +174,10 @@ impl IssueTemplates for Templates {
             }],
         })
     }
+
+    fn sample<Tx: TemplateTx + BlobTx>(&self, _: &mut Tx, _: TemplateVersionId) -> Result<Vec<u8>> {
+        unimplemented!("issuance previews nothing")
+    }
 }
 
 #[derive(Default)]

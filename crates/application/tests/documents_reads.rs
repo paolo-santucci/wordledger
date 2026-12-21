@@ -124,6 +124,10 @@ impl IssueTemplates for Templates {
             }],
         })
     }
+
+    fn sample<Tx: TemplateTx + BlobTx>(&self, _: &mut Tx, _: TemplateVersionId) -> Result<Vec<u8>> {
+        Err(BackendError::TemplateInvalid)
+    }
 }
 
 #[derive(Default)]

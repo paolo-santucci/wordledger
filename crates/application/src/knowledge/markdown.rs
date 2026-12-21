@@ -203,7 +203,7 @@ impl Builder {
         let Some(level) = self.heading.take() else {
             return;
         };
-        let text = plain_text(&std::mem::take(&mut self.inlines));
+        let text = inline_text(&std::mem::take(&mut self.inlines));
         self.blocks.push(ArticleBlock::Heading { level, text });
     }
 
@@ -248,7 +248,30 @@ fn level_number(level: HeadingLevel) -> u8 {
     }
 }
 
-fn plain_text(inlines: &[Inline]) -> String {
+/// The text of the blocks in reading order: block texts joined by "\n", inline
+/// text concatenated, link targets and markup dropped. Pure; never fails.
+pub fn plain_text(blocks: &[ArticleBlock]) -> String {
+    let texts: Vec<String> = blocks.iter().filter_map(block_text).collect();
+    texts.join("\n")
+}
+
+/// `None` for a block that holds no text.
+fn block_text(block: &ArticleBlock) -> Option<String> {
+    match block {
+        ArticleBlock::Heading { text, .. } => Some(text.clone()),
+        ArticleBlock::Paragraph(inlines) | ArticleBlock::Quote(inlines) => {
+            Some(inline_text(inlines))
+        }
+        ArticleBlock::List { items, .. } => {
+            let items: Vec<String> = items.iter().map(|item| inline_text(item)).collect();
+            Some(items.join("\n"))
+        }
+        ArticleBlock::Code { text } => Some(text.trim_end_matches('\n').to_owned()),
+        ArticleBlock::Rule => None,
+    }
+}
+
+fn inline_text(inlines: &[Inline]) -> String {
     inlines
         .iter()
         .map(|inline| match inline {
@@ -307,9 +330,30 @@ mod tests {
         let ArticleBlock::Paragraph(text) = &blocks[0] else {
             panic!("expected a paragraph, got {blocks:?}");
         };
-        let joined = plain_text(text);
+        let joined = inline_text(text);
         assert!(joined.contains("<div>") && joined.contains("<img src=x onerror=y>"));
         assert_eq!(blocks.len(), 1);
+    }
+
+    #[test]
+    fn plain_text_keeps_the_words_in_order_without_targets_or_markup() {
+        let blocks = parse(
+            "# Alpha *beta*\n\n- gamma\n- **delta**\n\n> epsilon\n\n```\nzeta\n```\n\n---\n\n\
+             | eta | theta |\n|-----|-------|\n| iota | kappa |\n\n\
+             lambda [mu](https://target.example/nu) `xi`\n",
+        );
+        let text = super::plain_text(&blocks);
+        let words: Vec<&str> = text
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .collect();
+        assert_eq!(
+            words.join(" "),
+            "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu xi"
+        );
+        assert!(text.starts_with("Alpha beta\ngamma\ndelta\nepsilon\nzeta\n"));
+        assert!(!text.contains(['#', '*', '[', '`']), "{text:?}");
+        assert_eq!(super::plain_text(&[]), "");
     }
 
     #[test]

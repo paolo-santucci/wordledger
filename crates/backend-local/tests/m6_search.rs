@@ -7,16 +7,24 @@
 #[path = "support/profile.rs"]
 mod profile;
 
-use std::{env, fs, path::PathBuf, time::Instant};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 use profile::{Profile, isolated};
-use wl_application::search::{IndexBatch, IndexMeta, SearchDocument, SearchIndex};
+use wl_application::search::{
+    INDEX_FORMAT_VERSION, IndexBatch, IndexMeta, IndexState, SearchDocument, SearchIndex,
+};
 use wl_application::{DatasetLocation, ProfileCatalog};
 use wl_backend_api::{
-    AccessMode, AddDestination, BackendError, BackupAdmin, BackupTrigger, CancelToken, ClientId,
-    CrmBackend, DestinationKind, ExternalInterface, NewClient, OperationStage, PartyKind,
-    ProgressSink, RecordId, RecordKind, RecordRef, SearchAdmin, SearchBackend, SearchKind,
-    SearchQuery, SearchResults, SearchText, UserConfirmed,
+    AccessMode, AddDestination, ArticleView, BackendError, BackupAdmin, BackupTrigger, CancelToken,
+    CivilDateTime, ClientId, CrmBackend, DestinationKind, ExternalInterface, FileAdmin,
+    FinanceBackend, ItemPricing, KnowledgeAdmin, KnowledgeBackend, NewClient, NewInvoiceDraft,
+    NewJob, OperationStage, PartyKind, PricingMode, ProgressSink, RateChoice, RecordId, RecordKind,
+    RecordRef, SaveArticle, SearchAdmin, SearchBackend, SearchKind, SearchQuery, SearchResults,
+    SearchText, UserChosenPath, UserConfirmed, WorkBackend,
 };
 use wl_backend_local::{GuiBackend, LocalBackend};
 use wl_persistence::{INDEX_FILE, SqliteProfileCatalog, SqliteSearchIndex};
@@ -220,6 +228,176 @@ fn fr_other_01_index_stays_out_of_the_archive() {
             "the index is in the archive"
         );
         assert!(!contains(b"derived/"));
+    });
+}
+
+/// A Business root of its own under a temporary directory, set for the profile.
+fn business(gui: &GuiBackend) -> tempfile::TempDir {
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path().join("business");
+    fs::create_dir(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    gui.business_root_set(&UserChosenPath::new(root)).unwrap();
+    work
+}
+
+fn article(gui: &GuiBackend, title: &str, body: &str) -> ArticleView {
+    gui.save_article(&SaveArticle {
+        id: None,
+        expected_revision: None,
+        parent: None,
+        title: title.to_owned(),
+        body: body.to_owned(),
+    })
+    .unwrap()
+}
+
+/// The stored blob that holds exactly `bytes`.
+fn blob_holding(directory: &Path, bytes: &[u8]) -> PathBuf {
+    fs::read_dir(directory.join("files"))
+        .unwrap()
+        .flat_map(|shard| fs::read_dir(shard.unwrap().path()).unwrap())
+        .map(|blob| blob.unwrap().path())
+        .find(|path| fs::read(path).unwrap() == bytes)
+        .expect("a stored blob")
+}
+
+/// FR-04: a word that only the body of an article holds finds it. A missing
+/// blob leaves the title; an altered one fails the rebuild.
+#[test]
+fn fr_04_article_body_is_searched() {
+    isolated("fr_04_article_body_is_searched", |profile| {
+        let gui = &profile.gui;
+        let _work = business(gui);
+        article(gui, "Plain guide", "# Heading\n\nThe zephyrquill word.\n");
+        article(gui, "Orphan manual", "Only marmosette here.\n");
+        rebuild(gui);
+        assert_eq!(
+            titles(&gui.search(&query("zephyrquill")).unwrap()),
+            vec!["Plain guide"]
+        );
+
+        let directory = dataset_directory(profile);
+        fs::remove_file(blob_holding(&directory, b"Only marmosette here.\n")).unwrap();
+        rebuild(gui);
+        assert_eq!(
+            titles(&gui.search(&query("Orphan")).unwrap()),
+            vec!["Orphan manual"]
+        );
+        assert!(gui.search(&query("marmosette")).unwrap().hits.is_empty());
+
+        let kept = blob_holding(&directory, b"# Heading\n\nThe zephyrquill word.\n");
+        fs::write(kept, b"altered\n").unwrap();
+        let failed = gui.rebuild_search_index(&CancelToken::default(), &Quiet);
+        assert_eq!(failed.unwrap_err().code(), "BLOB_INTEGRITY");
+    });
+}
+
+/// FR-04: an index of format 1 holds no article bodies, so it is rebuilt once.
+/// Files that are not knowledgebase articles are not read.
+#[test]
+fn fr_04_index_of_format_1_is_rebuilt() {
+    isolated("fr_04_index_of_format_1_is_rebuilt", |profile| {
+        let gui = &profile.gui;
+        let work = business(gui);
+        let guide = article(gui, "Guide", "Body.\n");
+        let attachment = work.path().join("synthetic-attachment.txt");
+        fs::write(&attachment, b"quokkaberry\n").unwrap();
+        gui.attach(guide.id, &UserChosenPath::new(attachment), guide.revision)
+            .unwrap();
+        fs::write(work.path().join("business/loose.md"), b"quokkaberry\n").unwrap();
+        rebuild(gui);
+
+        let index =
+            SqliteSearchIndex::for_dataset(&DatasetLocation::new(dataset_directory(profile)));
+        let IndexState::Present(meta) = index.state().unwrap() else {
+            panic!("no index");
+        };
+        index
+            .reset(&IndexMeta {
+                format_version: 1,
+                ..meta
+            })
+            .unwrap();
+        index.complete().unwrap();
+        assert_eq!(
+            gui.search(&query("Guide")),
+            Err(BackendError::SearchIndexRebuilding)
+        );
+
+        rebuild(gui);
+        let IndexState::Present(meta) = index.state().unwrap() else {
+            panic!("no index");
+        };
+        assert_eq!((meta.format_version, INDEX_FORMAT_VERSION), (2, 2));
+        assert_eq!(titles(&gui.search(&query("Guide")).unwrap()), vec!["Guide"]);
+        assert!(gui.search(&query("quokkaberry")).unwrap().hits.is_empty());
+    });
+}
+
+/// NFR-02: index build over 1,000 jobs, 1,000 invoices and 500 articles.
+#[test]
+#[ignore = "dataset size: run with --release -- --ignored --nocapture"]
+fn nfr_02_index_build_time() {
+    isolated("nfr_02_index_build_time", |profile| {
+        const JOBS: usize = 1_000;
+        const ARTICLES: usize = 500;
+        const BUDGET_S: f64 = 30.0;
+        let gui = &profile.gui;
+        let _work = business(gui);
+        let (client, _) = client(gui, "Timing Studio");
+        let completed = CivilDateTime::parse("2025-12-15T09:00").unwrap();
+        for n in 0..JOBS {
+            let request = NewJob {
+                client,
+                project: None,
+                contact: None,
+                name: format!("Synthetic job {n}"),
+                client_reference: None,
+                po_number: None,
+                service_group: None,
+                service: None,
+                currency: Some("EUR".into()),
+                pricing: ItemPricing {
+                    mode: PricingMode::Flat,
+                    unit: None,
+                    quantity: None,
+                    conversion: None,
+                    rate: RateChoice::Manual("12.50".into()),
+                },
+                assigned_at: None,
+                deadline_at: None,
+                work_notes: Some(format!("Synthetic work notes {n}")),
+                instructions: None,
+                special_statuses: Vec::new(),
+            };
+            let job = gui.create_job(&request, None).unwrap();
+            gui.complete_job(job.id, job.revision, completed).unwrap();
+            let draft = NewInvoiceDraft {
+                client,
+                currency: "EUR".into(),
+                jobs: vec![job.id],
+                components: Vec::new(),
+                notes: Some(format!("Synthetic invoice notes {n}")),
+                due_on: None,
+            };
+            gui.create_invoice_draft(&draft, None).unwrap();
+        }
+        for n in 0..ARTICLES {
+            let body = format!("# Section {n}\n\n{}\n", "synthetic words ".repeat(250));
+            article(gui, &format!("Article {n}"), &body);
+        }
+
+        let started = Instant::now();
+        let documents = rebuild(gui);
+        let seconds = started.elapsed().as_secs_f64();
+        println!(
+            "nfr_02: jobs={JOBS} invoices={JOBS} articles={ARTICLES} documents={documents} \
+             build={seconds:.2}s budget={BUDGET_S}s os={}",
+            env::consts::OS
+        );
+        assert!(documents >= (2 * JOBS + ARTICLES) as u64);
+        assert!(seconds <= BUDGET_S, "index build {seconds:.2} s");
     });
 }
 
