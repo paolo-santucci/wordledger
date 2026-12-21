@@ -4,6 +4,8 @@
 // finite choice; no currency list exists, so the ISO code is typed. Effective
 // date and Notes have no stored field. -->
 
+use std::cell::RefCell;
+
 use eframe::egui;
 use wl_backend_api::{
     ArchivedFilter, FieldError, FieldId, PriceScope, ResolutionSource, ServiceId,
@@ -12,9 +14,10 @@ use wl_backend_api::{
 use super::Model;
 use super::model::{Intent, Lookup, Names, Pick, PriceForm, PriceRow, Write, can_copy};
 use crate::features::catalog::editing::{self, EditIntent};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::state::{self, PanelAction};
@@ -45,6 +48,7 @@ impl Feature for Model {
         let confirmed = self.edit.confirmation(
             ui.ctx(),
             |write| describe(write, count, &client, texts),
+            role,
             texts,
         );
         intent = confirmed.map(Intent::Editor).or(intent);
@@ -56,6 +60,14 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_all();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.edit.open.is_some() {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {
@@ -76,6 +88,14 @@ impl Feature for Model {
 
     fn close_editor(&mut self) {
         self.edit.close();
+    }
+}
+
+/// FR-28: only the write that ends something is confirmed in the destructive role.
+fn role(write: &Write) -> ActionRole {
+    match write {
+        Write::Archive(_) => ActionRole::Destructive,
+        _ => ActionRole::Primary,
     }
 }
 
@@ -186,10 +206,10 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
         .and_then(|index| Some((index, model.list.rows().get(index)?)));
     let mut intent = None;
     let mut button = |ui: &mut egui::Ui, name, chosen: Intent| {
-        let response = if matches!(chosen, Intent::New) {
-            crate::widgets::button::primary(ui, texts.tr(name))
-        } else {
-            ui.button(texts.tr(name))
+        let response = match chosen {
+            Intent::New => button::primary(ui, texts.tr(name)),
+            Intent::Archive(_) => button::add(ui, ActionRole::Destructive, true, texts.tr(name)),
+            _ => ui.button(texts.tr(name)),
         };
         if response.clicked() {
             intent = Some(chosen);
@@ -362,27 +382,36 @@ fn key_text(ui: &mut egui::Ui, form: &PriceForm, names: &Names, texts: &'static 
     }
 }
 
+/// The fields and the failure scroll in the body; the commit bar stays below (C31).
 fn editor(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
     let mut focus = model.edit.take_focus();
     let empty = Names::default();
     let names = model.names.value().unwrap_or(&empty);
-    let open = model.edit.open.as_mut()?;
-    let errors = open.draft.errors().to_vec();
-    form::error_summary(ui, &errors, texts);
-    let mut intent = None;
-    let saved = open.target.is_some();
-    let value = open.draft.value_mut();
-    if saved {
-        key_text(ui, value, names, texts);
-    } else {
-        intent = key_fields(ui, value, names, &errors, &mut focus, texts);
-    }
-    let label = texts.tr("field.price.unit_price");
-    let entry = field(label, FieldId::PriceUnitPrice, &errors, &mut focus);
-    let currency = value.currency.clone();
-    form::number(ui, entry, &mut value.unit_price, &currency, texts);
-    let footer = model.edit.footer(ui, |_, value| value, texts);
-    footer.map(Intent::Editor).or(intent)
+    // The body edits the draft, the bar reads it: one after the other.
+    let edit = RefCell::new(&mut model.edit);
+    let body = |ui: &mut egui::Ui| {
+        let mut edit = edit.borrow_mut();
+        let open = edit.open.as_mut()?;
+        let errors = open.draft.errors().to_vec();
+        form::error_summary(ui, &errors, texts);
+        let mut intent = None;
+        let saved = open.target.is_some();
+        let value = open.draft.value_mut();
+        if saved {
+            key_text(ui, value, names, texts);
+        } else {
+            intent = key_fields(ui, value, names, &errors, &mut focus, texts);
+        }
+        let label = texts.tr("field.price.unit_price");
+        let entry = field(label, FieldId::PriceUnitPrice, &errors, &mut focus);
+        let currency = value.currency.clone();
+        form::number(ui, entry, &mut value.unit_price, &currency, texts);
+        let resolved = edit.messages(ui, |_, value| value, texts);
+        resolved.map(Intent::Editor).or(intent)
+    };
+    let bar = |ui: &mut egui::Ui| edit.borrow().bar(ui, texts);
+    let (intent, commit) = form::editor(ui, egui::Id::new("price-editor"), body, bar);
+    commit.map(Intent::Editor).or(intent)
 }
 
 fn lookup(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {

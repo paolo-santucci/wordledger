@@ -60,20 +60,19 @@ fn toolbar(
     intents: &mut Vec<Intent>,
 ) {
     ui.horizontal_wrapped(|ui| {
-        let count = preview
-            .shown
-            .as_ref()
-            .map_or(1, |shown| shown.pages.page_count.max(1));
-        let rendered = preview.shown.is_some();
         let previous = egui::Button::new(texts.tr("documents.preview.previous"));
-        if ui.add_enabled(preview.page > 0, previous).clicked() {
+        if ui.add_enabled(preview.page > 1, previous).clicked() {
             intents.push(Intent::Previous);
         }
-        if rendered {
-            ui.label(format!("{} / {count}", preview.page + 1));
+        // The page drawn, which is not the one wanted while that is pending.
+        if let Some(shown) = &preview.shown {
+            ui.label(format!("{} / {}", shown.number, shown.pages.page_count));
         }
         let next = egui::Button::new(texts.tr("documents.preview.next"));
-        if ui.add_enabled(preview.page + 1 < count, next).clicked() {
+        if ui
+            .add_enabled(preview.page < preview.page_count(), next)
+            .clicked()
+        {
             intents.push(Intent::Next);
         }
         if ui.button(texts.tr("documents.preview.zoom_out")).clicked() {
@@ -155,7 +154,7 @@ fn page(ui: &mut egui::Ui, preview: &mut Preview, texts: &'static Catalog) {
         .pages
         .pages
         .iter()
-        .find(|raster| raster.index == preview.page)
+        .find(|raster| raster.index == shown.number)
     else {
         return;
     };
@@ -177,7 +176,7 @@ fn page(ui: &mut egui::Ui, preview: &mut Preview, texts: &'static Catalog) {
         return;
     };
     let count = shown.pages.page_count.to_string();
-    let number = (raster.index + 1).to_string();
+    let number = raster.index.to_string();
     let alt = texts.tr_args(
         "documents.preview.alt",
         &[("page", &number), ("count", &count)],

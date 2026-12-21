@@ -8,6 +8,7 @@ use wl_backend_api::{BackendError, FieldError, FieldId, FieldReason};
 
 use super::metrics::{FIELD_GAP, NOTES_HEIGHT, TWO_COLUMNS};
 use super::palette::{CONTROL_LABEL, styled};
+use super::scroll;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use wl_design_system::CONTROL_HEIGHT_COMPACT;
@@ -189,15 +190,96 @@ pub enum Commit {
     Cancel,
 }
 
+/// C31: the height of the commit bar.
+pub const BAR_HEIGHT: f32 = 56.0;
+/// The least of its body that an editor keeps in a window that is too short.
+pub const MIN_BODY: f32 = 36.0;
+
+/// The body above and the bar below, both inside `page`. In a window shorter
+/// than bar plus `MIN_BODY` the body keeps its minimum and the bar gets the rest.
+fn split(page: egui::Rect) -> (egui::Rect, egui::Rect) {
+    let bar = (page.height() - MIN_BODY).clamp(0.0, BAR_HEIGHT);
+    page.split_top_bottom_at_y(page.bottom() - bar)
+}
+
+/// C31 editor frame (C-7): the body scrolls above a commit bar that stays in
+/// the bottom of the page. The body is drawn first, so that Tab and the
+/// accessibility tree read the fields before the actions; a focused field
+/// scrolls inside the body, clear of the bar. Failure text and the C53
+/// comparison belong in `body`, never in `bar`. The page must not scroll
+/// itself (`PageLayout::OwnScroll`).
+pub fn editor<B, C>(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    body: impl FnOnce(&mut egui::Ui) -> B,
+    bar: impl FnOnce(&mut egui::Ui) -> C,
+) -> (B, C) {
+    let page = ui.available_rect_before_wrap();
+    let (body_rect, bar_rect) = split(page);
+    let body = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(body_rect), |ui| {
+            let area = egui::ScrollArea::vertical()
+                .id_salt(id)
+                .auto_shrink([false, false])
+                // egui keeps 64pt of a scroll area by default: more than the
+                // body may take of a short window.
+                .min_scrolled_height(MIN_BODY)
+                .max_height(body_rect.height());
+            scroll::show(ui, area, body)
+        })
+        .inner;
+    let bar = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(bar_rect), |ui| {
+            // Too short a window cuts the bar; it never leaves the page.
+            ui.set_clip_rect(ui.clip_rect().intersect(bar_rect));
+            bar(ui)
+        })
+        .inner;
+    ui.advance_cursor_after_rect(page);
+    (body, bar)
+}
+
+/// Set by the shell before it draws the page: a modal dialog of the shell (the
+/// V43 guard) is waiting, even one that is drawn after the page.
+#[derive(Clone, Copy)]
+struct ShellModal(bool);
+
+fn shell_modal_key() -> egui::Id {
+    egui::Id::new("shell-modal")
+}
+
+/// Called once a frame, before the page is drawn.
+pub fn set_shell_modal(ctx: &egui::Context, open: bool) {
+    ctx.data_mut(|data| data.insert_temp(shell_modal_key(), ShellModal(open)));
+}
+
+/// Whether a modal dialog (C51, V43) is above `ui`. Keys such as Ctrl+S must
+/// not reach a view behind it (FR-30): neither consume nor act on them. An
+/// egui modal counts from the frame after it is first drawn, a shell modal
+/// from the frame it is pending.
+pub fn modal_open(ui: &egui::Ui) -> bool {
+    let ctx = ui.ctx();
+    let shell = ctx
+        .data(|data| data.get_temp::<ShellModal>(shell_modal_key()))
+        .is_some_and(|ShellModal(open)| open);
+    let above = ctx
+        .memory(|memory| memory.top_modal_layer())
+        .is_some_and(|layer| layer != ui.layer_id());
+    shell || above
+}
+
 /// C31: the dirty text, Save (also Ctrl+S) and Cancel. A save in flight
-/// disables another one.
+/// disables another one. Behind a modal dialog Ctrl+S does nothing and stays
+/// unconsumed.
 pub fn commit_bar(
     ui: &mut egui::Ui,
     dirty: bool,
     saving: bool,
     texts: &'static Catalog,
 ) -> Option<Commit> {
-    let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    let behind_modal = modal_open(ui);
+    let shortcut = !behind_modal
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
     ui.separator();
     // The state on the left; Save then Cancel on the right, Cancel rightmost
     // (Windows order on every platform, owner decision of 19 December 2026).
@@ -232,6 +314,23 @@ pub fn commit_bar(
     chosen
         .inner
         .or((shortcut && !saving).then_some(Commit::Save))
+}
+
+/// C16: a radio whose accessible name holds its option and its group, so that
+/// the options of different groups stay distinct (FR-26).
+pub fn radio(
+    ui: &mut egui::Ui,
+    selected: bool,
+    option: &str,
+    group: &str,
+    texts: &'static Catalog,
+) -> egui::Response {
+    let response = ui.radio(selected, option);
+    let args = [("option", option), ("group", group)];
+    let name = texts.tr_args("shell.radio.name", &args);
+    ui.ctx()
+        .accesskit_node_builder(response.id, |node| node.set_label(name));
+    response
 }
 
 /// C26: two columns when the content is wide enough, else one in the same

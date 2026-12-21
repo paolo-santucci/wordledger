@@ -6,6 +6,8 @@
 // V17 has no search for services in the M3 contract, so they are finite
 // choices. C33 reordering is not offered. -->
 
+use std::cell::RefCell;
+
 use eframe::egui;
 use wl_backend_api::{FieldError, FieldId, FieldReason, OpenQuoteStatus, QuoteStatus, ServiceId};
 
@@ -18,8 +20,8 @@ use super::worker::Refs;
 use crate::features::catalog::editing;
 use crate::forms::pricing_editor::Entry;
 use crate::i18n::Catalog;
+use crate::widgets::button;
 use crate::widgets::form::{self, Field};
-use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -72,20 +74,32 @@ pub fn show(
     } else {
         "quotes.form.new"
     };
-    ui.strong(texts.tr(title));
-    form::error_summary(ui, &marks.errors, texts);
-    if let Some(failure) = model.refs.failure()
-        && state::error(ui, failure, texts).is_some()
-    {
-        intents.push(Intent::Retry);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("quote-form");
-    let footer = scroll::show(ui, area, |ui| {
-        header(ui, model, &marks, texts, intents);
-        items(ui, model, &marks, texts, intents);
-        model.edit.footer(ui, |_, value| value, texts)
-    });
-    intents.extend(footer.map(Intent::Editor));
+    let state = RefCell::new((&mut *model, &mut *intents));
+    form::editor(
+        ui,
+        egui::Id::new("quote-form"),
+        |ui| {
+            let mut shared = state.borrow_mut();
+            let (model, intents) = &mut *shared;
+            ui.strong(texts.tr(title));
+            form::error_summary(ui, &marks.errors, texts);
+            if let Some(failure) = model.refs.failure()
+                && state::error(ui, failure, texts).is_some()
+            {
+                intents.push(Intent::Retry);
+            }
+            // The failure and the comparison scroll with the fields (C31, C53).
+            let resolution = model.edit.messages(ui, |_, value| value, texts);
+            intents.extend(resolution.map(Intent::Editor));
+            header(ui, model, &marks, texts, intents);
+            items(ui, model, &marks, texts, intents);
+        },
+        |ui| {
+            let mut shared = state.borrow_mut();
+            let (model, intents) = &mut *shared;
+            intents.extend(model.edit.bar(ui, texts).map(Intent::Editor));
+        },
+    );
 }
 
 /// A C19 field: the chosen name and the actions that change it.
@@ -301,59 +315,92 @@ pub fn item(
     } else {
         "quotes.item.title_new"
     };
-    let save = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
-    let area = egui::ScrollArea::vertical().id_salt("quote-item");
-    scroll::show(ui, area, |ui| {
-        ui.strong(texts.tr(title));
-        let field = Field {
-            label: texts.tr("quotes.item.name"),
-            required: true,
-            error: refused_name,
-            focus: focus && (refused_name.is_some() || !refused_price),
-        };
-        form::text(ui, field, &mut value.name, texts);
-        services(ui, value, refs, texts);
-        if value.prices() {
-            // What was refused is read again, so that a correction clears it.
-            let refused = value.pricing.pricing(language).err();
-            let refused = refused.filter(|_| refused_price).unwrap_or_default();
-            let entry = Entry {
-                refused: &refused,
-                focus: focus && refused_name.is_none(),
-                currency: &currency,
-                language,
+    // Behind a modal dialog Ctrl+S does nothing and stays unconsumed (FR-30).
+    let shortcut = !form::modal_open(ui)
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    let (reprice, bar) = form::editor(
+        ui,
+        egui::Id::new("quote-item"),
+        |ui| {
+            let mut reprice = false;
+            ui.strong(texts.tr(title));
+            let field = Field {
+                label: texts.tr("quotes.item.name"),
+                required: true,
+                error: refused_name,
+                focus: focus && (refused_name.is_some() || !refused_price),
             };
-            model.pricing.show(ui, &mut value.pricing, entry, texts);
-        } else if let Some(saved) = &value.saved {
-            let price = price_text(&saved.view, language, texts);
-            form::read_only(ui, texts.tr("field.job.pricing"), &price);
-            if needs_review(&saved.view) {
-                status::label(ui, Tone::Warning, texts.tr("quotes.pricing_needs_review"));
+            form::text(ui, field, &mut value.name, texts);
+            services(ui, value, refs, texts);
+            if value.prices() {
+                // What was refused is read again, so that a correction clears it.
+                let refused = value.pricing.pricing(language).err();
+                let refused = refused.filter(|_| refused_price).unwrap_or_default();
+                let entry = Entry {
+                    refused: &refused,
+                    focus: focus && refused_name.is_none(),
+                    currency: &currency,
+                    language,
+                };
+                model.pricing.show(ui, &mut value.pricing, entry, texts);
+            } else if let Some(saved) = &value.saved {
+                let price = price_text(&saved.view, language, texts);
+                form::read_only(ui, texts.tr("field.job.pricing"), &price);
+                if needs_review(&saved.view) {
+                    status::label(ui, Tone::Warning, texts.tr("quotes.pricing_needs_review"));
+                }
+                reprice = ui.button(texts.tr("quotes.item.reprice")).clicked();
             }
-            if ui.button(texts.tr("quotes.item.reprice")).clicked() {
-                intents.push(Intent::Reprice);
-            }
+            let field = Field {
+                label: texts.tr("quotes.item.notes"),
+                required: false,
+                error: None,
+                focus: false,
+            };
+            form::multiline(ui, field, &mut value.notes, texts);
+            reprice
+        },
+        |ui| item_bar(ui, dirty, shortcut, texts),
+    );
+    intents.extend(reprice.then_some(Intent::Reprice));
+    intents.extend(bar);
+}
+
+/// The actions of the item editor in the fixed bar (C31): Apply, also Ctrl+S,
+/// then Cancel rightmost. They are laid out left to right, so that Tab follows
+/// the reading order, and pushed right by the width the pair took in the
+/// previous frame.
+fn item_bar(
+    ui: &mut egui::Ui,
+    dirty: bool,
+    shortcut: bool,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    ui.separator();
+    let chosen = ui.horizontal(|ui| {
+        if dirty {
+            ui.label(texts.tr("shell.commit.dirty"));
         }
-        let field = Field {
-            label: texts.tr("quotes.item.notes"),
-            required: false,
-            error: None,
-            focus: false,
-        };
-        form::multiline(ui, field, &mut value.notes, texts);
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            if dirty {
-                ui.label(texts.tr("shell.commit.dirty"));
-            }
-            if ui.button(texts.tr("quotes.item.apply")).clicked() || save {
-                intents.push(Intent::ApplyItem);
-            }
-            if ui.button(texts.tr("quotes.item.cancel")).clicked() {
-                intents.push(Intent::CancelItem);
-            }
+        let width_id = ui.id().with("item-actions");
+        let last = ui
+            .data(|data| data.get_temp::<f32>(width_id))
+            .unwrap_or(0.0);
+        ui.add_space((ui.available_width() - last).max(0.0));
+        let actions = ui.horizontal(|ui| {
+            let apply = texts.tr("quotes.item.apply");
+            let apply = button::add(ui, button::ActionRole::Primary, true, apply);
+            let cancel = ui.button(texts.tr("quotes.item.cancel")).clicked();
+            let cancel = cancel.then_some(Intent::CancelItem);
+            apply.clicked().then_some(Intent::ApplyItem).or(cancel)
         });
+        let width = actions.response.rect.width();
+        if (width - last).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_repaint();
+        }
+        actions.inner
     });
+    chosen.inner.or(shortcut.then_some(Intent::ApplyItem))
 }
 
 /// C18: the active groups and services, and the one already chosen.

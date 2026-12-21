@@ -21,7 +21,7 @@ use eframe::egui;
 use wl_backend_api::RecordRef;
 use wl_backend_api::{FolderSettingsView, RescanReport};
 
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::messages::Failure;
 use crate::shell::Route;
 use crate::widgets::form;
@@ -60,6 +60,13 @@ pub struct Model {
 }
 
 impl Model {
+    /// The Business root changed elsewhere: the root and the first page are read
+    /// again. Drops what was read; keeps what was typed and every pending write.
+    pub fn refresh_root(&mut self) {
+        self.root.invalidate();
+        self.browse.reload();
+    }
+
     pub fn apply(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
         let reload = match tag.view {
             ROOT => {
@@ -232,6 +239,13 @@ impl Feature for Model {
         self.relocate.invalidate();
         if let Some(form) = &mut self.form {
             form.invalidate();
+        }
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        match self.form {
+            Some(_) => PageLayout::OwnScroll,
+            None => PageLayout::ShellScroll,
         }
     }
 

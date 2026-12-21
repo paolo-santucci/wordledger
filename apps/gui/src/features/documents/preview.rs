@@ -4,8 +4,8 @@
 
 use eframe::egui;
 use wl_backend_api::{
-    DocumentType, Language, PreviewPages, PreviewRequest, PreviewSource, RecordRef,
-    TemplateVersionId,
+    BackendError, DocumentType, Language, PreviewPages, PreviewRequest, PreviewSource, RasterPage,
+    RecordRef, TemplateVersionId,
 };
 
 use super::options::TemplateChoice;
@@ -32,11 +32,17 @@ const ZOOMS: [(u32, &str); 7] = [
 
 const NORMAL: usize = 3;
 
+/// Pages are counted from 1, as the preview contract does.
+const FIRST_PAGE: u32 = 1;
+
 /// The last page that rendered.
 pub struct Shown {
     pub pages: PreviewPages,
     /// The reply it came with, which names its textures.
     pub generation: u64,
+    /// The page of `pages` that was asked for and is drawn, counted from 1. It
+    /// is the label of the page while a later page is pending or has failed.
+    pub number: u32,
 }
 
 pub struct Preview {
@@ -44,8 +50,12 @@ pub struct Preview {
     pub doc_type: DocumentType,
     pub language: Language,
     pub template: Option<TemplateVersionId>,
-    /// Counted from zero.
+    /// The page wanted, counted from 1. `shown` may still hold another.
     pub page: u32,
+    /// The page of the request in flight, counted from 1.
+    asked: u32,
+    /// The pages of the draft at the last valid reply; 0 before any.
+    count: u32,
     zoom: usize,
     pub choices: Remote<Vec<TemplateChoice>>,
     expected: Expected,
@@ -66,7 +76,9 @@ impl Preview {
             doc_type,
             language,
             template: None,
-            page: 0,
+            page: FIRST_PAGE,
+            asked: FIRST_PAGE,
+            count: 0,
             zoom: NORMAL,
             choices: Remote::default(),
             expected: Expected::default(),
@@ -77,6 +89,11 @@ impl Preview {
             failure: None,
             textures: PageCache::default(),
         }
+    }
+
+    /// The pages of the draft as far as known, at least 1.
+    pub fn page_count(&self) -> u32 {
+        self.count.max(FIRST_PAGE)
     }
 
     pub fn zoom_percent(&self) -> u32 {
@@ -104,6 +121,7 @@ impl Preview {
         }
         let tag = cx.tags.next(VIEW);
         self.expected.ask(tag);
+        self.asked = self.page;
         cx.send(Command::Preview(tag, Box::new(self.request())));
     }
 
@@ -119,7 +137,7 @@ impl Preview {
     pub fn set_language(&mut self, language: Language) {
         if self.language != language {
             self.language = language;
-            self.page = 0;
+            self.page = FIRST_PAGE;
             self.due = true;
         }
     }
@@ -127,7 +145,7 @@ impl Preview {
     pub fn set_template(&mut self, template: Option<TemplateVersionId>) {
         if self.template != template {
             self.template = template;
-            self.page = 0;
+            self.page = FIRST_PAGE;
             self.due = true;
         }
     }
@@ -142,13 +160,9 @@ impl Preview {
 
     /// Fits the page shown to `available` points, when one is shown.
     pub fn fit_page(&mut self, available: f32) {
-        let shown = self.shown.as_ref();
-        let raster = shown.and_then(|shown| {
-            shown
-                .pages
-                .pages
-                .iter()
-                .find(|page| page.index == self.page)
+        let raster = self.shown.as_ref().and_then(|shown| {
+            let number = shown.number;
+            shown.pages.pages.iter().find(|page| page.index == number)
         });
         let Some(raster) = raster else {
             return;
@@ -176,11 +190,7 @@ impl Preview {
     }
 
     pub fn go_to(&mut self, page: u32) {
-        let last = self
-            .shown
-            .as_ref()
-            .map_or(0, |shown| shown.pages.page_count.saturating_sub(1));
-        let page = page.min(last);
+        let page = page.clamp(FIRST_PAGE, self.page_count());
         if page != self.page {
             self.page = page;
             self.due = true;
@@ -193,22 +203,45 @@ impl Preview {
             return;
         }
         match result {
-            Ok(pages) => {
-                self.generation += 1;
-                self.textures.clear();
-                self.shown = Some(Shown {
-                    pages,
-                    generation: self.generation,
-                });
-                self.stale = false;
-                self.failure = None;
-            }
-            Err(failure) => {
-                // The last valid page stays, marked as out of date.
-                self.stale = self.shown.is_some();
-                self.failure = Some(failure);
-            }
+            Ok(pages) => self.receive(pages),
+            Err(failure) => self.fail(failure),
         }
+    }
+
+    /// The last valid page stays, marked as out of date.
+    fn fail(&mut self, failure: Failure) {
+        self.stale = self.shown.is_some();
+        self.failure = Some(failure);
+    }
+
+    fn receive(&mut self, pages: PreviewPages) {
+        let count = pages.page_count;
+        if count == 0 {
+            return self.fail(Failure::Backend(BackendError::RenderFailed));
+        }
+        self.count = count;
+        self.page = self.page.min(count);
+        if self.asked > count {
+            // The draft is shorter than the page asked for: ask for the last one.
+            self.due = true;
+            self.stale = self.shown.is_some();
+            self.failure = None;
+            return;
+        }
+        let asked = self.asked;
+        let is_asked = |raster: &RasterPage| raster.index == asked;
+        if pages.pages.is_empty() || !pages.pages.iter().all(is_asked) {
+            return self.fail(Failure::Backend(BackendError::RenderFailed));
+        }
+        self.generation += 1;
+        self.textures.clear();
+        self.shown = Some(Shown {
+            pages,
+            generation: self.generation,
+            number: asked,
+        });
+        self.stale = false;
+        self.failure = None;
     }
 
     /// A new dataset: what was rendered may not be what the draft is now.

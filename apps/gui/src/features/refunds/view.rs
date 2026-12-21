@@ -10,7 +10,7 @@ use wl_backend_api::{FinanceFlag, Language};
 use super::model::{Intent, Model};
 use super::worker::Line;
 use super::{view_form, view_record};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::forms::flow::shown_date;
 use crate::i18n::Catalog;
 use crate::widgets::amount::{amount, available};
@@ -46,6 +46,18 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.drop_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        let editing = self.recording.is_some()
+            || self.allocating.is_some()
+            || self.reversing.is_some()
+            || self.undoing.is_some();
+        if editing {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {

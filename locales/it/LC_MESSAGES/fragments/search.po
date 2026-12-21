@@ -35,6 +35,14 @@ msgctxt "search.searching"
 msgid "Searching…"
 msgstr "Ricerca in corso…"
 
+msgctxt "search.building"
+msgid "Preparing the search index…"
+msgstr "Preparazione dell’indice di ricerca…"
+
+msgctxt "search.build_failed"
+msgid "The search index could not be prepared."
+msgstr "Non è stato possibile preparare l’indice di ricerca."
+
 msgctxt "search.archived"
 msgid "Archived"
 msgstr "Archiviato"

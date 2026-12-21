@@ -20,7 +20,6 @@ use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, Commit, Field};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::picker::Picker;
-use crate::widgets::scroll;
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::{self, Tone};
 
@@ -83,14 +82,16 @@ pub fn show(
         None => "invoices.new",
     };
     ui.strong(texts.tr(title));
-    // The record read again after a conflict.
-    if let Some(found) = model.record.failure()
-        && state::error(ui, found, texts).is_some()
-    {
-        intents.push(Intent::Retry);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("invoice-draft");
-    scroll::show(ui, area, |ui| {
+    // The bar reads these; the body owns the editor while it is drawn.
+    let (dirty, saving) = (editor.draft.is_dirty(), editor.pending.is_some());
+    let mut commit = None;
+    let body = |ui: &mut egui::Ui| {
+        // The record read again after a conflict.
+        if let Some(found) = model.record.failure()
+            && state::error(ui, found, texts).is_some()
+        {
+            intents.push(Intent::Retry);
+        }
         party(ui, editor, texts, intents);
         jobs(ui, editor, language, texts, intents);
         components(ui, editor, texts, intents);
@@ -109,8 +110,15 @@ pub fn show(
             ui.weak(texts.tr("invoices.notes.keep"));
         }
         form::date(ui, field(due_on, false, errors.1), &mut value.due_on, texts);
-        footer(ui, editor, texts, intents);
-    });
+        messages(ui, editor, texts, intents);
+    };
+    let bar = |ui: &mut egui::Ui| commit = form::commit_bar(ui, dirty, saving, texts);
+    form::editor(ui, egui::Id::new("invoice-draft"), body, bar);
+    match commit {
+        Some(Commit::Save) => intents.push(Intent::Save),
+        Some(Commit::Cancel) => intents.push(Intent::Close),
+        None => {}
+    }
     picker(ui.ctx(), &mut editor.picker, texts, intents);
 }
 
@@ -269,7 +277,14 @@ fn component(
     }
 }
 
-fn footer(ui: &mut egui::Ui, editor: &Editor, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+/// The failure, the conflict and the saved mark: they scroll with the fields,
+/// above the fixed commit bar.
+fn messages(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     if let Some(failure) = editor.failure {
         failed(ui, failure, texts);
         if Model::net_refused(Some(failure)) {
@@ -286,12 +301,6 @@ fn footer(ui: &mut egui::Ui, editor: &Editor, texts: &'static Catalog, intents: 
         }
     } else if editor.saved.is_some() && !editor.draft.is_dirty() {
         status::label(ui, Tone::Neutral, texts.tr("invoices.draft.saved"));
-    }
-    let saving = editor.pending.is_some();
-    match form::commit_bar(ui, editor.draft.is_dirty(), saving, texts) {
-        Some(Commit::Save) => intents.push(Intent::Save),
-        Some(Commit::Cancel) => intents.push(Intent::Close),
-        None => {}
     }
 }
 

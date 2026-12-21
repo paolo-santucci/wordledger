@@ -7,19 +7,20 @@
 // <!-- CANON GAP: ExchangeRateView carries no status; "superseded" is read
 // from the replacement links of the whole filtered catalogue. -->
 
+use std::cell::RefCell;
+
 use eframe::egui;
 use wl_backend_api::{FieldId, FinancialPreview, Language, RatePreview};
 
 use super::Model;
-use super::model::{Editor, Intent, Target, shown_rate};
-use crate::features::{Context, Feature};
-use crate::forms::flow::{Step, commit_buttons, entry, failed, figure, shown_date};
+use super::model::{Editor, Entries, Intent, Target, shown_rate};
+use crate::features::{Context, Feature, PageLayout};
+use crate::forms::flow::{Flow, Step, commit_buttons, entry, failed, figure, shown_date};
 use crate::i18n::Catalog;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form;
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::metrics::SECTION_GAP;
-use crate::widgets::scroll;
 use crate::widgets::state::{self, PanelAction};
 use crate::widgets::status::Tone;
 
@@ -27,17 +28,24 @@ impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
-        ui.label(texts.tr("rates.direction"));
         let language = cx.language;
         let intent = if let Some(open) = &mut self.editor {
-            let area = egui::ScrollArea::vertical().id_salt("rate-editor");
-            scroll::show(ui, area, |ui| editor(ui, open, language, texts))
+            editor(ui, open, language, texts)
         } else {
+            ui.label(texts.tr("rates.direction"));
             catalogue(ui, self, language, texts)
         };
         if let Some(intent) = intent {
             self.act(intent, cx);
             ui.ctx().request_repaint();
+        }
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.editor.is_some() {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
         }
     }
 
@@ -183,6 +191,7 @@ fn planned(ui: &mut egui::Ui, preview: &RatePreview, language: Language, texts: 
     ui.label(texts.tr("rates.preview.history"));
 }
 
+/// The fields and the failure scroll in the body; the commit bar stays below (C31).
 fn editor(
     ui: &mut egui::Ui,
     editor: &mut Editor,
@@ -190,59 +199,89 @@ fn editor(
     texts: &'static Catalog,
 ) -> Option<Intent> {
     let superseding = matches!(editor.target, Target::Supersede { .. });
-    let flow = &mut editor.flow;
-    let title = if superseding {
-        "rates.supersede_title"
-    } else {
-        "rates.new_title"
+    // The body edits the entries, the bar reads the plan: one after the other.
+    let flow = RefCell::new(&mut editor.flow);
+    let body = |ui: &mut egui::Ui| {
+        ui.label(texts.tr("rates.direction"));
+        let mut flow = flow.borrow_mut();
+        let flow = &mut *flow;
+        let title = if superseding {
+            "rates.supersede_title"
+        } else {
+            "rates.new_title"
+        };
+        ui.strong(texts.tr(title));
+        form::error_summary(ui, &flow.errors, texts);
+        if superseding {
+            let label = texts.tr("field.rate.currency");
+            form::read_only(ui, label, &flow.entries.currency);
+        } else {
+            let label = texts.tr("field.rate.currency");
+            let field = entry(flow, FieldId::RateCurrency, label, true);
+            form::text(ui, field, &mut flow.entries.currency, texts);
+        }
+        let label = texts.tr("field.rate.rate");
+        let field = entry(flow, FieldId::RateValue, label, true);
+        let suffix = texts.tr("rates.suffix");
+        form::number(ui, field, &mut flow.entries.rate, suffix, texts);
+        let label = texts.tr("field.rate.rate_on");
+        let field = entry(flow, FieldId::RateOn, label, true);
+        form::date(ui, field, &mut flow.entries.on, texts);
+        let label = texts.tr("field.rate.note");
+        let field = entry(flow, FieldId::RateNote, label, false);
+        form::multiline(ui, field, &mut flow.entries.note, texts);
+        let mut intent = None;
+        if flow.stale {
+            intent = conflict::show(ui, &[], texts).and_then(|resolution| match resolution {
+                Resolution::KeepDraft => Some(Intent::Keep),
+                Resolution::Reload => Some(Intent::Reload),
+                Resolution::TakeCurrent(_) => None,
+            });
+        }
+        if let Some(failure) = flow.failure {
+            failed(ui, failure, texts);
+        }
+        if let Some(plan) = flow.plan()
+            && let Some(FinancialPreview::Rate(preview)) = plan.financial.as_deref()
+        {
+            planned(ui, preview, language, texts);
+        }
+        intent
     };
-    ui.strong(texts.tr(title));
-    form::error_summary(ui, &flow.errors, texts);
-    if superseding {
-        let label = texts.tr("field.rate.currency");
-        form::read_only(ui, label, &flow.entries.currency);
-    } else {
-        let label = texts.tr("field.rate.currency");
-        let field = entry(flow, FieldId::RateCurrency, label, true);
-        form::text(ui, field, &mut flow.entries.currency, texts);
-    }
-    let label = texts.tr("field.rate.rate");
-    let field = entry(flow, FieldId::RateValue, label, true);
-    let suffix = texts.tr("rates.suffix");
-    form::number(ui, field, &mut flow.entries.rate, suffix, texts);
-    let label = texts.tr("field.rate.rate_on");
-    let field = entry(flow, FieldId::RateOn, label, true);
-    form::date(ui, field, &mut flow.entries.on, texts);
-    let label = texts.tr("field.rate.note");
-    let field = entry(flow, FieldId::RateNote, label, false);
-    form::multiline(ui, field, &mut flow.entries.note, texts);
-    let mut intent = None;
-    if flow.stale {
-        intent = conflict::show(ui, &[], texts).and_then(|resolution| match resolution {
-            Resolution::KeepDraft => Some(Intent::Keep),
-            Resolution::Reload => Some(Intent::Reload),
-            Resolution::TakeCurrent(_) => None,
-        });
-    }
-    if let Some(failure) = flow.failure {
-        failed(ui, failure, texts);
-    }
-    if let Some(plan) = flow.plan()
-        && let Some(FinancialPreview::Rate(preview)) = plan.financial.as_deref()
-    {
-        planned(ui, preview, language, texts);
-    }
-    let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    let bar = |ui: &mut egui::Ui| commit_bar(ui, &flow.borrow(), texts);
+    let (resolved, commit) = form::editor(ui, egui::Id::new("rate-editor"), body, bar);
+    commit.or(resolved)
+}
+
+/// The plan or the commit, then Cancel rightmost; Ctrl+S plans, but never from
+/// behind a modal dialog (FR-30).
+fn commit_bar(ui: &mut egui::Ui, flow: &Flow<Entries>, texts: &'static Catalog) -> Option<Intent> {
+    let shortcut = !form::modal_open(ui)
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
     ui.separator();
-    ui.horizontal(|ui| {
-        match commit_buttons(ui, flow, "rates.plan", "rates.save", texts) {
-            Some(Step::Plan) => intent = Some(Intent::Send(false)),
-            Some(Step::Commit) => intent = Some(Intent::Send(true)),
-            None => {}
+    let chosen = ui.horizontal(|ui| {
+        // Laid out left to right, so that Tab follows the reading order, and
+        // pushed right by the width the actions took in the previous frame.
+        let width_id = ui.id().with("rate-actions");
+        let last = ui
+            .data(|data| data.get_temp::<f32>(width_id))
+            .unwrap_or(0.0);
+        ui.add_space((ui.available_width() - last).max(0.0));
+        let actions = ui.horizontal(|ui| {
+            let step = commit_buttons(ui, flow, "rates.plan", ("rates.save", None), texts);
+            let step = step.map(|step| match step {
+                Step::Plan => Intent::Send(false),
+                Step::Commit => Intent::Send(true),
+            });
+            let cancel = ui.button(texts.tr("shell.commit.cancel")).clicked();
+            step.or(cancel.then_some(Intent::Cancel))
+        });
+        let width = actions.response.rect.width();
+        if (width - last).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_repaint();
         }
-        if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-            intent = Some(Intent::Cancel);
-        }
+        actions.inner
     });
-    intent.or(shortcut.then_some(Intent::Send(false)))
+    chosen.inner.or(shortcut.then_some(Intent::Send(false)))
 }

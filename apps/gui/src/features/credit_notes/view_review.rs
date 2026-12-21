@@ -13,9 +13,11 @@ use super::view::Page;
 use super::view_record::{historical_rate, lines};
 use super::worker::Record;
 use crate::features::documents;
+use crate::forms::flow::action_button;
+use crate::i18n::Catalog;
+use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, Field};
-use crate::widgets::scroll;
 use crate::widgets::state;
 
 pub(super) fn entry<'a>(flow: &mut Flow, id: FieldId, label: &'a str) -> Field<'a> {
@@ -45,8 +47,55 @@ pub(super) fn outcome(ui: &mut egui::Ui, flow: &Flow, page: Page, intents: &mut 
     }
 }
 
-/// Show the plan, then commit it: the commit names the action and Enter never
-/// accepts it (C51).
+/// What the commit actions need of the flow, read before the body takes the
+/// flow to draw its fields.
+pub(super) struct Commit {
+    pending: bool,
+    /// Nothing is in flight and no change is waiting.
+    idle: bool,
+    planned: bool,
+}
+
+impl Commit {
+    pub(super) fn of(flow: &Flow) -> Self {
+        let pending = flow.is_pending();
+        Self {
+            pending,
+            idle: !pending && !flow.stale,
+            planned: flow.plan().is_some(),
+        }
+    }
+
+    fn state(&self, ui: &mut egui::Ui, texts: &'static Catalog) {
+        if self.pending {
+            ui.spinner();
+            ui.label(texts.tr("shell.state.loading"));
+        }
+    }
+
+    /// Show the plan, then commit it: the commit names the action and Enter
+    /// never accepts it (C51).
+    fn actions(
+        &self,
+        ui: &mut egui::Ui,
+        plan: &'static str,
+        (accept, role): (&'static str, Option<ActionRole>),
+        texts: &'static Catalog,
+    ) -> Option<Intent> {
+        let show = egui::Button::new(texts.tr(plan));
+        let shown = ui.add_enabled(self.idle, show).clicked();
+        let enabled = self.idle && self.planned;
+        let accepted = action_button(ui, role, enabled, texts.tr(accept)).clicked();
+        let accepted = accepted && !ui.input(|input| input.key_pressed(egui::Key::Enter));
+        if accepted {
+            Some(Intent::Commit)
+        } else {
+            shown.then_some(Intent::Plan)
+        }
+    }
+}
+
+/// The commit actions of the void dialog: the void is destructive (C12).
 pub(super) fn commit_buttons(
     ui: &mut egui::Ui,
     flow: &Flow,
@@ -55,22 +104,43 @@ pub(super) fn commit_buttons(
     page: Page,
     intents: &mut Vec<Intent>,
 ) {
-    let texts = page.texts;
-    let idle = !flow.is_pending() && !flow.stale;
-    if flow.is_pending() {
-        ui.spinner();
-        ui.label(texts.tr("shell.state.loading"));
-    }
-    let show = egui::Button::new(texts.tr(plan));
-    if ui.add_enabled(idle, show).clicked() {
-        intents.push(Intent::Plan);
-    }
-    let accept = egui::Button::new(texts.tr(accept));
-    let enabled = idle && flow.plan().is_some();
-    let accepted = ui.add_enabled(enabled, accept).clicked();
-    if accepted && !ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-        intents.push(Intent::Commit);
-    }
+    let commit = Commit::of(flow);
+    commit.state(ui, page.texts);
+    let accept = (accept, Some(ActionRole::Destructive));
+    intents.extend(commit.actions(ui, plan, accept, page.texts));
+}
+
+/// The bar of the issue review (C31, AM-13): the state on the left, the plan
+/// and the issue, then Cancel rightmost.
+fn review_bar(ui: &mut egui::Ui, commit: &Commit, texts: &'static Catalog) -> Option<Intent> {
+    ui.separator();
+    ui.horizontal(|ui| {
+        commit.state(ui, texts);
+        // Laid out left to right, so that Tab follows the reading order, and
+        // pushed right by the width the group took in the previous frame.
+        let width_id = ui.id().with("review-actions");
+        let last = ui
+            .data(|data| data.get_temp::<f32>(width_id))
+            .unwrap_or(0.0);
+        ui.add_space((ui.available_width() - last).max(0.0));
+        let group = ui.horizontal(|ui| {
+            let chosen = commit.actions(
+                ui,
+                "credit_notes.review.plan",
+                ("credit_notes.issue", None),
+                texts,
+            );
+            let cancel = ui.button(texts.tr("shell.commit.cancel")).clicked();
+            chosen.or(cancel.then_some(Intent::Close))
+        });
+        let width = group.response.rect.width();
+        if (width - last).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_repaint();
+        }
+        group.inner
+    })
+    .inner
 }
 
 pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<Intent>) {
@@ -84,14 +154,12 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
     };
     let texts = page.texts;
     ui.strong(texts.tr("credit_notes.review.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
     if record.value().is_some() && ui.button(texts.tr("documents.record.preview")).clicked() {
         intents.push(Intent::Preview);
     }
-    let area = egui::ScrollArea::vertical().id_salt("credit-note-review");
-    scroll::show(ui, area, |ui| {
+    let commit = Commit::of(&operation.flow);
+    let mut chosen = None;
+    let body = |ui: &mut egui::Ui| {
         if let Some(failure) = record.failure()
             && state::error(ui, failure, texts).is_some()
         {
@@ -119,15 +187,10 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
             }
             split(ui, preview, page);
         }
-        commit_buttons(
-            ui,
-            flow,
-            "credit_notes.review.plan",
-            "credit_notes.issue",
-            page,
-            intents,
-        );
-    });
+    };
+    let bar = |ui: &mut egui::Ui| chosen = review_bar(ui, &commit, texts);
+    form::editor(ui, egui::Id::new("credit-note-review"), body, bar);
+    intents.extend(chosen);
 }
 
 /// The document of the issue: what it is made with, what is known of its

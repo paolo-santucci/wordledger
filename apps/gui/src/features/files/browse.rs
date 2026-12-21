@@ -24,6 +24,7 @@ use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form;
 use crate::widgets::grid::{self, Column, GridEvent, Row};
@@ -440,14 +441,14 @@ impl Browse {
         state: FileState,
         texts: &'static Catalog,
     ) {
-        let remove = ui
-            .button(texts.tr("files.action.remove_reference"))
-            .clicked();
+        let label = texts.tr("files.action.remove_reference");
+        let remove = button::add(ui, ActionRole::Destructive, true, label).clicked();
         if remove {
             self.question = Some((Question::RemoveReference(removal.clone()), true));
         }
         if removal.managed && state != FileState::Removed {
-            let delete = ui.button(texts.tr("files.action.delete")).clicked();
+            let label = texts.tr("files.action.delete");
+            let delete = button::add(ui, ActionRole::Destructive, true, label).clicked();
             if delete {
                 self.question = Some((Question::Trash(removal.clone()), true));
             }
@@ -504,7 +505,7 @@ impl Browse {
             title: texts.tr(title),
             consequences: &lines,
             accept: texts.tr(accept),
-            role: crate::widgets::button::ActionRole::Destructive,
+            role: ActionRole::Destructive,
         };
         let Some(accepted) = dialog::show(ctx, &confirmation, focus, texts) else {
             return;

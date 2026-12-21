@@ -19,12 +19,13 @@ use super::view_draft::negative_net;
 use super::view_record::{self, Page, failed};
 use super::worker::{Invoice, Record};
 use crate::features::documents;
+use crate::forms::flow::action_button;
 use crate::i18n::Catalog;
+use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form::{self, Field};
 use crate::widgets::metrics::PICKER_WIDTH;
-use crate::widgets::scroll;
 use crate::widgets::state;
 
 pub fn is_review(model: &Model) -> bool {
@@ -83,8 +84,56 @@ fn conflict_panel(
     }
 }
 
-/// Show the plan, then commit it: the commit names the action and is off until
-/// the plan of these entries is here.
+/// What the commit actions need of the operation, read before the body takes
+/// the operation to draw its fields.
+struct Commit {
+    pending: bool,
+    /// Nothing is in flight, the record is read and no change is waiting.
+    idle: bool,
+    planned: bool,
+}
+
+impl Commit {
+    fn of(operation: &Operation, ready: bool) -> Self {
+        let pending = operation.is_pending();
+        Self {
+            pending,
+            idle: ready && !pending && !operation.stale,
+            planned: operation.plan().is_some(),
+        }
+    }
+
+    fn state(&self, ui: &mut egui::Ui, texts: &'static Catalog) {
+        if self.pending {
+            ui.spinner();
+            ui.label(texts.tr("shell.state.loading"));
+        }
+    }
+
+    /// Show the plan, then commit it: the commit names the action and is off
+    /// until the plan of these entries is here.
+    fn actions(
+        &self,
+        ui: &mut egui::Ui,
+        (accept, role): (&'static str, Option<ActionRole>),
+        plan: &'static str,
+        texts: &'static Catalog,
+    ) -> Option<Intent> {
+        let show = egui::Button::new(texts.tr(plan));
+        let shown = ui.add_enabled(self.idle, show).clicked();
+        let enabled = self.idle && self.planned;
+        let accepted = action_button(ui, role, enabled, texts.tr(accept)).clicked();
+        // Enter never accepts (C51).
+        let accepted = accepted && !ui.input(|input| input.key_pressed(egui::Key::Enter));
+        if accepted {
+            Some(Intent::Commit)
+        } else {
+            shown.then_some(Intent::Plan)
+        }
+    }
+}
+
+/// The commit actions of the void dialog: the void is destructive (C12).
 fn commit_buttons(
     ui: &mut egui::Ui,
     operation: &Operation,
@@ -94,22 +143,44 @@ fn commit_buttons(
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let idle = ready && !operation.is_pending() && !operation.stale;
-    if operation.is_pending() {
-        ui.spinner();
-        ui.label(texts.tr("shell.state.loading"));
-    }
-    let show = egui::Button::new(texts.tr(plan));
-    if ui.add_enabled(idle, show).clicked() {
-        intents.push(Intent::Plan);
-    }
-    let accept = egui::Button::new(texts.tr(accept));
-    let enabled = idle && operation.plan().is_some();
-    let accepted = ui.add_enabled(enabled, accept).clicked();
-    // Enter never accepts (C51).
-    if accepted && !ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-        intents.push(Intent::Commit);
-    }
+    let commit = Commit::of(operation, ready);
+    commit.state(ui, texts);
+    let accept = (accept, Some(ActionRole::Destructive));
+    intents.extend(commit.actions(ui, accept, plan, texts));
+}
+
+/// The bar of the issue review (C31, AM-13): the state on the left, the plan
+/// and the issue, then Cancel rightmost.
+fn review_bar(
+    ui: &mut egui::Ui,
+    commit: &Commit,
+    accept: &'static str,
+    plan: &'static str,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    ui.separator();
+    ui.horizontal(|ui| {
+        commit.state(ui, texts);
+        // Laid out left to right, so that Tab follows the reading order, and
+        // pushed right by the width the group took in the previous frame.
+        let width_id = ui.id().with("review-actions");
+        let last = ui
+            .data(|data| data.get_temp::<f32>(width_id))
+            .unwrap_or(0.0);
+        ui.add_space((ui.available_width() - last).max(0.0));
+        let group = ui.horizontal(|ui| {
+            let chosen = commit.actions(ui, (accept, None), plan, texts);
+            let cancel = ui.button(texts.tr("shell.commit.cancel")).clicked();
+            chosen.or(cancel.then_some(Intent::Close))
+        });
+        let width = group.response.rect.width();
+        if (width - last).abs() > 0.5 {
+            ui.data_mut(|data| data.insert_temp(width_id, width));
+            ui.ctx().request_repaint();
+        }
+        group.inner
+    })
+    .inner
 }
 
 pub fn show(
@@ -132,15 +203,13 @@ pub fn show(
         return;
     };
     ui.strong(texts.tr("invoices.review.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("invoice-review");
-    scroll::show(ui, area, |ui| {
-        let invoice = match record.value() {
-            Some(Record::Invoice(invoice)) => Some(invoice.as_ref()),
-            _ => None,
-        };
+    let invoice = match record.value() {
+        Some(Record::Invoice(invoice)) => Some(invoice.as_ref()),
+        _ => None,
+    };
+    let commit = Commit::of(operation, invoice.is_some());
+    let mut chosen = None;
+    let body = |ui: &mut egui::Ui| {
         if let Some(found) = record.failure()
             && state::error(ui, found, texts).is_some()
         {
@@ -190,17 +259,12 @@ pub fn show(
                 }
             }
         }
-        let ready = invoice.is_some();
-        commit_buttons(
-            ui,
-            operation,
-            ready,
-            "invoices.issue",
-            "invoices.review.plan",
-            texts,
-            intents,
-        );
-    });
+    };
+    let bar = |ui: &mut egui::Ui| {
+        chosen = review_bar(ui, &commit, "invoices.issue", "invoices.review.plan", texts);
+    };
+    form::editor(ui, egui::Id::new("invoice-review"), body, bar);
+    intents.extend(chosen);
 }
 
 /// The document of the issue: what it is made with, what is known of its
@@ -303,7 +367,7 @@ pub fn dialogs(
             title: texts.tr("invoices.discard.title"),
             consequences: &[texts.tr("invoices.discard.consequence")],
             accept: texts.tr("invoices.discard.confirm"),
-            role: crate::widgets::button::ActionRole::Destructive,
+            role: ActionRole::Destructive,
         };
         if let Some(accept) = dialog::show(ctx, &dialog, focus, texts) {
             intents.push(Intent::DecideDiscard(accept));

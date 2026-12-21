@@ -926,3 +926,268 @@ fn further_pages_and_retry_are_reachable_by_keyboard() {
     assert!(matches!(request, Request::List(_, page) if page.cursor.is_some()));
     assert_eq!(view.name, "Aster");
 }
+
+// --- TASK-13: the commit bar of the client forms stays in the window; radio names (FR-17, FR-18, FR-26) ---
+
+use crate::features::PageLayout;
+use crate::features::catalog::harness::{Screen, assert_fixed_bar};
+
+const WINDOWS: [(f32, f32); 3] = [(900.0, 640.0), (1440.0, 900.0), (900.0, 300.0)];
+
+fn opened(target: fn(&mut Rig, &ClientView)) -> Rig {
+    let mut rig = Rig::new();
+    let view = rig.client("Aster", PartyKind::Client);
+    rig.open(
+        &view,
+        vec![contact(view.id, "Ada")],
+        vec![follow_up(view.id)],
+    );
+    target(&mut rig, &view);
+    rig
+}
+
+#[test]
+fn every_client_form_keeps_its_commit_bar_in_the_window() {
+    type Open = fn(&mut Rig, &ClientView);
+    let forms: [(&str, Open); 5] = [
+        ("new client", |rig, _| {
+            rig.act(Intent::NewClient(PartyKind::Client))
+        }),
+        ("client", |rig, _| rig.act(Intent::EditClient)),
+        ("contact", |rig, _| rig.act(Intent::NewContact)),
+        ("entry", |rig, _| {
+            rig.act(Intent::NewHistory(HistoryKind::Note))
+        }),
+        ("edit entry", |rig, _| {
+            rig.act(Intent::EditHistory(HistoryEntryId(id(9))))
+        }),
+    ];
+    for (name, open) in forms {
+        for (width, height) in WINDOWS {
+            let mut rig = opened(open);
+            assert!(rig.model.editor.is_some(), "{name}");
+            let mut screen = Screen::windowed(Language::En, width, height);
+            let save = screen.tr("shell.commit.save");
+            assert_fixed_bar(&mut screen, &mut rig.model, &save);
+            rig.model.close_editor();
+            assert_eq!(rig.model.page_layout(), PageLayout::ShellScroll, "{name}");
+        }
+    }
+}
+
+#[test]
+fn client_radio_names_hold_option_and_group_in_both_languages() {
+    use super::view_form::{KINDS, LOCALES, PERIODS, SCOPES};
+    let groups: [(&str, &[(&str, &str)]); 4] = [
+        ("field.client.kind", &KINDS),
+        ("field.client.locale", &LOCALES),
+        ("clients.fee_scope", &SCOPES),
+        ("field.client.invoice_period", &PERIODS),
+    ];
+    for language in [Language::En, Language::It] {
+        let texts = crate::i18n::catalog(language);
+        let mut rig = Rig::new();
+        rig.language = language;
+        rig.act(Intent::NewClient(PartyKind::Client));
+        let mut screen = Screen::windowed(language, 1440.0, 900.0);
+        let seen = screen.settle(&mut rig.model);
+        let cycle = screen.tab_cycle(&mut rig.model);
+        let focused: Vec<_> = cycle.iter().map(|(name, _)| name.as_str()).collect();
+        let mut names = Vec::new();
+        for (group, options) in groups {
+            for (_, option) in options {
+                let (option, group) = (texts.tr(option), texts.tr(group));
+                let args = [("option", option), ("group", group)];
+                let name = texts.tr_args("shell.radio.name", &args);
+                assert!(focused.contains(&name.as_str()), "{name}: {focused:?}");
+                assert!(seen.painted.iter().any(|text| text == option), "{option}");
+                names.push(name);
+            }
+        }
+        let count = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), count, "every radio name is its own");
+    }
+}
+
+#[test]
+fn a_blank_or_unknown_stored_code_keeps_its_radio_selection() {
+    let mut rig = Rig::new();
+    rig.act(Intent::NewClient(PartyKind::Client));
+    let mut screen = Screen::windowed(Language::En, 1440.0, 900.0);
+    let texts = crate::i18n::catalog(Language::En);
+    let args = [
+        ("option", texts.tr("clients.value.none")),
+        ("group", texts.tr("field.client.locale")),
+    ];
+    let none = texts.tr_args("shell.radio.name", &args);
+    let seen = screen.settle(&mut rig.model);
+    assert!(
+        seen.checked.contains(&none),
+        "blank stands for the first: {:?}",
+        seen.checked
+    );
+    rig.set(FieldId::ClientLocale, "xx");
+    let seen = screen.settle(&mut rig.model);
+    screen.tab_cycle(&mut rig.model);
+    let group = texts.tr("field.client.locale");
+    assert!(
+        !seen.checked.iter().any(|name| name.ends_with(group)),
+        "{:?}",
+        seen.checked
+    );
+    assert_eq!(rig.text(FieldId::ClientLocale), "xx");
+}
+
+// --- TASK-20: the destructive role of record rows (FR-27) and the role of each C51 write (FR-28) ---
+
+/// C11 and C12 as a test sees them: which buttons a feature paints with the
+/// primary or the destructive fill, found where their accessible nodes are.
+/// A disabled button is drawn faded, so only enabled ones are recognised.
+mod roles {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::widgets::button::ActionRole;
+    use crate::widgets::palette::{ColorRole, Role};
+    use crate::worker::{Command, Tags};
+
+    /// Light, then dark.
+    pub const THEMES: [bool; 2] = [false, true];
+
+    pub struct Drawn {
+        pub name: String,
+        pub role: Option<ActionRole>,
+    }
+
+    fn filled(shape: &egui::Shape, wanted: egui::Color32, found: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == wanted => found.push(rect.rect),
+            egui::Shape::Vec(inner) => inner.iter().for_each(|shape| filled(shape, wanted, found)),
+            _ => {}
+        }
+    }
+
+    /// Every button of `feature` in the light or the dark theme, with the role
+    /// it is drawn in.
+    pub fn buttons(
+        feature: &mut impl Feature,
+        (tags, commands): (&mut Tags, &mut Vec<Command>),
+        language: Language,
+        dark: bool,
+    ) -> Vec<Drawn> {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        let mut output = None;
+        // Dialogs are measured in their first frames.
+        for _ in 0..40 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 4000.0),
+                )),
+                ..Default::default()
+            };
+            output = Some(ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, &mut *tags, &mut *commands);
+                    feature.show(ui, &mut cx);
+                });
+            }));
+        }
+        let output = output.expect("a frame");
+        let fills = [
+            (ActionRole::Primary, ColorRole::Accent),
+            (ActionRole::Destructive, ColorRole::DangerBg),
+        ]
+        .map(|(role, colour)| {
+            let wanted = Role::of_role(colour).of(dark);
+            let mut found = Vec::new();
+            for clipped in &output.shapes {
+                filled(&clipped.shape, wanted, &mut found);
+            }
+            (role, found)
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let point = |x: f64, y: f64| egui::pos2(x as f32, y as f32);
+        update
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == accesskit::Role::Button)
+            .filter_map(|(_, node)| {
+                let bounds = node.bounds()?;
+                let rect = egui::Rect::from_min_max(
+                    point(bounds.x0, bounds.y0),
+                    point(bounds.x1, bounds.y1),
+                );
+                let role = fills
+                    .iter()
+                    .find(|(_, found)| found.iter().any(|fill| fill.contains(rect.center())))
+                    .map(|(role, _)| *role);
+                Some(Drawn {
+                    name: node.label()?.to_owned(),
+                    role,
+                })
+            })
+            .collect()
+    }
+
+    /// The names of the buttons in the destructive role.
+    pub fn destructive(drawn: &[Drawn]) -> Vec<&str> {
+        let found = drawn
+            .iter()
+            .filter(|button| button.role == Some(ActionRole::Destructive));
+        found.map(|button| button.name.as_str()).collect()
+    }
+
+    /// The role of the button named `name`, which must be drawn.
+    pub fn role_of(drawn: &[Drawn], name: &str) -> Option<ActionRole> {
+        let found = drawn.iter().find(|button| button.name == name);
+        found.unwrap_or_else(|| panic!("no button {name:?}")).role
+    }
+}
+
+/// FR-27: archiving a client or a contact is destructive; unarchiving and
+/// editing are not.
+#[test]
+fn archiving_a_client_and_a_contact_is_destructive_in_both_themes() {
+    for dark in roles::THEMES {
+        let mut rig = Rig::new();
+        let view = rig.client("Aster", PartyKind::Client);
+        let ada = contact(view.id, "Ada");
+        rig.open(&view, vec![ada.clone()], Vec::new());
+        rig.activate("Ada");
+        let tags = (&mut rig.tags, &mut rig.commands);
+        let buttons = roles::buttons(&mut rig.model, tags, rig.language, dark);
+        let mut destructive = roles::destructive(&buttons);
+        destructive.sort_unstable();
+        assert_eq!(
+            destructive,
+            ["Archive client", "Archive contact"],
+            "dark: {dark}"
+        );
+        for neighbour in ["Edit", "Edit contact"] {
+            assert_eq!(roles::role_of(&buttons, neighbour), None, "{neighbour}");
+        }
+
+        let mut view = view;
+        view.archived_at = archived_at();
+        let mut ada = ada;
+        ada.archived_at = archived_at();
+        rig.open(&view, vec![ada], Vec::new());
+        rig.activate("Ada");
+        let tags = (&mut rig.tags, &mut rig.commands);
+        let buttons = roles::buttons(&mut rig.model, tags, rig.language, dark);
+        assert!(roles::destructive(&buttons).is_empty(), "dark: {dark}");
+        for neighbour in ["Unarchive", "Unarchive contact"] {
+            assert_eq!(roles::role_of(&buttons, neighbour), None, "{neighbour}");
+        }
+    }
+}

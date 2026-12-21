@@ -349,6 +349,12 @@ impl Model {
         self.open.as_ref().is_some_and(Open::is_saving)
     }
 
+    /// The Business root changed elsewhere: the tree is read again. Drops what
+    /// was read; keeps the open article, its draft and every pending write.
+    pub fn refresh_tree(&mut self) {
+        self.levels.clear();
+    }
+
     pub fn invalidate(&mut self) {
         self.levels.clear();
         if let Some(open) = &mut self.open {

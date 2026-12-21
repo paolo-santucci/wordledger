@@ -9,9 +9,10 @@ use wl_backend_api::*;
 use super::Model;
 use super::worker::{Request, handle};
 use crate::features::catalog::harness::{Frame, Screen};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::messages::Failure;
 use crate::worker::{Command, RequestTag};
+use eframe::egui;
 
 fn ok<T>(value: T) -> std::result::Result<T, BackendError> {
     Ok(value)
@@ -1292,12 +1293,26 @@ fn fr_tpl_09_v30_closing_the_editor_returns_to_the_versions_and_cancels_the_prev
 
 // --- the preview thread's replies ------------------------------------------------------
 
+fn first_window() -> PreviewRequest {
+    PreviewRequest {
+        source: PreviewSource::Sample(DocumentType::Invoice),
+        doc_type: None,
+        period: None,
+        template: None,
+        params: None,
+        language: Language::En,
+        first_page: 1,
+        last_page: 8,
+        pixels_per_pt: "1".to_owned(),
+    }
+}
+
 fn pages(count: u32) -> PreviewPages {
     PreviewPages {
         page_count: count,
         draft: true,
         pages: vec![RasterPage {
-            index: 0,
+            index: 1,
             width: 1,
             height: 1,
             rgba: vec![255; 4],
@@ -1314,11 +1329,11 @@ fn fr_tpl_11_a_failed_preview_keeps_the_last_valid_page_marked_stale() {
         tags.next("templates_preview"),
         tags.next("templates_preview"),
     );
-    model.preview.ask(first);
+    model.preview.ask(first, first_window());
     model.apply_preview(first, Ok(pages(2)));
     assert!(!model.preview.is_stale());
 
-    model.preview.ask(second);
+    model.preview.ask(second, first_window());
     model.apply_preview(second, Err(Failure::from(BackendError::RenderFailed)));
 
     assert!(model.preview.is_stale());
@@ -1337,14 +1352,303 @@ fn fr_tpl_10_a_stale_preview_reply_changes_nothing() {
         tags.next("templates_preview"),
         tags.next("templates_preview"),
     );
-    model.preview.ask(old);
-    model.preview.ask(new);
+    model.preview.ask(old, first_window());
+    model.preview.ask(new, first_window());
 
     model.apply_preview(old, Ok(pages(9)));
 
     assert_eq!(model.preview.page_count(), None);
     model.apply_preview(new, Ok(pages(3)));
     assert_eq!(model.preview.page_count(), Some(3));
+}
+
+// --- the preview window, its cache and paging --------------------------------------------
+
+/// The answer of a document of `count` pages: the pages of the range asked for,
+/// numbered from 1, none when the range begins after the last page.
+fn rendered(request: &PreviewRequest, count: u32) -> PreviewPages {
+    PreviewPages {
+        page_count: count,
+        draft: true,
+        pages: (request.first_page..=request.last_page.min(count))
+            .map(|index| RasterPage {
+                index,
+                width: 1,
+                height: 1,
+                rgba: vec![255; 4],
+            })
+            .collect(),
+        warnings: Vec::new(),
+    }
+}
+
+impl Desk {
+    fn reply(&mut self, result: std::result::Result<PreviewPages, Failure>) -> Frame {
+        let (tag, _) = *self
+            .previews
+            .last()
+            .as_ref()
+            .expect("a preview was asked for");
+        self.model.apply_preview(*tag, result);
+        self.sync()
+    }
+
+    /// Answers the latest request from a document of `count` pages.
+    fn render(&mut self, count: u32) -> Frame {
+        let request = &self.previews.last().expect("a preview was asked for").1;
+        let pages = rendered(request, count);
+        self.reply(Ok(pages))
+    }
+
+    fn fail_render(&mut self) -> Frame {
+        self.reply(Err(Failure::from(BackendError::RenderFailed)))
+    }
+
+    fn next_page(&mut self) -> Frame {
+        self.press("templates.preview.next")
+    }
+
+    fn previous_page(&mut self) -> Frame {
+        self.press("templates.preview.previous")
+    }
+
+    /// Presses Next up to page `to`, answering each new window.
+    fn walk_to(&mut self, to: u32, count: u32) {
+        for _ in 1..to {
+            let asked = self.previews.len();
+            self.next_page();
+            if self.previews.len() > asked {
+                self.render(count);
+            }
+        }
+    }
+
+    /// The first page of every request from the `from`th on.
+    fn windows_since(&self, from: usize) -> Vec<u32> {
+        let since = self.previews[from..].iter();
+        since.map(|(_, request)| request.first_page).collect()
+    }
+}
+
+/// The page label, which also is the text alternative of the page drawn.
+fn shows_page(frame: &Frame, page: u32, count: u32) -> bool {
+    let (page, count) = (page.to_string(), count.to_string());
+    let args = [("page", page.as_str()), ("count", count.as_str())];
+    let label = crate::i18n::catalog(Language::En).tr_args("templates.preview.page", &args);
+    frame.texts.contains(&label)
+}
+
+/// An editor showing page 1 of a saved draft of `count` pages.
+fn previewing(count: u32) -> Desk {
+    let mut desk = Desk::new(Language::En);
+    desk.editor(2, "text");
+    desk.press("templates.editor.preview");
+    desk.render(count);
+    desk
+}
+
+#[test]
+fn fr_09_paging_reaches_every_page_in_both_directions_one_window_at_a_time() {
+    let mut desk = previewing(20);
+
+    for page in 2..=20 {
+        let asked = desk.previews.len();
+        let mut frame = desk.next_page();
+        if desk.previews.len() > asked {
+            frame = desk.render(20);
+        }
+        assert!(shows_page(&frame, page, 20), "{page}: {:?}", frame.texts);
+    }
+    assert_eq!(desk.windows_since(0), [1, 9, 17], "pages 1, 8, 9, 16, 17");
+    for page in (1..20).rev() {
+        let frame = desk.previous_page();
+        assert!(shows_page(&frame, page, 20), "{page}: {:?}", frame.texts);
+    }
+    assert_eq!(desk.windows_since(0), [1, 9, 17], "cached on the way back");
+}
+
+#[test]
+fn fr_09_previous_while_the_next_window_is_pending_goes_back_without_a_panic() {
+    let mut desk = previewing(10);
+    desk.walk_to(8, 10);
+
+    let pending = desk.next_page();
+    assert_eq!(desk.windows_since(1), [9]);
+    assert!(
+        shows_page(&pending, 8, 10),
+        "not labelled 9: {:?}",
+        pending.texts
+    );
+    let again = desk.next_page();
+    assert_eq!(desk.windows_since(1), [9], "asked once");
+    assert!(shows_page(&again, 8, 10));
+
+    let back = desk.previous_page();
+    assert!(shows_page(&back, 7, 10), "{:?}", back.texts);
+
+    let late = desk.render(10);
+    assert!(shows_page(&late, 7, 10), "{:?}", late.texts);
+}
+
+#[test]
+fn fr_13_a_window_that_fails_keeps_the_last_page_under_its_number_and_can_be_left() {
+    let mut desk = previewing(10);
+    desk.walk_to(8, 10);
+    desk.next_page();
+
+    let failed = desk.fail_render();
+
+    assert!(desk.model.preview.is_stale());
+    assert!(shows_page(&failed, 8, 10), "{:?}", failed.texts);
+    let back = desk.previous_page();
+    assert!(shows_page(&back, 7, 10), "{:?}", back.texts);
+    desk.next_page();
+    desk.next_page();
+    assert_eq!(desk.windows_since(1), [9, 9], "Next asks again");
+}
+
+#[test]
+fn fr_10_a_saved_file_makes_the_same_preview_render_again() {
+    let mut desk = previewing(2);
+    desk.press("templates.editor.preview");
+    assert_eq!(desk.previews.len(), 1, "the cache answers");
+
+    desk.enter("Source", " two");
+    let saved = version(reference(1, 5, 4), VersionState::Draft, false, 3);
+    desk.backend.queue("template_draft_file_put", ok(saved));
+    desk.save_as_the_guard_does();
+    desk.press("templates.editor.preview");
+
+    assert_eq!(desk.previews.len(), 2);
+    let failed = desk.fail_render();
+    assert!(desk.model.preview.is_stale(), "the old page is not current");
+    assert!(shows_page(&failed, 1, 2), "{:?}", failed.texts);
+}
+
+#[test]
+fn fr_10_a_refused_save_keeps_the_cache() {
+    let mut desk = previewing(2);
+    desk.enter("Source", " two");
+    desk.backend.queue(
+        "template_draft_file_put",
+        Err::<TemplateVersionView, _>(BackendError::Conflict),
+    );
+    desk.save_as_the_guard_does();
+    desk.model.discard();
+
+    desk.press("templates.editor.preview");
+
+    assert_eq!(desk.previews.len(), 1);
+}
+
+#[test]
+fn fr_10_a_reload_from_the_folder_makes_the_same_preview_render_again() {
+    let mut desk = previewing(2);
+    desk.backend.queue(
+        "template_checkout",
+        ok(Checkout {
+            directory_display: "Templates/invoice".to_owned(),
+            files: vec![VirtualPath("main.typ".to_owned())],
+        }),
+    );
+    desk.press("templates.editor.checkout");
+    desk.backend.queue(
+        "template_reload",
+        ok(ReloadReport {
+            applied: Vec::new(),
+            conflicts: Vec::new(),
+        }),
+    );
+    desk.backend.queue(
+        "template_get",
+        ok(detail(
+            1,
+            vec![version(reference(1, 5, 4), VersionState::Draft, false, 3)],
+            Vec::new(),
+        )),
+    );
+    desk.press("templates.editor.reload");
+
+    desk.press("templates.editor.preview");
+
+    assert_eq!(desk.previews.len(), 2);
+}
+
+/// The customization form previewing page 10 of 10.
+fn customizing_page_ten() -> Desk {
+    let mut desk = Desk::new(Language::En);
+    customizing(&mut desk, vec![margins()]);
+    desk.render(10);
+    desk.walk_to(10, 10);
+    desk
+}
+
+#[test]
+fn fr_11_a_parameter_change_on_page_ten_asks_for_the_window_holding_it() {
+    let mut desk = customizing_page_ten();
+    let asked = desk.previews.len();
+
+    desk.enter("Margins", "5");
+
+    assert_eq!(desk.windows_since(asked).last(), Some(&9));
+    assert_eq!(desk.previews.last().map(|(_, r)| r.last_page), Some(16));
+    let frame = desk.render(10);
+    assert!(shows_page(&frame, 10, 10), "{:?}", frame.texts);
+}
+
+#[test]
+fn fr_11_a_failed_render_keeps_page_ten_stale_under_its_number() {
+    let mut desk = customizing_page_ten();
+    desk.enter("Margins", "5");
+
+    let frame = desk.fail_render();
+
+    assert!(desk.model.preview.is_stale());
+    assert!(shows_page(&frame, 10, 10), "{:?}", frame.texts);
+}
+
+#[test]
+fn fr_12_a_shorter_render_clamps_to_its_last_page_and_asks_for_its_window_once() {
+    let mut desk = customizing_page_ten();
+    desk.enter("Margins", "5");
+    let asked = desk.previews.len();
+
+    desk.render(3);
+
+    assert_eq!(desk.windows_since(asked), [1]);
+    let frame = desk.render(3);
+    assert!(shows_page(&frame, 3, 3), "{:?}", frame.texts);
+    assert_eq!(desk.windows_since(asked), [1], "once");
+    assert!(!desk.model.preview.is_stale());
+}
+
+#[test]
+fn fr_12_an_answer_without_pages_or_outside_the_range_is_a_failure() {
+    let mut outside = rendered(&previewing(2).previews[0].1, 2);
+    outside.pages[0].index = 9;
+    let none = PreviewPages {
+        page_count: 0,
+        draft: true,
+        pages: Vec::new(),
+        warnings: Vec::new(),
+    };
+    let blank = PreviewPages {
+        page_count: 2,
+        ..none.clone()
+    };
+    for bad in [none, blank, outside] {
+        let mut desk = previewing(2);
+        desk.enter("Source", " two");
+        let saved = version(reference(1, 5, 4), VersionState::Draft, false, 3);
+        desk.backend.queue("template_draft_file_put", ok(saved));
+        desk.save_as_the_guard_does();
+        desk.press("templates.editor.preview");
+
+        let frame = desk.reply(Ok(bad));
+
+        assert!(desk.model.preview.is_stale());
+        assert!(shows_page(&frame, 1, 2), "{:?}", frame.texts);
+    }
 }
 
 // --- the worker --------------------------------------------------------------------------
@@ -1407,4 +1711,376 @@ fn fr_tpl_06_each_default_is_its_own_write() {
     };
 
     assert!(answers[0].1.is_err() && answers[1].1.is_ok());
+}
+
+// --- the fixed commit bar (FR-17, FR-18, NFR-08) ----------------------------------
+
+/// A headless window of a given size that lays the page out as the shell does:
+/// inside a scroll area only for `PageLayout::ShellScroll`.
+struct Window {
+    ctx: egui::Context,
+    tags: crate::worker::Tags,
+    commands: Vec<Command>,
+    size: egui::Vec2,
+}
+
+/// The accessible names with their bounds, and the focused name.
+struct Shot {
+    focused: String,
+    bounds: Vec<(String, egui::Rect)>,
+}
+
+impl Shot {
+    /// The bounds of the control with exactly this name.
+    fn rect(&self, name: &str) -> egui::Rect {
+        let found = self.bounds.iter().find(|(found, _)| found == name);
+        found.map(|(_, rect)| *rect).unwrap_or_else(|| {
+            let names: Vec<_> = self.bounds.iter().map(|(name, _)| name).collect();
+            panic!("no control named {name:?} in {names:?}")
+        })
+    }
+}
+
+fn accessible_name(update: &egui::accesskit::TreeUpdate, node: &egui::accesskit::Node) -> String {
+    let labelled = node.labelled_by().iter().find_map(|id| {
+        let (_, label) = update.nodes.iter().find(|(found, _)| found == id)?;
+        label.label().or_else(|| label.value())
+    });
+    let own = node.label().or_else(|| node.value());
+    labelled.or(own).unwrap_or_default().to_owned()
+}
+
+impl Window {
+    fn new(width: f32, height: f32) -> Self {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        Self {
+            ctx,
+            tags: crate::worker::Tags::default(),
+            commands: Vec::new(),
+            size: egui::vec2(width, height),
+        }
+    }
+
+    fn frame(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Shot {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, self.size);
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            events,
+            ..Default::default()
+        };
+        let (tags, commands) = (&mut self.tags, &mut self.commands);
+        let output = self.ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let layout = feature.page_layout();
+                let mut cx = crate::features::Context::new(Language::En, tags, commands);
+                match layout {
+                    crate::features::PageLayout::ShellScroll => {
+                        let area = egui::ScrollArea::vertical();
+                        crate::widgets::scroll::show(ui, area, |ui| feature.show(ui, &mut cx));
+                    }
+                    crate::features::PageLayout::OwnScroll => feature.show(ui, &mut cx),
+                }
+            });
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
+        let bounds = update.nodes.iter().filter_map(|(_, node)| {
+            let bounds = node.bounds()?;
+            let rect = egui::Rect::from_min_max(
+                egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+                egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+            );
+            Some((accessible_name(&update, node), rect))
+        });
+        Shot {
+            focused: focused.map_or_else(String::new, |(_, node)| accessible_name(&update, node)),
+            bounds: bounds.collect(),
+        }
+    }
+
+    fn settle(&mut self, feature: &mut impl Feature) -> Shot {
+        for _ in 0..3 {
+            self.frame(feature, Vec::new());
+        }
+        self.frame(feature, Vec::new())
+    }
+
+    /// Turns the wheel over the page by `delta` points (negative: towards the
+    /// end) and lets the scrolling finish.
+    fn wheel(&mut self, feature: &mut impl Feature, delta: f32) -> Shot {
+        let over = egui::pos2(self.size.x / 2.0, self.size.y / 3.0);
+        let turn = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, delta),
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(feature, vec![egui::Event::PointerMoved(over), turn]);
+        for _ in 0..60 {
+            self.frame(feature, Vec::new());
+        }
+        self.settle(feature)
+    }
+
+    fn tab(&mut self, feature: &mut impl Feature) -> Shot {
+        let key = egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(feature, vec![key]);
+        // Scrolling to the focus is animated.
+        for _ in 0..30 {
+            self.frame(feature, Vec::new());
+        }
+        self.settle(feature)
+    }
+
+    /// The names that Tab visits, from the first stop until it comes round.
+    fn tab_order(&mut self, feature: &mut impl Feature) -> Vec<String> {
+        let mut order = vec![self.settle(feature).focused];
+        for _ in 0..60 {
+            let next = self.tab(feature).focused;
+            if order.last() == Some(&next) {
+                continue;
+            }
+            if !next.is_empty() && order.contains(&next) {
+                break;
+            }
+            order.push(next);
+        }
+        order
+    }
+}
+
+const WINDOWS: [(f32, f32); 2] = [(900.0, 640.0), (1440.0, 900.0)];
+/// Room that the focus outline takes around a control.
+const OUTLINE: f32 = 3.0;
+
+/// The Defaults tab with every type staged, saved and refused, so that each row
+/// carries its status, unsaved mark and failure and the page is taller than any
+/// window of the tests.
+fn tall_defaults() -> Desk {
+    let mut desk = Desk::new(Language::En);
+    let pinned = reference(1, 3, 3);
+    desk.backend.queue(
+        "template_list",
+        page(vec![row(1, "Standard invoice", Some(pinned))]),
+    );
+    for _ in DocumentType::ALL {
+        let why = vec![(ResolutionStep::Global, pinned, Incompatibility::Language)];
+        desk.backend
+            .queue("template_resolve", ok(resolution(None, why)));
+    }
+    desk.press("templates.tab.defaults");
+    for doc_type in DocumentType::ALL {
+        desk.model.defaults.stage(doc_type, None);
+        desk.model
+            .defaults
+            .stage(doc_type, Some(reference(1, 4, 4)));
+    }
+    for _ in DocumentType::ALL {
+        let refused = Err::<DefaultView, _>(BackendError::Conflict);
+        desk.backend.queue("template_set_default", refused);
+    }
+    desk.press("shell.commit.save");
+    desk
+}
+
+#[test]
+fn fr_tpl_06_the_defaults_tab_scrolls_itself_and_every_other_page_is_left_to_the_shell() {
+    let mut desk = Desk::new(Language::En);
+    desk.backend.queue(
+        "template_list",
+        page(vec![row(1, "Standard invoice", None)]),
+    );
+    desk.sync();
+    assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+
+    desk.press("templates.tab.defaults");
+    assert_eq!(desk.model.page_layout(), PageLayout::OwnScroll);
+
+    desk.press("templates.tab.resolution");
+    assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+
+    desk.press("templates.tab.defaults");
+    desk.press("templates.tab.templates");
+    assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+}
+
+#[test]
+fn nfr_08_the_defaults_actions_stay_inside_the_window_at_every_scroll_position() {
+    let (save, cancel) = (Screen::new(Language::En).tr("shell.commit.save"), "Cancel");
+    for (width, height) in WINDOWS {
+        let mut desk = tall_defaults();
+        let mut window = Window::new(width, height);
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, window.size);
+        window.settle(&mut desk.model);
+        let first = labels_of_first_row();
+        let mut tops = Vec::new();
+        for delta in [0.0, -300.0, -100_000.0] {
+            let shown = window.wheel(&mut desk.model, delta);
+            for name in [save.as_str(), cancel] {
+                let rect = shown.rect(name);
+                assert!(
+                    viewport.contains_rect(rect),
+                    "{name} at {rect:?} outside {viewport:?} ({width}x{height}, wheel {delta})"
+                );
+            }
+            tops.push(shown.rect(&first).top());
+        }
+        assert!(
+            tops[0] > tops[2],
+            "the rows must scroll under the bar: {tops:?} ({width}x{height})"
+        );
+    }
+}
+
+fn labels_of_first_row() -> String {
+    let texts = crate::i18n::catalog(Language::En);
+    texts
+        .tr(super::labels::doc_type(DocumentType::ALL[0]))
+        .to_owned()
+}
+
+fn labels_of_last_row() -> String {
+    let texts = crate::i18n::catalog(Language::En);
+    let last = DocumentType::ALL[DocumentType::ALL.len() - 1];
+    texts.tr(super::labels::doc_type(last)).to_owned()
+}
+
+#[test]
+fn fr_tpl_06_tab_visits_the_rows_then_save_then_cancel() {
+    let save = Screen::new(Language::En).tr("shell.commit.save");
+    let mut desk = tall_defaults();
+    let mut window = Window::new(900.0, 640.0);
+
+    let order = window.tab_order(&mut desk.model);
+
+    let at = |name: &str| order.iter().position(|found| found.contains(name));
+    let (last, save, cancel) = (at(&labels_of_last_row()), at(&save), at("Cancel"));
+    assert!(
+        last.is_some() && save.is_some() && cancel.is_some(),
+        "{order:?}"
+    );
+    assert!(last < save, "rows before the action: {order:?}");
+    assert_eq!(cancel, save.map(|n| n + 1), "Cancel right after: {order:?}");
+}
+
+#[test]
+fn fr_tpl_06_a_focused_low_row_and_its_outline_stay_above_the_bar() {
+    let save = Screen::new(Language::En).tr("shell.commit.save");
+    let last = labels_of_last_row();
+    for (width, height) in WINDOWS {
+        let mut desk = tall_defaults();
+        let mut window = Window::new(width, height);
+        let mut shown = window.settle(&mut desk.model);
+        for _ in 0..80 {
+            if shown.focused.contains(&last) {
+                break;
+            }
+            shown = window.tab(&mut desk.model);
+        }
+        assert!(
+            shown.focused.contains(&last),
+            "{width}x{height}: {}",
+            shown.focused
+        );
+        let field = shown.rect(&shown.focused).expand(OUTLINE);
+        assert!(
+            field.bottom() <= shown.rect(&save).top(),
+            "{field:?} reaches the bar ({width}x{height})"
+        );
+    }
+}
+
+/// FR-27 and FR-28 (OQ-03): discarding a draft and checking out again over
+/// unreloaded edits are destructive; the other editor actions are not.
+mod roles {
+    use super::*;
+    use crate::widgets::grid::view_bar::role_probe::{
+        THEMES, assert_destructive, assert_not_destructive, drawn, key,
+    };
+
+    impl Desk {
+        fn painted(&mut self, dark: bool) -> Vec<egui::epaint::ClippedShape> {
+            let (language, mut commands) = (self.screen.language, Vec::new());
+            let (model, tags) = (&mut self.model, &mut self.screen.tags);
+            drawn(dark, |ui| {
+                let mut cx = Context::new(language, tags, &mut commands);
+                Feature::show(model, ui, &mut cx);
+            })
+        }
+
+        /// Cancel has the focus, and neither Enter nor Escape sends `method`.
+        fn assert_safe_dialog(&mut self, method: &str, before: usize) {
+            assert_eq!(self.sync().focused, self.screen.tr("policy.confirm.cancel"));
+            for pressed in [egui::Key::Enter, egui::Key::Escape] {
+                self.screen.frame(&mut self.model, vec![key(pressed)]);
+                self.sync();
+            }
+            assert_eq!(
+                self.asked(method).len(),
+                before,
+                "no write without an accept"
+            );
+        }
+    }
+
+    fn checked_out() -> Checkout {
+        Checkout {
+            directory_display: "Templates/invoice".to_owned(),
+            files: vec![VirtualPath("main.typ".to_owned())],
+        }
+    }
+
+    #[test]
+    fn discarding_a_draft_is_destructive_and_the_other_editor_actions_are_not() {
+        for dark in THEMES {
+            let mut desk = Desk::new(Language::En);
+            desk.editor(2, "text");
+            let shapes = desk.painted(dark);
+            let label = |context| desk.screen.tr(context);
+            assert_destructive(&shapes, dark, &label("templates.editor.discard"));
+            for neutral in [
+                "templates.editor.save_file",
+                "templates.editor.validate",
+                "templates.editor.checkout",
+            ] {
+                assert_not_destructive(&shapes, dark, &label(neutral));
+            }
+        }
+    }
+
+    #[test]
+    fn the_discard_dialog_accepts_destructively_and_writes_nothing_alone() {
+        for dark in THEMES {
+            let mut desk = Desk::new(Language::En);
+            desk.editor(2, "text");
+            desk.press("templates.editor.discard");
+            let shapes = desk.painted(dark);
+            let title = desk.screen.tr("templates.editor.discard_title");
+            assert!(desk.sync().shows(&title));
+            let accept = desk.screen.tr("templates.editor.discard");
+            assert_destructive(&shapes, dark, &accept);
+            desk.assert_safe_dialog("template_discard_draft", 0);
+        }
+    }
+
+    #[test]
+    fn the_checkout_again_dialog_accepts_destructively_and_writes_nothing_alone() {
+        for dark in THEMES {
+            let mut desk = Desk::new(Language::En);
+            desk.editor(2, "text");
+            desk.backend.queue("template_checkout", ok(checked_out()));
+            desk.press("templates.editor.checkout");
+            desk.press("templates.editor.checkout");
+            let shapes = desk.painted(dark);
+            let accept = desk.screen.tr("templates.editor.checkout_again");
+            assert_destructive(&shapes, dark, &accept);
+            desk.assert_safe_dialog("template_checkout", 1);
+        }
+    }
 }

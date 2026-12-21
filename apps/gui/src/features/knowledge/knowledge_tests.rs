@@ -421,3 +421,125 @@ fn an_attachment_is_registered_and_listed_as_metadata() {
     assert!(sent[0].contains(", 3)"), "{sent:?}");
     assert!(frame.shows("09090909"), "{:?}", frame.texts);
 }
+
+#[test]
+fn refreshing_the_tree_reads_it_again_and_keeps_the_article_draft() {
+    let mut desk = Desk::drafted(Language::En);
+    let before = desk.asked("list_articles").len();
+    desk.backend
+        .queue("list_articles", listing(vec![summary(1, None, "Guide")]));
+
+    desk.model.refresh_tree();
+    desk.sync();
+
+    assert_eq!(desk.asked("list_articles").len(), before + 1);
+    assert!(desk.model.is_dirty(), "the draft is kept");
+    let open = desk.model.open.as_ref().expect("the article stays open");
+    assert!(open.failure.is_none(), "nothing is marked failed");
+}
+
+/// FR-27 and FR-28 (OQ-03): what discards, deletes or overwrites is destructive;
+/// saving and keeping the owner's edits are not.
+mod roles {
+    use super::*;
+    use crate::widgets::grid::view_bar::role_probe::{
+        THEMES, assert_destructive, assert_not_destructive, drawn, key,
+    };
+
+    impl Desk {
+        fn painted(&mut self, dark: bool) -> Vec<egui::epaint::ClippedShape> {
+            let (language, mut commands) = (self.screen.language, Vec::new());
+            let (model, tags) = (&mut self.model, &mut self.screen.tags);
+            drawn(dark, |ui| {
+                let mut cx = crate::features::Context::new(language, tags, &mut commands);
+                crate::features::Feature::show(model, ui, &mut cx);
+            })
+        }
+
+        /// Cancel has the focus, and neither Enter nor Escape sends `method`.
+        fn assert_safe_dialog(&mut self, method: &str) {
+            assert_eq!(self.sync().focused, self.screen.tr("policy.confirm.cancel"));
+            for pressed in [egui::Key::Enter, egui::Key::Escape] {
+                self.screen.frame(&mut self.model, vec![key(pressed)]);
+                self.sync();
+            }
+            assert!(self.asked(method).is_empty(), "no write without an accept");
+        }
+
+        /// A save refused because the file changed on disk.
+        fn conflicted(language: Language) -> Self {
+            let mut desk = Self::drafted(language);
+            desk.backend.queue(
+                "save_article",
+                Err::<ArticleView, _>(BackendError::KbExternalEdit),
+            );
+            desk.backend
+                .queue("get_article", ok(article(1, 4, "edited on disk")));
+            desk.press("knowledge.save");
+            desk.backend.know(id(1).0, 4);
+            desk.sync();
+            desk
+        }
+    }
+
+    #[test]
+    fn discarding_and_deleting_are_destructive_and_saving_is_not() {
+        for dark in THEMES {
+            let mut desk = Desk::drafted(Language::En);
+            let shapes = desk.painted(dark);
+            let label = |context| desk.screen.tr(context);
+            assert_destructive(&shapes, dark, &label("knowledge.discard"));
+            assert_destructive(&shapes, dark, &label("knowledge.delete"));
+            assert_not_destructive(&shapes, dark, &label("knowledge.save"));
+        }
+    }
+
+    #[test]
+    fn keeping_the_app_copy_is_destructive_and_keeping_the_edits_or_the_disk_is_not() {
+        for dark in THEMES {
+            let mut desk = Desk::conflicted(Language::En);
+            let shapes = desk.painted(dark);
+            let label = |context| desk.screen.tr(context);
+            assert_destructive(&shapes, dark, &label("knowledge.conflict.keep_app"));
+            for neutral in [
+                "knowledge.conflict.keep_editing",
+                "knowledge.conflict.keep_disk",
+            ] {
+                assert_not_destructive(&shapes, dark, &label(neutral));
+            }
+        }
+    }
+
+    #[test]
+    fn the_app_copy_dialog_accepts_destructively_and_writes_nothing_alone() {
+        for dark in THEMES {
+            let mut desk = Desk::conflicted(Language::En);
+            desk.press("knowledge.conflict.keep_app");
+            let shapes = desk.painted(dark);
+            let accept = desk.screen.tr("knowledge.conflict.app.accept");
+            assert_destructive(&shapes, dark, &accept);
+            desk.assert_safe_dialog("resolve_conflict");
+        }
+    }
+
+    #[test]
+    fn the_delete_dialog_accepts_destructively_and_writes_nothing_alone() {
+        for dark in THEMES {
+            let mut desk = Desk::new(Language::En, vec![summary(1, None, "Guide")]);
+            desk.backend
+                .queue("get_article", ok(article(1, 3, "# Guide")));
+            desk.press_named("Guide");
+            desk.backend.queue("delete_article", ok(planned(2)));
+            desk.press("knowledge.delete");
+            let shapes = desk.painted(dark);
+            assert_destructive(&shapes, dark, &desk.screen.tr("knowledge.delete.accept"));
+            let before = desk.asked("delete_article").len();
+            desk.assert_safe_dialog("never");
+            assert_eq!(
+                desk.asked("delete_article").len(),
+                before,
+                "only the dry run"
+            );
+        }
+    }
+}

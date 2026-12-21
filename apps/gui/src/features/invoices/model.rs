@@ -37,6 +37,8 @@ pub struct Shown {
 #[derive(Debug, Clone, Copy)]
 pub enum Intent {
     Open(usize),
+    /// Opens one record by its identifier, listed or not (a search hit).
+    OpenRecord(Target),
     More,
     Retry,
     Status(Option<DocumentStatus>),
@@ -371,6 +373,7 @@ impl Model {
                     self.show_record(shown);
                 }
             }
+            Intent::OpenRecord(target) => self.open_record(target),
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
                     let request = Request::List {
@@ -403,6 +406,23 @@ impl Model {
             _ if self.editor.is_some() => self.draft_intent(intent, cx),
             _ => self.operation_intent(intent, cx),
         }
+    }
+
+    /// A record named by its identifier, listed or not. Whatever was open over
+    /// the list is left: the V43 guard was asked before. The client is named
+    /// by its row, when one is loaded, and by the snapshot of an issued one.
+    fn open_record(&mut self, target: Target) {
+        let mut rows = self.list.rows().iter();
+        let row = rows.find(|row| target_of(row) == target);
+        let client = row.map(|row| row.client_name.clone()).unwrap_or_default();
+        self.editor = None;
+        // A review left behind may have a commit in flight, whose reply is
+        // then dropped: the list is read again.
+        if self.operation.take().is_some() {
+            self.list.invalidate();
+        }
+        self.issued = None;
+        self.show_record(Shown { target, client });
     }
 
     /// Opens a record, read again.

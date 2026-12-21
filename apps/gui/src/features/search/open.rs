@@ -3,10 +3,14 @@
 //! shell can ask the V43 guard before any module changes; `follow` then
 //! reaches the module through the intents it already has.
 
-use wl_backend_api::{ClientId, JobId, ProjectId, QuoteId, RecordKind, SearchKind};
+use wl_backend_api::{
+    ArticleId, ClientId, InvoiceId, JobId, LegacyInvoiceId, ProjectId, QuoteId, RecordKind,
+    SearchKind,
+};
 
 use super::Ask;
-use crate::features::{Context, Features, clients, invoices, jobs, projects, quotes};
+use crate::features::invoices::worker::Target;
+use crate::features::{Context, Features, clients, invoices, jobs, knowledge, projects, quotes};
 use crate::shell::Route;
 
 /// The module whose grid takes a search text. Projects, quotes, notes and
@@ -44,7 +48,7 @@ pub fn destination(ask: &Ask) -> Option<Route> {
 /// Carries the ask out once the module may be shown.
 pub fn follow(features: &mut Features, ask: Ask, cx: &mut Context) {
     match ask {
-        Ask::Open { hit, text } => {
+        Ask::Open { hit, .. } => {
             let id = hit.record.id;
             match hit.record.kind {
                 RecordKind::Client => features
@@ -57,11 +61,19 @@ pub fn follow(features: &mut Features, ask: Ask, cx: &mut Context) {
                 RecordKind::Quote => features
                     .quotes
                     .act(quotes::model::Intent::Open(QuoteId(id)), cx),
-                // The invoice grid opens a row by its place in the list: the
-                // list is narrowed to the text, where the invoice is.
-                RecordKind::Invoice | RecordKind::LegacyInvoice => {
-                    grid(features, SearchKind::Invoice, &text, cx);
+                RecordKind::Invoice => {
+                    let target = Target::Invoice(InvoiceId(id));
+                    let intent = invoices::model::Intent::OpenRecord(target);
+                    features.invoices.act(intent, cx);
                 }
+                RecordKind::LegacyInvoice => {
+                    let target = Target::Legacy(LegacyInvoiceId(id));
+                    let intent = invoices::model::Intent::OpenRecord(target);
+                    features.invoices.act(intent, cx);
+                }
+                RecordKind::Article => features
+                    .knowledge
+                    .act(knowledge::model::Intent::Open(ArticleId(id)), cx),
                 _ => {}
             }
         }

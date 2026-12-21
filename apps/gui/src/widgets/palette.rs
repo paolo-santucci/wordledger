@@ -100,11 +100,15 @@ fn font(style: tokens::TextStyle) -> FontId {
     FontId::new(style.size, family)
 }
 
-/// Inter in the three canon weights, ahead of egui's bundled fonts, which stay
-/// as the fallback for symbols and scripts Inter lacks.
 /// The font data name of the bundled Lucide subset.
 const ICONS: &str = "Lucide";
 
+/// The font data name of the Chinese, Japanese and Korean face (OFL-1.1).
+const CJK: &str = "NotoSansCJKsc-Regular";
+
+/// Inter in the three canon weights, ahead of egui's bundled fonts, which stay
+/// as the fallback for symbols Inter lacks. Noto Sans CJK comes last in every
+/// text family, for the characters no earlier face has.
 fn fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     let fallback = fonts
@@ -140,6 +144,23 @@ fn fonts() -> egui::FontDefinitions {
     // Monospace keeps egui's bundled face; Inter only fills its gaps.
     if let Some(mono) = fonts.families.get_mut(&FontFamily::Monospace) {
         mono.push("Inter-Regular".to_owned());
+    }
+    fonts.font_data.insert(
+        CJK.to_owned(),
+        egui::FontData::from_static(include_bytes!(
+            "../../assets/fonts/NotoSansCJKsc-Regular.otf"
+        ))
+        .into(),
+    );
+    for family in [
+        FontFamily::Proportional,
+        FontFamily::Name(MEDIUM.into()),
+        FontFamily::Name(SEMIBOLD.into()),
+        FontFamily::Monospace,
+    ] {
+        if let Some(chain) = fonts.families.get_mut(&family) {
+            chain.push(CJK.to_owned());
+        }
     }
     // Lucide line icons (ISC, canon 2.5) in a family of their own (`widgets::icon`).
     fonts.font_data.insert(
@@ -332,6 +353,72 @@ mod tests {
             let chain = &fonts.families[&family];
             assert!(chain[0].starts_with("Inter-"), "{family:?}");
             assert!(chain.len() > 1, "{family:?} has no fallback");
+        }
+    }
+
+    fn text_families() -> [FontFamily; 4] {
+        [
+            FontFamily::Proportional,
+            FontFamily::Name(MEDIUM.into()),
+            FontFamily::Name(SEMIBOLD.into()),
+            FontFamily::Monospace,
+        ]
+    }
+
+    /// A context that has run the one frame egui needs to load the fonts.
+    fn context_with_fonts() -> egui::Context {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(fonts());
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        ctx
+    }
+
+    #[test]
+    fn the_cjk_face_is_the_last_fallback_of_every_text_family() {
+        let fonts = fonts();
+        for family in text_families() {
+            let chain = &fonts.families[&family];
+            assert_eq!(chain.last().map(String::as_str), Some(CJK), "{family:?}");
+            // Monospace keeps egui's bundled face ahead of Inter.
+            if family != FontFamily::Monospace {
+                assert!(chain[0].starts_with("Inter-"), "{family:?}");
+            }
+        }
+        let icons = FontFamily::Name(crate::widgets::icon::FAMILY.into());
+        assert_eq!(fonts.families[&icons], [ICONS]);
+    }
+
+    #[test]
+    fn every_text_family_draws_chinese_japanese_and_korean() {
+        // Han (simplified, traditional, Japanese), Hiragana, Katakana,
+        // Hangul and full-width punctuation.
+        let sample = "汉語気ひらがなカタカナ한글。、！？（）：";
+        let ctx = context_with_fonts();
+        for family in text_families() {
+            let font = FontId::new(tokens::BODY.size, family);
+            for character in sample.chars() {
+                let found = ctx.fonts_mut(|fonts| fonts.has_glyph(&font, character));
+                assert!(found, "{:?} has no glyph for {character}", font.family);
+            }
+            let galley = ctx.fonts_mut(|fonts| {
+                fonts.layout_no_wrap(sample.to_owned(), font.clone(), Color32::BLACK)
+            });
+            for glyph in galley.rows.iter().flat_map(|row| row.glyphs.iter()) {
+                assert!(!glyph.uv_rect.is_nothing(), "{} is blank", glyph.chr);
+            }
+        }
+    }
+
+    #[test]
+    fn scripts_without_a_bundled_face_are_drawn_without_panicking() {
+        // Arabic, Hebrew, Thai, Devanagari and an unassigned code point.
+        let sample = "مرحبا שלום สวัสดี नमस्ते \u{0378}";
+        let ctx = context_with_fonts();
+        for family in text_families() {
+            let font = FontId::new(tokens::BODY.size, family);
+            let galley = ctx
+                .fonts_mut(|fonts| fonts.layout_no_wrap(sample.to_owned(), font, Color32::BLACK));
+            assert!(!galley.rows.is_empty());
         }
     }
 }

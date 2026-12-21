@@ -21,12 +21,15 @@ use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::shell::Route;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form::{self, Field};
 use crate::widgets::metrics::{FIELD_GAP, SECTION_GAP};
 use crate::widgets::paged::Remote;
 use crate::widgets::state;
 use crate::worker::{Command, RequestTag};
+
+use super::view::{action_row, save_key, state_text};
 
 const SETTINGS: &str = "folders_settings";
 const TEMPLATES: &str = "folders_templates";
@@ -439,6 +442,15 @@ impl Model {
         }
     }
 
+    /// The root or its folders changed elsewhere: the settings and the names
+    /// are read again. Drops what was read; keeps what was typed and every
+    /// pending write.
+    pub fn refresh_view(&mut self) {
+        self.settings.invalidate();
+        self.shown = None;
+        self.templates.invalidate();
+    }
+
     /// A new epoch: what was read is dropped, what was typed stays.
     pub fn invalidate(&mut self) {
         if self.pending.take().is_some() {
@@ -647,19 +659,30 @@ impl Model {
         let Some(editor) = &mut self.editor else {
             return;
         };
-        ui.strong(texts.tr("settings.folders.edit_names"));
-        ui.label(texts.tr("settings.folders.pattern_help"));
-        fields(ui, editor, texts);
-        if let Some(failure) = editor.failure {
-            refusal(ui, failure, texts);
-        }
-        let current = editor.renames() == editor.previewed;
-        for (kind, count) in editor.preview.iter().filter(|_| current).flatten() {
-            let (folder, count) = (texts.tr(kind_name(*kind)), count.to_string());
-            let args = [("folder", folder), ("count", count.as_str())];
-            ui.label(texts.tr_args("settings.folders.would_rename", &args));
-        }
-        let mut intent = bar(ui, editor, saving, texts, cx);
+        let state = BarState {
+            dirty: editor.is_dirty(),
+            saving,
+            can_preview: !saving && editor.drafts.iter().any(Draft::pattern_changed),
+        };
+        // The fields, the failure and the dry run scroll above the fixed bar
+        // (`PageLayout::OwnScroll`).
+        let body = |ui: &mut egui::Ui| {
+            ui.strong(texts.tr("settings.folders.edit_names"));
+            ui.label(texts.tr("settings.folders.pattern_help"));
+            fields(ui, editor, texts);
+            if let Some(failure) = editor.failure {
+                refusal(ui, failure, texts);
+            }
+            let current = editor.renames() == editor.previewed;
+            for (kind, count) in editor.preview.iter().filter(|_| current).flatten() {
+                let (folder, count) = (texts.tr(kind_name(*kind)), count.to_string());
+                let args = [("folder", folder), ("count", count.as_str())];
+                ui.label(texts.tr_args("settings.folders.would_rename", &args));
+            }
+        };
+        let id = egui::Id::new("settings-folders-editor");
+        let bar = |ui: &mut egui::Ui| bar(ui, state, texts, cx);
+        let (_, mut intent) = form::editor(ui, id, body, bar);
         if let Some(focus) = &mut editor.review {
             let answer = review(ui.ctx(), editor.drafts.as_slice(), focus, texts);
             intent = answer.map(Intent::Answer).or(intent);
@@ -766,36 +789,42 @@ fn entry(
     }
 }
 
-/// Review (also Ctrl+S), the dry run of the renames and Cancel.
+/// What the bar of the names editor shows of it.
+#[derive(Clone, Copy)]
+struct BarState {
+    dirty: bool,
+    saving: bool,
+    /// A pattern changed, so that there is something to rename.
+    can_preview: bool,
+}
+
+/// Review (also Ctrl+S), the dry run of the renames and Cancel rightmost
+/// (AM-13).
 fn bar(
     ui: &mut egui::Ui,
-    editor: &Editor,
-    saving: bool,
+    state: BarState,
     texts: &'static Catalog,
     cx: &mut Context,
 ) -> Option<Intent> {
-    let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
-    ui.separator();
-    let chosen = ui.horizontal(|ui| {
-        if saving {
-            ui.spinner();
-            ui.label(texts.tr("shell.commit.saving"));
-        } else if editor.is_dirty() {
-            ui.label(texts.tr("shell.commit.dirty"));
-        }
-        let review = egui::Button::new(texts.tr("settings.folders.review"));
-        let review = ui.add_enabled(!saving, review).clicked();
-        let renames = !saving && editor.drafts.iter().any(Draft::pattern_changed);
-        let preview = egui::Button::new(texts.tr("settings.folders.preview"));
-        let preview = ui.add_enabled(renames, preview).clicked();
-        if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-            cx.leave_editor();
-        }
-        review
-            .then_some(Intent::Review)
-            .or(preview.then_some(Intent::Preview))
-    });
-    chosen.inner.or(shortcut.then_some(Intent::Review))
+    let shortcut = save_key(ui);
+    let chosen = action_row(
+        ui,
+        |ui| state_text(ui, state.dirty, state.saving, texts),
+        |ui| {
+            let review = texts.tr("settings.folders.review");
+            let review = button::add(ui, ActionRole::Primary, !state.saving, review);
+            let preview = egui::Button::new(texts.tr("settings.folders.preview"));
+            let preview = ui.add_enabled(state.can_preview, preview).clicked();
+            if ui.button(texts.tr("shell.commit.cancel")).clicked() {
+                cx.leave_editor();
+            }
+            review
+                .clicked()
+                .then_some(Intent::Review)
+                .or(preview.then_some(Intent::Preview))
+        },
+    );
+    chosen.or(shortcut.then_some(Intent::Review))
 }
 
 /// C51 over what is about to be saved.

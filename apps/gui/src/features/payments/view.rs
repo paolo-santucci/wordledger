@@ -12,7 +12,7 @@ use super::form::shown_date;
 use super::model::{Intent, Model};
 use super::worker::Line;
 use super::{view_form, view_record};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
 use crate::widgets::amount::{amount, available};
 use crate::widgets::grid::{self, Column, GridEvent, Row};
@@ -47,6 +47,18 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.drop_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        let editing = self.recording.is_some()
+            || self.allocating.is_some()
+            || self.reversing.is_some()
+            || self.undoing.is_some();
+        if editing {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {

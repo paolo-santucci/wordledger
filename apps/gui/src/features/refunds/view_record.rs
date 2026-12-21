@@ -14,13 +14,14 @@ use wl_backend_api::{
 
 use super::model::{Intent, Model};
 use super::view::flag_word;
-use super::view_form::commit_buttons;
+use super::view_form::bar_intents;
 use super::worker::{Original, Record, is_left};
-use crate::forms::flow::{entry, failed, shown_date};
+use crate::forms::flow::{action_button, entry, failed, framed_destructive as framed, shown_date};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::amount::{amount, available, gain_or_loss};
+use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, read_only};
 use crate::widgets::metrics::SECTION_GAP;
@@ -107,7 +108,10 @@ fn details(ui: &mut egui::Ui, page: &Page, record: &Record, intents: &mut Vec<In
     let view = &record.view;
     let row = &view.row;
     // The actions the backend reports: a refund not yet reversed.
-    if !row.reversed && ui.button(page.texts.tr("refunds.reverse")).clicked() {
+    let destructive = Some(ActionRole::Destructive);
+    if !row.reversed
+        && action_button(ui, destructive, true, page.texts.tr("refunds.reverse")).clicked()
+    {
         intents.push(Intent::Reverse);
     }
     if !row.reversed
@@ -146,7 +150,8 @@ fn details(ui: &mut egui::Ui, page: &Page, record: &Record, intents: &mut Vec<In
             && let Some(name) = reversible(page, settlement)
         {
             let undo = page.texts.tr("refunds.allocation.reverse");
-            if ui.button(format!("{undo} · {name}")).clicked() {
+            let label = format!("{undo} · {name}");
+            if action_button(ui, destructive, true, &label).clicked() {
                 intents.push(Intent::ReverseAllocation(index));
             }
         }
@@ -334,11 +339,11 @@ pub fn undo(
         return;
     };
     ui.strong(texts.tr("refunds.allocation.reversal.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("refund-allocation-reversal");
-    scroll::show(ui, area, |ui| {
+    let labels = (
+        "refunds.allocation.reversal.review",
+        "refunds.allocation.reversal.confirm",
+    );
+    let barred = framed(ui, "refund-allocation-reversal", labels, texts, |ui| {
         if let Some(found) = undoing.revision.failure()
             && state::error(ui, found, texts).is_some()
         {
@@ -370,15 +375,9 @@ pub fn undo(
         {
             reversal_effect(ui, &page, preview);
         }
-        commit_buttons(
-            ui,
-            flow,
-            "refunds.allocation.reversal.review",
-            "refunds.allocation.reversal.confirm",
-            texts,
-            intents,
-        );
+        flow.readiness()
     });
+    bar_intents(barred, intents);
 }
 
 /// The reversal of the refund (FR-27).
@@ -401,11 +400,8 @@ pub fn reversal(
         return;
     };
     ui.strong(texts.tr("refunds.reversal.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("refund-reversal");
-    scroll::show(ui, area, |ui| {
+    let labels = ("refunds.reversal.review", "refunds.reversal.confirm");
+    let barred = framed(ui, "refund-reversal", labels, texts, |ui| {
         if let Some(found) = record.failure()
             && state::error(ui, found, texts).is_some()
         {
@@ -448,15 +444,9 @@ pub fn reversal(
             let from = page.date(preview.excluded_from);
             page.field(ui, "refunds.field.excluded_from", &from);
         }
-        commit_buttons(
-            ui,
-            flow,
-            "refunds.reversal.review",
-            "refunds.reversal.confirm",
-            texts,
-            intents,
-        );
+        flow.readiness()
     });
+    bar_intents(barred, intents);
 }
 
 /// The allocations that stand in the way of a reversal (FR-27).

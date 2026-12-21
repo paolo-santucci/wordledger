@@ -9,11 +9,14 @@ use wl_backend_api::mock::MockBackend;
 use wl_backend_api::*;
 
 use super::model::{Intent, Model};
-use super::worker::handle;
+use super::worker::{Target, handle};
 use crate::features::catalog::harness::{Frame, Screen};
 use crate::features::documents::{self, Landed};
-use crate::features::{Context, Feature};
-use crate::worker::Command;
+use crate::features::search::{Ask, open};
+use crate::features::{Context, Feature, Features, PageLayout, knowledge};
+use crate::i18n;
+use crate::shell::{Leave, Route, Shell};
+use crate::worker::{Command, Tags};
 
 pub(super) fn id(n: u8) -> RecordId {
     RecordId::from_bytes([n; 16])
@@ -555,4 +558,492 @@ fn an_intent_to_go_back_returns_to_the_list() {
     desk.model.act(Intent::Back, &mut cx);
     assert!(desk.sync().shows("2026-0005"));
     assert_eq!(desk.model.shown, None);
+}
+
+// Search hits (FR-05, FR-06): a hit opens its record by id, never a grid search.
+
+fn found(kind: SearchKind, record: RecordKind, n: u8) -> Ask {
+    let hit = SearchHit {
+        kind,
+        record: reference(record, n, ""),
+        title: "Synthetic hit".to_owned(),
+        snippet: "a word only in the notes".to_owned(),
+        archived: false,
+    };
+    let text = "notes".to_owned();
+    Ask::Open { hit, text }
+}
+
+fn followed(ask: Ask) -> (Features, Vec<Command>) {
+    let mut features = Features::default();
+    let (mut tags, mut commands) = (Tags::default(), Vec::new());
+    let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+    open::follow(&mut features, ask, &mut cx);
+    (features, commands)
+}
+
+/// The window on the invoices module as the hit left it.
+fn desk_after(record: RecordKind, n: u8) -> Desk {
+    let (features, _) = followed(found(SearchKind::Invoice, record, n));
+    assert!(features.invoices.search_text.is_empty());
+    assert!(features.invoices.grid.query().search.is_none());
+    let mut desk = Desk::new(Language::En);
+    desk.model = features.invoices;
+    desk
+}
+
+#[test]
+fn an_invoice_hit_reads_that_invoice_and_searches_no_grid() {
+    let mut desk = desk_after(RecordKind::Invoice, 5);
+    desk.backend.queue("invoice", Ok(detail()));
+    desk.backend.queue("settlement", Ok(settlement()));
+    let frame = desk.sync();
+    let target = desk.model.shown.as_ref().map(|shown| shown.target);
+    assert_eq!(target, Some(Target::Invoice(InvoiceId(id(5)))));
+    assert!(frame.shows("2026-0005"), "{:?}", frame.texts);
+    assert!(desk.methods().contains("invoice"));
+    assert!(!desk.methods().contains("list_invoices"));
+}
+
+#[test]
+fn a_legacy_invoice_hit_reads_the_legacy_record() {
+    let mut desk = desk_after(RecordKind::LegacyInvoice, 7);
+    desk.backend.queue("legacy_invoice", Ok(legacy()));
+    let frame = desk.sync();
+    let target = desk.model.shown.as_ref().map(|shown| shown.target);
+    assert_eq!(target, Some(Target::Legacy(LegacyInvoiceId(id(7)))));
+    assert!(frame.shows("IV-7"), "{:?}", frame.texts);
+    assert!(!desk.methods().contains("list_invoices"));
+}
+
+#[test]
+fn a_hit_on_a_removed_invoice_says_not_found_and_shows_no_grid() {
+    let mut desk = desk_after(RecordKind::Invoice, 5);
+    desk.backend
+        .queue::<InvoiceDetail>("invoice", Err(BackendError::NotFound));
+    let frame = desk.sync();
+    assert!(desk.shows(&frame, "failure.not_found"), "{:?}", frame.texts);
+    assert!(desk.shows(&frame, "invoices.back"));
+    assert!(!desk.shows(&frame, "shell.state.no_data"));
+    assert!(!desk.shows(&frame, "shell.state.no_matches"));
+    assert!(!desk.methods().contains("list_invoices"));
+}
+
+#[test]
+fn a_hit_leaves_a_clean_editor_and_keeps_the_name_of_a_loaded_row() {
+    let mut desk = Desk::with_rows(Language::En, vec![row()]);
+    desk.sync();
+    desk.press("invoices.new");
+    assert!(desk.model.editor.is_some());
+    let (mut tags, mut commands) = (Tags::default(), Vec::new());
+    let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+    let target = Target::Invoice(InvoiceId(id(5)));
+    desk.model.act(Intent::OpenRecord(target), &mut cx);
+    assert!(desk.model.editor.is_none());
+    let shown = desk.model.shown.as_ref().expect("a record");
+    assert_eq!((shown.target, shown.client.as_str()), (target, "Aster"));
+}
+
+#[test]
+fn an_article_hit_opens_the_article() {
+    let (features, commands) = followed(found(SearchKind::Article, RecordKind::Article, 4));
+    let article = ArticleId(id(4));
+    assert!(matches!(
+        commands.as_slice(),
+        [Command::Knowledge(_, knowledge::worker::Request::Get(asked))] if *asked == article
+    ));
+    let opened = features.knowledge.open.and_then(|open| open.id);
+    assert_eq!(opened, Some(article));
+}
+
+/// The texts and names of a frame of the shell: the search box, then V43.
+fn shell_frame(
+    ctx: &egui::Context,
+    shell: &mut Shell,
+    commands: &mut Vec<Command>,
+    events: Vec<egui::Event>,
+) -> (Option<Leave>, Vec<String>) {
+    let input = egui::RawInput {
+        events,
+        ..Default::default()
+    };
+    let mut left = None;
+    let output = ctx.run(input, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            shell.search_box(ui, Language::En, commands);
+        });
+        left = shell.show_guard(ctx, Language::En, commands);
+    });
+    let update = output.platform_output.accesskit_update.expect("a tree");
+    let nodes = update.nodes.iter();
+    let texts = nodes.filter_map(|(_, node)| node.label().or(node.value()));
+    (left, texts.map(str::to_owned).collect())
+}
+
+#[test]
+fn an_article_hit_over_a_dirty_draft_asks_first_and_keep_editing_keeps_it() {
+    let mut shell = Shell::default();
+    let (mut tags, mut commands) = (Tags::default(), Vec::new());
+    let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+    shell
+        .features
+        .knowledge
+        .act(knowledge::model::Intent::New, &mut cx);
+    let draft = shell.features.knowledge.open.as_mut().expect("a draft");
+    draft.title = "Unsaved".to_owned();
+    shell
+        .features
+        .search
+        .ask(found(SearchKind::Article, RecordKind::Article, 4));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let title = i18n::catalog(Language::En).tr("shell.unsaved.title");
+    shell_frame(&ctx, &mut shell, &mut commands, Vec::new());
+    let (_, texts) = shell_frame(&ctx, &mut shell, &mut commands, Vec::new());
+    assert!(texts.iter().any(|text| text == title), "{texts:?}");
+    // Escape is Keep editing (C51).
+    let escape = egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    };
+    let (left, _) = shell_frame(&ctx, &mut shell, &mut commands, vec![escape]);
+    assert_eq!(left, None);
+    let (_, texts) = shell_frame(&ctx, &mut shell, &mut commands, Vec::new());
+    assert!(!texts.iter().any(|text| text == title), "{texts:?}");
+    assert_eq!(shell.routes.current(), Route::Home);
+    let draft = shell.features.knowledge.open.as_ref().expect("the draft");
+    assert_eq!((draft.id, draft.title.as_str()), (None, "Unsaved"));
+    assert!(commands.is_empty(), "nothing is read or written");
+}
+
+// --- TASK-14: the fixed commit bar of the drafts and the issue reviews (FR-17, FR-18, NFR-08) ---
+
+/// A window of a given size, drawn headless frame by frame with the tree of
+/// accessibility nodes read back: where each control lies, and which has the focus.
+mod bar_window {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::worker::{Command, Tags};
+
+    pub const SIZES: [(f32, f32); 2] = [(900.0, 640.0), (1440.0, 900.0)];
+
+    pub struct Window {
+        ctx: egui::Context,
+        size: (f32, f32),
+        tags: Tags,
+        pub commands: Vec<Command>,
+        language: Language,
+    }
+
+    pub struct Seen {
+        pub focused: String,
+        pub controls: Vec<(String, Option<egui::Rect>)>,
+    }
+
+    impl Seen {
+        pub fn rect(&self, name: &str) -> egui::Rect {
+            let found = self.controls.iter().find(|(own, _)| own == name);
+            let found = found.unwrap_or_else(|| panic!("no {name:?} in {:?}", self.names()));
+            found.1.unwrap_or_else(|| panic!("{name:?} has no bounds"))
+        }
+
+        pub fn names(&self) -> Vec<&str> {
+            self.controls
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect()
+        }
+    }
+
+    fn name_of(update: &accesskit::TreeUpdate, node: &accesskit::Node) -> String {
+        let own = node.label().or_else(|| node.value());
+        let labelled = node.labelled_by().iter().find_map(|id| {
+            let (_, label) = update.nodes.iter().find(|(found, _)| found == id)?;
+            label.label().or_else(|| label.value())
+        });
+        labelled.or(own).unwrap_or_default().to_owned()
+    }
+
+    impl Window {
+        pub fn new(language: Language, size: (f32, f32)) -> Self {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            Self {
+                ctx,
+                size,
+                tags: Tags::default(),
+                commands: Vec::new(),
+                language,
+            }
+        }
+
+        pub fn viewport(&self) -> egui::Rect {
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.size.0, self.size.1))
+        }
+
+        pub fn frame(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Seen {
+            let input = egui::RawInput {
+                screen_rect: Some(self.viewport()),
+                events,
+                ..Default::default()
+            };
+            let (language, tags, commands) = (self.language, &mut self.tags, &mut self.commands);
+            let output = self.ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, tags, commands);
+                    feature.show(ui, &mut cx);
+                });
+            });
+            let update = output.platform_output.accesskit_update.expect("a tree");
+            let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
+            Seen {
+                focused: focused.map_or_else(String::new, |(_, node)| name_of(&update, node)),
+                controls: update
+                    .nodes
+                    .iter()
+                    .map(|(_, node)| {
+                        let bounds = node.bounds().map(|b| {
+                            let (min, max) = (
+                                egui::pos2(b.x0 as f32, b.y0 as f32),
+                                egui::pos2(b.x1 as f32, b.y1 as f32),
+                            );
+                            egui::Rect::from_min_max(min, max)
+                        });
+                        (name_of(&update, node), bounds)
+                    })
+                    .collect(),
+            }
+        }
+
+        /// Frames until layout and focus have settled.
+        pub fn settle(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Seen {
+            self.frame(feature, events);
+            for _ in 0..8 {
+                self.frame(feature, Vec::new());
+            }
+            self.frame(feature, Vec::new())
+        }
+
+        /// Scrolls the body by the wheel, with the pointer over it.
+        pub fn scroll(&mut self, feature: &mut impl Feature, delta: f32) -> Seen {
+            let at = egui::pos2(self.size.0 / 2.0, self.size.1 / 3.0);
+            self.frame(feature, vec![egui::Event::PointerMoved(at)]);
+            let wheel = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, delta),
+                modifiers: egui::Modifiers::default(),
+            };
+            self.settle(feature, vec![wheel])
+        }
+
+        pub fn tab(&mut self, feature: &mut impl Feature) -> Seen {
+            let tab = egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            };
+            self.settle(feature, vec![tab])
+        }
+
+        /// The names Tab stops on, from the start, until the ring closes.
+        pub fn tab_ring(&mut self, feature: &mut impl Feature) -> Vec<String> {
+            let mut ring: Vec<String> = Vec::new();
+            for _ in 0..120 {
+                let focused = self.tab(feature).focused;
+                if ring.first() == Some(&focused) && ring.len() > 1 {
+                    break;
+                }
+                ring.push(focused);
+            }
+            ring
+        }
+
+        /// Tab until the control with this name has the focus.
+        pub fn tab_to(&mut self, feature: &mut impl Feature, name: &str) -> Seen {
+            for _ in 0..120 {
+                let seen = self.tab(feature);
+                if seen.focused == name {
+                    return seen;
+                }
+            }
+            panic!("Tab never reaches {name:?}");
+        }
+    }
+}
+use bar_window::{SIZES, Window};
+
+fn position(ring: &[String], name: &str) -> usize {
+    ring.iter()
+        .position(|own| own == name)
+        .unwrap_or_else(|| panic!("Tab never reaches {name:?}: {ring:?}"))
+}
+
+/// The commit actions lie inside the window at the top, the middle and the
+/// bottom of a body taller than it (NFR-08). Returns nothing; the body moves.
+fn assert_actions_inside(
+    feature: &mut impl Feature,
+    language: Language,
+    size: (f32, f32),
+    actions: &[String],
+    first: &str,
+) {
+    let mut window = Window::new(language, size);
+    let viewport = window.viewport();
+    let top = window.settle(feature, Vec::new());
+    let mut seen = vec![("top", top.rect(first).min.y, &top)];
+    let middle = window.scroll(feature, -200.0);
+    seen.push(("middle", middle.rect(first).min.y, &middle));
+    let bottom = window.scroll(feature, -100_000.0);
+    seen.push(("bottom", bottom.rect(first).min.y, &bottom));
+    for (place, _, frame) in &seen {
+        for action in actions {
+            let rect = frame.rect(action);
+            assert!(
+                viewport.contains_rect(rect),
+                "{action:?} at {place} of {size:?}: {rect:?}"
+            );
+        }
+    }
+    assert!(
+        seen[2].1 < seen[0].1 - 1.0,
+        "the body is taller than {size:?} and scrolls: {:?}",
+        seen.iter().map(|s| (s.0, s.1)).collect::<Vec<_>>()
+    );
+}
+
+fn inv_line(position: u32) -> InvoiceLineView {
+    InvoiceLineView {
+        position,
+        description: format!("Line {position}"),
+        ..detail().lines[0].clone()
+    }
+}
+
+#[test]
+fn the_invoice_draft_keeps_its_commit_bar_in_the_window_and_after_its_fields() {
+    use super::form::ComponentEntry;
+    use super::write_tests::{draft, opened};
+    for size in SIZES {
+        let mut desk = opened(Language::En, draft());
+        desk.press("invoices.edit");
+        let value = desk
+            .model
+            .editor
+            .as_mut()
+            .expect("an editor")
+            .draft
+            .value_mut();
+        for n in 0..6 {
+            value.components.push(ComponentEntry {
+                label: format!("Extra {n}"),
+                ..ComponentEntry::default()
+            });
+        }
+        assert_eq!(desk.model.page_layout(), PageLayout::OwnScroll);
+        let (save, cancel) = (
+            desk.screen.tr("shell.commit.save"),
+            desk.screen.tr("shell.commit.cancel"),
+        );
+        let low = desk.screen.tr("invoices.field.due_on");
+        let first = desk.screen.tr("invoices.component.add");
+
+        assert_actions_inside(
+            &mut desk.model,
+            Language::En,
+            size,
+            &[save.clone(), cancel.clone()],
+            &first,
+        );
+
+        let mut window = Window::new(Language::En, size);
+        let ring = window.tab_ring(&mut desk.model);
+        let (field, action, last) = (
+            position(&ring, &low),
+            position(&ring, &save),
+            position(&ring, &cancel),
+        );
+        assert!(
+            field < action && action < last,
+            "fields, Save, Cancel: {ring:?}"
+        );
+
+        let mut window = Window::new(Language::En, size);
+        let focused = window.tab_to(&mut desk.model, &low);
+        let (field, bar) = (focused.rect(&low), focused.rect(&save));
+        assert!(window.viewport().contains_rect(field), "{field:?}");
+        assert!(
+            field.max.y + 2.0 <= bar.min.y,
+            "the field and its outline clear the bar: {field:?} {bar:?}"
+        );
+
+        desk.model.close_editor();
+        assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+    }
+}
+
+#[test]
+fn the_invoice_issue_review_keeps_its_actions_in_the_window_and_enter_never_accepts() {
+    use super::write_tests::{draft, issue_plan, opened};
+    for size in SIZES {
+        let tall = InvoiceDetail {
+            lines: (1..=25).map(inv_line).collect(),
+            ..draft()
+        };
+        let mut desk = opened(Language::En, tall);
+        desk.backend
+            .queue("finance_today", Ok::<_, BackendError>(day("2026-03-02")));
+        desk.press("invoices.review");
+        desk.backend.queue("issue_invoice", issue_plan());
+        desk.press("invoices.review.plan");
+        assert_eq!(desk.model.page_layout(), PageLayout::OwnScroll);
+        let (plan, issue) = (
+            desk.screen.tr("invoices.review.plan"),
+            desk.screen.tr("invoices.issue"),
+        );
+        let cancel = desk.screen.tr("shell.commit.cancel");
+        let first = desk.screen.required("invoices.field.issue_on");
+
+        let actions = [plan.clone(), issue.clone(), cancel.clone()];
+        assert_actions_inside(&mut desk.model, Language::En, size, &actions, &first);
+
+        let mut window = Window::new(Language::En, size);
+        let ring = window.tab_ring(&mut desk.model);
+        let order = [&first, &plan, &issue, &cancel].map(|name| position(&ring, name));
+        assert!(
+            order.windows(2).all(|pair| pair[0] < pair[1]),
+            "fields, action, Cancel: {ring:?}"
+        );
+
+        let mut window = Window::new(Language::En, size);
+        window.tab_to(&mut desk.model, &issue);
+        window.commands.clear();
+        window.frame(&mut desk.model, vec![key(egui::Key::Enter)]);
+        window.settle(&mut desk.model, Vec::new());
+        assert_eq!(window.commands.len(), 0, "Enter does not accept");
+        // The same control does accept by Space, so that the check above can fail.
+        window.frame(&mut desk.model, vec![key(egui::Key::Space)]);
+        assert!(!window.commands.is_empty(), "Space accepts");
+
+        window.tab_to(&mut desk.model, &cancel);
+        window.frame(&mut desk.model, vec![key(egui::Key::Space)]);
+        window.settle(&mut desk.model, Vec::new());
+        assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+    }
+}
+
+fn key(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    }
 }

@@ -3,7 +3,7 @@
 //! a bounded cache.
 
 use eframe::egui;
-use wl_backend_api::{PreviewPages, PreviewRequest};
+use wl_backend_api::{BackendError, PreviewPages, PreviewRequest};
 
 use crate::i18n::Catalog;
 use crate::messages::Failure;
@@ -37,16 +37,30 @@ pub fn panes<T>(
     }
 }
 
+/// The pages held and the first page of the range they were asked for.
+struct Window {
+    first: u32,
+    pages: PreviewPages,
+}
+
+/// The first page of the window that holds `page`; pages are numbered from 1.
+fn window_of(page: u32) -> u32 {
+    page.saturating_sub(1) / WINDOW * WINDOW + 1
+}
+
 #[derive(Default)]
 pub struct Preview {
     expected: Expected,
     /// What the pending request was for, kept with its answer.
     asked: Option<PreviewRequest>,
     cache: PageCache<PreviewRequest, PreviewPages>,
-    shown: Option<PreviewPages>,
-    /// The first page of the window `shown` holds.
-    first: u32,
+    shown: Option<Window>,
+    /// The page the reader wants.
     page: u32,
+    /// The page drawn and labelled: the last wanted one that was held.
+    visible: u32,
+    /// The window holding `page` has to be asked for.
+    refetch: bool,
     failure: Option<Failure>,
     stale: bool,
     textures: Vec<Option<egui::TextureHandle>>,
@@ -54,9 +68,16 @@ pub struct Preview {
 
 impl Preview {
     /// Waits for the reply of this request, and only for it.
-    pub fn ask(&mut self, tag: RequestTag) {
+    pub fn ask(&mut self, tag: RequestTag, request: PreviewRequest) {
         self.expected.ask(tag);
+        self.asked = Some(request);
         self.failure = None;
+    }
+
+    /// The first page a new request has to ask for, so that it holds the page
+    /// the reader is on.
+    pub fn window(&self) -> u32 {
+        window_of(self.page)
     }
 
     /// Shows the answer to `request` from the cache, or sends it to the preview
@@ -64,13 +85,13 @@ impl Preview {
     pub fn request(&mut self, cx: &mut Context, request: PreviewRequest) {
         if let Some(pages) = self.cache.get(&request).cloned() {
             self.expected = Expected::default();
+            self.asked = None;
+            self.failure = None;
             self.show_pages(request.first_page, pages);
             return;
         }
         let tag = cx.tags.next(TAG);
-        self.ask(tag);
-        self.first = request.first_page;
-        self.asked = Some(request.clone());
+        self.ask(tag, request.clone());
         cx.send(Command::Preview(tag, Box::new(request)));
     }
 
@@ -79,31 +100,56 @@ impl Preview {
         if !self.expected.accept(tag) {
             return false;
         }
-        let asked = self.asked.take();
-        match result {
+        let Some(request) = self.asked.take() else {
+            return false;
+        };
+        match result.and_then(|pages| usable(&request, pages)) {
             Ok(pages) => {
                 self.failure = None;
-                if let Some(request) = asked {
-                    let bytes = pages.pages.iter().map(|page| page.rgba.len()).sum();
-                    self.cache.insert(request.clone(), pages.clone(), bytes);
-                    self.first = request.first_page;
-                }
-                self.show_pages(self.first, pages);
+                let bytes = pages.pages.iter().map(|page| page.rgba.len()).sum();
+                self.cache.insert(request.clone(), pages.clone(), bytes);
+                self.show_pages(request.first_page, pages);
             }
             Err(failure) => {
                 self.failure = Some(failure);
                 self.stale = self.shown.is_some();
+                self.stay();
             }
         }
         true
     }
 
+    /// Takes the window only when it holds the wanted page, clamped to the new
+    /// page count; else the last valid page stays until the right one is asked.
     fn show_pages(&mut self, first: u32, pages: PreviewPages) {
-        self.first = first;
-        self.page = self.page.clamp(0, pages.page_count.saturating_sub(1));
+        self.page = self.page.clamp(1, pages.page_count.max(1));
+        if window_of(self.page) != first {
+            self.stale = self.shown.is_some();
+            self.refetch = true;
+            return;
+        }
+        self.visible = self.page;
         self.textures = Vec::new();
         self.stale = false;
-        self.shown = Some(pages);
+        self.refetch = false;
+        self.shown = Some(Window { first, pages });
+    }
+
+    /// Gives up on the wanted page: the reader is on the one drawn.
+    fn stay(&mut self) {
+        if self.shown.is_some() {
+            self.page = self.visible;
+        }
+    }
+
+    /// Drops what was rendered from a draft that has since been written: the
+    /// page stays on screen, but no cached or pending answer is used again.
+    pub fn forget(&mut self) {
+        self.cache.clear();
+        self.expected = Expected::default();
+        self.asked = None;
+        self.refetch = false;
+        self.stay();
     }
 
     #[cfg(test)]
@@ -113,7 +159,7 @@ impl Preview {
 
     #[cfg(test)]
     pub fn page_count(&self) -> Option<u32> {
-        self.shown.as_ref().map(|pages| pages.page_count)
+        self.shown.as_ref().map(|window| window.pages.page_count)
     }
 
     pub fn clear(&mut self) {
@@ -137,39 +183,57 @@ impl Preview {
             let color = ui.visuals().warn_fg_color;
             ui.colored_label(color, format!("⚠ {}", texts.tr("templates.preview.stale")));
         }
-        let wanted = self.navigation(ui, texts);
+        let moved = self.navigation(ui, texts);
         self.draw_page(ui, texts);
+        let wanted = moved.or_else(|| std::mem::take(&mut self.refetch).then(|| self.window()));
+        if wanted.is_some() {
+            // The answer may come from the cache, after this pane was drawn.
+            ui.ctx().request_repaint();
+        }
         wanted
     }
 
     fn navigation(&mut self, ui: &mut egui::Ui, texts: &'static Catalog) -> Option<u32> {
-        let count = self.shown.as_ref()?.page_count;
-        let before = self.page;
+        let count = self.shown.as_ref()?.pages.page_count;
+        let mut target = None;
         ui.horizontal(|ui| {
             let previous = egui::Button::new(texts.tr("templates.preview.previous"));
-            if ui.add_enabled(self.page > 0, previous).clicked() {
-                self.page -= 1;
+            if ui.add_enabled(self.visible > 1, previous).clicked() {
+                target = Some(self.visible - 1);
             }
-            let (page, total) = ((self.page + 1).to_string(), count.to_string());
+            let (page, total) = (self.visible.to_string(), count.to_string());
             let args = [("page", page.as_str()), ("count", total.as_str())];
             ui.label(texts.tr_args("templates.preview.page", &args));
             let next = egui::Button::new(texts.tr("templates.preview.next"));
-            if ui.add_enabled(self.page + 1 < count, next).clicked() {
-                self.page += 1;
+            if ui.add_enabled(self.visible < count, next).clicked() {
+                target = Some(self.visible + 1);
             }
         });
-        let inside = self.page >= self.first && self.page < self.first + WINDOW;
-        (before != self.page && !inside).then_some(self.page / WINDOW * WINDOW)
+        self.go_to(target?)
+    }
+
+    /// The window to ask for, when `page` is not held and not already asked.
+    fn go_to(&mut self, page: u32) -> Option<u32> {
+        let asked = std::mem::replace(&mut self.page, page);
+        let first = self.shown.as_ref()?.first;
+        if window_of(page) == first {
+            self.visible = page;
+            return None;
+        }
+        (asked != page).then(|| window_of(page))
     }
 
     fn draw_page(&mut self, ui: &mut egui::Ui, texts: &'static Catalog) {
-        let Some(pages) = &self.shown else {
+        let Some(Window { first, pages }) = &self.shown else {
             return;
         };
-        let Some(page) = pages.pages.iter().find(|page| page.index == self.page) else {
+        let Some(page) = pages.pages.iter().find(|page| page.index == self.visible) else {
             return;
         };
-        let slot = (self.page - self.first) as usize;
+        let Some(slot) = self.visible.checked_sub(*first) else {
+            return;
+        };
+        let slot = slot as usize;
         if self.textures.len() <= slot {
             self.textures.resize_with(slot + 1, || None);
         }
@@ -180,12 +244,12 @@ impl Preview {
         }
         let texture = self.textures[slot].get_or_insert_with(|| {
             let image = egui::ColorImage::from_rgba_unmultiplied([width, height], &page.rgba);
-            let name = format!("templates-preview-{}", self.page);
+            let name = format!("templates-preview-{}", self.visible);
             ui.ctx()
                 .load_texture(name, image, egui::TextureOptions::LINEAR)
         });
         let count = pages.page_count.to_string();
-        let number = (self.page + 1).to_string();
+        let number = self.visible.to_string();
         let alt = texts.tr_args(
             "templates.preview.page",
             &[("page", &number), ("count", &count)],
@@ -195,4 +259,17 @@ impl Preview {
             .alt_text(alt);
         ui.add(shown);
     }
+}
+
+/// A reply with no pages, or with pages outside the range asked for, is a
+/// failure and never a blank success. A range that begins after the last page
+/// of a document that became shorter rightly has no raster.
+fn usable(request: &PreviewRequest, pages: PreviewPages) -> Result<PreviewPages, Failure> {
+    let range = request.first_page..=request.last_page;
+    let inside = pages.pages.iter().all(|page| range.contains(&page.index));
+    let blank = pages.pages.is_empty() && request.first_page <= pages.page_count;
+    if pages.page_count == 0 || !inside || blank {
+        return Err(Failure::Backend(BackendError::RenderFailed));
+    }
+    Ok(pages)
 }

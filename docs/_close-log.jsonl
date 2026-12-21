@@ -4,3 +4,4 @@
 {"ts":"2026-12-14T03:23:00Z","plan-id":"sp-20261213-wordlegger-m4-financial-lifecycle-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}
 {"ts":"2026-12-16T05:49:31Z","plan-id":"sp-20261214-wordlegger-m5-files-documents-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}
 {"ts":"2026-12-17T22:10:13Z","plan-id":"sp-20261216-wordlegger-m6-ux-interfaces-package-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}
+{"ts":"2026-12-21T10:24:23Z","plan-id":"sp-20261220-ui-canon-defects-spec","mode":"canonical","archive-count":2,"push":"no","result":"applied"}

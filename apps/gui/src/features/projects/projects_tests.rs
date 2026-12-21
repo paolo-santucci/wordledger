@@ -859,3 +859,452 @@ fn a_stale_comparison_is_ignored() {
     assert!(editor.conflict.is_none());
     assert_eq!(rig.form().name, "Mine");
 }
+
+use crate::features::PageLayout;
+
+/// A headless window of a given size over one feature, laid out as the shell
+/// lays out a page: in the shell's scroll area unless the feature scrolls itself.
+mod window {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature, PageLayout};
+    use crate::widgets::scroll;
+    use crate::worker::{Command, Tags};
+
+    /// The two window sizes of NFR-08.
+    pub const SIZES: [(f32, f32); 2] = [(900.0, 640.0), (1440.0, 900.0)];
+
+    /// What one frame drew: the name and the bounds of every node.
+    pub struct Seen {
+        pub layout: PageLayout,
+        pub focused: String,
+        named: Vec<(String, accesskit::Rect)>,
+    }
+
+    impl Seen {
+        pub fn rect(&self, name: &str) -> accesskit::Rect {
+            let found = self.named.iter().find(|(own, _)| own == name);
+            found
+                .map(|(_, rect)| *rect)
+                .unwrap_or_else(|| panic!("no {name:?}"))
+        }
+
+        /// The first node whose name contains `text`.
+        pub fn rect_of_text(&self, text: &str) -> accesskit::Rect {
+            let found = self.named.iter().find(|(own, _)| own.contains(text));
+            found
+                .map(|(_, rect)| *rect)
+                .unwrap_or_else(|| panic!("no text {text:?}"))
+        }
+    }
+
+    pub struct Window {
+        ctx: egui::Context,
+        size: egui::Vec2,
+        language: Language,
+        tags: Tags,
+        commands: Vec<Command>,
+    }
+
+    fn name_of(update: &accesskit::TreeUpdate, node: &accesskit::Node) -> String {
+        let own = node.label().or_else(|| node.value());
+        let labelled = node.labelled_by().iter().find_map(|id| {
+            let (_, label) = update.nodes.iter().find(|(found, _)| found == id)?;
+            label.label().or_else(|| label.value())
+        });
+        labelled.or(own).unwrap_or_default().to_owned()
+    }
+
+    impl Window {
+        pub fn new((width, height): (f32, f32), language: Language) -> Self {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            Self {
+                ctx,
+                size: egui::vec2(width, height),
+                language,
+                tags: Tags::default(),
+                commands: Vec::new(),
+            }
+        }
+
+        pub fn frame(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Seen {
+            let layout = feature.page_layout();
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+                events,
+                ..Default::default()
+            };
+            let (language, tags, commands) = (self.language, &mut self.tags, &mut self.commands);
+            let output = self.ctx.run(input, |ctx| {
+                scroll::pass_over(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, tags, commands);
+                    match layout {
+                        PageLayout::ShellScroll => {
+                            let area = egui::ScrollArea::vertical();
+                            scroll::show(ui, area, |ui| feature.show(ui, &mut cx));
+                        }
+                        PageLayout::OwnScroll => feature.show(ui, &mut cx),
+                    }
+                });
+            });
+            self.commands.clear();
+            let update = output.platform_output.accesskit_update.expect("a tree");
+            let focus = update.nodes.iter().find(|(id, _)| *id == update.focus);
+            let named = update.nodes.iter().filter_map(|(_, node)| {
+                let name = name_of(&update, node);
+                let bounds = node.bounds()?;
+                (!name.is_empty()).then_some((name, bounds))
+            });
+            Seen {
+                layout,
+                focused: focus.map_or_else(String::new, |(_, node)| name_of(&update, node)),
+                named: named.collect(),
+            }
+        }
+
+        /// Quiet frames, so that layout, focus and scrolling have settled.
+        pub fn settle(&mut self, feature: &mut impl Feature) -> Seen {
+            for _ in 0..39 {
+                self.frame(feature, Vec::new());
+            }
+            self.frame(feature, Vec::new())
+        }
+
+        pub fn key(
+            &mut self,
+            feature: &mut impl Feature,
+            key: egui::Key,
+            modifiers: egui::Modifiers,
+        ) -> Seen {
+            let event = egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            self.frame(feature, vec![event]);
+            self.settle(feature)
+        }
+
+        /// Turns the mouse wheel over the page by `delta` points.
+        pub fn scroll(&mut self, feature: &mut impl Feature, delta: f32) -> Seen {
+            let over = egui::pos2(self.size.x / 2.0, 100.0);
+            let wheel = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -delta),
+                modifiers: egui::Modifiers::default(),
+            };
+            self.frame(feature, vec![egui::Event::PointerMoved(over), wheel]);
+            self.settle(feature)
+        }
+
+        pub fn tab(&mut self, feature: &mut impl Feature) -> Seen {
+            self.key(feature, egui::Key::Tab, egui::Modifiers::default())
+        }
+
+        /// The names Tab visits from the start, until the first one comes back.
+        pub fn tab_order(&mut self, feature: &mut impl Feature) -> Vec<String> {
+            let mut order: Vec<String> = Vec::new();
+            for _ in 0..120 {
+                let name = self.tab(feature).focused;
+                if order.contains(&name) {
+                    return order;
+                }
+                order.push(name);
+            }
+            panic!("Tab never comes back: {order:?}");
+        }
+
+        /// Tabs to `name` and returns what that frame drew.
+        pub fn tab_to(&mut self, feature: &mut impl Feature, name: &str) -> Seen {
+            for _ in 0..120 {
+                let seen = self.tab(feature);
+                if seen.focused == name {
+                    return seen;
+                }
+            }
+            panic!("Tab never reaches {name:?}");
+        }
+    }
+}
+
+/// FR-17, FR-18, NFR-08 for one open editor: the commit actions lie inside the
+/// viewport at the top, the middle and the bottom of the body, Save then Cancel
+/// rightmost; Tab visits the fields, then Save, then Cancel; a focused low field
+/// and its outline sit above the bar; the page scrolls itself while open.
+fn assert_fixed_bar(open: &mut impl Feature, language: Language, (save, cancel): (&str, &str)) {
+    for (width, height) in window::SIZES {
+        let mut window = window::Window::new((width, height), language);
+        let top = window.settle(open);
+        assert_eq!(top.layout, PageLayout::OwnScroll, "{width}x{height}");
+        let stops = [
+            top,
+            window.scroll(open, 300.0),
+            window.scroll(open, 100_000.0),
+        ];
+        for seen in &stops {
+            let (save, cancel) = (seen.rect(save), seen.rect(cancel));
+            let at = format!("{width}x{height}");
+            assert!(
+                save.y0 >= 0.0 && save.y1 <= f64::from(height),
+                "{at}: Save is in the window"
+            );
+            assert!(
+                cancel.y0 >= 0.0 && cancel.y1 <= f64::from(height),
+                "{at}: Cancel is in the window"
+            );
+            assert!(
+                cancel.x1 <= f64::from(width),
+                "{at}: Cancel is in the window"
+            );
+            assert!(save.x1 <= cancel.x0, "{at}: Cancel is rightmost");
+        }
+        let mut window = window::Window::new((width, height), language);
+        let order = window.tab_order(open);
+        let last = order.len() - 1;
+        assert_eq!(
+            (order[last - 1].as_str(), order[last].as_str()),
+            (save, cancel),
+            "{order:?}"
+        );
+        assert!(last >= 3, "fields come first: {order:?}");
+        let low = order[last - 2].clone();
+        let mut window = window::Window::new((width, height), language);
+        let seen = window.tab_to(open, &low);
+        let (field, bar) = (seen.rect(&low), seen.rect(save));
+        let outline = 3.0;
+        assert!(field.y0 >= 0.0, "{width}x{height}: {low:?} is in view");
+        assert!(
+            field.y1 + outline <= bar.y0,
+            "{width}x{height}: {low:?} clears the bar"
+        );
+    }
+}
+
+#[test]
+fn fr_17_the_project_editor_keeps_its_commit_bar_in_the_window() {
+    for language in [Language::En, Language::It] {
+        let mut rig = Rig::speaking(language);
+        new_project(&mut rig);
+        let save = rig.screen.tr("shell.commit.save");
+        let cancel = rig.screen.tr("shell.commit.cancel");
+        assert_fixed_bar(&mut rig.model, language, (&save, &cancel));
+    }
+}
+
+#[test]
+fn fr_17_the_project_page_scrolls_itself_only_while_its_editor_is_open() {
+    let mut rig = Rig::new();
+    assert_eq!(rig.model.page_layout(), PageLayout::ShellScroll);
+    rig.open(WorkStatus::Open);
+    assert_eq!(rig.model.page_layout(), PageLayout::ShellScroll);
+    rig.act(Intent::Edit);
+    assert_eq!(rig.model.page_layout(), PageLayout::OwnScroll);
+    rig.model.close_editor();
+    assert_eq!(rig.model.page_layout(), PageLayout::ShellScroll);
+}
+
+#[test]
+fn ec_30_a_failed_project_save_and_its_comparison_are_told_in_the_body() {
+    let mut rig = Rig::new();
+    new_project(&mut rig);
+    rig.save();
+    let (tag, _) = rig.one();
+    rig.model.apply(tag, Err(Failure::from(BackendError::Busy)));
+    let texts = crate::i18n::catalog(Language::En);
+    let message = Failure::from(BackendError::Busy).message(texts);
+    let save = rig.screen.tr("shell.commit.save");
+    for (width, height) in window::SIZES {
+        let mut window = window::Window::new((width, height), Language::En);
+        let seen = window.settle(&mut rig.model);
+        let (said, bar) = (seen.rect_of_text(message), seen.rect(&save));
+        assert!(
+            said.y1 <= bar.y0,
+            "{width}x{height}: the text is above the bar"
+        );
+        assert!(
+            bar.y1 <= f64::from(height),
+            "{width}x{height}: the bar is in the window"
+        );
+    }
+}
+
+#[test]
+fn ec_30_the_c53_comparison_is_drawn_in_the_body_above_the_bar() {
+    let mut rig = Rig::new();
+    let shown = rig.open(WorkStatus::Open);
+    rig.act(Intent::Edit);
+    rig.form().name = "Mine".to_owned();
+    rig.save();
+    let (tag, _) = rig.one();
+    rig.model
+        .apply(tag, Err(Failure::from(BackendError::Conflict)));
+    rig.load();
+    let (tag, _) = rig
+        .requests()
+        .into_iter()
+        .find(|(_, request)| matches!(request, Request::Project(_)))
+        .expect("the stored record is read");
+    let mut current = shown;
+    current.description = Some("Theirs".to_owned());
+    current.revision = 4;
+    rig.model.apply(tag, Ok(record(current)));
+    let title = rig.screen.tr("shell.conflict.title");
+    let save = rig.screen.tr("shell.commit.save");
+    for (width, height) in window::SIZES {
+        let mut window = window::Window::new((width, height), Language::En);
+        let seen = window.settle(&mut rig.model);
+        let (compared, bar) = (seen.rect_of_text(&title), seen.rect(&save));
+        assert!(
+            compared.y1 <= bar.y0,
+            "{width}x{height}: the comparison is above the bar"
+        );
+        assert!(
+            bar.y1 <= f64::from(height),
+            "{width}x{height}: the bar is in the window"
+        );
+    }
+}
+
+// --- TASK-20: the destructive role of record rows (FR-27) and the role of each C51 write (FR-28) ---
+
+/// C11 and C12 as a test sees them: which buttons a feature paints with the
+/// primary or the destructive fill, found where their accessible nodes are.
+/// A disabled button is drawn faded, so only enabled ones are recognised.
+mod roles {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::widgets::button::ActionRole;
+    use crate::widgets::palette::{ColorRole, Role};
+    use crate::worker::{Command, Tags};
+
+    /// Light, then dark.
+    pub const THEMES: [bool; 2] = [false, true];
+
+    pub struct Drawn {
+        pub name: String,
+        pub role: Option<ActionRole>,
+    }
+
+    fn filled(shape: &egui::Shape, wanted: egui::Color32, found: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == wanted => found.push(rect.rect),
+            egui::Shape::Vec(inner) => inner.iter().for_each(|shape| filled(shape, wanted, found)),
+            _ => {}
+        }
+    }
+
+    /// Every button of `feature` in the light or the dark theme, with the role
+    /// it is drawn in.
+    pub fn buttons(
+        feature: &mut impl Feature,
+        (tags, commands): (&mut Tags, &mut Vec<Command>),
+        language: Language,
+        dark: bool,
+    ) -> Vec<Drawn> {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        let mut output = None;
+        // Dialogs are measured in their first frames.
+        for _ in 0..40 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 4000.0),
+                )),
+                ..Default::default()
+            };
+            output = Some(ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, &mut *tags, &mut *commands);
+                    feature.show(ui, &mut cx);
+                });
+            }));
+        }
+        let output = output.expect("a frame");
+        let fills = [
+            (ActionRole::Primary, ColorRole::Accent),
+            (ActionRole::Destructive, ColorRole::DangerBg),
+        ]
+        .map(|(role, colour)| {
+            let wanted = Role::of_role(colour).of(dark);
+            let mut found = Vec::new();
+            for clipped in &output.shapes {
+                filled(&clipped.shape, wanted, &mut found);
+            }
+            (role, found)
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let point = |x: f64, y: f64| egui::pos2(x as f32, y as f32);
+        update
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == accesskit::Role::Button)
+            .filter_map(|(_, node)| {
+                let bounds = node.bounds()?;
+                let rect = egui::Rect::from_min_max(
+                    point(bounds.x0, bounds.y0),
+                    point(bounds.x1, bounds.y1),
+                );
+                let role = fills
+                    .iter()
+                    .find(|(_, found)| found.iter().any(|fill| fill.contains(rect.center())))
+                    .map(|(role, _)| *role);
+                Some(Drawn {
+                    name: node.label()?.to_owned(),
+                    role,
+                })
+            })
+            .collect()
+    }
+
+    /// The names of the buttons in the destructive role.
+    pub fn destructive(drawn: &[Drawn]) -> Vec<&str> {
+        let found = drawn
+            .iter()
+            .filter(|button| button.role == Some(ActionRole::Destructive));
+        found.map(|button| button.name.as_str()).collect()
+    }
+
+    /// The role of the button named `name`, which must be drawn.
+    pub fn role_of(drawn: &[Drawn], name: &str) -> Option<ActionRole> {
+        let found = drawn.iter().find(|button| button.name == name);
+        found.unwrap_or_else(|| panic!("no button {name:?}")).role
+    }
+}
+
+/// FR-27: cancelling a project is destructive; edit, complete and reopen are not.
+#[test]
+fn cancel_project_is_destructive_and_its_neighbours_are_not_in_both_themes() {
+    for dark in roles::THEMES {
+        let mut rig = Rig::new();
+        rig.open(WorkStatus::Open);
+        let language = rig.screen.language;
+        let tags = (&mut rig.screen.tags, &mut rig.screen.commands);
+        let buttons = roles::buttons(&mut rig.model, tags, language, dark);
+        let texts = |context| rig.screen.tr(context);
+        assert_eq!(
+            roles::destructive(&buttons),
+            [texts("projects.action.cancel")],
+            "dark: {dark}"
+        );
+        for neighbour in ["projects.action.edit", "projects.action.complete"] {
+            assert_eq!(
+                roles::role_of(&buttons, &texts(neighbour)),
+                None,
+                "{neighbour}"
+            );
+        }
+    }
+}

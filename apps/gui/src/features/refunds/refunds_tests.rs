@@ -685,3 +685,173 @@ fn a_credit_note_offers_to_record_its_refund() {
     }
     assert!(!desk.model.is_dirty(), "nothing has been typed yet");
 }
+
+// --- TASK-15: fixed commit bar for the refund forms (FR-17, FR-18, FR-30) ---
+
+use crate::features::PageLayout;
+use crate::forms::flow::window::{Window, assert_fixed_bar};
+use crate::shell::Leave;
+
+/// Every refund editor, with the name of its action.
+fn editors() -> Vec<(&'static str, Desk, &'static str)> {
+    let mut all = vec![("record", recording(Language::En, "100"), "refunds.review")];
+
+    let free = CashRow {
+        unallocated: usd("60.00"),
+        ..row()
+    };
+    let mut desk = opened(Language::En, view(free, Vec::new()));
+    desk.press("refunds.allocate");
+    add_credit(&mut desk);
+    all.push(("allocate", desk, "refunds.allocate.review"));
+
+    let mut desk = opened(Language::En, view(row(), Vec::new()));
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-12")));
+    desk.press("refunds.reverse");
+    all.push(("reversal", desk, "refunds.reversal.review"));
+
+    let mut desk = opened(Language::En, view(row(), t12()));
+    desk.backend
+        .queue("credit_note", Ok::<_, BackendError>(note_view()));
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-12")));
+    let reverse = desk.screen.tr("refunds.allocation.reverse");
+    desk.press_named(&format!("{reverse} · CN-1 · 40.00 USD"));
+    all.push((
+        "allocation reversal",
+        desk,
+        "refunds.allocation.reversal.review",
+    ));
+    all
+}
+
+#[test]
+fn the_refund_commit_bar_is_fixed_in_every_editor() {
+    for (label, mut desk, action) in editors() {
+        let layout = Feature::page_layout(&desk.model);
+        assert_eq!(layout, PageLayout::OwnScroll, "{label}");
+        let names = (
+            desk.screen.tr(action),
+            desk.screen.tr("shell.commit.cancel"),
+        );
+        let names = (names.0.as_str(), names.1.as_str());
+        assert_fixed_bar(&mut desk.model, Language::En, names, label);
+        desk.press("shell.commit.cancel");
+        assert_eq!(
+            desk.screen.left,
+            Some(Leave::Editor),
+            "{label}: Cancel leaves"
+        );
+        desk.model.close_editor();
+        let layout = Feature::page_layout(&desk.model);
+        assert_eq!(layout, PageLayout::ShellScroll, "{label} closed");
+    }
+}
+
+#[test]
+fn ctrl_s_behind_a_modal_sends_nothing_on_a_refund_form() {
+    let mut desk = recording(Language::En, "100");
+    let mut window = Window::new(Language::En, 900.0, 640.0);
+    window.settle(&mut desk.model);
+    window.commands.clear();
+    window.modal(true);
+    let save = egui::Event::Key {
+        key: egui::Key::S,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    window.frame(&mut desk.model, vec![save]);
+    window.settle(&mut desk.model);
+    assert!(window.commands.is_empty());
+    assert!(Feature::is_dirty(&desk.model), "the draft stays");
+}
+
+// --- TASK-19: the destructive roles of the refund actions (BUG-009, FR-27, C12, C51) ---
+
+use crate::forms::flow::window::assert_roles;
+
+fn named(desk: &Desk, keys: &[&'static str]) -> Vec<String> {
+    keys.iter().map(|key| desk.screen.tr(key)).collect()
+}
+
+#[test]
+fn reversing_a_refund_or_an_allocation_is_destructive() {
+    let mut desk = opened(Language::En, view(row(), t12()));
+    desk.sync();
+    let reverse = desk.screen.tr("refunds.allocation.reverse");
+    let mut destructive = named(&desk, &["refunds.reverse"]);
+    destructive.push(format!("{reverse} · CN-1 · 40.00 USD"));
+    assert_roles(&mut desk.model, Language::En, (&destructive, &[]), "record");
+}
+
+#[test]
+fn the_accepts_of_the_reversals_are_destructive_and_the_one_of_a_refund_is_not() {
+    let mut desk = opened(Language::En, view(row(), Vec::new()));
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-12")));
+    desk.press("refunds.reverse");
+    desk.enter_required("refunds.field.reason", "Wrong account");
+    let preview = CashReversalPreview {
+        movement: row(),
+        excluded_from: day("2026-04-12"),
+    };
+    desk.backend.queue(
+        "reverse_refund",
+        Ok::<_, BackendError>(Outcome::<CashView>::Planned(plan(
+            OperationId::RefundReverse,
+            FinancialPreview::CashReversal(preview),
+        ))),
+    );
+    desk.press("refunds.reversal.review");
+    let roles = (
+        named(&desk, &["refunds.reversal.confirm"]),
+        named(&desk, &["shell.commit.cancel"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "reversal",
+    );
+
+    let mut desk = opened(Language::En, view(row(), t12()));
+    desk.backend
+        .queue("credit_note", Ok::<_, BackendError>(note_view()));
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-12")));
+    let reverse = desk.screen.tr("refunds.allocation.reverse");
+    desk.press_named(&format!("{reverse} · CN-1 · 40.00 USD"));
+    desk.enter_required("refunds.field.reason", "Wrong credit");
+    desk.backend.queue(
+        "reverse_settlement",
+        Ok::<_, BackendError>(Outcome::<SettlementView>::Planned(plan(
+            OperationId::SettlementReverse,
+            FinancialPreview::Settlement(settlements(Vec::new())),
+        ))),
+    );
+    desk.press("refunds.allocation.reversal.review");
+    let roles = (
+        named(&desk, &["refunds.allocation.reversal.confirm"]),
+        named(&desk, &["shell.commit.cancel"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "allocation reversal",
+    );
+
+    let mut desk = recording(Language::En, "100");
+    desk.backend.queue("record_refund", record_plan());
+    desk.press("refunds.review");
+    let roles = (Vec::new(), named(&desk, &["refunds.record.confirm"]));
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "record",
+    );
+}

@@ -1,6 +1,7 @@
 """Negative and positive self-tests for check_architecture (synthetic inputs only)."""
 
 from pathlib import Path
+import hashlib
 import json
 import subprocess
 import sys
@@ -845,6 +846,78 @@ class FrArch05OfflineSession(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertRegex(result.stdout, r"test result: ok\. [1-9]\d* passed")
+
+
+CJK_FONT = "apps/gui/assets/fonts/NotoSansCJKsc-Regular.otf"
+CJK_LICENCE = "apps/gui/assets/fonts/NotoSansCJK-OFL.txt"
+CJK_URL = "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/08_NotoSansCJKsc.zip"
+
+
+class DesktopFontInventoryRules(unittest.TestCase):
+    FONT_BYTES = b"synthetic font"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        for relative, data in ((CJK_FONT, self.FONT_BYTES), (CJK_LICENCE, b"OFL")):
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_bytes(data)
+
+    def inventory(self, licence="OFL-1.1", url=CJK_URL, digest=None):
+        digest = digest or hashlib.sha256(self.FONT_BYTES).hexdigest()
+        return (
+            f"{architecture.INVENTORY_DESKTOP_FONTS_HEADING}\n\n"
+            "| Font | Files | Licence | Source |\n| --- | --- | --- | --- |\n"
+            f"| Noto Sans CJK SC | {CJK_FONT} | {licence} | {url}, font SHA-256 `{digest}` |\n"
+        )
+
+    def errors(self, text):
+        return architecture.check_desktop_fonts(self.root, text)
+
+    def assert_error(self, text, fragment):
+        errors = self.errors(text)
+        self.assertTrue(any(fragment in error for error in errors), errors)
+
+    def test_complete_row_and_files_pass(self):
+        self.assertEqual(self.errors(self.inventory()), [])
+
+    def test_a_missing_font_row_fails(self):
+        text = self.inventory().replace("NotoSansCJKsc-Regular.otf", "Other.otf")
+        self.assert_error(text, "is not inventoried")
+
+    def test_another_licence_fails(self):
+        self.assert_error(self.inventory(licence="-"), "OFL-1.1")
+
+    def test_a_source_without_the_release_url_fails(self):
+        self.assert_error(self.inventory(url="a mirror"), "release asset URL")
+
+    def test_a_digest_that_differs_from_the_font_fails(self):
+        self.assert_error(self.inventory(digest="0" * 64), "SHA-256")
+
+    def test_a_missing_licence_file_fails(self):
+        (self.root / CJK_LICENCE).unlink()
+        self.assert_error(self.inventory(), CJK_LICENCE)
+
+    def test_a_missing_font_file_fails(self):
+        (self.root / CJK_FONT).unlink()
+        self.assert_error(self.inventory(), CJK_FONT)
+
+    def test_the_repository_inventory_matches_the_committed_font(self):
+        text = (architecture.ROOT / architecture.INVENTORY).read_text(encoding="utf-8")
+        self.assertEqual(architecture.check_desktop_fonts(architecture.ROOT, text), [])
+
+
+class ReadmeKnownIssueTests(unittest.TestCase):
+    def test_fr_16_cjk_in_pdfs_and_previews_is_a_known_issue(self):
+        text = (architecture.ROOT / "README.md").read_text(encoding="utf-8")
+        _, found, rest = text.partition("\n## Known issues\n")
+        self.assertTrue(found, "README.md has no 'Known issues' section")
+        statements = rest.split("\n## ")[0].splitlines()
+        self.assertTrue(
+            any(all(word in line for word in ("CJK", "PDF", "preview")) for line in statements),
+            statements,
+        )
 
 
 class RepositoryTests(unittest.TestCase):

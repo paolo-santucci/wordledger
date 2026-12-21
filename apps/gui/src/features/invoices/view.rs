@@ -14,7 +14,7 @@ use wl_backend_api::{
 use super::grid::{self, Rows, SETTLE};
 use super::model::Intent;
 use super::{Model, view_draft, view_record, view_review};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
 use crate::widgets::amount::amount;
 use crate::widgets::grid::view::{self, BulkAction, DateChip, GridAction, GridSpec};
@@ -62,6 +62,14 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.drop_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.editor.is_some() || view_review::is_review(self) {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {

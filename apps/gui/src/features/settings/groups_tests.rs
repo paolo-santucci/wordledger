@@ -415,3 +415,772 @@ fn fr_tpl_11_the_documents_group_sets_the_validator_on_request_only() {
         assert_eq!(set[0].path(), std::path::Path::new("/synthetic/verapdf"));
     }
 }
+
+/// The editors of the settings page in a window of fixed size, laid out as the
+/// shell lays out a page (FR-17, FR-18, NFR-08).
+pub(super) mod layout {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::*;
+
+    use super::super::worker::{Reply, Request};
+    use super::super::{Model, documents, folders, issuer, numbering};
+    use crate::features::{Context, Feature, PageLayout};
+    use crate::widgets::form::BAR_HEIGHT;
+    use crate::widgets::scroll;
+    use crate::worker::{Command, Tags};
+
+    pub const WINDOWS: [(f32, f32); 2] = [(900.0, 640.0), (1440.0, 900.0)];
+    /// What egui draws around the focused control.
+    pub const OUTLINE: f32 = 3.0;
+    /// The margin of the central panel around the page.
+    const PANEL_MARGIN: f32 = 16.0;
+
+    /// What a frame showed: the focus and the box of every named node.
+    pub struct Seen {
+        pub focused: String,
+        nodes: Vec<(String, egui::Rect)>,
+    }
+
+    impl Seen {
+        pub fn bounds(&self, name: &str) -> egui::Rect {
+            let found = self.nodes.iter().find(|(node, _)| node == name);
+            found.map(|(_, rect)| *rect).unwrap_or_else(|| {
+                let names: Vec<_> = self.nodes.iter().map(|(name, _)| name).collect();
+                panic!("no node named {name:?}: {names:?}")
+            })
+        }
+    }
+
+    fn name_of(update: &accesskit::TreeUpdate, node: &accesskit::Node) -> String {
+        let labelled = node.labelled_by().iter().find_map(|id| {
+            let (_, label) = update.nodes.iter().find(|(found, _)| found == id)?;
+            label.label().or_else(|| label.value())
+        });
+        let own = node.label().or_else(|| node.value());
+        labelled.or(own).unwrap_or_default().to_owned()
+    }
+
+    pub struct Desk {
+        ctx: egui::Context,
+        tags: Tags,
+        commands: Vec<Command>,
+        pub size: egui::Vec2,
+        pub language: Language,
+    }
+
+    fn workflow() -> WorkflowView {
+        let mode = Coded {
+            value: Some(WorkflowMode::Mixed),
+            code: "mixed".to_owned(),
+            needs_review: false,
+        };
+        WorkflowView {
+            mode,
+            revision: 4,
+            projects: 7,
+            jobs: 41,
+        }
+    }
+
+    fn sequence() -> NumberingView {
+        NumberingView {
+            id: Some(NumberingId(RecordId::from_bytes([1; 16]))),
+            state: NumberingState::Active,
+            kind: DocumentKind::Invoice,
+            client: None,
+            prefix: String::new(),
+            suffix: String::new(),
+            min_digits: 4,
+            reset: ResetPeriod::Yearly,
+            counters: vec![NumberCounter {
+                period: "2026".to_owned(),
+                next_value: 8,
+                last_number: Some("2026-0007".to_owned()),
+            }],
+            example: "2026-0008".to_owned(),
+            revision: Some(3),
+        }
+    }
+
+    fn template(kind: FolderKind, subfolders: &[&str]) -> FolderTemplateView {
+        FolderTemplateView {
+            kind,
+            state: SettingState::NotYetCreated,
+            name_pattern: format!("{{code}} {kind:?}"),
+            subfolders: subfolders.iter().map(|&name| name.to_owned()).collect(),
+            revision: None,
+        }
+    }
+
+    fn issuer_view() -> IssuerView {
+        IssuerView {
+            state: SettingState::NotYetCreated,
+            legal_name: None,
+            address: None,
+            country: None,
+            vat_id: None,
+            tax_code: None,
+            email: None,
+            phone: None,
+            payment_details: None,
+            logo_sha256: None,
+            revision: None,
+        }
+    }
+
+    impl Desk {
+        pub fn new(width: f32, height: f32) -> Self {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            Self {
+                ctx,
+                tags: Tags::default(),
+                commands: Vec::new(),
+                size: egui::vec2(width, height),
+                language: Language::En,
+            }
+        }
+
+        pub fn tr(&self, context: &'static str) -> String {
+            crate::i18n::catalog(self.language).tr(context).to_owned()
+        }
+
+        pub fn viewport(&self) -> egui::Rect {
+            egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)
+        }
+
+        /// One frame, drawn as the shell draws a page of this layout.
+        pub fn frame(&mut self, model: &mut Model, events: Vec<egui::Event>) -> Seen {
+            let input = egui::RawInput {
+                screen_rect: Some(self.viewport()),
+                events,
+                ..Default::default()
+            };
+            let layout = model.page_layout();
+            let (language, tags, commands) = (self.language, &mut self.tags, &mut self.commands);
+            let output = self.ctx.run(input, |ctx| {
+                scroll::pass_over(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, tags, commands);
+                    match layout {
+                        PageLayout::ShellScroll => {
+                            let area = egui::ScrollArea::vertical();
+                            scroll::show(ui, area, |ui| model.show(ui, &mut cx));
+                        }
+                        PageLayout::OwnScroll => model.show(ui, &mut cx),
+                    }
+                });
+            });
+            let update = output.platform_output.accesskit_update.expect("a tree");
+            let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
+            let nodes = update.nodes.iter().filter_map(|(_, node)| {
+                let rect = node.bounds()?;
+                let (min, max) = (
+                    egui::pos2(rect.x0 as f32, rect.y0 as f32),
+                    egui::pos2(rect.x1 as f32, rect.y1 as f32),
+                );
+                Some((name_of(&update, node), egui::Rect::from_min_max(min, max)))
+            });
+            Seen {
+                focused: focused.map_or_else(String::new, |(_, node)| name_of(&update, node)),
+                nodes: nodes.collect(),
+            }
+        }
+
+        fn settle(&mut self, model: &mut Model) -> Seen {
+            self.frame(model, Vec::new());
+            self.frame(model, Vec::new())
+        }
+
+        /// Answers every read the page asks for until it asks for no more.
+        pub fn sync(&mut self, model: &mut Model) -> Seen {
+            loop {
+                let seen = self.settle(model);
+                let commands = std::mem::take(&mut self.commands);
+                if commands.is_empty() {
+                    return seen;
+                }
+                for command in commands {
+                    answer(model, command);
+                }
+            }
+        }
+
+        /// The commands sent since the last call, after the page settled.
+        pub fn sent(&mut self, model: &mut Model) -> Vec<Command> {
+            self.settle(model);
+            std::mem::take(&mut self.commands)
+        }
+
+        fn key(&mut self, model: &mut Model, key: egui::Key, modifiers: egui::Modifiers) -> Seen {
+            let event = egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            self.frame(model, vec![event]);
+            self.settle(model)
+        }
+
+        pub fn tab(&mut self, model: &mut Model) -> Seen {
+            self.key(model, egui::Key::Tab, egui::Modifiers::default())
+        }
+
+        pub fn ctrl_s(&mut self, model: &mut Model) -> Seen {
+            self.key(model, egui::Key::S, egui::Modifiers::COMMAND)
+        }
+
+        /// Frames until nothing moves: the scroll that follows the focus
+        /// takes a few of them.
+        fn steady(&mut self, model: &mut Model) -> Seen {
+            let mut seen = self.sync(model);
+            for _ in 0..60 {
+                let next = self.frame(model, Vec::new());
+                if next.nodes == seen.nodes {
+                    return next;
+                }
+                seen = next;
+            }
+            panic!("the page never comes to rest");
+        }
+
+        pub fn tab_to(&mut self, model: &mut Model, name: &str) -> Seen {
+            let mut seen = self.sync(model);
+            let mut visited = Vec::new();
+            for _ in 0..250 {
+                if seen.focused == name {
+                    return self.steady(model);
+                }
+                visited.push(seen.focused.clone());
+                seen = self.tab(model);
+            }
+            panic!("Tab never reaches {name:?}: {visited:?}");
+        }
+
+        pub fn press(&mut self, model: &mut Model, name: &str) {
+            self.tab_to(model, name);
+            self.key(model, egui::Key::Space, egui::Modifiers::default());
+        }
+
+        pub fn enter(&mut self, model: &mut Model, name: &str, text: &str) {
+            self.tab_to(model, name);
+            self.frame(model, vec![egui::Event::Text(text.to_owned())]);
+            self.sync(model);
+        }
+
+        /// The wheel over the body, in points; negative scrolls towards the end.
+        pub fn wheel(&mut self, model: &mut Model, points: f32) -> Seen {
+            let over = egui::pos2(self.size.x / 2.0, 120.0);
+            let moved = egui::Event::PointerMoved(over);
+            let wheel = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, points),
+                modifiers: egui::Modifiers::default(),
+            };
+            self.frame(model, vec![moved, wheel]);
+            self.steady(model)
+        }
+
+        /// The stops of Tab from the focus of now until it comes round.
+        pub fn tab_cycle(&mut self, model: &mut Model) -> Vec<String> {
+            let mut first = self.sync(model).focused;
+            if first.is_empty() {
+                first = self.tab(model).focused;
+            }
+            let mut stops = vec![first.clone()];
+            for _ in 0..250 {
+                let next = self.tab(model).focused;
+                if next == first {
+                    return stops;
+                }
+                stops.push(next);
+            }
+            panic!("Tab never comes round: {stops:?}");
+        }
+    }
+
+    /// The answer of a backend that has synthetic data.
+    fn answer(model: &mut Model, command: Command) {
+        match command {
+            Command::Settings(tag, Request::Workflow) => {
+                model.apply(tag, Ok(Reply::Workflow(workflow())));
+            }
+            Command::Settings(tag, Request::Statuses(_)) => {
+                model.apply(tag, Ok(Reply::Statuses(Vec::new())));
+            }
+            Command::Numbering(tag, numbering::Request::List) => {
+                let rows = vec![numbering::Listed {
+                    view: sequence(),
+                    client: None,
+                }];
+                model.numbering.apply(tag, Ok(numbering::Reply::List(rows)));
+            }
+            Command::Folders(tag, folders::Request::Settings) => {
+                let root = RootView {
+                    path_display: "/synthetic/business".to_owned(),
+                    available: true,
+                };
+                let view = FolderSettingsView {
+                    root: Some(root),
+                    create_on_record_creation: false,
+                };
+                model.folders.apply(tag, Ok(folders::Reply::Settings(view)));
+            }
+            Command::Folders(tag, folders::Request::Templates) => {
+                let templates = vec![
+                    template(FolderKind::Client, &["Offers", "Contracts", "Invoices"]),
+                    template(FolderKind::Project, &["Incoming", "Outgoing", "Notes"]),
+                    template(FolderKind::Job, &["Work", "Review", "Delivery"]),
+                    template(FolderKind::Root, &["Expenses", "Tax", "Bank"]),
+                ];
+                let reply = folders::Reply::Templates(templates);
+                model.folders.apply(tag, Ok(reply));
+            }
+            Command::Issuer(tag, issuer::Request::Get) => {
+                let reply = issuer::Reply::Issuer(issuer_view());
+                model.issuer.apply(tag, Ok(reply));
+            }
+            Command::DocumentSettings(tag, documents::Request::Status) => {
+                let status = ValidatorStatus {
+                    state: ValidatorState::Unavailable(UnavailableValidator::NotConfigured),
+                    executable_display: None,
+                    version: None,
+                };
+                model
+                    .documents
+                    .apply(tag, Ok(documents::Reply::Status(status)));
+            }
+            _ => {}
+        }
+    }
+
+    /// An editor of the settings page: how it opens and what its action is called.
+    pub struct Case {
+        pub name: &'static str,
+        pub open: &'static [Step],
+        pub action: &'static str,
+    }
+
+    #[derive(Clone, Copy)]
+    pub enum Step {
+        Press(&'static str),
+    }
+
+    pub const CASES: [Case; 6] = [
+        Case {
+            name: "issuer",
+            open: &[Step::Press("settings.issuer.edit")],
+            action: "shell.commit.save",
+        },
+        Case {
+            name: "documents",
+            open: &[Step::Press("settings.validator.change")],
+            action: "shell.commit.save",
+        },
+        Case {
+            name: "numbering",
+            open: &[Step::Press("settings.numbering.new")],
+            action: "settings.numbering.save",
+        },
+        Case {
+            name: "folders",
+            open: &[Step::Press("settings.folders.edit_names")],
+            action: "settings.folders.review",
+        },
+        Case {
+            name: "mode",
+            open: &[
+                Step::Press("settings.mode.change"),
+                Step::Press("shell.mode.project"),
+            ],
+            action: "settings.mode.apply",
+        },
+        Case {
+            name: "status",
+            open: &[Step::Press("settings.status.new")],
+            action: "shell.commit.save",
+        },
+    ];
+
+    /// The page of the case, read and with its editor open.
+    pub fn opened(case: &Case, width: f32, height: f32) -> (Desk, Model) {
+        let (mut desk, mut model) = (Desk::new(width, height), Model::default());
+        desk.sync(&mut model);
+        assert_eq!(
+            model.page_layout(),
+            PageLayout::ShellScroll,
+            "{}",
+            case.name
+        );
+        for Step::Press(context) in case.open {
+            let name = desk.tr(context);
+            desk.press(&mut model, &name);
+        }
+        desk.sync(&mut model);
+        (desk, model)
+    }
+
+    #[test]
+    fn the_commit_actions_stay_inside_the_window_at_every_scroll() {
+        for (width, height) in WINDOWS {
+            for case in &CASES {
+                let (mut desk, mut model) = opened(case, width, height);
+                for points in [0.0, -300.0, -100_000.0] {
+                    let seen = desk.wheel(&mut model, points);
+                    for context in [case.action, "shell.commit.cancel"] {
+                        let rect = seen.bounds(&desk.tr(context));
+                        let place = format!("{} {width}x{height} at {points}: {rect:?}", case.name);
+                        assert!(desk.viewport().expand(0.5).contains_rect(rect), "{place}");
+                        let bar_top = height - BAR_HEIGHT - PANEL_MARGIN;
+                        assert!(rect.top() >= bar_top, "in the bar: {place}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tab_visits_the_fields_then_the_action_then_cancel() {
+        for (width, height) in WINDOWS {
+            for case in &CASES {
+                let (mut desk, mut model) = opened(case, width, height);
+                let stops = desk.tab_cycle(&mut model);
+                let (action, cancel) = (desk.tr(case.action), desk.tr("shell.commit.cancel"));
+                let at = |name: &String| stops.iter().position(|stop| stop == name);
+                let (action, cancel) = (at(&action), at(&cancel));
+                let (action, cancel) = (action.expect("the action"), cancel.expect("Cancel"));
+                let place = format!("{}: {stops:?}", case.name);
+                let count = stops.len();
+                assert_eq!(
+                    (action + 1) % count,
+                    cancel,
+                    "Cancel follows the action: {place}"
+                );
+                assert_ne!((action + count - 1) % count, cancel, "{place}");
+                assert!(count > 2, "there are fields: {place}");
+                assert!(
+                    stops.iter().all(|stop| !stop.is_empty()),
+                    "no nameless stop: {place}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_last_field_and_its_outline_lie_above_the_bar() {
+        for (width, height) in WINDOWS {
+            for case in &CASES {
+                let (mut desk, mut model) = opened(case, width, height);
+                let stops = desk.tab_cycle(&mut model);
+                let action = stops.iter().position(|stop| *stop == desk.tr(case.action));
+                let last = &stops[(action.expect("the action") + stops.len() - 1) % stops.len()];
+                let seen = desk.tab_to(&mut model, last);
+                let (field, action) = (seen.bounds(last), seen.bounds(&desk.tr(case.action)));
+                let place = format!(
+                    "{} {width}x{height}: {last:?} {field:?} {action:?}",
+                    case.name
+                );
+                assert!(field.bottom() + OUTLINE <= action.top(), "{place}");
+                assert!(field.top() >= 0.0, "{place}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_page_scrolls_itself_only_while_an_editor_is_open() {
+        for case in &CASES {
+            let (_, mut model) = opened(case, 900.0, 640.0);
+            assert_eq!(model.page_layout(), PageLayout::OwnScroll, "{}", case.name);
+            model.discard();
+            model.close_editor();
+            assert_eq!(
+                model.page_layout(),
+                PageLayout::ShellScroll,
+                "{}",
+                case.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_numbering_editor_keeps_its_values_after_an_issue_event() {
+        let case = &CASES[2];
+        let (mut desk, mut model) = opened(case, 900.0, 640.0);
+        let prefix = desk.tr("settings.numbering.field.prefix");
+        desk.enter(&mut model, &prefix, "X-");
+        assert!(model.is_dirty());
+
+        model.numbering.refresh();
+        desk.sync(&mut model);
+
+        assert_eq!(model.page_layout(), PageLayout::OwnScroll);
+        assert!(model.is_dirty());
+        let editor = model.numbering.editor.as_ref().expect("the editor stays");
+        let numbering::Form::Format { prefix, .. } = &editor.form else {
+            panic!("a format editor");
+        };
+        assert_eq!(prefix, "X-");
+    }
+
+    #[test]
+    fn the_body_of_a_long_editor_scrolls_above_the_bar() {
+        // The folders editor lists four folders with their subfolders.
+        let case = &CASES[3];
+        let (mut desk, mut model) = opened(case, 900.0, 640.0);
+        let stops = desk.tab_cycle(&mut model);
+        let action = stops.iter().position(|stop| *stop == desk.tr(case.action));
+        let last = &stops[(action.expect("the action") + stops.len() - 1) % stops.len()];
+        let bar_top = 640.0 - BAR_HEIGHT - PANEL_MARGIN;
+        let top = desk.wheel(&mut model, 100_000.0).bounds(last);
+        assert!(top.top() > bar_top, "the body is taller: {top:?} {bar_top}");
+        let bottom = desk.wheel(&mut model, -100_000.0).bounds(last);
+        assert!(
+            bottom.bottom() + OUTLINE <= bar_top + PANEL_MARGIN,
+            "{bottom:?}"
+        );
+    }
+
+    /// The writes of one section among the commands sent.
+    fn count(commands: &[Command], is_write: fn(&Command) -> bool) -> usize {
+        commands.iter().filter(|command| is_write(command)).count()
+    }
+
+    #[test]
+    fn ctrl_s_saves_once_with_one_bar_in_the_frame() {
+        let case = &CASES[1];
+        let (mut desk, mut model) = opened(case, 900.0, 640.0);
+        let path = desk.tr("settings.validator.path");
+        desk.enter(&mut model, &path, "/synthetic/verapdf");
+        desk.sent(&mut model);
+
+        desk.ctrl_s(&mut model);
+
+        let commands = desk.sent(&mut model);
+        let sets = count(&commands, |command| {
+            matches!(
+                command,
+                Command::DocumentSettings(_, documents::Request::Set(_))
+            )
+        });
+        assert_eq!(sets, 1);
+    }
+}
+
+// --- TASK-20: the destructive role of record rows (FR-27) and the role of each C51 write (FR-28) ---
+
+/// C11 and C12 as a test sees them: which buttons a feature paints with the
+/// primary or the destructive fill, found where their accessible nodes are.
+/// A disabled button is drawn faded, so only enabled ones are recognised.
+mod roles {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::widgets::button::ActionRole;
+    use crate::widgets::palette::{ColorRole, Role};
+    use crate::worker::{Command, Tags};
+
+    /// Light, then dark.
+    pub const THEMES: [bool; 2] = [false, true];
+
+    pub struct Drawn {
+        pub name: String,
+        pub rect: egui::Rect,
+        pub role: Option<ActionRole>,
+    }
+
+    fn filled(shape: &egui::Shape, wanted: egui::Color32, found: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == wanted => found.push(rect.rect),
+            egui::Shape::Vec(inner) => inner.iter().for_each(|shape| filled(shape, wanted, found)),
+            _ => {}
+        }
+    }
+
+    /// Every button of `feature` in the light or the dark theme, with the role
+    /// it is drawn in.
+    pub fn buttons(
+        feature: &mut impl Feature,
+        (tags, commands): (&mut Tags, &mut Vec<Command>),
+        language: Language,
+        dark: bool,
+    ) -> Vec<Drawn> {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        let mut output = None;
+        // Dialogs are measured in their first frames.
+        for _ in 0..40 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 4000.0),
+                )),
+                ..Default::default()
+            };
+            output = Some(ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, &mut *tags, &mut *commands);
+                    feature.show(ui, &mut cx);
+                });
+            }));
+        }
+        let output = output.expect("a frame");
+        let fills = [
+            (ActionRole::Primary, ColorRole::Accent),
+            (ActionRole::Destructive, ColorRole::DangerBg),
+        ]
+        .map(|(role, colour)| {
+            let wanted = Role::of_role(colour).of(dark);
+            let mut found = Vec::new();
+            for clipped in &output.shapes {
+                filled(&clipped.shape, wanted, &mut found);
+            }
+            (role, found)
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let point = |x: f64, y: f64| egui::pos2(x as f32, y as f32);
+        update
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == accesskit::Role::Button)
+            .filter_map(|(_, node)| {
+                let bounds = node.bounds()?;
+                let rect = egui::Rect::from_min_max(
+                    point(bounds.x0, bounds.y0),
+                    point(bounds.x1, bounds.y1),
+                );
+                let role = fills
+                    .iter()
+                    .find(|(_, found)| found.iter().any(|fill| fill.contains(rect.center())))
+                    .map(|(role, _)| *role);
+                Some(Drawn {
+                    name: node.label()?.to_owned(),
+                    rect,
+                    role,
+                })
+            })
+            .collect()
+    }
+
+    /// The names of the buttons in the destructive role.
+    pub fn destructive(drawn: &[Drawn]) -> Vec<&str> {
+        let found = drawn
+            .iter()
+            .filter(|button| button.role == Some(ActionRole::Destructive));
+        found.map(|button| button.name.as_str()).collect()
+    }
+
+    /// The role of the button named `name`, which must be drawn.
+    pub fn role_of(drawn: &[Drawn], name: &str) -> Option<ActionRole> {
+        let found = drawn.iter().find(|button| button.name == name);
+        found.unwrap_or_else(|| panic!("no button {name:?}")).role
+    }
+
+    /// The role of the accept button of the dialog that is open: the button on
+    /// the row of Cancel, not a button of the page that has the same name.
+    pub fn accept_role(drawn: &[Drawn], accept: &str, cancel: &str) -> Option<ActionRole> {
+        let cancel = drawn.iter().find(|button| button.name == cancel);
+        let cancel = cancel.expect("the dialog is open");
+        let beside = |button: &&Drawn| {
+            button.name == accept && (button.rect.center().y - cancel.rect.center().y).abs() < 1.0
+        };
+        drawn.iter().find(beside).expect("an accept").role
+    }
+}
+
+use crate::widgets::button::ActionRole;
+
+/// The settings page with its mode and statuses answered.
+fn with_statuses(language: Language, rows: Vec<SpecialStatusView>) -> (Screen, Model) {
+    use super::worker::{Reply, Request};
+    let (mut screen, mut model) = (Screen::new(language), Model::default());
+    screen.settle(&mut model);
+    let queued = std::mem::take(&mut screen.commands);
+    for command in queued {
+        let Command::Settings(tag, request) = command else {
+            continue;
+        };
+        let reply = match request {
+            Request::Workflow => Reply::Workflow(WorkflowView {
+                mode: Coded {
+                    value: Some(WorkflowMode::Mixed),
+                    code: "mixed".to_owned(),
+                    needs_review: false,
+                },
+                revision: 4,
+                projects: 0,
+                jobs: 0,
+            }),
+            Request::Statuses(_) => Reply::Statuses(rows.clone()),
+            other => panic!("not a read: {other:?}"),
+        };
+        model.apply(tag, Ok(reply));
+    }
+    screen.settle(&mut model);
+    (screen, model)
+}
+
+fn waiting(archived: bool) -> SpecialStatusView {
+    SpecialStatusView {
+        id: SpecialStatusId(RecordId::from_bytes([1; 16])),
+        name: "Waiting".to_owned(),
+        colour: Coded {
+            value: Some(StatusColour::Amber),
+            code: "amber".to_owned(),
+            needs_review: false,
+        },
+        applies_to: Coded {
+            value: Some(AppliesTo::Both),
+            code: "both".to_owned(),
+            needs_review: false,
+        },
+        archived_at: archived.then(|| UtcTimestamp::from_unix_millis(0).expect("a time")),
+        revision: 3,
+    }
+}
+
+fn buttons(screen: &mut Screen, model: &mut Model, dark: bool) -> Vec<roles::Drawn> {
+    let language = screen.language;
+    roles::buttons(
+        model,
+        (&mut screen.tags, &mut screen.commands),
+        language,
+        dark,
+    )
+}
+
+/// FR-27, FR-28: archiving a status and the accept of its dialog are
+/// destructive; new and edit are not.
+#[test]
+fn archiving_a_status_is_destructive_in_the_row_and_in_its_dialog() {
+    for dark in roles::THEMES {
+        let (mut screen, mut model) = with_statuses(Language::En, vec![waiting(false)]);
+        screen.press(&mut model, "Waiting");
+        let page = buttons(&mut screen, &mut model, dark);
+        let archive = screen.tr("settings.status.archive");
+        let destructive = roles::destructive(&page);
+        assert!(destructive.contains(&archive.as_str()), "dark: {dark}");
+        for neighbour in ["settings.status.new", "settings.status.edit"] {
+            let name = screen.tr(neighbour);
+            assert!(!destructive.contains(&name.as_str()), "{neighbour}");
+            assert_eq!(roles::role_of(&page, &name), None, "{neighbour}");
+        }
+
+        screen.press(&mut model, &archive);
+        let dialog = buttons(&mut screen, &mut model, dark);
+        let accept = screen.tr("settings.status.archive_accept");
+        let cancel = screen.tr("policy.confirm.cancel");
+        assert_eq!(
+            roles::accept_role(&dialog, &accept, &cancel),
+            Some(ActionRole::Destructive),
+            "dark: {dark}"
+        );
+    }
+}

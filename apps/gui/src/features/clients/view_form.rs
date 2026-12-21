@@ -2,8 +2,6 @@
 //! (V94, basic form), with the C53 comparison of a record changed elsewhere.
 // <!-- CANON GAP: V07/V57 name country, currency, category and split address
 // fields as catalogue choices; the contract has free text and no catalogue. -->
-// <!-- CANON GAP: C31 asks for a fixed commit bar; it scrolls with the shell's
-// one scroll area. -->
 
 use eframe::egui;
 use wl_backend_api::{BackendError, FieldId, RuleViolation};
@@ -391,21 +389,21 @@ fn field_name(field: FieldId, texts: &'static Catalog) -> &'static str {
     }
 }
 
-/// A finite choice (C18) as radio buttons that all name their field.
+/// A finite choice (C18) as radio buttons whose names hold option and group (C16).
 fn radios(
     ui: &mut egui::Ui,
-    label: &str,
+    group: &str,
     value: &mut String,
     options: &[(&str, &str)],
     focus: bool,
     texts: &'static Catalog,
 ) {
-    let label = ui.label(label);
+    ui.label(group);
     ui.horizontal_wrapped(|ui| {
         for (index, &(code, name)) in options.iter().enumerate() {
             // A blank entry also stands for the first scope.
             let selected = value == code || (value.is_empty() && index == 0);
-            let response = ui.radio(selected, texts.tr(name)).labelled_by(label.id);
+            let response = form::radio(ui, selected, texts.tr(name), group, texts);
             if focus && index == 0 {
                 response.request_focus();
             }
@@ -442,27 +440,31 @@ pub fn show(
         texts,
     };
     let target = sheet.editor.target;
-    ui.strong(texts.tr(title(target)));
-    sheet.conflict(ui, intents);
-    let draft = &sheet.editor.draft;
-    form::error_summary(ui, draft.errors(), texts);
-    // Field refusals are shown beside their fields.
-    if let Some(error) = draft.failure()
-        && !matches!(error, BackendError::Validation(_))
-    {
-        failure_line(ui, Failure::from(error), texts);
-    }
-    match target {
-        Target::NewClient | Target::Client { .. } => sheet.client(ui, intents),
-        Target::NewContact { .. } | Target::Contact { .. } => sheet.contact(ui),
-        Target::NewEntry { .. } | Target::Entry { .. } => sheet.history(ui),
-    }
     let dirty = sheet.editor.is_dirty();
     let saving = sheet.editor.draft.is_saving();
-    intents.extend(
-        form::commit_bar(ui, dirty, saving, texts).map(|commit| match commit {
-            Commit::Save => Intent::Save,
-            Commit::Cancel => Intent::Cancel,
-        }),
-    );
+    let body = |ui: &mut egui::Ui| {
+        ui.strong(texts.tr(title(target)));
+        sheet.conflict(ui, intents);
+        let draft = &sheet.editor.draft;
+        form::error_summary(ui, draft.errors(), texts);
+        // Field refusals are shown beside their fields.
+        if let Some(error) = draft.failure()
+            && !matches!(error, BackendError::Validation(_))
+        {
+            failure_line(ui, Failure::from(error), texts);
+        }
+        match target {
+            Target::NewClient | Target::Client { .. } => sheet.client(ui, intents),
+            Target::NewContact { .. } | Target::Contact { .. } => sheet.contact(ui),
+            Target::NewEntry { .. } | Target::Entry { .. } => sheet.history(ui),
+        }
+    };
+    let bar = |ui: &mut egui::Ui| form::commit_bar(ui, dirty, saving, texts);
+    let id = egui::Id::new("clients-editor");
+    let ((), commit) = form::editor(ui, id, body, bar);
+    let chosen = commit.map(|commit| match commit {
+        Commit::Save => Intent::Save,
+        Commit::Cancel => Intent::Cancel,
+    });
+    intents.extend(chosen);
 }

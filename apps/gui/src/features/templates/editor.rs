@@ -27,6 +27,7 @@ use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::ActionRole;
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::paged::Remote;
 use crate::worker::{Command, RequestTag};
@@ -82,6 +83,8 @@ struct Highlights {
 /// What a reply changes beyond the editor.
 pub enum Outcome {
     Nothing,
+    /// The files of the draft were written: its previews are out of date.
+    Rewritten,
     Promoted(Box<TemplateVersionView>),
     Discarded,
 }
@@ -454,13 +457,17 @@ impl Editor {
                 self.revision = view.revision;
                 self.files = view.files;
                 self.saved = text;
+                return Outcome::Rewritten;
             }
             (Op::Check, Reply::Checked(report)) => self.check = Some(Ok(report)),
             (Op::Checkout, Reply::CheckedOut(checkout)) => {
                 self.checkout = Some(checkout);
                 self.disk_unreloaded = true;
             }
-            (Op::Reload, Reply::Reloaded(report)) => self.reloaded(report),
+            (Op::Reload, Reply::Reloaded(report)) => {
+                self.reloaded(report);
+                return Outcome::Rewritten;
+            }
             (Op::Promote, Reply::Version(view)) => return Outcome::Promoted(view),
             (Op::Discard, Reply::Discarded) => return Outcome::Discarded,
             _ => self.failure = Some(Failure::BackendUnavailable),
@@ -541,7 +548,7 @@ impl Editor {
                 self.check_now(cx);
             }
             if button(synced, "templates.editor.preview") {
-                preview.request(cx, self.preview_request(0, cx.language));
+                preview.request(cx, self.preview_request(preview.window(), cx.language));
             }
             if button(synced, "templates.editor.checkout") {
                 self.checkout_clicked(cx);
@@ -552,7 +559,10 @@ impl Editor {
             if button(self.can_promote(), "templates.editor.save_version") {
                 self.promote_now(cx);
             }
-            if button(!self.is_busy(), "templates.editor.discard") {
+            let discard = texts.tr("templates.editor.discard");
+            let enabled = !self.is_busy();
+            if crate::widgets::button::add(ui, ActionRole::Destructive, enabled, discard).clicked()
+            {
                 self.ask = Some(Ask::Discard);
                 self.ask_focus = true;
             }
@@ -615,12 +625,14 @@ impl Editor {
             Ask::CheckoutAgain => [texts.tr("templates.editor.checkout_consequence")],
             Ask::Discard => [texts.tr("templates.editor.discard_consequence")],
         };
+        // Both end the checked-out copy or the draft: the owner's edits are
+        // overwritten or dropped.
         let dialog = Confirmation {
             id,
             title,
             consequences: &lines,
             accept,
-            role: crate::widgets::button::ActionRole::Primary,
+            role: ActionRole::Destructive,
         };
         match dialog::show(ctx, &dialog, &mut self.ask_focus, texts) {
             Some(true) => {

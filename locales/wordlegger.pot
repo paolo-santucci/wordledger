@@ -455,7 +455,7 @@ msgid "Copy diagnostics"
 msgstr ""
 
 msgctxt "app.page.home"
-msgid "Overview"
+msgid "Home"
 msgstr ""
 
 msgctxt "app.page.protection"

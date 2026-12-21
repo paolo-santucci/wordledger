@@ -10,9 +10,9 @@ use wl_backend_api::*;
 
 use super::Model;
 use super::worker::handle;
-use crate::features::Feature;
 use crate::features::catalog::harness::{Frame, Screen};
 use crate::features::documents::{self, Landed};
+use crate::features::{Feature, PageLayout};
 use crate::worker::Command;
 
 fn id(n: u8) -> RecordId {
@@ -683,4 +683,418 @@ fn a_changed_draft_is_saved_before_its_review_and_discard_asks_first() {
     desk.backend.queue("issue_credit_note", issue_plan());
     let frame = desk.press("credit_notes.review.plan");
     assert!(frame.shows("300.00 USD"), "{:?}", frame.texts);
+}
+
+// --- TASK-14: the fixed commit bar of the drafts and the issue reviews (FR-17, FR-18, NFR-08) ---
+
+/// A window of a given size, drawn headless frame by frame with the tree of
+/// accessibility nodes read back: where each control lies, and which has the focus.
+mod bar_window {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::worker::{Command, Tags};
+
+    pub const SIZES: [(f32, f32); 2] = [(900.0, 640.0), (1440.0, 900.0)];
+
+    pub struct Window {
+        ctx: egui::Context,
+        size: (f32, f32),
+        tags: Tags,
+        pub commands: Vec<Command>,
+        language: Language,
+    }
+
+    pub struct Seen {
+        pub focused: String,
+        pub controls: Vec<(String, Option<egui::Rect>)>,
+    }
+
+    impl Seen {
+        pub fn rect(&self, name: &str) -> egui::Rect {
+            let found = self.controls.iter().find(|(own, _)| own == name);
+            let found = found.unwrap_or_else(|| panic!("no {name:?} in {:?}", self.names()));
+            found.1.unwrap_or_else(|| panic!("{name:?} has no bounds"))
+        }
+
+        pub fn names(&self) -> Vec<&str> {
+            self.controls
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect()
+        }
+    }
+
+    fn name_of(update: &accesskit::TreeUpdate, node: &accesskit::Node) -> String {
+        let own = node.label().or_else(|| node.value());
+        let labelled = node.labelled_by().iter().find_map(|id| {
+            let (_, label) = update.nodes.iter().find(|(found, _)| found == id)?;
+            label.label().or_else(|| label.value())
+        });
+        labelled.or(own).unwrap_or_default().to_owned()
+    }
+
+    impl Window {
+        pub fn new(language: Language, size: (f32, f32)) -> Self {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            Self {
+                ctx,
+                size,
+                tags: Tags::default(),
+                commands: Vec::new(),
+                language,
+            }
+        }
+
+        pub fn viewport(&self) -> egui::Rect {
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(self.size.0, self.size.1))
+        }
+
+        pub fn frame(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Seen {
+            let input = egui::RawInput {
+                screen_rect: Some(self.viewport()),
+                events,
+                ..Default::default()
+            };
+            let (language, tags, commands) = (self.language, &mut self.tags, &mut self.commands);
+            let output = self.ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, tags, commands);
+                    feature.show(ui, &mut cx);
+                });
+            });
+            let update = output.platform_output.accesskit_update.expect("a tree");
+            let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
+            Seen {
+                focused: focused.map_or_else(String::new, |(_, node)| name_of(&update, node)),
+                controls: update
+                    .nodes
+                    .iter()
+                    .map(|(_, node)| {
+                        let bounds = node.bounds().map(|b| {
+                            let (min, max) = (
+                                egui::pos2(b.x0 as f32, b.y0 as f32),
+                                egui::pos2(b.x1 as f32, b.y1 as f32),
+                            );
+                            egui::Rect::from_min_max(min, max)
+                        });
+                        (name_of(&update, node), bounds)
+                    })
+                    .collect(),
+            }
+        }
+
+        /// Frames until layout and focus have settled.
+        pub fn settle(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Seen {
+            self.frame(feature, events);
+            for _ in 0..8 {
+                self.frame(feature, Vec::new());
+            }
+            self.frame(feature, Vec::new())
+        }
+
+        /// Scrolls the body by the wheel, with the pointer over it.
+        pub fn scroll(&mut self, feature: &mut impl Feature, delta: f32) -> Seen {
+            let at = egui::pos2(self.size.0 / 2.0, self.size.1 / 3.0);
+            self.frame(feature, vec![egui::Event::PointerMoved(at)]);
+            let wheel = egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, delta),
+                modifiers: egui::Modifiers::default(),
+            };
+            self.settle(feature, vec![wheel])
+        }
+
+        pub fn tab(&mut self, feature: &mut impl Feature) -> Seen {
+            let tab = egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            };
+            self.settle(feature, vec![tab])
+        }
+
+        /// The names Tab stops on, from the start, until the ring closes.
+        pub fn tab_ring(&mut self, feature: &mut impl Feature) -> Vec<String> {
+            let mut ring: Vec<String> = Vec::new();
+            for _ in 0..120 {
+                let focused = self.tab(feature).focused;
+                if ring.first() == Some(&focused) && ring.len() > 1 {
+                    break;
+                }
+                ring.push(focused);
+            }
+            ring
+        }
+
+        /// Tab until the control with this name has the focus.
+        pub fn tab_to(&mut self, feature: &mut impl Feature, name: &str) -> Seen {
+            for _ in 0..120 {
+                let seen = self.tab(feature);
+                if seen.focused == name {
+                    return seen;
+                }
+            }
+            panic!("Tab never reaches {name:?}");
+        }
+    }
+}
+use bar_window::{SIZES, Window};
+
+fn position(ring: &[String], name: &str) -> usize {
+    ring.iter()
+        .position(|own| own == name)
+        .unwrap_or_else(|| panic!("Tab never reaches {name:?}: {ring:?}"))
+}
+
+/// The commit actions lie inside the window at the top, the middle and the
+/// bottom of a body taller than it (NFR-08). Returns nothing; the body moves.
+fn assert_actions_inside(
+    feature: &mut impl Feature,
+    language: Language,
+    size: (f32, f32),
+    actions: &[String],
+    first: &str,
+) {
+    let mut window = Window::new(language, size);
+    let viewport = window.viewport();
+    let top = window.settle(feature, Vec::new());
+    let mut seen = vec![("top", top.rect(first).min.y, &top)];
+    let middle = window.scroll(feature, -200.0);
+    seen.push(("middle", middle.rect(first).min.y, &middle));
+    let bottom = window.scroll(feature, -100_000.0);
+    seen.push(("bottom", bottom.rect(first).min.y, &bottom));
+    for (place, _, frame) in &seen {
+        for action in actions {
+            let rect = frame.rect(action);
+            assert!(
+                viewport.contains_rect(rect),
+                "{action:?} at {place} of {size:?}: {rect:?}"
+            );
+        }
+    }
+    assert!(
+        seen[2].1 < seen[0].1 - 1.0,
+        "the body is taller than {size:?} and scrolls: {:?}",
+        seen.iter().map(|s| (s.0, s.1)).collect::<Vec<_>>()
+    );
+}
+
+fn cn_line(n: u8) -> CreditLineView {
+    CreditLineView {
+        invoice_line: InvoiceLineId(id(9)),
+        description: format!("Line {n}"),
+        amount: money("1.00"),
+    }
+}
+
+fn key(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    }
+}
+
+#[test]
+fn the_credit_note_draft_keeps_its_commit_bar_in_the_window_and_after_its_fields() {
+    for size in SIZES {
+        let draft = view(6, "", DocumentStatus::Draft);
+        let mut desk = Desk::with_rows(Language::En, vec![row(6, "", DocumentStatus::Draft)]);
+        desk.sync();
+        let mut tall = invoice("300.00", "700.00");
+        tall.lines = (0..20)
+            .map(|n| InvoiceLineView {
+                id: InvoiceLineId(id(20 + n)),
+                position: u32::from(n) + 1,
+                ..tall.lines[0].clone()
+            })
+            .collect();
+        desk.read(draft, tall);
+        desk.backend
+            .queue("finance_today", Ok::<_, BackendError>(day("2026-04-02")));
+        desk.press_named("R-6");
+        desk.press("credit_notes.open");
+        desk.model
+            .editor
+            .as_mut()
+            .expect("an editor")
+            .entries
+            .by_line = true;
+        desk.sync();
+        assert_eq!(desk.model.page_layout(), PageLayout::OwnScroll);
+
+        let save = desk.screen.tr("shell.commit.save");
+        let cancel = desk.screen.tr("shell.commit.cancel");
+        let review = desk.screen.tr("credit_notes.review");
+        let low = desk.screen.tr("credit_notes.field.notes");
+        let first = desk.screen.tr("credit_notes.scope.remainder");
+        let actions = [review.clone(), save.clone(), cancel.clone()];
+        assert_actions_inside(&mut desk.model, Language::En, size, &actions, &first);
+
+        let mut window = Window::new(Language::En, size);
+        let ring = window.tab_ring(&mut desk.model);
+        let order = [&low, &review, &save, &cancel].map(|name| position(&ring, name));
+        assert!(
+            order.windows(2).all(|pair| pair[0] < pair[1]),
+            "fields, actions, Cancel: {ring:?}"
+        );
+
+        let mut window = Window::new(Language::En, size);
+        let focused = window.tab_to(&mut desk.model, &low);
+        let (field, bar) = (focused.rect(&low), focused.rect(&save));
+        assert!(window.viewport().contains_rect(field), "{field:?}");
+        assert!(
+            field.max.y + 2.0 <= bar.min.y,
+            "the field and its outline clear the bar: {field:?} {bar:?}"
+        );
+
+        desk.model.close_editor();
+        assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+    }
+}
+
+#[test]
+fn the_credit_note_issue_review_keeps_its_actions_in_the_window_and_enter_never_accepts() {
+    for size in SIZES {
+        let draft = CreditNoteView {
+            lines: (1..=25).map(cn_line).collect(),
+            ..view(6, "", DocumentStatus::Draft)
+        };
+        let mut desk = Desk::with_rows(Language::En, vec![row(6, "", DocumentStatus::Draft)]);
+        desk.open("R-6", draft);
+        desk.backend
+            .queue("finance_today", Ok::<_, BackendError>(day("2026-04-02")));
+        desk.press("credit_notes.review");
+        desk.backend.queue("issue_credit_note", issue_plan());
+        desk.press("credit_notes.review.plan");
+        assert_eq!(desk.model.page_layout(), PageLayout::OwnScroll);
+        let plan = desk.screen.tr("credit_notes.review.plan");
+        let issue = desk.screen.tr("credit_notes.issue");
+        let cancel = desk.screen.tr("shell.commit.cancel");
+        let first = desk.screen.required("credit_notes.field.issue_on");
+
+        let actions = [plan.clone(), issue.clone(), cancel.clone()];
+        assert_actions_inside(&mut desk.model, Language::En, size, &actions, &first);
+
+        let mut window = Window::new(Language::En, size);
+        let ring = window.tab_ring(&mut desk.model);
+        let order = [&first, &plan, &issue, &cancel].map(|name| position(&ring, name));
+        assert!(
+            order.windows(2).all(|pair| pair[0] < pair[1]),
+            "fields, action, Cancel: {ring:?}"
+        );
+
+        let mut window = Window::new(Language::En, size);
+        window.tab_to(&mut desk.model, &issue);
+        window.commands.clear();
+        window.frame(&mut desk.model, vec![key(egui::Key::Enter)]);
+        window.settle(&mut desk.model, Vec::new());
+        assert_eq!(window.commands.len(), 0, "Enter does not accept");
+        // The same control does accept by Space, so that the check above can fail.
+        window.frame(&mut desk.model, vec![key(egui::Key::Space)]);
+        assert!(!window.commands.is_empty(), "Space accepts");
+
+        desk.model.close_editor();
+        desk.model.close_editor();
+        assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+    }
+}
+
+// --- TASK-19: the destructive roles of the credit note actions (BUG-009, FR-27, C12, C51) ---
+
+use crate::forms::flow::window::assert_roles;
+
+fn named(desk: &Desk, keys: &[&'static str]) -> Vec<String> {
+    keys.iter().map(|key| desk.screen.tr(key)).collect()
+}
+
+#[test]
+fn voiding_a_credit_note_is_destructive_in_the_record_and_in_its_dialog() {
+    let mut desk = voiding();
+    // The record form has the focus on the reason the user just typed; the
+    // focused Cancel of FR-28 belongs to the confirmation dialog (below).
+    let reason = desk.screen.tr("credit_notes.field.reason");
+    let frame = desk.sync();
+    assert!(frame.focused.starts_with(&reason), "{}", frame.focused);
+    let preview = VoidPreview {
+        released_jobs: Vec::new(),
+        turnover_removed: money("400.00"),
+        base_removed: money("368.00"),
+    };
+    let planned: Result<Outcome<CreditNoteView>> = Ok(Outcome::Planned(plan(
+        OperationId::CreditNoteVoid,
+        FinancialPreview::CreditVoid(preview),
+    )));
+    desk.backend.queue("void_credit_note", planned);
+    desk.press("credit_notes.void.plan");
+    let roles = (
+        named(&desk, &["credit_notes.void.confirm"]),
+        named(&desk, &["credit_notes.void.plan", "shell.commit.cancel"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "void dialog",
+    );
+
+    let issued = view(6, "2026-0007", DocumentStatus::Issued);
+    let mut desk = Desk::with_rows(
+        Language::En,
+        vec![row(6, "2026-0007", DocumentStatus::Issued)],
+    );
+    desk.open("2026-0007", issued);
+    let roles = (named(&desk, &["credit_notes.void"]), Vec::new());
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "issued record",
+    );
+}
+
+#[test]
+fn discarding_a_draft_credit_note_is_destructive_and_issuing_is_not() {
+    let draft = view(6, "", DocumentStatus::Draft);
+    let mut desk = Desk::with_rows(Language::En, vec![row(6, "", DocumentStatus::Draft)]);
+    desk.open("R-6", draft);
+    let roles = (
+        named(&desk, &["credit_notes.discard"]),
+        named(&desk, &["credit_notes.review"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "draft bar",
+    );
+    let frame = desk.press("credit_notes.discard");
+    assert_eq!(frame.focused, desk.screen.tr("policy.confirm.cancel"));
+    let roles = (
+        named(&desk, &["credit_notes.discard.confirm"]),
+        named(&desk, &["policy.confirm.cancel"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "discard dialog",
+    );
+
+    let mut desk = reviewing(Language::En);
+    desk.sync();
+    let roles = (Vec::new(), named(&desk, &["credit_notes.issue"]));
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "issue review",
+    );
 }

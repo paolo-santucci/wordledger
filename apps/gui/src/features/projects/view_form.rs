@@ -3,8 +3,8 @@
 // <!-- CANON GAP: V14/V60 name an editable project code, a PM contact and a
 // Completed choice; the code is allocated by the backend, projects have no
 // contact and completion is an action of the record. -->
-// <!-- CANON GAP: C31 asks for a fixed commit bar; it scrolls with the shell's
-// one scroll area. -->
+
+use std::cell::RefCell;
 
 use eframe::egui;
 use wl_backend_api::{BackendError, FieldId, SpecialStatusView};
@@ -31,12 +31,45 @@ pub fn show(
     let Some(editor) = &mut model.editor else {
         return;
     };
+    let state = RefCell::new((editor, intents));
+    form::editor(
+        ui,
+        egui::Id::new("project-form"),
+        |ui| {
+            let mut shared = state.borrow_mut();
+            let (editor, intents) = &mut *shared;
+            body(ui, editor, &offered, statuses_failure, texts, intents);
+        },
+        |ui| {
+            let mut shared = state.borrow_mut();
+            let (editor, intents) = &mut *shared;
+            let (dirty, saving) = (editor.draft.is_dirty(), editor.draft.is_saving());
+            intents.extend(
+                form::commit_bar(ui, dirty, saving, texts).map(|commit| match commit {
+                    Commit::Save => Intent::Save,
+                    Commit::Cancel => Intent::Cancel,
+                }),
+            );
+        },
+    );
+}
+
+/// The fields, and the failure and comparison above them, scroll above the
+/// fixed commit bar (C31).
+fn body(
+    ui: &mut egui::Ui,
+    editor: &mut Editor,
+    offered: &[SpecialStatusView],
+    statuses_failure: Option<Failure>,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     let title = match editor.target {
         Target::New => "projects.form.new",
         Target::Project { .. } => "projects.form.edit",
     };
     ui.strong(texts.tr(title));
-    comparison(ui, editor, &offered, texts, intents);
+    comparison(ui, editor, offered, texts, intents);
     form::error_summary(ui, editor.draft.errors(), texts);
     // Field refusals are shown beside their fields.
     if let Some(error) = editor.draft.failure()
@@ -48,20 +81,13 @@ pub fn show(
     input(ui, editor, FieldId::ProjectName, texts);
     input(ui, editor, FieldId::ProjectStartAt, texts);
     input(ui, editor, FieldId::ProjectDeadlineAt, texts);
-    special_statuses(ui, editor, &offered, texts, intents);
+    special_statuses(ui, editor, offered, texts, intents);
     if let Some(failure) = statuses_failure
         && state::error(ui, failure, texts).is_some()
     {
         intents.push(Intent::Reload);
     }
     input(ui, editor, FieldId::ProjectDescription, texts);
-    let (dirty, saving) = (editor.draft.is_dirty(), editor.draft.is_saving());
-    intents.extend(
-        form::commit_bar(ui, dirty, saving, texts).map(|commit| match commit {
-            Commit::Save => Intent::Save,
-            Commit::Cancel => Intent::Cancel,
-        }),
-    );
 }
 
 /// Chosen once, for a new project.

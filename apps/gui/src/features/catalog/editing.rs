@@ -11,6 +11,7 @@ use crate::features::Context;
 use crate::forms::draft::Draft;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Difference, Resolution};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form::{self, Commit, Field};
@@ -268,9 +269,9 @@ impl<F: Form> Editing<F> {
         open.is_some_and(|open| std::mem::take(&mut open.focus))
     }
 
-    /// The failure, the comparison and the commit bar below the fields (C31).
-    /// `shown` turns an entry into what the owner reads.
-    pub fn footer(
+    /// The failure text and the comparison with the record changed elsewhere
+    /// (C53): they scroll with the fields. Returns the owner's resolution.
+    pub fn messages(
         &self,
         ui: &mut egui::Ui,
         shown: impl Fn(FieldId, String) -> String,
@@ -296,27 +297,37 @@ impl<F: Form> Editing<F> {
                 .collect();
             intent = conflict::show(ui, &differences, texts).map(EditIntent::Resolve);
         }
-        let commit = form::commit_bar(ui, self.is_dirty(), self.is_saving(), texts);
-        intent.or(commit.map(|commit| match commit {
-            Commit::Save => EditIntent::Save,
-            Commit::Cancel => EditIntent::Cancel,
-        }))
+        intent
     }
 
-    /// The C51 dialog of the write under review, described by the caller.
+    /// The commit bar (C31): Save, also Ctrl+S, and Cancel.
+    pub fn bar(&self, ui: &mut egui::Ui, texts: &'static Catalog) -> Option<EditIntent> {
+        self.open.as_ref()?;
+        let commit = form::commit_bar(ui, self.is_dirty(), self.is_saving(), texts);
+        commit.map(|commit| match commit {
+            Commit::Save => EditIntent::Save,
+            Commit::Cancel => EditIntent::Cancel,
+        })
+    }
+
+    /// The C51 dialog of the write under review, described by the caller. The
+    /// accept button has the role of that write: destructive when it ends,
+    /// removes or overwrites something (FR-28).
     pub fn confirmation(
         &mut self,
         ctx: &egui::Context,
         describe: impl FnOnce(&F::Write) -> (String, String, String),
+        role: impl FnOnce(&F::Write) -> ActionRole,
         texts: &'static Catalog,
     ) -> Option<EditIntent> {
-        let (title, consequence, accept) = describe(self.review.as_ref()?);
+        let write = self.review.as_ref()?;
+        let (title, consequence, accept) = describe(write);
         let dialog = Confirmation {
             id: "record-write",
             title: &title,
             consequences: &[&consequence],
             accept: &accept,
-            role: crate::widgets::button::ActionRole::Primary,
+            role: role(write),
         };
         let chosen = dialog::show(ctx, &dialog, &mut self.focus_review, texts);
         chosen.map(EditIntent::Confirm)

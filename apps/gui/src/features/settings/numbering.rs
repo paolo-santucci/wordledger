@@ -18,6 +18,7 @@ use crate::features::catalog::worker::Clients;
 use crate::forms::flow::failed;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form;
@@ -28,6 +29,8 @@ use crate::widgets::picker::{Choice, Picker, PickerEvent};
 use crate::widgets::state;
 use crate::widgets::status::Tone;
 use crate::worker::{Command, RequestTag};
+
+use super::view::{action_row, save_key, state_text};
 
 /// What the views ask for.
 #[derive(Debug)]
@@ -191,6 +194,9 @@ pub struct Model {
     archiving: Option<Archiving>,
     pending: Option<RequestTag>,
     pub failure: Option<Failure>,
+    /// The sequence selected when the list was dropped, found again by its
+    /// identifier once the list is read.
+    reselect: Option<NumberingId>,
 }
 
 impl Editor {
@@ -287,10 +293,11 @@ impl Model {
                     }),
                     _ => Err(wrong),
                 });
-                if self.list.accept(tag, result)
-                    && let Some(editor) = &mut self.editor
-                {
-                    editor.follow(self.list.rows());
+                if self.list.accept(tag, result) {
+                    self.reselected();
+                    if let Some(editor) = &mut self.editor {
+                        editor.follow(self.list.rows());
+                    }
                 }
             }
             CLIENTS => {
@@ -358,6 +365,30 @@ impl Model {
     pub fn reload(&mut self) {
         self.list.invalidate();
         self.selected = None;
+    }
+
+    /// A sequence changed elsewhere (a number was issued): the list is read
+    /// again. Drops what was read; keeps what was typed and every pending write.
+    pub fn refresh(&mut self) {
+        let rows = self.list.rows();
+        if !rows.is_empty() {
+            self.reselect = self
+                .selected
+                .and_then(|index| rows.get(index))
+                .and_then(|row| row.view.id);
+        }
+        self.list.invalidate();
+    }
+
+    /// The selection follows its sequence to its new place, or ends with it.
+    fn reselected(&mut self) {
+        let Some(id) = self.reselect.take() else {
+            let rows = self.list.rows().len();
+            self.selected = self.selected.filter(|index| *index < rows);
+            return;
+        };
+        let rows = self.list.rows();
+        self.selected = rows.iter().position(|row| row.view.id == Some(id));
     }
 
     /// A new epoch: what was read is dropped, what was typed stays.
@@ -557,15 +588,18 @@ impl Model {
     pub fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
-        ui.strong(texts.tr("settings.numbering.title"));
-        let saving = self.is_saving();
+        let state = (self.is_dirty(), self.is_saving(), self.failure);
         let mut intent = match &mut self.editor {
-            Some(editor) => form_view(ui, editor, saving, texts),
-            None => list_view(ui, self, texts),
+            Some(editor) => editor_page(ui, editor, state, texts),
+            None => {
+                ui.strong(texts.tr("settings.numbering.title"));
+                let intent = list_view(ui, self, texts);
+                if let Some(failure) = self.failure {
+                    failed(ui, failure, texts);
+                }
+                intent
+            }
         };
-        if let Some(failure) = self.failure {
-            failed(ui, failure, texts);
-        }
         let title = texts.tr("settings.numbering.choose_client");
         if let Some(event) = self.picker.show(ui.ctx(), title, None, texts) {
             intent = Some(Intent::Picker(event));
@@ -577,7 +611,7 @@ impl Model {
                 title: texts.tr("settings.numbering.archive_title"),
                 consequences: &body,
                 accept: texts.tr("settings.numbering.archive_accept"),
-                role: crate::widgets::button::ActionRole::Primary,
+                role: ActionRole::Destructive,
             };
             let focus = &mut archiving.focus_cancel;
             if let Some(accepted) = dialog::show(ui.ctx(), &dialog, focus, texts) {
@@ -653,7 +687,8 @@ fn list_view(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Optio
         if ui.button(texts.tr("settings.numbering.set_next")).clicked() {
             intent = Some(Intent::SetNext(index));
         }
-        if ui.button(texts.tr("settings.numbering.archive")).clicked() {
+        let archive = texts.tr("settings.numbering.archive");
+        if button::add(ui, ActionRole::Destructive, true, archive).clicked() {
             intent = Some(Intent::Archive(index));
         }
     });
@@ -749,10 +784,29 @@ fn input(
     ui.add_space(FIELD_GAP);
 }
 
+/// The open form in the fixed frame of `form::editor`: the fields, the failure
+/// and the comparison scroll above the bar.
+fn editor_page(
+    ui: &mut egui::Ui,
+    editor: &mut Editor,
+    (dirty, saving, failure): (bool, bool, Option<Failure>),
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let stale = editor.stale;
+    let body = |ui: &mut egui::Ui| {
+        ui.strong(texts.tr("settings.numbering.title"));
+        form_view(ui, editor, failure, texts)
+    };
+    let bar = |ui: &mut egui::Ui| bar(ui, (dirty, stale, saving), texts);
+    let id = egui::Id::new("settings-numbering-editor");
+    let (body, bar) = form::editor(ui, id, body, bar);
+    bar.or(body)
+}
+
 fn form_view(
     ui: &mut egui::Ui,
     editor: &mut Editor,
-    saving: bool,
+    failure: Option<Failure>,
     texts: &'static Catalog,
 ) -> Option<Intent> {
     let mut intent = None;
@@ -844,6 +898,9 @@ fn form_view(
             input(ui, refusal, focus, (Slot::Next, label, true), value, texts);
         }
     }
+    if let Some(failure) = failure {
+        failed(ui, failure, texts);
+    }
     if editor.stale {
         intent = conflict::show(ui, &[], texts)
             .and_then(|resolution| match resolution {
@@ -853,22 +910,29 @@ fn form_view(
             })
             .or(intent);
     }
-    let shortcut = ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
-    ui.separator();
-    ui.horizontal(|ui| {
-        let save = egui::Button::new(texts.tr("settings.numbering.save"));
-        if ui.add_enabled(!editor.stale && !saving, save).clicked() {
-            intent = Some(Intent::Save);
-        }
-        if saving {
-            ui.spinner();
-            ui.label(texts.tr("shell.commit.saving"));
-        }
-        if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-            intent = Some(Intent::Cancel);
-        }
-    });
-    intent.or(shortcut.then_some(Intent::Save))
+    intent
+}
+
+/// C31: Save, then Cancel rightmost (AM-13). A sequence changed elsewhere
+/// cannot be saved over (C53).
+fn bar(
+    ui: &mut egui::Ui,
+    (dirty, stale, saving): (bool, bool, bool),
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    let shortcut = save_key(ui);
+    let chosen = action_row(
+        ui,
+        |ui| state_text(ui, dirty, saving, texts),
+        |ui| {
+            let save = texts.tr("settings.numbering.save");
+            let save = button::add(ui, ActionRole::Primary, !stale && !saving, save);
+            let cancel = ui.button(texts.tr("shell.commit.cancel"));
+            let cancel = cancel.clicked().then_some(Intent::Cancel);
+            save.clicked().then_some(Intent::Save).or(cancel)
+        },
+    );
+    chosen.or((shortcut && !saving).then_some(Intent::Save))
 }
 
 #[cfg(test)]
@@ -1090,5 +1154,97 @@ mod tests {
         desk.press("settings.numbering.archive_accept");
         assert_eq!(desk.asked("archive_numbering").len(), 1);
         assert_eq!(desk.asked("list_numbering").len(), 2);
+    }
+
+    #[test]
+    fn refreshing_reads_the_list_again_and_keeps_the_selection_and_the_typed_values() {
+        let mut desk = Desk::new(Language::En, vec![active()]);
+        desk.sync();
+        desk.section.0.selected = Some(0);
+        let mut commands = Vec::new();
+        let mut cx = Context::new(Language::En, &mut desk.screen.tags, &mut commands);
+        desk.section.0.act(super::Intent::Edit(0), &mut cx);
+        let editor = desk.section.0.editor.as_mut().expect("an editor");
+        let super::Form::Format { prefix, .. } = &mut editor.form else {
+            panic!("a format editor");
+        };
+        prefix.push_str("X-");
+
+        desk.section.0.refresh();
+        assert!(desk.section.0.list.needs_load());
+        desk.listing(vec![active()]);
+        desk.sync();
+
+        assert_eq!(desk.asked("list_numbering").len(), 2);
+        assert_eq!(desk.section.0.selected, Some(0));
+        assert!(desk.section.0.is_dirty());
+        let editor = desk.section.0.editor.as_ref().expect("the editor stays");
+        let super::Form::Format { prefix, .. } = &editor.form else {
+            panic!("a format editor");
+        };
+        assert_eq!(prefix, "X-");
+    }
+
+    #[test]
+    fn refreshing_drops_the_selection_of_a_row_that_is_gone() {
+        let mut desk = Desk::new(Language::En, vec![active()]);
+        desk.sync();
+        desk.section.0.selected = Some(0);
+        desk.section.0.refresh();
+        desk.listing(Vec::new());
+        desk.sync();
+        assert_eq!(desk.section.0.selected, None);
+    }
+
+    use crate::widgets::grid::view_bar::role_probe::{
+        THEMES, assert_destructive, assert_not_destructive, drawn, key,
+    };
+
+    impl Desk {
+        fn painted(&mut self, dark: bool) -> Vec<eframe::egui::epaint::ClippedShape> {
+            let (language, mut commands) = (self.screen.language, Vec::new());
+            let (section, tags) = (&mut self.section, &mut self.screen.tags);
+            drawn(dark, |ui| {
+                let mut cx = Context::new(language, tags, &mut commands);
+                section.show(ui, &mut cx);
+            })
+        }
+    }
+
+    #[test]
+    fn archiving_a_numbering_is_destructive_and_its_neighbours_are_not() {
+        for dark in THEMES {
+            let mut desk = Desk::new(Language::En, vec![active()]);
+            desk.press_named("Invoice");
+            let shapes = desk.painted(dark);
+            let label = |context| desk.screen.tr(context);
+            assert_destructive(&shapes, dark, &label("settings.numbering.archive"));
+            for neutral in [
+                "settings.numbering.new",
+                "settings.numbering.edit",
+                "settings.numbering.set_next",
+            ] {
+                assert_not_destructive(&shapes, dark, &label(neutral));
+            }
+        }
+    }
+
+    #[test]
+    fn the_archive_dialog_accepts_destructively_and_neither_enter_nor_escape_writes() {
+        for dark in THEMES {
+            let mut desk = Desk::new(Language::En, vec![active()]);
+            desk.press_named("Invoice");
+            desk.press("settings.numbering.archive");
+            let cancel = desk.screen.tr("policy.confirm.cancel");
+            assert_eq!(desk.sync().focused, cancel);
+            let shapes = desk.painted(dark);
+            let accept = desk.screen.tr("settings.numbering.archive_accept");
+            assert_destructive(&shapes, dark, &accept);
+            for pressed in [eframe::egui::Key::Enter, eframe::egui::Key::Escape] {
+                desk.screen.frame(&mut desk.section, vec![key(pressed)]);
+                desk.sync();
+            }
+            assert!(desk.asked("archive_numbering").is_empty());
+        }
     }
 }

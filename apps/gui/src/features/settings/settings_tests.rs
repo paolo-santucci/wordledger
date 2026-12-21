@@ -529,3 +529,143 @@ fn a_failed_list_is_an_error_and_is_retried_by_keyboard() {
             .any(|(_, request)| matches!(request, Request::Statuses(_)))
     );
 }
+
+/// The folders group on its own.
+#[derive(Default)]
+struct FoldersSection(super::folders::Model);
+
+impl Feature for FoldersSection {
+    fn show(&mut self, ui: &mut eframe::egui::Ui, cx: &mut crate::features::Context) {
+        self.0.show(ui, cx);
+    }
+
+    fn invalidate(&mut self) {
+        self.0.invalidate();
+    }
+}
+
+fn folder_requests(screen: &mut Screen) -> Vec<(RequestTag, super::folders::Request)> {
+    screen
+        .commands
+        .drain(..)
+        .filter_map(|command| match command {
+            Command::Folders(tag, request) => Some((tag, request)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn refreshing_the_folders_view_reads_again_and_keeps_what_was_typed_and_written() {
+    use super::folders::{Reply, Request};
+
+    let (mut screen, mut section) = (Screen::new(Language::En), FoldersSection::default());
+    screen.settle(&mut section);
+    for (tag, request) in folder_requests(&mut screen) {
+        let reply = match request {
+            Request::Settings => Reply::Settings(FolderSettingsView {
+                root: None,
+                create_on_record_creation: false,
+            }),
+            _ => Reply::Templates(Vec::new()),
+        };
+        section.0.apply(tag, Ok(reply));
+    }
+    screen.settle(&mut section);
+    let choose = screen.tr("settings.folders.choose_root");
+    screen.press(&mut section, &choose);
+    let path = screen.tr("settings.folders.root_path");
+    screen.enter(&mut section, &path, "/synthetic/business");
+    let apply = screen.tr("settings.folders.use_folder");
+    screen.press(&mut section, &apply);
+    let mut writes = folder_requests(&mut screen);
+    let (write, request) = writes.pop().expect("the root is written");
+    assert!(matches!(request, Request::SetRoot(_)), "{request:?}");
+    assert!(section.0.is_saving());
+
+    section.0.refresh_view();
+    screen.settle(&mut section);
+
+    let again = folder_requests(&mut screen);
+    assert!(
+        again
+            .iter()
+            .any(|(_, request)| matches!(request, Request::Settings)),
+        "the settings are read again: {again:?}"
+    );
+    assert!(section.0.is_saving(), "the pending write is kept");
+    assert!(section.0.is_dirty(), "the typed path is kept");
+    section.0.apply(write, Ok(Reply::RootSet));
+    assert!(
+        !section.0.is_saving(),
+        "the write completed with its result"
+    );
+}
+
+#[test]
+fn ctrl_s_in_the_mode_review_applies_once_and_the_bar_orders_apply_before_cancel() {
+    use super::groups_tests::layout::{CASES, opened};
+    let mode = CASES
+        .iter()
+        .find(|case| case.name == "mode")
+        .expect("the mode case");
+    let (mut desk, mut model) = opened(mode, 900.0, 640.0);
+    let stops = desk.tab_cycle(&mut model);
+    let (apply, cancel) = (
+        desk.tr("settings.mode.apply"),
+        desk.tr("shell.commit.cancel"),
+    );
+    let at = |name: &String| stops.iter().position(|stop| stop == name).expect("a stop");
+    assert!(at(&apply) < at(&cancel), "{stops:?}");
+    desk.sent(&mut model);
+
+    desk.ctrl_s(&mut model);
+
+    let commands = desk.sent(&mut model);
+    let applied = commands
+        .iter()
+        .filter(|command| matches!(command, Command::Settings(_, Request::SetMode { .. })));
+    assert_eq!(applied.count(), 1);
+}
+
+/// FR-27: removing the validator is destructive; changing it is not.
+mod validator_roles {
+    use wl_backend_api::{Language, ValidatorState, ValidatorStatus};
+
+    use crate::features::Context;
+    use crate::features::settings::documents::{Model, Reply, Request};
+    use crate::i18n::catalog;
+    use crate::widgets::grid::view_bar::role_probe::{
+        THEMES, assert_destructive, assert_not_destructive, drawn,
+    };
+    use crate::worker::{Command, Tags};
+
+    #[test]
+    fn removing_the_validator_is_destructive_and_changing_it_is_not() {
+        let texts = catalog(Language::En);
+        for dark in THEMES {
+            let (mut model, mut tags) = (Model::default(), Tags::default());
+            let mut show = |model: &mut Model| {
+                let mut commands = Vec::new();
+                let shapes = drawn(dark, |ui| {
+                    let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+                    model.show(ui, &mut cx);
+                });
+                (shapes, commands)
+            };
+            let (_, mut commands) = show(&mut model);
+            let Some(Command::DocumentSettings(tag, Request::Status)) = commands.pop() else {
+                panic!("the status is read first");
+            };
+            let status = ValidatorStatus {
+                state: ValidatorState::Ready,
+                executable_display: Some("/synthetic/verapdf".to_owned()),
+                version: Some("1.0".to_owned()),
+            };
+            model.apply(tag, Ok(Reply::Status(status)));
+            let (shapes, _) = show(&mut model);
+            assert_destructive(&shapes, dark, texts.tr("settings.validator.remove"));
+            assert_not_destructive(&shapes, dark, texts.tr("settings.validator.change"));
+        }
+    }
+}

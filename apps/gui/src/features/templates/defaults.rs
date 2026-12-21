@@ -239,6 +239,22 @@ impl Defaults {
         language: Language,
         texts: &'static Catalog,
     ) -> Option<Commit> {
+        let (dirty, saving) = (self.is_dirty(), self.is_saving());
+        let id = egui::Id::new("templates-defaults-editor");
+        let body = |ui: &mut egui::Ui| self.table(ui, rows, language, texts);
+        let bar = |ui: &mut egui::Ui| form::commit_bar(ui, dirty, saving, texts);
+        form::editor(ui, id, body, bar).1
+    }
+
+    /// C31 editor body: the failure of the read and one row for each type; the
+    /// per-row failures of a save are part of the rows.
+    fn table(
+        &mut self,
+        ui: &mut egui::Ui,
+        rows: &[TemplateRow],
+        language: Language,
+        texts: &'static Catalog,
+    ) {
         if let Some(failure) = self.loaded.failure()
             && state::error(ui, failure, texts) == Some(PanelAction::Retry)
         {
@@ -256,7 +272,6 @@ impl Defaults {
                     ui.end_row();
                 }
             });
-        form::commit_bar(ui, self.is_dirty(), self.is_saving(), texts)
     }
 
     fn row(

@@ -57,6 +57,8 @@ struct Screen {
     ctx: egui::Context,
     guard: Guard,
     form: Form,
+    /// The accessibility tree of the last frame.
+    tree: Option<egui::accesskit::TreeUpdate>,
 }
 
 impl Screen {
@@ -67,7 +69,9 @@ impl Screen {
             ctx: egui::Context::default(),
             guard,
             form: Form::dirty(),
+            tree: None,
         };
+        screen.ctx.enable_accesskit();
         // The modal is measured, then focused.
         screen.frame(None);
         screen.frame(None);
@@ -87,14 +91,19 @@ impl Screen {
             .collect();
         let input = egui::RawInput {
             events,
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(900.0, 640.0),
+            )),
             ..Default::default()
         };
         let (mut tags, mut commands) = (Tags::default(), Vec::<Command>::new());
         let mut left = None;
-        let _ = self.ctx.run(input, |ctx| {
+        let output = self.ctx.run(input, |ctx| {
             let mut cx = Context::new(Language::En, &mut tags, &mut commands);
             left = self.guard.show(ctx, &mut self.form, &mut cx);
         });
+        self.tree = output.platform_output.accesskit_update;
         left
     }
 
@@ -105,6 +114,96 @@ impl Screen {
             self.frame(None);
         }
         self.frame(Some(key))
+    }
+}
+
+/// The three answers in Tab order.
+const ANSWERS: [&str; 3] = [
+    "shell.unsaved.keep",
+    "shell.unsaved.discard",
+    "shell.unsaved.save",
+];
+
+impl Screen {
+    /// Ids, labels and bounds, in the order of the accessibility tree.
+    fn nodes(&self) -> Vec<(egui::accesskit::NodeId, String, f64)> {
+        let tree = self.tree.as_ref().expect("a tree");
+        let mut nodes = Vec::new();
+        let mut next = vec![tree.tree.as_ref().map_or(tree.focus, |t| t.root)];
+        while let Some(id) = next.pop() {
+            let Some((_, node)) = tree.nodes.iter().find(|(other, _)| *other == id) else {
+                continue;
+            };
+            let left = node.bounds().map_or(0.0, |bounds| bounds.x0);
+            nodes.push((id, node.label().unwrap_or_default().to_owned(), left));
+            next.extend(node.children().iter().rev());
+        }
+        nodes
+    }
+
+    fn focused(&self) -> String {
+        let focus = self.tree.as_ref().expect("a tree").focus;
+        let found = self.nodes().into_iter().find(|(id, ..)| *id == focus);
+        found.map(|(_, label, _)| label).unwrap_or_default()
+    }
+
+    fn tab(&mut self, times: usize) {
+        for _ in 0..times {
+            self.frame(Some(egui::Key::Tab));
+            self.frame(None);
+        }
+    }
+}
+
+fn answers() -> [String; 3] {
+    ANSWERS.map(|key| catalog(Language::En).tr(key).to_owned())
+}
+
+#[test]
+fn fr_29_v43_reads_save_discard_keep_and_tabs_keep_discard_save() {
+    let mut screen = Screen::guarding(Leave::Back);
+    let [keep, discard, save] = answers();
+    let listed: Vec<_> = screen
+        .nodes()
+        .into_iter()
+        .filter(|(_, label, _)| [&keep, &discard, &save].contains(&label))
+        .collect();
+    let order: Vec<&String> = listed.iter().map(|(_, label, _)| label).collect();
+    assert_eq!(order, [&keep, &discard, &save]);
+    let lefts: Vec<f64> = listed.iter().map(|&(.., left)| left).collect();
+    assert!(lefts[2] < lefts[1] && lefts[1] < lefts[0], "{lefts:?}");
+    for expected in [&keep, &discard, &save] {
+        assert_eq!(&screen.focused(), expected);
+        screen.tab(1);
+    }
+}
+
+#[test]
+fn fr_29_enter_never_discards_or_saves() {
+    for tabs in [1, 2] {
+        let mut screen = Screen::guarding(Leave::Back);
+        assert_eq!(screen.choose(tabs, egui::Key::Enter), None);
+        screen.frame(None);
+        assert!(screen.guard.is_open(), "{tabs}");
+        assert!(screen.form.is_dirty());
+        assert_eq!(screen.form.writes, 0);
+    }
+}
+
+#[test]
+fn fr_29_space_activates_each_answer_and_escape_keeps() {
+    for (tabs, key, writes, dirty) in [
+        (0, egui::Key::Space, 0, true),
+        (1, egui::Key::Space, 0, false),
+        (2, egui::Key::Space, 1, true),
+        (1, egui::Key::Escape, 0, true),
+    ] {
+        let mut screen = Screen::guarding(Leave::Back);
+        let left = screen.choose(tabs, key);
+        assert_eq!(left.is_some(), !dirty, "{tabs} {key:?}");
+        assert_eq!(screen.form.writes, writes, "{tabs} {key:?}");
+        assert_eq!(screen.form.is_dirty(), dirty, "{tabs} {key:?}");
+        assert_eq!(screen.guard.is_open(), writes == 1, "{tabs} {key:?}");
     }
 }
 
@@ -871,4 +970,68 @@ fn fr_ux_04_ctrl_w_without_an_open_record_leaves_nothing() {
     let key = Some((egui::Key::W, egui::Modifiers::COMMAND));
     let (left, _) = navigate(&ctx, &mut shell, 1200.0, key);
     assert_eq!(left, None);
+}
+
+// --- TASK-11: page names (C-11), page layout and the shell modal flag ---
+
+#[test]
+fn every_route_title_is_different_in_both_languages() {
+    for language in [Language::En, Language::It] {
+        let texts = catalog(language);
+        let mut seen = std::collections::BTreeMap::new();
+        for route in Route::ALL {
+            let title = texts.tr(route.title());
+            let other = seen.insert(title, route);
+            assert!(
+                other.is_none(),
+                "{language:?}: {route:?} and {other:?} are both {title:?}"
+            );
+        }
+    }
+}
+
+/// The catalog entry of `context` and its blank line, cut out of a .po text.
+fn without(source: &str, context: &str) -> String {
+    let marker = format!("msgctxt \"{context}\"");
+    source
+        .split("\n\n")
+        .filter(|block| !block.contains(&marker))
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+#[test]
+fn home_and_dashboard_still_differ_without_their_italian_entries() {
+    let shared_it = include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po");
+    let dashboard_it = include_str!("../../../../locales/it/LC_MESSAGES/fragments/dashboard.po");
+    let shared_en = include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po");
+    let dashboard_en = include_str!("../../../../locales/en/LC_MESSAGES/fragments/dashboard.po");
+    let italian = [
+        without(shared_it, "app.page.home"),
+        without(dashboard_it, "dashboard.title"),
+    ];
+    let texts = crate::i18n::Catalog::new(
+        &[italian[0].as_str(), italian[1].as_str()],
+        &[shared_en, dashboard_en],
+    );
+    assert_ne!(
+        texts.tr(Route::Home.title()),
+        texts.tr(Route::Dashboard.title())
+    );
+}
+
+#[test]
+fn a_feature_scrolls_in_the_shell_unless_it_says_otherwise() {
+    assert_eq!(
+        Form::dirty().page_layout(),
+        crate::features::PageLayout::ShellScroll
+    );
+}
+
+#[test]
+fn a_pending_guard_counts_as_an_open_modal() {
+    let mut shell = Shell::default();
+    assert!(!shell.modal_open());
+    assert_eq!(shell.guard.request(Leave::Close, true), None);
+    assert!(shell.modal_open());
 }

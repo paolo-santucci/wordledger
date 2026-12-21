@@ -54,6 +54,12 @@ impl Shell {
         self.guard.request(leave, !self.guarded.is_empty())
     }
 
+    /// Whether a modal dialog of the shell is waiting; it is drawn after the
+    /// page, so the page asks first (FR-30).
+    pub fn modal_open(&self) -> bool {
+        self.guard.is_open()
+    }
+
     /// Draws the V43 dialog, if open, and returns what may now happen.
     pub fn show_guard(
         &mut self,

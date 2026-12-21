@@ -21,6 +21,7 @@ use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form::{self, Field};
 use crate::widgets::metrics::{FIELD_GAP, SECTION_GAP};
@@ -43,6 +44,54 @@ enum Asking {
     Move,
     /// Replacing sends what is there to the trash.
     Replace,
+}
+
+/// What the commit bar was asked for.
+enum Pressed {
+    Submit,
+    Cancel,
+}
+
+/// What the commit bar shows.
+#[derive(Clone, Copy)]
+struct Bar {
+    saving: bool,
+    dirty: bool,
+    usable: bool,
+}
+
+impl Bar {
+    /// The state on the left; the action then Cancel on the right, Cancel
+    /// rightmost (AM-13). Laid out left to right so that Tab follows the
+    /// reading order, and pushed right by the width the pair took before.
+    fn show(self, ui: &mut egui::Ui, texts: &'static Catalog) -> Option<Pressed> {
+        ui.separator();
+        ui.horizontal(|ui| {
+            if self.saving {
+                ui.spinner();
+                ui.label(texts.tr("shell.commit.saving"));
+            } else if self.dirty {
+                ui.label(texts.tr("shell.commit.dirty"));
+            }
+            let width_id = ui.id().with("associate-actions");
+            let last = ui.data(|data| data.get_temp::<f32>(width_id));
+            ui.add_space((ui.available_width() - last.unwrap_or(0.0)).max(0.0));
+            let actions = ui.horizontal(|ui| {
+                let submit = egui::Button::new(texts.tr("files.add.submit"));
+                let submit = ui.add_enabled(self.usable, submit).clicked();
+                let cancel = ui.button(texts.tr("shell.commit.cancel")).clicked();
+                let cancel = cancel.then_some(Pressed::Cancel);
+                submit.then_some(Pressed::Submit).or(cancel)
+            });
+            let width = actions.response.rect.width();
+            if last.is_none_or(|last| (width - last).abs() > 0.5) {
+                ui.data_mut(|data| data.insert_temp(width_id, width));
+                ui.ctx().request_repaint();
+            }
+            actions.inner
+        })
+        .inner
+    }
 }
 
 pub struct Form {
@@ -172,7 +221,30 @@ impl Form {
         self.call.send(cx, ADOPT, Request::Adopt { record, folder });
     }
 
+    /// C31 editor frame: the fields scroll above the bar, which holds the
+    /// action and Cancel. The failure and the conflicts are part of the body.
     pub fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
+        let texts = cx.texts;
+        let busy = self.call.is_busy();
+        let state = Bar {
+            saving: busy && !self.adopting,
+            dirty: self.is_dirty(),
+            usable: !busy && !self.lines().is_empty(),
+        };
+        let id = egui::Id::new("files-associate-editor");
+        let (_, pressed) = form::editor(ui, id, |ui| self.body(ui, cx), |ui| state.show(ui, texts));
+        match pressed {
+            Some(Pressed::Submit) if self.mode == AssociateMode::Move => {
+                self.asking = Some((Asking::Move, true));
+            }
+            Some(Pressed::Submit) => self.submit(None, cx),
+            Some(Pressed::Cancel) => cx.leave_editor(),
+            None => {}
+        }
+        self.ask(ui.ctx(), cx);
+    }
+
+    fn body(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
         ui.strong(texts.tr("files.add.title"));
         ui.add_space(FIELD_GAP);
@@ -187,9 +259,7 @@ impl Form {
             refusal(ui, failure, texts);
         }
         self.conflict_panel(ui, cx);
-        self.bar(ui, cx);
         self.adoption(ui, cx);
-        self.ask(ui.ctx(), cx);
     }
 
     fn inputs(&mut self, ui: &mut egui::Ui, texts: &'static Catalog) {
@@ -263,8 +333,12 @@ impl Form {
                 egui::Button::new(texts.tr("files.conflict.keep_both")),
             );
             let skip = ui.add_enabled(idle, egui::Button::new(texts.tr("files.conflict.skip")));
-            let replace =
-                ui.add_enabled(idle, egui::Button::new(texts.tr("files.conflict.replace")));
+            let replace = button::add(
+                ui,
+                ActionRole::Destructive,
+                idle,
+                texts.tr("files.conflict.replace"),
+            );
             if keep.clicked() {
                 chosen = Some(Some(ConflictResolution::KeepBoth));
             } else if skip.clicked() {
@@ -282,29 +356,6 @@ impl Form {
             None => {}
         }
         ui.add_space(FIELD_GAP);
-    }
-
-    fn bar(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
-        let texts = cx.texts;
-        ui.separator();
-        ui.horizontal(|ui| {
-            if self.call.is_busy() && !self.adopting {
-                ui.spinner();
-                ui.label(texts.tr("shell.commit.saving"));
-            }
-            let usable = !self.call.is_busy() && !self.lines().is_empty();
-            let submit = egui::Button::new(texts.tr("files.add.submit"));
-            if ui.add_enabled(usable, submit).clicked() {
-                if self.mode == AssociateMode::Move {
-                    self.asking = Some((Asking::Move, true));
-                } else {
-                    self.submit(None, cx);
-                }
-            }
-            if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-                cx.leave_editor();
-            }
-        });
     }
 
     /// Adopting leaves the folder where it is and moves nothing.
@@ -347,12 +398,18 @@ impl Form {
             ),
         };
         let lines = [texts.tr(effect)];
+        // Replacing sends the existing file to the trash; moving only
+        // relocates the owner's own sources.
+        let role = match asking {
+            Asking::Replace => ActionRole::Destructive,
+            Asking::Move => ActionRole::Primary,
+        };
         let confirmation = Confirmation {
             id,
             title: texts.tr(title),
             consequences: &lines,
             accept: texts.tr(accept),
-            role: crate::widgets::button::ActionRole::Primary,
+            role,
         };
         let Some(accepted) = dialog::show(ctx, &confirmation, focus, texts) else {
             return;

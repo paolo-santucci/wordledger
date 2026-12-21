@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import hashlib
 import re
 import subprocess
 
@@ -94,6 +95,10 @@ INVENTORY_ADDED_HEADING = "## Crates added by M6 outside the render worker"
 INVENTORY_ADDED_ROOTS = ("wl-application", "wl-tabular", "wl-migration")
 INVENTORY_FONTS_HEADING = "## Fonts"
 INVENTORY_ASSETS_HEADING = "## Assets"
+INVENTORY_DESKTOP_FONTS_HEADING = "## Fonts bundled in the desktop app"
+CJK_FONT = "apps/gui/assets/fonts/NotoSansCJKsc-Regular.otf"
+CJK_LICENCE_FILE = "apps/gui/assets/fonts/NotoSansCJK-OFL.txt"
+CJK_RELEASE_URL = "https://github.com/notofonts/noto-cjk/releases/download/"
 SAMPLE_SOURCE = "crates/backend-local/tests/support/samples/mod.rs"
 # A placeholder that leaves an operation out of the mode matrix without a reason.
 SAMPLE_PLACEHOLDER = re.compile(r"m5_pending|has no sample yet")
@@ -268,6 +273,28 @@ def check_licence_inventory(metadata, text):
         for cells in inventory_rows(text, heading, errors):
             if cells[2] in ("", "-"):
                 errors.append(f"{INVENTORY}: {kind} {cells[0]} has no licence")
+    return errors
+
+
+def check_desktop_fonts(root, text):
+    """The CJK face of the desktop app is inventoried, licensed and unchanged (FR-15)."""
+    errors = [
+        f"{relative}: bundled font asset is missing"
+        for relative in (CJK_FONT, CJK_LICENCE_FILE)
+        if not (root / relative).is_file()
+    ]
+    rows = inventory_rows(text, INVENTORY_DESKTOP_FONTS_HEADING, errors)
+    row = next((cells for cells in rows if CJK_FONT in cells[1]), None)
+    if row is None:
+        return errors + [f"{INVENTORY}: {CJK_FONT} is not inventoried"]
+    _, _, licence, source = row[:4]
+    if not licence.startswith("OFL-1.1"):
+        errors.append(f"{INVENTORY}: {CJK_FONT} must be listed as OFL-1.1")
+    if CJK_RELEASE_URL not in source:
+        errors.append(f"{INVENTORY}: {CJK_FONT} names no release asset URL")
+    font = root / CJK_FONT
+    if font.is_file() and hashlib.sha256(font.read_bytes()).hexdigest() not in source:
+        errors.append(f"{INVENTORY}: the SHA-256 of {CJK_FONT} differs from the committed file")
     return errors
 
 
@@ -527,6 +554,7 @@ def main():
     errors = (
         check_metadata(metadata) + check_sources(ROOT)
         + check_licence_inventory(metadata, inventory) + check_conformance_samples(ROOT)
+        + check_desktop_fonts(ROOT, inventory)
     )
     if errors:
         raise SystemExit("\n".join(errors))

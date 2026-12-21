@@ -27,7 +27,7 @@ fn choices() -> Result<Page<InvoiceRow>> {
 }
 
 /// The record form in `currency` with the invoice IV-5 (USD) to settle.
-fn settling(language: Language, currency: &str, amount: &str) -> Desk {
+pub(super) fn settling(language: Language, currency: &str, amount: &str) -> Desk {
     let mut desk = Desk::with_rows(language, vec![row()]);
     let client = desk
         .backend
@@ -44,7 +44,7 @@ fn settling(language: Language, currency: &str, amount: &str) -> Desk {
     desk
 }
 
-fn add_invoice(desk: &mut Desk) {
+pub(super) fn add_invoice(desk: &mut Desk) {
     desk.backend.queue("list_invoices", choices());
     desk.press("payments.allocation.add");
     let shown = match desk.screen.language {
@@ -220,7 +220,7 @@ fn balance(outstanding: &str, paid: &str) -> BalanceView {
     }
 }
 
-fn invoice() -> InvoiceDetail {
+pub(super) fn invoice() -> InvoiceDetail {
     let zero = || money("0.00", "USD");
     InvoiceDetail {
         original: None,

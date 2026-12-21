@@ -14,8 +14,8 @@ use crate::worker::Event;
 /// The operation a reply reports as applied, and the module that sent it.
 /// `None` for a read, a preview and a failed write.
 pub fn written(event: &Event) -> Option<(OperationId, Module)> {
-    use crate::features::settings::base_currency;
-    use crate::features::{batch, credit_notes, invoices, payments, rates, refunds};
+    use crate::features::settings::{base_currency, folders};
+    use crate::features::{batch, credit_notes, files, invoices, payments, rates, refunds};
     Some(match event {
         // A saved invoice may be a draft, a void or a correction, and a discard
         // may follow a posting: the widest of them, since over-listing costs one
@@ -51,6 +51,16 @@ pub fn written(event: &Event) -> Option<(OperationId, Module)> {
         Event::BaseCurrency(_, Ok(base_currency::Reply::Changed)) => {
             (OperationId::SettingsSetBaseCurrency, Module::Settings)
         }
+        Event::Folders(_, Ok(folders::Reply::RootSet)) => {
+            (OperationId::BusinessRootSet, Module::Settings)
+        }
+        // Moving the root and recovering an interrupted move leave the same
+        // modules stale; a failed run may have moved some of the files and is
+        // read again by the files module itself.
+        Event::Files(
+            _,
+            Ok(files::worker::Reply::Relocated(_) | files::worker::Reply::Recovered(_)),
+        ) => (OperationId::RelocationRun, Module::Files),
         _ => return None,
     })
 }
@@ -91,7 +101,14 @@ fn drop_cache(features: &mut Features, module: Module) {
         // A refund shows what the invoice payments realized.
         Module::Refunds => features.refunds.record.invalidate(),
         Module::Rates => features.rates.list.invalidate(),
-        Module::Settings => features.settings.base_currency.reload(),
+        // The numbering shows the next numbers and the folders group the root.
+        Module::Settings => {
+            features.settings.base_currency.reload();
+            features.settings.numbering.refresh();
+            features.settings.folders.refresh_view();
+        }
+        Module::Files => features.files.refresh_root(),
+        Module::Knowledge => features.knowledge.refresh_tree(),
         // A finished rebuild answers the query that found the index missing.
         Module::Search => Feature::invalidate(&mut features.search),
         // These keep no page that a write elsewhere changes, or read again on
@@ -102,15 +119,13 @@ fn drop_cache(features: &mut Features, module: Module) {
         | Module::Projects
         | Module::Quotes
         | Module::Batch
-        | Module::Files
         | Module::Templates
         | Module::Documents
         | Module::Proposals
-        // Time, calendar, dashboard and knowledge keep no page yet; their
-        // features read again on every visit.
+        // Time, calendar and dashboard keep no page yet; their features read
+        // again on every visit.
         | Module::Time
         | Module::Calendar
-        | Module::Dashboard
-        | Module::Knowledge => {}
+        | Module::Dashboard => {}
     }
 }

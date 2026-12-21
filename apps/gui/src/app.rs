@@ -11,6 +11,7 @@ use wl_backend_local::GuiBackend;
 use crate::backup::{Action as BackupAction, BackupEvent, BackupState, Page};
 use crate::executor::business::{Dispatch, Refused, Shared, Slot};
 use crate::executor::{CancelOutcome, JobId, stale, strip};
+use crate::features::PageLayout;
 use crate::features::documents::{self, Landed};
 use crate::i18n::{self, Catalog};
 use crate::main_view::{Busy, Confirmation, PolicyView, initial_policies};
@@ -761,9 +762,18 @@ impl App {
     fn show_feature(&mut self, ui: &mut egui::Ui) {
         self.shown_page = None;
         let mut commands = Vec::new();
-        let leave = scroll::show(ui, egui::ScrollArea::vertical(), |ui| {
-            self.shell.feature(ui, self.language, &mut commands)
-        });
+        let route = self.shell.routes.current();
+        let layout =
+            (self.shell.features.get(route)).map_or(PageLayout::ShellScroll, |f| f.page_layout());
+        let language = self.language;
+        let mut draw =
+            |shell: &mut Shell, ui: &mut egui::Ui| shell.feature(ui, language, &mut commands);
+        let leave = match layout {
+            PageLayout::ShellScroll => scroll::show(ui, egui::ScrollArea::vertical(), |ui| {
+                draw(&mut self.shell, ui)
+            }),
+            PageLayout::OwnScroll => draw(&mut self.shell, ui),
+        };
         self.send_all(commands);
         if let Some(leave) = leave {
             self.leave(leave);
@@ -826,6 +836,8 @@ impl App {
     /// One pass over the whole window.
     pub fn draw(&mut self, ctx: &egui::Context) {
         scroll::pass_over(ctx);
+        // The V43 dialog is drawn after the page: the page asks first.
+        crate::widgets::form::set_shell_modal(ctx, self.shell.modal_open());
         self.drain_events();
         self.guard_close();
         // The shell frame fills the window; startup pages keep egui's margin.

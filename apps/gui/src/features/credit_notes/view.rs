@@ -13,7 +13,7 @@ use wl_backend_api::{Amount, CivilDate, DocumentStatus, Language};
 use super::model::{Intent, Model};
 use super::worker::{Line, Why};
 use super::{view_form, view_record, view_review};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::amount::amount;
@@ -134,6 +134,14 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.drop_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.operation.as_ref().is_some_and(|o| o.is_issue()) || self.editor.is_some() {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {
