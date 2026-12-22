@@ -177,7 +177,11 @@ fn production() -> BTreeMap<String, String> {
         .filter(|(path, _)| !marked(path) && !test_only.iter().any(|only| path.starts_with(only)))
         .map(|(path, lines)| {
             let name = path.strip_prefix(&root).expect("under src");
-            (name.to_string_lossy().into_owned(), production_code(lines))
+            (
+                // Registry paths use `/`, as the allowlist does, on every platform.
+                name.to_string_lossy().replace('\\', "/"),
+                production_code(lines),
+            )
         })
         .collect()
 }
