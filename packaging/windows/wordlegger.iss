@@ -20,16 +20,19 @@ OutputBaseFilename=WordLegger-{#ReleaseStatus}-{#AppVersion}-x64
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayName=WordLegger ({#ReleaseStatus})
+SetupIconFile=wordlegger.ico
+UninstallDisplayIcon={app}\wordlegger.ico
 
 [Languages]
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
+Source: "wordlegger.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\wordlegger.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\wordlegger-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\wordlegger-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\target\release\wordlegger-render-worker.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\WordLegger ({#ReleaseStatus})"; Filename: "{app}\wordlegger.exe"
+Name: "{autoprograms}\WordLegger ({#ReleaseStatus})"; Filename: "{app}\wordlegger.exe"; IconFilename: "{app}\wordlegger.ico"
