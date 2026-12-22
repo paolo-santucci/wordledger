@@ -185,7 +185,7 @@ fn workflow_views() -> Vec<(&'static str, Route, Steps, bool)> {
 fn dump_view(name: &str, language: Language) -> Dump {
     let found = workflow_views().into_iter().find(|view| view.0 == name);
     let (name, route, steps, finance) = found.unwrap_or_else(|| panic!("no view named {name}"));
-    let mut window = Window::open(language, 1.0);
+    let mut window = Window::open(language, 1.0, crate::layout_tests::Size::Min);
     if finance {
         window.world.finance.complete();
     }

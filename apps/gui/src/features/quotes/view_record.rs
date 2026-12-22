@@ -17,8 +17,8 @@ use super::view::{amount, status_text};
 use super::worker::Record;
 use crate::forms::pricing_editor::{localized, source_text};
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::form::{self, Field};
-use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -42,17 +42,15 @@ pub fn show(
         }
         return;
     }
-    let area = egui::ScrollArea::vertical().id_salt("quote-record");
-    scroll::show(ui, area, |ui| {
-        if model.record.value().is_none() {
-            ui.spinner();
-            ui.label(texts.tr("shell.state.loading"));
-        } else if model.review.is_some() {
-            review(ui, model, texts, intents);
-        } else {
-            record(ui, model, texts, intents);
-        }
-    });
+    // The page scrolls: the shell owns the one vertical scroll area.
+    if model.record.value().is_none() {
+        ui.spinner();
+        ui.label(texts.tr("shell.state.loading"));
+    } else if model.review.is_some() {
+        review(ui, model, texts, intents);
+    } else {
+        record(ui, model, texts, intents);
+    }
 }
 
 fn record(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
@@ -255,7 +253,7 @@ fn review(
     total(ui, &quote.total.amount, &quote.currency, language, texts);
     let existing = texts.tr("quotes.review.existing");
     form::read_only(ui, existing, texts.tr("quotes.value.none"));
-    let escape = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let escape = keys::take(ui, Shortcut::Escape);
     ui.horizontal_wrapped(|ui| {
         let cancel = ui.button(texts.tr("quotes.review.cancel"));
         // Once the mode is read: the widgets above no longer move the button.

@@ -56,11 +56,11 @@ impl Screen {
     /// Focuses the entry the way the shortcut does and types `text`.
     fn type_text(&mut self, time: f64, text: &str) {
         let key = egui::Event::Key {
-            key: egui::Key::K,
+            key: egui::Key::F,
             physical_key: None,
             pressed: true,
             repeat: false,
-            modifiers: egui::Modifiers::COMMAND,
+            modifiers: egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
         };
         self.frame(time, vec![key]);
         self.frame(time, vec![]);

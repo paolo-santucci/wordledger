@@ -2,6 +2,7 @@
 //! contacts (V08, V09, V58) and marketing history (V92, V94, basic form).
 
 pub mod form;
+mod grid;
 pub mod model;
 #[cfg(test)]
 mod tests;

@@ -5,16 +5,19 @@
 
 use eframe::egui;
 use wl_backend_api::{
-    Coded, Language, WorkStatus,
+    Coded, ColumnId, Language, ProjectId, WorkStatus,
     input::{ForLanguage, RegionalFormat, format_date_time},
 };
 
-use super::model::{Intent, Model};
+use super::model::{Intent, Model, column_id};
+use super::worker::ProjectLine;
 use super::{view_form, view_record};
-use crate::features::{Context, Feature, PageLayout};
+use crate::features::{Context, Feature, Handoff, PageLayout};
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::dialog::{self, Confirmation};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
@@ -73,6 +76,19 @@ impl Feature for Model {
     fn close_editor(&mut self) {
         self.close_forms();
     }
+
+    /// The list is on screen with nothing open over it. The route has no local
+    /// search, so Ctrl+F and Esc keep their defaults.
+    fn can_start_new(&self) -> bool {
+        self.editor.is_none() && self.record.is_none()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        debug_assert!(matches!(handoff, Handoff::New), "projects start new only");
+        if matches!(handoff, Handoff::New) && self.can_start_new() {
+            self.start_new();
+        }
+    }
 }
 
 /// An action as a button; `false` disables it.
@@ -99,13 +115,17 @@ pub fn shown_date(language: Language, at: Option<wl_backend_api::CivilDateTime>)
 
 fn list(
     ui: &mut egui::Ui,
-    model: &Model,
+    model: &mut Model,
     language: Language,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
     let create = texts.tr("projects.action.new");
-    if crate::widgets::button::primary(ui, create).clicked() {
+    let hint = keys::hint(Shortcut::New, texts);
+    if crate::widgets::button::primary(ui, create)
+        .on_hover_text(hint)
+        .clicked()
+    {
         intents.push(Intent::New);
     }
     filters(ui, model.filter, texts, intents);
@@ -116,6 +136,9 @@ fn list(
             Some(PanelAction::Retry) => intents.push(Intent::Reload),
             None => {}
         }
+        if panel == Panel::NoMatches {
+            clear_filters(ui, texts, intents);
+        }
         return;
     }
     if let Some(failure) = model.list.failure()
@@ -124,6 +147,15 @@ fn list(
         intents.push(Intent::MoreProjects);
     }
     projects(ui, model, language, texts, intents);
+}
+
+fn clear_filters(ui: &mut egui::Ui, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    ui.vertical_centered(|ui| {
+        // The one "Clear filters" wording the catalogs have.
+        if ui.button(texts.tr("invoices.filter.clear")).clicked() {
+            intents.push(Intent::Filter(None));
+        }
+    });
 }
 
 fn filters(
@@ -147,47 +179,81 @@ fn filters(
     });
 }
 
+/// A column of a list: the id of its catalogue and its title.
+pub fn column(id: &str, title: &str) -> ColumnInfo {
+    ColumnInfo {
+        id: column_id(id),
+        title: title.to_owned(),
+        numeric: false,
+    }
+}
+
+/// The C43 status of a project or a job as a cell.
+pub fn status_cell(status: &Coded<WorkStatus>, texts: &'static Catalog) -> Cell {
+    let (tone, text) = work_status(status, texts);
+    Cell::status(tone, text)
+}
+
+struct ProjectRows<'a> {
+    lines: &'a [ProjectLine],
+    language: Language,
+    texts: &'static Catalog,
+}
+
+impl GridRows<ProjectId> for ProjectRows<'_> {
+    fn len(&self) -> usize {
+        self.lines.len()
+    }
+
+    fn id(&self, index: usize) -> ProjectId {
+        self.lines[index].row.id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let line = &self.lines[index];
+        match column.as_str() {
+            "code" => Cell::text(&line.row.code),
+            "name" => Cell::text(&line.row.name),
+            "client" => Cell::text(&line.client_name),
+            "deadline" => Cell::text(shown_date(self.language, line.row.deadline_at)),
+            _ => status_cell(&line.row.status, self.texts),
+        }
+    }
+}
+
 fn projects(
     ui: &mut egui::Ui,
-    model: &Model,
+    model: &mut Model,
     language: Language,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
     let columns = [
-        Column::text(texts.tr("projects.column.code"), 120.0),
-        Column::text(texts.tr("field.project.name"), 220.0),
-        Column::text(texts.tr("field.project.client"), 200.0),
-        Column::text(texts.tr("field.project.deadline_at"), 140.0),
-        Column::text(texts.tr("projects.column.status"), 130.0),
+        column("code", texts.tr("projects.column.code")),
+        column("name", texts.tr("field.project.name")),
+        column("client", texts.tr("field.project.client")),
+        column("deadline", texts.tr("field.project.deadline_at")),
+        column("status", texts.tr("projects.column.status")),
     ];
-    let rows = model.list.rows();
-    let row = |index: usize| {
-        let line = &rows[index];
-        let (tone, status) = work_status(&line.row.status, texts);
-        Row::new([
-            line.row.code.clone(),
-            line.row.name.clone(),
-            line.client_name.clone(),
-            shown_date(language, line.row.deadline_at),
-        ])
-        .status(tone, status)
-    };
-    let has_more = model.list.has_more();
-    let event = grid::show(
-        ui,
-        "projects",
-        &columns,
-        rows.len(),
-        model.selected,
-        has_more,
-        row,
+    let rows = ProjectRows {
+        lines: model.list.rows(),
+        language,
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(rows[index].row.id),
-        GridEvent::More => Intent::MoreProjects,
+    };
+    let spec = CoreSpec {
+        id_salt: "projects",
+        columns: &columns,
+        label: texts.tr("projects.title"),
+        has_more: model.list.has_more(),
+        loading: model.grid.loading_more,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.grid.core, &rows, &spec);
+    intents.extend(actions.into_iter().filter_map(|action| match action {
+        // The grid holds its own selection.
+        CoreAction::Selected(_) => None,
+        CoreAction::Open(id) => Some(Intent::Open(id)),
+        CoreAction::More => Some(Intent::MoreProjects),
     }));
 }
 

@@ -127,9 +127,32 @@ fn ready(language: Language, rows: Vec<FileEntryRow>) -> (Screen, Model) {
     (screen, model)
 }
 
-/// Selects the row and answers the read of its detail.
+/// Clicks the first row, which lies under the header. The rows have no
+/// accessible bounds, so the place is taken from the header.
+fn click_first_row(screen: &mut Screen, model: &mut Model) {
+    let title = screen.tr("files.col.name");
+    let shown = screen.settle(model);
+    let header = shown
+        .places
+        .iter()
+        .find(|(name, role, _)| *name == title && *role == egui::accesskit::Role::ColumnHeader)
+        .expect("the header is drawn")
+        .2;
+    let at = egui::pos2(header.center().x, header.bottom() + 24.0);
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let events = vec![egui::Event::PointerMoved(at), button(true), button(false)];
+    screen.frame(model, events);
+    screen.settle(model);
+}
+
+/// Selects the only row and answers the read of its detail.
 fn select(screen: &mut Screen, model: &mut Model, view: FileEntryView) {
-    screen.press(model, &view.row.name.clone());
+    click_first_row(screen, model);
     let (tag, request) = one_request(screen);
     assert!(matches!(request, Request::Detail(found) if found == view.row.id));
     model.apply(tag, Ok(Reply::Detail(Box::new(view))));

@@ -8,9 +8,9 @@
 
 use eframe::egui;
 use wl_backend_api::{
-    BackendError, ClientId, CrmBackend, Cursor, DocumentKind, FieldReason, FinanceBackend,
-    FinanceSettingsAdmin, NumberingId, NumberingInput, NumberingState, NumberingView, Page,
-    ResetPeriod, RuleViolation,
+    BackendError, ClientId, ColumnId, CrmBackend, Cursor, DocumentKind, FieldReason,
+    FinanceBackend, FinanceSettingsAdmin, NumberingId, NumberingInput, NumberingState,
+    NumberingView, Page, ResetPeriod, RuleViolation,
 };
 
 use crate::features::Context;
@@ -22,7 +22,9 @@ use crate::widgets::button::{self, ActionRole};
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core::{GridCore, SelectionMode};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, GridRows};
 use crate::widgets::metrics::FIELD_GAP;
 use crate::widgets::paged::PagedList;
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
@@ -30,6 +32,7 @@ use crate::widgets::state;
 use crate::widgets::status::Tone;
 use crate::worker::{Command, RequestTag};
 
+use super::model::{Spec, column_infos, grid_core};
 use super::view::{action_row, save_key, state_text};
 
 /// What the views ask for.
@@ -55,6 +58,54 @@ pub enum Write {
         period: String,
         next_value: u64,
     },
+}
+
+/// What a sequence is selected and keyed by. The backend gives a sequence an
+/// identifier once it exists; a built-in default not yet created has none, and
+/// is the only default of its document kind (OQ-29).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Key {
+    Sequence(NumberingId),
+    /// The default of a document kind, which no sequence has replaced yet.
+    Default(u8),
+}
+
+fn key_of(view: &NumberingView) -> Key {
+    match view.id {
+        Some(id) => Key::Sequence(id),
+        None => Key::Default(match view.kind {
+            DocumentKind::Invoice => 0,
+            DocumentKind::CreditNote => 1,
+        }),
+    }
+}
+
+/// The columns of the sequences; their widths sum to 748pt, inside the 750pt of
+/// the minimum window. The status column holds the longest cell text ("Non
+/// ancora creata") and the headers that sort keep room for their arrow.
+const COLUMNS: [Spec; 8] = [
+    ("document", "settings.numbering.column.document", 72, false),
+    ("client", "settings.numbering.column.client", 64, false),
+    ("example", "settings.numbering.column.example", 98, false),
+    ("reset", "settings.numbering.column.reset", 84, false),
+    ("period", "settings.numbering.column.period", 96, false),
+    (
+        "next_value",
+        "settings.numbering.column.next_value",
+        100,
+        true,
+    ),
+    ("last", "settings.numbering.column.last", 92, false),
+    ("status", "settings.numbering.column.status", 142, false),
+];
+
+/// The state of the grid of the sequences.
+pub struct SequenceGrid(pub(super) GridCore<Key>);
+
+impl Default for SequenceGrid {
+    fn default() -> Self {
+        Self(grid_core(&COLUMNS, SelectionMode::Single))
+    }
 }
 
 /// A sequence with the name of its client.
@@ -162,12 +213,11 @@ pub enum Refusal {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Intent {
-    Select(usize),
     Retry,
     New,
-    Edit(usize),
-    SetNext(usize),
-    Archive(usize),
+    Edit(Key),
+    SetNext(Key),
+    Archive(Key),
     Confirm(bool),
     ChooseClient,
     AllClients,
@@ -187,16 +237,13 @@ struct Archiving {
 #[derive(Default)]
 pub struct Model {
     pub list: PagedList<Listed>,
-    pub selected: Option<usize>,
+    pub(super) core: SequenceGrid,
     pub editor: Option<Editor>,
     pub picker: Picker<ClientId>,
     offered: Vec<(ClientId, String)>,
     archiving: Option<Archiving>,
     pending: Option<RequestTag>,
     pub failure: Option<Failure>,
-    /// The sequence selected when the list was dropped, found again by its
-    /// identifier once the list is read.
-    reselect: Option<NumberingId>,
 }
 
 impl Editor {
@@ -293,8 +340,9 @@ impl Model {
                     }),
                     _ => Err(wrong),
                 });
+                let arrived = result.is_ok();
                 if self.list.accept(tag, result) {
-                    self.reselected();
+                    self.listed(arrived);
                     if let Some(editor) = &mut self.editor {
                         editor.follow(self.list.rows());
                     }
@@ -362,33 +410,33 @@ impl Model {
         }
     }
 
+    /// The list is read again; its selection waits for the rows to arrive.
     pub fn reload(&mut self) {
         self.list.invalidate();
-        self.selected = None;
+        self.core.0.load_pending();
+    }
+
+    /// The grid learns which sequences are loaded: a selection or a cursor on a
+    /// sequence that is gone ends with it, and none passes to a neighbour
+    /// (FR-06).
+    fn listed(&mut self, arrived: bool) {
+        if arrived {
+            let keys: Vec<Key> = self
+                .list
+                .rows()
+                .iter()
+                .map(|row| key_of(&row.view))
+                .collect();
+            self.core.0.loaded(&keys, None);
+        } else {
+            self.core.0.load_failed();
+        }
     }
 
     /// A sequence changed elsewhere (a number was issued): the list is read
     /// again. Drops what was read; keeps what was typed and every pending write.
     pub fn refresh(&mut self) {
-        let rows = self.list.rows();
-        if !rows.is_empty() {
-            self.reselect = self
-                .selected
-                .and_then(|index| rows.get(index))
-                .and_then(|row| row.view.id);
-        }
-        self.list.invalidate();
-    }
-
-    /// The selection follows its sequence to its new place, or ends with it.
-    fn reselected(&mut self) {
-        let Some(id) = self.reselect.take() else {
-            let rows = self.list.rows().len();
-            self.selected = self.selected.filter(|index| *index < rows);
-            return;
-        };
-        let rows = self.list.rows();
-        self.selected = rows.iter().position(|row| row.view.id == Some(id));
+        self.reload();
     }
 
     /// A new epoch: what was read is dropped, what was typed stays.
@@ -461,12 +509,18 @@ impl Model {
         }
     }
 
-    fn listed(&self, index: usize) -> Option<&Listed> {
-        self.list.rows().get(index)
+    fn by_key(&self, key: Key) -> Option<&Listed> {
+        self.list.rows().iter().find(|row| key_of(&row.view) == key)
     }
 
-    fn start_format(&mut self, index: Option<usize>) {
-        let form = match index.map(|index| self.listed(index)) {
+    /// The selected sequence, if it is loaded.
+    fn selected(&self) -> Option<&Listed> {
+        let key = self.core.0.selection().ids().next()?;
+        self.by_key(*key)
+    }
+
+    fn start_format(&mut self, key: Option<Key>) {
+        let form = match key.map(|key| self.by_key(key)) {
             None => Form::Format {
                 target: None,
                 kind: DocumentKind::Invoice,
@@ -476,6 +530,8 @@ impl Model {
                 digits: NEW_DIGITS.to_owned(),
                 reset: ResetPeriod::Yearly,
             },
+            // An archived sequence is read only.
+            Some(Some(row)) if row.view.state == NumberingState::Archived => return,
             Some(Some(row)) => {
                 let view = &row.view;
                 Form::Format {
@@ -494,8 +550,8 @@ impl Model {
         self.editor = Some(Editor::open(form));
     }
 
-    fn start_next(&mut self, index: usize) {
-        let Some(row) = self.listed(index) else {
+    fn start_next(&mut self, key: Key) {
+        let Some(row) = self.by_key(key) else {
             return;
         };
         let view = &row.view;
@@ -519,13 +575,12 @@ impl Model {
 
     pub fn act(&mut self, intent: Intent, cx: &mut Context) {
         match intent {
-            Intent::Select(index) => self.selected = Some(index),
             Intent::Retry => self.reload(),
             Intent::New => self.start_format(None),
-            Intent::Edit(index) => self.start_format(Some(index)),
-            Intent::SetNext(index) => self.start_next(index),
-            Intent::Archive(index) => {
-                let sequence = self.listed(index).map(|row| &row.view);
+            Intent::Edit(key) => self.start_format(Some(key)),
+            Intent::SetNext(key) => self.start_next(key),
+            Intent::Archive(key) => {
+                let sequence = self.by_key(key).map(|row| &row.view);
                 if let Some((id, revision)) = sequence.and_then(|v| v.id.zip(v.revision)) {
                     self.archiving = Some(Archiving {
                         write: Write::Archive(id, revision),
@@ -664,32 +719,31 @@ fn state_of(state: NumberingState) -> (Tone, &'static str) {
     }
 }
 
-fn list_view(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+fn list_view(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
     let mut intent = None;
     let selected = model
-        .selected
-        .and_then(|index| Some((index, model.listed(index)?.view.state)));
+        .selected()
+        .map(|listed| (key_of(&listed.view), listed.view.state));
     ui.horizontal_wrapped(|ui| {
         if ui.button(texts.tr("settings.numbering.new")).clicked() {
             intent = Some(Intent::New);
         }
-        let Some((index, state)) = selected else {
-            return;
-        };
-        if state != NumberingState::Archived
-            && ui.button(texts.tr("settings.numbering.edit")).clicked()
-        {
-            intent = Some(Intent::Edit(index));
+        // The single-record actions are drawn without a selection, disabled.
+        let state = selected.map(|(_, state)| state);
+        let key = selected.map(|(key, _)| key);
+        let edit = egui::Button::new(texts.tr("settings.numbering.edit"));
+        let editable = state.is_some_and(|state| state != NumberingState::Archived);
+        if ui.add_enabled(editable, edit).clicked() {
+            intent = key.map(Intent::Edit);
         }
-        if state != NumberingState::Active {
-            return;
-        }
-        if ui.button(texts.tr("settings.numbering.set_next")).clicked() {
-            intent = Some(Intent::SetNext(index));
+        let active = state == Some(NumberingState::Active);
+        let set_next = egui::Button::new(texts.tr("settings.numbering.set_next"));
+        if ui.add_enabled(active, set_next).clicked() {
+            intent = key.map(Intent::SetNext);
         }
         let archive = texts.tr("settings.numbering.archive");
-        if button::add(ui, ActionRole::Destructive, true, archive).clicked() {
-            intent = Some(Intent::Archive(index));
+        if button::add(ui, ActionRole::Destructive, active, archive).clicked() {
+            intent = key.map(Intent::Archive);
         }
     });
     if let Some(panel) = model.list.panel() {
@@ -699,53 +753,69 @@ fn list_view(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Optio
     table(ui, model, texts).or(intent)
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let columns = [
-        Column::text(texts.tr("settings.numbering.column.document"), 128.0),
-        Column::text(texts.tr("settings.numbering.column.client"), 160.0),
-        Column::text(texts.tr("settings.numbering.column.example"), 160.0),
-        Column::text(texts.tr("settings.numbering.column.reset"), 112.0),
-        Column::text(texts.tr("settings.numbering.column.period"), 112.0),
-        Column::number(texts.tr("settings.numbering.column.next_value"), 112.0),
-        Column::text(texts.tr("settings.numbering.column.last"), 160.0),
-        Column::text(texts.tr("settings.numbering.column.status"), 144.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| {
-        let listed = &rows[index];
+/// The loaded sequences as the grid reads them.
+struct Rows<'a> {
+    rows: &'a [Listed],
+    texts: &'static Catalog,
+}
+
+impl GridRows<Key> for Rows<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> Key {
+        key_of(&self.rows[index].view)
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let (listed, texts) = (&self.rows[index], self.texts);
         let view = &listed.view;
         // Only the current period has a counter; a default has none yet.
         let none = || "—".to_owned();
         let counter = view.counters.first();
-        let (tone, status) = state_of(view.state);
         let all = texts.tr("settings.numbering.all_clients");
-        Row::new([
-            texts.tr(kind_name(view.kind)).to_owned(),
-            listed.client.clone().unwrap_or_else(|| all.to_owned()),
-            view.example.clone(),
-            texts.tr(reset_name(view.reset)).to_owned(),
-            counter.map_or_else(none, |c| period_name(&c.period, texts)),
-            counter.map_or_else(none, |c| c.next_value.to_string()),
-            counter
-                .and_then(|c| c.last_number.clone())
-                .unwrap_or_else(none),
-        ])
-        .status(tone, texts.tr(status))
-    };
-    let event = grid::show(
-        ui,
-        "numbering-sequences",
-        &columns,
-        rows.len(),
-        model.selected,
-        false,
-        row,
+        match column.as_str() {
+            "document" => Cell::text(texts.tr(kind_name(view.kind))),
+            "client" => Cell::text(listed.client.clone().unwrap_or_else(|| all.to_owned())),
+            "example" => Cell::text(view.example.as_str()),
+            "reset" => Cell::text(texts.tr(reset_name(view.reset))),
+            "period" => Cell::text(counter.map_or_else(none, |c| period_name(&c.period, texts))),
+            "next_value" => Cell::text(counter.map_or_else(none, |c| c.next_value.to_string())),
+            "last" => Cell::text(
+                counter
+                    .and_then(|c| c.last_number.clone())
+                    .unwrap_or_else(none),
+            ),
+            _ => {
+                let (tone, status) = state_of(view.state);
+                Cell::status(tone, texts.tr(status))
+            }
+        }
+    }
+}
+
+/// The sequences on the grid core. Every sequence is read at once, so there is
+/// no later page; Enter and a double click edit the format of a sequence.
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let columns = column_infos(&COLUMNS, texts);
+    let rows = Rows {
+        rows: model.list.rows(),
         texts,
-    );
-    event.and_then(|event| match event {
-        GridEvent::Select(index) | GridEvent::Open(index) => Some(Intent::Select(index)),
-        // Every sequence is read at once.
-        GridEvent::More => None,
+    };
+    let spec = CoreSpec {
+        id_salt: "numbering-sequences",
+        columns: &columns,
+        label: texts.tr("settings.numbering.title"),
+        has_more: false,
+        loading: false,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.core.0, &rows, &spec);
+    actions.into_iter().find_map(|action| match action {
+        CoreAction::Open(key) => Some(Intent::Edit(key)),
+        // A click selects inside the core; nothing is paged.
+        CoreAction::Selected(_) | CoreAction::More => None,
     })
 }
 
@@ -1033,6 +1103,20 @@ mod tests {
             }
         }
 
+        /// Selects the first sequence, as a click on its row does.
+        fn select_first(&mut self) -> Frame {
+            self.sync();
+            let first = self.section.0.list.rows()[0].view.id;
+            let key = first.map_or(super::Key::Default(0), super::Key::Sequence);
+            self.section
+                .0
+                .core
+                .0
+                .select(key)
+                .expect("a selectable list");
+            self.sync()
+        }
+
         fn press_named(&mut self, name: &str) -> Frame {
             self.sync();
             self.screen.press(&mut self.section, name);
@@ -1117,8 +1201,7 @@ mod tests {
     #[test]
     fn a_used_next_value_is_shown_at_the_next_value() {
         let mut desk = Desk::new(Language::It, vec![active()]);
-        let kind = desk.screen.tr("settings.numbering.kind.invoice");
-        desk.press_named(&kind);
+        desk.select_first();
         desk.press("settings.numbering.set_next");
         let next = desk.screen.required("settings.numbering.field.next_value");
         desk.enter(&next, "7");
@@ -1140,7 +1223,7 @@ mod tests {
     #[test]
     fn archiving_is_confirmed_first() {
         let mut desk = Desk::new(Language::En, vec![active()]);
-        desk.press_named("Invoice");
+        desk.select_first();
         desk.press("settings.numbering.archive");
         assert!(desk.asked("archive_numbering").is_empty());
         desk.backend.queue(
@@ -1159,11 +1242,12 @@ mod tests {
     #[test]
     fn refreshing_reads_the_list_again_and_keeps_the_selection_and_the_typed_values() {
         let mut desk = Desk::new(Language::En, vec![active()]);
-        desk.sync();
-        desk.section.0.selected = Some(0);
+        desk.select_first();
         let mut commands = Vec::new();
         let mut cx = Context::new(Language::En, &mut desk.screen.tags, &mut commands);
-        desk.section.0.act(super::Intent::Edit(0), &mut cx);
+        desk.section
+            .0
+            .act(super::Intent::Edit(super::Key::Sequence(id(1))), &mut cx);
         let editor = desk.section.0.editor.as_mut().expect("an editor");
         let super::Form::Format { prefix, .. } = &mut editor.form else {
             panic!("a format editor");
@@ -1176,7 +1260,8 @@ mod tests {
         desk.sync();
 
         assert_eq!(desk.asked("list_numbering").len(), 2);
-        assert_eq!(desk.section.0.selected, Some(0));
+        let kept = desk.section.0.core.0.selection();
+        assert!(kept.contains(&super::Key::Sequence(id(1))));
         assert!(desk.section.0.is_dirty());
         let editor = desk.section.0.editor.as_ref().expect("the editor stays");
         let super::Form::Format { prefix, .. } = &editor.form else {
@@ -1189,11 +1274,11 @@ mod tests {
     fn refreshing_drops_the_selection_of_a_row_that_is_gone() {
         let mut desk = Desk::new(Language::En, vec![active()]);
         desk.sync();
-        desk.section.0.selected = Some(0);
+        desk.select_first();
         desk.section.0.refresh();
         desk.listing(Vec::new());
         desk.sync();
-        assert_eq!(desk.section.0.selected, None);
+        assert!(desk.section.0.core.0.selection().is_empty());
     }
 
     use crate::widgets::grid::view_bar::role_probe::{
@@ -1215,7 +1300,7 @@ mod tests {
     fn archiving_a_numbering_is_destructive_and_its_neighbours_are_not() {
         for dark in THEMES {
             let mut desk = Desk::new(Language::En, vec![active()]);
-            desk.press_named("Invoice");
+            desk.select_first();
             let shapes = desk.painted(dark);
             let label = |context| desk.screen.tr(context);
             assert_destructive(&shapes, dark, &label("settings.numbering.archive"));
@@ -1233,7 +1318,7 @@ mod tests {
     fn the_archive_dialog_accepts_destructively_and_neither_enter_nor_escape_writes() {
         for dark in THEMES {
             let mut desk = Desk::new(Language::En, vec![active()]);
-            desk.press_named("Invoice");
+            desk.select_first();
             desk.press("settings.numbering.archive");
             let cancel = desk.screen.tr("policy.confirm.cancel");
             assert_eq!(desk.sync().focused, cancel);

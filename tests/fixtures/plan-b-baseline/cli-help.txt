@@ -1,0 +1,3006 @@
+$ wordlegger-cli --help
+WordLegger command line
+
+Usage: wordlegger-cli [OPTIONS] <COMMAND>
+
+Commands:
+  clients           Clients and prospects
+  contacts          Contacts of a client
+  history           Marketing history of a client
+  service-groups    Groups of services
+  services          Services offered
+  units             Units of measure
+  ratios            Conversion ratios between units
+  prices            General and client prices
+  workflow          The workflow mode
+  special-statuses  Special statuses of projects and jobs
+  projects          Projects
+  jobs              Jobs
+  quotes            Quotations
+  invoices          Invoices
+  credit-notes      Credit notes
+  payments          Money received
+  refunds           Money paid back
+  settlements       Postings against invoices and credit notes
+  adjustments       Non-cash reductions of an invoice
+  account           The account of a client
+  finance           Summaries, exchange differences and exports
+  batch             Many invoices or payments at once
+  rates             Exchange rates
+  numbering         Document numbering
+  demo              The technical demonstration record
+  document          Issued and generated documents
+  issuer            The issuer of documents
+  template          The template library
+  proposal          Prepare a change for the owner to decide in the graphical interface
+  search            Search the records
+  dashboard         What is open, due and owed
+  calendar          Dated jobs, quotes, invoices and reminders
+  reminder          Reminders
+  timer             The timer of a job
+  time              Time entries
+  kb                The knowledgebase
+  export            Export records as CSV, JSON or XLSX
+  import            Import records from a file
+  migration         Bring in the data of the previous program
+  help              Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+  -V, --version          Print version
+
+$ wordlegger-cli clients --help
+Clients and prospects
+
+Usage: wordlegger-cli clients [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  show       The record a command is about
+  create     Makes a repeated create return the first result
+  update     A change of an existing record states the revision last read
+  convert    Turn a prospect into a client
+  archive    A sensitive change is shown first and then confirmed
+  unarchive  A change of an existing record states the revision last read
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli clients list --help
+Usage: wordlegger-cli clients list [OPTIONS]
+
+Options:
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --kind <KIND>          client or prospect
+      --search <SEARCH>      Part of a code, name or company
+      --archived <ARCHIVED>  active, archived or all
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli clients show --help
+The record a command is about
+
+Usage: wordlegger-cli clients show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli clients create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli clients create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli clients update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli clients update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli clients convert --help
+Turn a prospect into a client
+
+Usage: wordlegger-cli clients convert [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli clients archive --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli clients archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli clients unarchive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli clients unarchive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli contacts --help
+Contacts of a client
+
+Usage: wordlegger-cli contacts [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  show       The record a command is about
+  create     Makes a repeated create return the first result
+  update     A change of an existing record states the revision last read
+  archive    A change of an existing record states the revision last read
+  unarchive  A change of an existing record states the revision last read
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli contacts list --help
+Usage: wordlegger-cli contacts list [OPTIONS] --client <CLIENT>
+
+Options:
+      --client <CLIENT>      
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --archived <ARCHIVED>  active, archived or all
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli contacts show --help
+The record a command is about
+
+Usage: wordlegger-cli contacts show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli contacts create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli contacts create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli contacts update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli contacts update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli contacts archive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli contacts archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli contacts unarchive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli contacts unarchive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli history --help
+Marketing history of a client
+
+Usage: wordlegger-cli history [OPTIONS] <COMMAND>
+
+Commands:
+  list    
+  create  Makes a repeated create return the first result
+  update  A change of an existing record states the revision last read
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli history list --help
+Usage: wordlegger-cli history list [OPTIONS] --client <CLIENT>
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --status <STATUS>  Only the open follow-ups [possible values: open]
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli history create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli history create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli history update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli history update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli service-groups --help
+Groups of services
+
+Usage: wordlegger-cli service-groups [OPTIONS] <COMMAND>
+
+Commands:
+  list       A page of an archivable list with no other filter
+  create     Makes a repeated create return the first result
+  update     A change of an existing record states the revision last read
+  archive    A change of an existing record states the revision last read
+  unarchive  A change of an existing record states the revision last read
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli service-groups list --help
+A page of an archivable list with no other filter
+
+Usage: wordlegger-cli service-groups list [OPTIONS]
+
+Options:
+      --archived <ARCHIVED>  active, archived or all
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli service-groups create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli service-groups create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli service-groups update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli service-groups update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli service-groups archive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli service-groups archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli service-groups unarchive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli service-groups unarchive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli services --help
+Services offered
+
+Usage: wordlegger-cli services [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  show       The record a command is about
+  create     Makes a repeated create return the first result
+  update     A change of an existing record states the revision last read
+  archive    A change of an existing record states the revision last read
+  unarchive  A change of an existing record states the revision last read
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli services list --help
+Usage: wordlegger-cli services list [OPTIONS]
+
+Options:
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --search <SEARCH>      Part of a name
+      --archived <ARCHIVED>  active, archived or all
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli services show --help
+The record a command is about
+
+Usage: wordlegger-cli services show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli services create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli services create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli services update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli services update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli services archive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli services archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli services unarchive --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli services unarchive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli units --help
+Units of measure
+
+Usage: wordlegger-cli units [OPTIONS] <COMMAND>
+
+Commands:
+  list       A page of an archivable list with no other filter
+  create     A sensitive change is shown first and then confirmed
+  update     A sensitive change is shown first and then confirmed
+  archive    A sensitive change is shown first and then confirmed
+  unarchive  A sensitive change is shown first and then confirmed
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli units list --help
+A page of an archivable list with no other filter
+
+Usage: wordlegger-cli units list [OPTIONS]
+
+Options:
+      --archived <ARCHIVED>  active, archived or all
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli units create --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli units create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli units update --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli units update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli units archive --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli units archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli units unarchive --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli units unarchive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli ratios --help
+Conversion ratios between units
+
+Usage: wordlegger-cli ratios [OPTIONS] <COMMAND>
+
+Commands:
+  list     A page of an archivable list with no other filter
+  create   A sensitive change is shown first and then confirmed
+  update   A sensitive change is shown first and then confirmed
+  archive  A sensitive change is shown first and then confirmed
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli ratios list --help
+A page of an archivable list with no other filter
+
+Usage: wordlegger-cli ratios list [OPTIONS]
+
+Options:
+      --archived <ARCHIVED>  active, archived or all
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli ratios create --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli ratios create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli ratios update --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli ratios update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli ratios archive --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli ratios archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli prices --help
+General and client prices
+
+Usage: wordlegger-cli prices [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  show       The record a command is about
+  create     A sensitive change is shown first and then confirmed
+  update     A sensitive change is shown first and then confirmed
+  archive    A sensitive change is shown first and then confirmed
+  unarchive  A sensitive change is shown first and then confirmed
+  copy       Copy prices to a client
+  resolve    Find the price that applies
+  preview    Price an item without storing it
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli prices list --help
+Usage: wordlegger-cli prices list [OPTIONS]
+
+Options:
+      --client <CLIENT>      Only the prices of this client
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --archived <ARCHIVED>  active, archived or all
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli prices show --help
+The record a command is about
+
+Usage: wordlegger-cli prices show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli prices create --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli prices create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli prices update --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli prices update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli prices archive --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli prices archive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli prices unarchive --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli prices unarchive [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli prices copy --help
+Copy prices to a client
+
+Usage: wordlegger-cli prices copy [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli prices resolve --help
+Find the price that applies
+
+Usage: wordlegger-cli prices resolve [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli prices preview --help
+Price an item without storing it
+
+Usage: wordlegger-cli prices preview [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli workflow --help
+The workflow mode
+
+Usage: wordlegger-cli workflow [OPTIONS] <COMMAND>
+
+Commands:
+  show  
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli workflow show --help
+Usage: wordlegger-cli workflow show [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli special-statuses --help
+Special statuses of projects and jobs
+
+Usage: wordlegger-cli special-statuses [OPTIONS] <COMMAND>
+
+Commands:
+  list  A page of an archivable list with no other filter
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli special-statuses list --help
+A page of an archivable list with no other filter
+
+Usage: wordlegger-cli special-statuses list [OPTIONS]
+
+Options:
+      --archived <ARCHIVED>  active, archived or all
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli projects --help
+Projects
+
+Usage: wordlegger-cli projects [OPTIONS] <COMMAND>
+
+Commands:
+  list      
+  show      The record a command is about
+  create    Makes a repeated create return the first result
+  update    A change of an existing record states the revision last read
+  complete  The input is the completion date and time, as a JSON string
+  reopen    A change of an existing record states the revision last read
+  cancel    A sensitive change is shown first and then confirmed
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli projects list --help
+Usage: wordlegger-cli projects list [OPTIONS]
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --status <STATUS>  open, completed or cancelled
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli projects show --help
+The record a command is about
+
+Usage: wordlegger-cli projects show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli projects create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli projects create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli projects update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli projects update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli projects complete --help
+The input is the completion date and time, as a JSON string
+
+Usage: wordlegger-cli projects complete [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli projects reopen --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli projects reopen [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli projects cancel --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli projects cancel [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli jobs --help
+Jobs
+
+Usage: wordlegger-cli jobs [OPTIONS] <COMMAND>
+
+Commands:
+  list      
+  show      The record a command is about
+  create    Makes a repeated create return the first result
+  update    A change of an existing record states the revision last read
+  complete  The input is the completion date and time, as a JSON string
+  reopen    A change of an existing record states the revision last read
+  reassign  Move a job into a project, or out of any
+  cancel    A sensitive change is shown first and then confirmed
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli jobs list --help
+Usage: wordlegger-cli jobs list [OPTIONS]
+
+Options:
+      --client <CLIENT>    
+      --format <FORMAT>    Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --project <PROJECT>  
+      --independent        Only the jobs without a project
+      --status <STATUS>    open, completed or cancelled
+      --limit <LIMIT>      Rows per page; 100 when absent
+      --cursor <CURSOR>    The `next` value of the previous page
+  -h, --help               Print help
+
+$ wordlegger-cli jobs show --help
+The record a command is about
+
+Usage: wordlegger-cli jobs show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli jobs create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli jobs create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli jobs update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli jobs update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli jobs complete --help
+The input is the completion date and time, as a JSON string
+
+Usage: wordlegger-cli jobs complete [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli jobs reopen --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli jobs reopen [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli jobs reassign --help
+Move a job into a project, or out of any
+
+Usage: wordlegger-cli jobs reassign [OPTIONS] --expected-revision <EXPECTED_REVISION> <--project <PROJECT>|--independent> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --project <PROJECT>
+          
+      --independent
+          
+  -h, --help
+          Print help
+
+$ wordlegger-cli jobs cancel --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli jobs cancel [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli quotes --help
+Quotations
+
+Usage: wordlegger-cli quotes [OPTIONS] <COMMAND>
+
+Commands:
+  list     
+  show     The record a command is about
+  create   Makes a repeated create return the first result
+  update   A change of an existing record states the revision last read
+  accept   A change of an existing record states the revision last read
+  reject   A change of an existing record states the revision last read
+  clone    Makes a repeated create return the first result
+  convert  Turn an accepted quote into jobs
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli quotes list --help
+Usage: wordlegger-cli quotes list [OPTIONS]
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --status <STATUS>  
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli quotes show --help
+The record a command is about
+
+Usage: wordlegger-cli quotes show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli quotes create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli quotes create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli quotes update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli quotes update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli quotes accept --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli quotes accept [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli quotes reject --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli quotes reject [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli quotes clone --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli quotes clone [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli quotes convert --help
+Turn an accepted quote into jobs
+
+Usage: wordlegger-cli quotes convert [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>
+          
+  -h, --help
+          Print help
+
+$ wordlegger-cli invoices --help
+Invoices
+
+Usage: wordlegger-cli invoices [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  show       The record a command is about
+  billable   Jobs that can be put on an invoice
+  calculate  Compute totals without storing them
+  draft      
+  correct    Start a draft that replaces a void invoice
+  issue      A sensitive change is shown first and then confirmed
+  void       Withdraw an issued document
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli invoices list --help
+Usage: wordlegger-cli invoices list [OPTIONS]
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --status <STATUS>  draft, issued or void
+      --overdue          
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli invoices show --help
+The record a command is about
+
+Usage: wordlegger-cli invoices show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli invoices billable --help
+Jobs that can be put on an invoice
+
+Usage: wordlegger-cli invoices billable [OPTIONS]
+
+Options:
+      --client <CLIENT>    
+      --format <FORMAT>    Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --project <PROJECT>  
+      --all                Also the jobs that cannot be billed, with the reason
+      --limit <LIMIT>      Rows per page; 100 when absent
+      --cursor <CURSOR>    The `next` value of the previous page
+  -h, --help               Print help
+
+$ wordlegger-cli invoices calculate --help
+Compute totals without storing them
+
+Usage: wordlegger-cli invoices calculate [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli invoices draft --help
+Usage: wordlegger-cli invoices draft [OPTIONS] <COMMAND>
+
+Commands:
+  create   Makes a repeated create return the first result
+  update   A change of an existing record states the revision last read
+  discard  A change of an existing record states the revision last read
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli invoices draft create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli invoices draft create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli invoices draft update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli invoices draft update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli invoices draft discard --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli invoices draft discard [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli invoices correct --help
+Start a draft that replaces a void invoice
+
+Usage: wordlegger-cli invoices correct [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --idempotency-key <KEY>
+          
+  -h, --help
+          Print help
+
+$ wordlegger-cli invoices issue --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli invoices issue [OPTIONS] --expected-revision <EXPECTED_REVISION> --issue-on <DATE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --issue-on <DATE>
+          
+      --due-on <DATE>
+          
+      --rate <RATE>
+          Base-currency units per one unit of the invoice currency
+      --rate-on <DATE>
+          
+      --template <ID>
+          The template version of this document only
+      --language <LANGUAGE>
+          it or en; without it, the client's language
+      --ordinary-pdf
+          Archive an ordinary PDF, not validated as PDF/A
+      --idempotency-key <KEY>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli invoices void --help
+Withdraw an issued document
+
+Usage: wordlegger-cli invoices void [OPTIONS] --expected-revision <EXPECTED_REVISION> --voided-on <DATE> --reason <TEXT> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --voided-on <DATE>
+          
+      --reason <TEXT>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli credit-notes --help
+Credit notes
+
+Usage: wordlegger-cli credit-notes [OPTIONS] <COMMAND>
+
+Commands:
+  list   
+  show   The record a command is about
+  draft  
+  issue  A sensitive change is shown first and then confirmed
+  void   Withdraw an issued document
+  help   Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli credit-notes list --help
+Usage: wordlegger-cli credit-notes list [OPTIONS]
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --status <STATUS>  draft, issued or void
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli credit-notes show --help
+The record a command is about
+
+Usage: wordlegger-cli credit-notes show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli credit-notes draft --help
+Usage: wordlegger-cli credit-notes draft [OPTIONS] <COMMAND>
+
+Commands:
+  create   Makes a repeated create return the first result
+  update   A change of an existing record states the revision last read
+  discard  A change of an existing record states the revision last read
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli credit-notes draft create --help
+Makes a repeated create return the first result
+
+Usage: wordlegger-cli credit-notes draft create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+  -h, --help                   Print help
+
+$ wordlegger-cli credit-notes draft update --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli credit-notes draft update [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+  -h, --help
+          Print help
+
+$ wordlegger-cli credit-notes draft discard --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli credit-notes draft discard [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli credit-notes issue --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli credit-notes issue [OPTIONS] --expected-revision <EXPECTED_REVISION> --issue-on <DATE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --issue-on <DATE>
+          
+      --template <ID>
+          The template version of this document only
+      --language <LANGUAGE>
+          it or en; without it, the client's language
+      --ordinary-pdf
+          Archive an ordinary PDF, not validated as PDF/A
+      --idempotency-key <KEY>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli credit-notes void --help
+Withdraw an issued document
+
+Usage: wordlegger-cli credit-notes void [OPTIONS] --expected-revision <EXPECTED_REVISION> --voided-on <DATE> --reason <TEXT> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --voided-on <DATE>
+          
+      --reason <TEXT>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli payments --help
+Money received
+
+Usage: wordlegger-cli payments [OPTIONS] <COMMAND>
+
+Commands:
+  list      
+  show      The record a command is about
+  record    A sensitive change is shown first and then confirmed
+  allocate  Put money not yet allocated on documents
+  reverse   Take back a posting or a cash movement, from a date on
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli payments list --help
+Usage: wordlegger-cli payments list [OPTIONS]
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli payments show --help
+The record a command is about
+
+Usage: wordlegger-cli payments show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli payments record --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli payments record [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli payments allocate --help
+Put money not yet allocated on documents
+
+Usage: wordlegger-cli payments allocate [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli payments reverse --help
+Take back a posting or a cash movement, from a date on
+
+Usage: wordlegger-cli payments reverse [OPTIONS] --expected-revision <EXPECTED_REVISION> --effective-on <DATE> --reason <TEXT> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --effective-on <DATE>
+          
+      --reason <TEXT>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli refunds --help
+Money paid back
+
+Usage: wordlegger-cli refunds [OPTIONS] <COMMAND>
+
+Commands:
+  list      
+  show      The record a command is about
+  record    A sensitive change is shown first and then confirmed
+  allocate  Put money not yet allocated on credit notes
+  reverse   Take back a posting or a cash movement, from a date on
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli refunds list --help
+Usage: wordlegger-cli refunds list [OPTIONS]
+
+Options:
+      --client <CLIENT>  
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli refunds show --help
+The record a command is about
+
+Usage: wordlegger-cli refunds show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli refunds record --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli refunds record [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli refunds allocate --help
+Put money not yet allocated on credit notes
+
+Usage: wordlegger-cli refunds allocate [OPTIONS] --expected-revision <EXPECTED_REVISION> --input <FILE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>
+          Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli refunds reverse --help
+Take back a posting or a cash movement, from a date on
+
+Usage: wordlegger-cli refunds reverse [OPTIONS] --expected-revision <EXPECTED_REVISION> --effective-on <DATE> --reason <TEXT> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --effective-on <DATE>
+          
+      --reason <TEXT>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli settlements --help
+Postings against invoices and credit notes
+
+Usage: wordlegger-cli settlements [OPTIONS] <COMMAND>
+
+Commands:
+  show      The record a command is about
+  simulate  Compute a posting without storing it
+  reverse   Take back a posting or a cash movement, from a date on
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli settlements show --help
+The record a command is about
+
+Usage: wordlegger-cli settlements show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli settlements simulate --help
+Compute a posting without storing it
+
+Usage: wordlegger-cli settlements simulate [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli settlements reverse --help
+Take back a posting or a cash movement, from a date on
+
+Usage: wordlegger-cli settlements reverse [OPTIONS] --expected-revision <EXPECTED_REVISION> --effective-on <DATE> --reason <TEXT> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --effective-on <DATE>
+          
+      --reason <TEXT>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli adjustments --help
+Non-cash reductions of an invoice
+
+Usage: wordlegger-cli adjustments [OPTIONS] <COMMAND>
+
+Commands:
+  record  A sensitive change is shown first and then confirmed
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli adjustments record --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli adjustments record [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli account --help
+The account of a client
+
+Usage: wordlegger-cli account [OPTIONS] <COMMAND>
+
+Commands:
+  show      
+  activity  
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli account show --help
+Usage: wordlegger-cli account show [OPTIONS] <CLIENT>
+
+Arguments:
+  <CLIENT>  
+
+Options:
+      --as-of <DATE>     Today when absent
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli account activity --help
+Usage: wordlegger-cli account activity [OPTIONS] <CLIENT>
+
+Arguments:
+  <CLIENT>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli finance --help
+Summaries, exchange differences and exports
+
+Usage: wordlegger-cli finance [OPTIONS] <COMMAND>
+
+Commands:
+  summary   
+  fx        Realized exchange differences of a period
+  exposure  Open positions valued at the rates of a date
+  export    Print a report as CSV or JSON, chosen with `--format`
+  today     
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli finance summary --help
+Usage: wordlegger-cli finance summary [OPTIONS] --from <DATE> --to <DATE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --from <DATE>      
+      --to <DATE>        
+      --client <CLIENT>  
+  -h, --help             Print help
+
+$ wordlegger-cli finance fx --help
+Realized exchange differences of a period
+
+Usage: wordlegger-cli finance fx [OPTIONS] --from <DATE> --to <DATE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --from <DATE>      
+      --to <DATE>        
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli finance exposure --help
+Open positions valued at the rates of a date
+
+Usage: wordlegger-cli finance exposure [OPTIONS] --as-of <DATE>
+
+Options:
+      --as-of <DATE>     
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --rate <CUR=R>     Value a currency at this rate instead; it is not stored
+  -h, --help             Print help
+
+$ wordlegger-cli finance export --help
+Print a report as CSV or JSON, chosen with `--format`
+
+Usage: wordlegger-cli finance export [OPTIONS] <COMMAND>
+
+Commands:
+  summary   
+  fx        
+  exposure  
+  account   
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli finance export summary --help
+Usage: wordlegger-cli finance export summary [OPTIONS] --from <DATE> --to <DATE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --from <DATE>      
+      --to <DATE>        
+      --client <CLIENT>  
+  -h, --help             Print help
+
+$ wordlegger-cli finance export fx --help
+Usage: wordlegger-cli finance export fx [OPTIONS] --from <DATE> --to <DATE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --from <DATE>      
+      --to <DATE>        
+  -h, --help             Print help
+
+$ wordlegger-cli finance export exposure --help
+Usage: wordlegger-cli finance export exposure [OPTIONS] --as-of <DATE>
+
+Options:
+      --as-of <DATE>     
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --rate <CUR=R>     Value a currency at this rate instead; it is not stored
+  -h, --help             Print help
+
+$ wordlegger-cli finance export account --help
+Usage: wordlegger-cli finance export account [OPTIONS] <CLIENT>
+
+Arguments:
+  <CLIENT>  
+
+Options:
+      --as-of <DATE>     Today when absent
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli finance today --help
+Usage: wordlegger-cli finance today [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli batch --help
+Many invoices or payments at once
+
+Usage: wordlegger-cli batch [OPTIONS] <COMMAND>
+
+Commands:
+  invoices  
+  payments  
+  show      The record a command is about
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli batch invoices --help
+Usage: wordlegger-cli batch invoices [OPTIONS] <COMMAND>
+
+Commands:
+  preview  
+  commit   The key is required: repeating the command resumes the same run
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli batch invoices preview --help
+Usage: wordlegger-cli batch invoices preview [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli batch invoices commit --help
+The key is required: repeating the command resumes the same run
+
+Usage: wordlegger-cli batch invoices commit [OPTIONS] --input <FILE> --idempotency-key <KEY>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli batch payments --help
+Usage: wordlegger-cli batch payments [OPTIONS] <COMMAND>
+
+Commands:
+  preview  
+  commit   The key is required: repeating the command resumes the same run
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli batch payments preview --help
+Usage: wordlegger-cli batch payments preview [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli batch payments commit --help
+The key is required: repeating the command resumes the same run
+
+Usage: wordlegger-cli batch payments commit [OPTIONS] --input <FILE> --idempotency-key <KEY>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli batch show --help
+The record a command is about
+
+Usage: wordlegger-cli batch show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli rates --help
+Exchange rates
+
+Usage: wordlegger-cli rates [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  suggest    The latest rate on or before a date
+  add        A sensitive change is shown first and then confirmed
+  supersede  Replace a rate, keeping the old one as history
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli rates list --help
+Usage: wordlegger-cli rates list [OPTIONS]
+
+Options:
+      --currency <CURRENCY>  
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>        Rows per page; 100 when absent
+      --cursor <CURSOR>      The `next` value of the previous page
+  -h, --help                 Print help
+
+$ wordlegger-cli rates suggest --help
+The latest rate on or before a date
+
+Usage: wordlegger-cli rates suggest [OPTIONS] --on <DATE> <CURRENCY>
+
+Arguments:
+  <CURRENCY>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --on <DATE>        
+  -h, --help             Print help
+
+$ wordlegger-cli rates add --help
+A sensitive change is shown first and then confirmed
+
+Usage: wordlegger-cli rates add [OPTIONS] --currency <CURRENCY> --rate <RATE> --rate-on <DATE>
+
+Options:
+      --currency <CURRENCY>    
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --rate <RATE>            Base-currency units per one unit of the currency
+      --rate-on <DATE>         
+      --idempotency-key <KEY>  
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli rates supersede --help
+Replace a rate, keeping the old one as history
+
+Usage: wordlegger-cli rates supersede [OPTIONS] --expected-revision <EXPECTED_REVISION> --currency <CURRENCY> --rate <RATE> --rate-on <DATE> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --currency <CURRENCY>
+          
+      --rate <RATE>
+          Base-currency units per one unit of the currency
+      --rate-on <DATE>
+          
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli numbering --help
+Document numbering
+
+Usage: wordlegger-cli numbering [OPTIONS] <COMMAND>
+
+Commands:
+  list  
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli numbering list --help
+Usage: wordlegger-cli numbering list [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli demo --help
+The technical demonstration record
+
+Usage: wordlegger-cli demo [OPTIONS] <COMMAND>
+
+Commands:
+  show       
+  increment  
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli demo show --help
+Usage: wordlegger-cli demo show [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli demo increment --help
+Usage: wordlegger-cli demo increment [OPTIONS] --expected-revision <EXPECTED_REVISION>
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli document --help
+Issued and generated documents
+
+Usage: wordlegger-cli document [OPTIONS] <COMMAND>
+
+Commands:
+  list           
+  get            The record a command is about
+  verify         Compare the stored bytes with their hashes
+  preview        Write the pages as a Netpbm PAM stream to stdout, which must not be a terminal; with --format json, the page count, sizes and SHA-256 only
+  regenerate     A further rendition of the frozen facts; the original is kept
+  export-pdf     Write the stored PDF to stdout, which must not be a terminal
+  export-bundle  Write the source bundle (ZIP) to stdout, which must not be a terminal
+  help           Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli document list --help
+Usage: wordlegger-cli document list [OPTIONS]
+
+Options:
+      --format <FORMAT>   Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --record <KIND:ID>  Only the documents of one record, such as invoice:<id>
+      --limit <LIMIT>     Rows per page; 100 when absent
+      --cursor <CURSOR>   The `next` value of the previous page
+  -h, --help              Print help
+
+$ wordlegger-cli document get --help
+The record a command is about
+
+Usage: wordlegger-cli document get [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli document verify --help
+Compare the stored bytes with their hashes
+
+Usage: wordlegger-cli document verify [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli document preview --help
+Write the pages as a Netpbm PAM stream to stdout, which must not be a terminal; with --format json, the page count, sizes and SHA-256 only
+
+Usage: wordlegger-cli document preview [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --page <N>             Only this page, counted from 1; without it, every page
+      --language <LANGUAGE>  it or en; without it, the language of the document
+  -h, --help                 Print help
+
+$ wordlegger-cli document regenerate --help
+A further rendition of the frozen facts; the original is kept
+
+Usage: wordlegger-cli document regenerate [OPTIONS] --key <KEY> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --language <LANGUAGE>  it or en; without it, the language of the original
+      --template <ID>        The template version to render with
+      --format <pdf|pdfa>    pdf or pdfa; without it, the format of the original
+      --key <KEY>            Makes a repeated regeneration return the first result
+  -h, --help                 Print help
+
+$ wordlegger-cli document export-pdf --help
+Write the stored PDF to stdout, which must not be a terminal
+
+Usage: wordlegger-cli document export-pdf [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli document export-bundle --help
+Write the source bundle (ZIP) to stdout, which must not be a terminal
+
+Usage: wordlegger-cli document export-bundle [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli issuer --help
+The issuer of documents
+
+Usage: wordlegger-cli issuer [OPTIONS] <COMMAND>
+
+Commands:
+  get   The issuer is one record, so there is nothing to name
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli issuer get --help
+The issuer is one record, so there is nothing to name
+
+Usage: wordlegger-cli issuer get [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli template --help
+The template library
+
+Usage: wordlegger-cli template [OPTIONS] <COMMAND>
+
+Commands:
+  list       
+  get        The record a command is about
+  resolve    The template a document type and client would use today
+  variables  The variables a template of a document type can read
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli template list --help
+Usage: wordlegger-cli template list [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli template get --help
+The record a command is about
+
+Usage: wordlegger-cli template get [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli template resolve --help
+The template a document type and client would use today
+
+Usage: wordlegger-cli template resolve [OPTIONS] --type <TYPE>
+
+Options:
+      --format <FORMAT>      Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --type <TYPE>          Such as invoice or credit_note
+      --client <ID>          The client whose default applies first
+      --language <LANGUAGE>  it or en; it when absent
+  -h, --help                 Print help
+
+$ wordlegger-cli template variables --help
+The variables a template of a document type can read
+
+Usage: wordlegger-cli template variables [OPTIONS] <TYPE>
+
+Arguments:
+  <TYPE>  Such as invoice or credit_note
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli proposal --help
+Prepare a change for the owner to decide in the graphical interface
+
+Usage: wordlegger-cli proposal [OPTIONS] <COMMAND>
+
+Commands:
+  simulate  The plan the proposed change would have; nothing is stored
+  create    Leave the change for the owner to review; nothing is changed
+  list      
+  get       The record a command is about
+  help      Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli proposal simulate --help
+The plan the proposed change would have; nothing is stored
+
+Usage: wordlegger-cli proposal simulate [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  Makes a repeated create return the first proposal; without it, one derived from the content of the input file
+  -h, --help                   Print help
+
+$ wordlegger-cli proposal create --help
+Leave the change for the owner to review; nothing is changed
+
+Usage: wordlegger-cli proposal create [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>           Typed JSON request, at most 1 MiB
+      --idempotency-key <KEY>  Makes a repeated create return the first proposal; without it, one derived from the content of the input file
+  -h, --help                   Print help
+
+$ wordlegger-cli proposal list --help
+Usage: wordlegger-cli proposal list [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --state <STATE>    prepared, approved, rejected, executed, stale or expired
+      --source <SOURCE>  cli or mcp
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli proposal get --help
+The record a command is about
+
+Usage: wordlegger-cli proposal get [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli search --help
+Search the records
+
+Usage: wordlegger-cli search [OPTIONS] <TEXT>
+
+Arguments:
+  <TEXT>  Words to find; at most 256 characters and 8 words
+
+Options:
+      --format <FORMAT>   Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --kind <KIND>       client, project, job, quote, invoice, note or article; repeat for more than one. Without it, every kind
+      --include-archived  Also find archived records
+      --limit <LIMIT>     Hits to return, 1 to 100; 50 when absent
+  -h, --help              Print help
+
+$ wordlegger-cli dashboard --help
+What is open, due and owed
+
+Usage: wordlegger-cli dashboard [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli calendar --help
+Dated jobs, quotes, invoices and reminders
+
+Usage: wordlegger-cli calendar [OPTIONS] --from <DATE> --to <DATE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --from <DATE>      
+      --to <DATE>        Not before the start, and at most 366 days from it, both counted
+      --kind <KIND>      job_deadline, job_assigned, quote_requested, invoice_due, follow_up or reminder; repeat for more than one. Without it, every kind
+      --status <STATUS>  open, overdue or done; repeat for more than one. Without it, every status
+  -h, --help             Print help
+
+$ wordlegger-cli reminder --help
+Reminders
+
+Usage: wordlegger-cli reminder [OPTIONS] <COMMAND>
+
+Commands:
+  list     
+  save     Create a reminder, or change one: the input names its id and its revision together
+  dismiss  A change of an existing record states the revision last read
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli reminder list --help
+Usage: wordlegger-cli reminder list [OPTIONS]
+
+Options:
+      --due-before <TIME>  Only the reminders due before this UTC time, as YYYY-MM-DDTHH:MM:SS.mmmZ
+      --format <FORMAT>    Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --state <STATE>      pending or dismissed
+      --limit <LIMIT>      Rows per page; 100 when absent
+      --cursor <CURSOR>    The `next` value of the previous page
+  -h, --help               Print help
+
+$ wordlegger-cli reminder save --help
+Create a reminder, or change one: the input names its id and its revision together
+
+Usage: wordlegger-cli reminder save [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli reminder dismiss --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli reminder dismiss [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli timer --help
+The timer of a job
+
+Usage: wordlegger-cli timer [OPTIONS] <COMMAND>
+
+Commands:
+  get     The timer that is not stopped, or null
+  start   
+  pause   A change of an existing record states the revision last read
+  resume  A change of an existing record states the revision last read
+  stop    Stop the timer and keep the time it counted as an entry
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli timer get --help
+The timer that is not stopped, or null
+
+Usage: wordlegger-cli timer get [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli timer start --help
+Usage: wordlegger-cli timer start [OPTIONS] --job <ID>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --job <ID>         
+  -h, --help             Print help
+
+$ wordlegger-cli timer pause --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli timer pause [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli timer resume --help
+A change of an existing record states the revision last read
+
+Usage: wordlegger-cli timer resume [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli timer stop --help
+Stop the timer and keep the time it counted as an entry
+
+Usage: wordlegger-cli timer stop [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help
+          Print help
+
+$ wordlegger-cli time --help
+Time entries
+
+Usage: wordlegger-cli time [OPTIONS] <COMMAND>
+
+Commands:
+  list     
+  correct  Replace the seconds of an entry; the old value stays in its history
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli time list --help
+Usage: wordlegger-cli time list [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --job <ID>         
+      --applied <BOOL>   true for the entries added to a job's quantity, false for the others [possible values: true, false]
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli time correct --help
+Replace the seconds of an entry; the old value stays in its history
+
+Usage: wordlegger-cli time correct [OPTIONS] --expected-revision <EXPECTED_REVISION> --seconds <SECONDS> --reason <TEXT> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --seconds <SECONDS>
+          The new duration, in seconds
+      --reason <TEXT>
+          Why the entry changes: 1 to 500 characters
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli kb --help
+The knowledgebase
+
+Usage: wordlegger-cli kb [OPTIONS] <COMMAND>
+
+Commands:
+  list    The articles below one article, or at the top of the tree
+  get     The record a command is about
+  save    Create an article, or change one: its id and revision go together
+  delete  An article and every article below it
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli kb list --help
+The articles below one article, or at the top of the tree
+
+Usage: wordlegger-cli kb list [OPTIONS]
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --parent <ID>      
+      --limit <LIMIT>    Rows per page; 100 when absent
+      --cursor <CURSOR>  The `next` value of the previous page
+  -h, --help             Print help
+
+$ wordlegger-cli kb get --help
+The record a command is about
+
+Usage: wordlegger-cli kb get [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli kb save --help
+Create an article, or change one: its id and revision go together
+
+Usage: wordlegger-cli kb save [OPTIONS] --input <FILE>
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>     Typed JSON request, at most 1 MiB
+  -h, --help             Print help
+
+$ wordlegger-cli kb delete --help
+An article and every article below it
+
+Usage: wordlegger-cli kb delete [OPTIONS] --expected-revision <EXPECTED_REVISION> <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --expected-revision <EXPECTED_REVISION>
+          
+      --format <FORMAT>
+          Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --dry-run
+          Show the plan and write nothing
+      --confirm <TOKEN>
+          Apply the plan that has this token
+  -h, --help
+          Print help
+
+$ wordlegger-cli export --help
+Export records as CSV, JSON or XLSX
+
+Usage: wordlegger-cli export [OPTIONS] --format <csv|json|xlsx> <MODULE>
+
+Arguments:
+  <MODULE>  The records to export [possible values: clients, projects, jobs, quotes, invoices, credit_notes]
+
+Options:
+      --format <csv|json|xlsx>  csv, json or xlsx. The bytes go to stdout, which must not be a terminal
+      --input <FILE>            A typed query of the module, as JSON; without it, every active record
+  -h, --help                    Print help
+
+$ wordlegger-cli import --help
+Import records from a file
+
+Usage: wordlegger-cli import [OPTIONS] <COMMAND>
+
+Commands:
+  dry-run  Read the file and report every row; nothing is written
+  run      Create the records. Needs --confirm and an idempotency key
+  get      The report of a run
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli import dry-run --help
+Read the file and report every row; nothing is written
+
+Usage: wordlegger-cli import dry-run [OPTIONS] --scenario <SCENARIO> --input <FILE> --mapping <FILE>
+
+Options:
+      --format <FORMAT>              Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --scenario <SCENARIO>          clients, contacts or jobs
+      --input <FILE>                 The file to import, at most 256 MiB
+      --mapping <FILE>               JSON with `mapping` (column and target pairs), `numbers` (decimal and group marks), `dates` (dmy, mdy or ymd) and, for XLSX, `sheet`
+      --file-format <csv|json|xlsx>  csv, json or xlsx; without it, the extension of the file says
+  -h, --help                         Print help
+
+$ wordlegger-cli import run --help
+Create the records. Needs --confirm and an idempotency key
+
+Usage: wordlegger-cli import run [OPTIONS] --scenario <SCENARIO> --input <FILE> --mapping <FILE>
+
+Options:
+      --format <FORMAT>              Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --scenario <SCENARIO>          clients, contacts or jobs
+      --input <FILE>                 The file to import, at most 256 MiB
+      --mapping <FILE>               JSON with `mapping` (column and target pairs), `numbers` (decimal and group marks), `dates` (dmy, mdy or ymd) and, for XLSX, `sheet`
+      --file-format <csv|json|xlsx>  csv, json or xlsx; without it, the extension of the file says
+      --confirm                      Write the records. Without it nothing is read or sent
+      --idempotency-key <KEY>        
+  -h, --help                         Print help
+
+$ wordlegger-cli import get --help
+The report of a run
+
+Usage: wordlegger-cli import get [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli migration --help
+Bring in the data of the previous program
+
+Usage: wordlegger-cli migration [OPTIONS] <COMMAND>
+
+Commands:
+  inventory  Hash the files and count their rows; nothing is written
+  dry-run    Report how the files map onto the data; nothing is written
+  stage      Stage a separate dataset. Needs an idempotency key, and --dry-run or --confirm with the report digest that --dry-run shows
+  report     The reconciliation report of a staged run
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+
+$ wordlegger-cli migration inventory --help
+Hash the files and count their rows; nothing is written
+
+Usage: wordlegger-cli migration inventory [OPTIONS] --input <FILE>...
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>...  A file of the old program's export; repeat it for each file. At most 256 MiB in total
+  -h, --help             Print help
+
+$ wordlegger-cli migration dry-run --help
+Report how the files map onto the data; nothing is written
+
+Usage: wordlegger-cli migration dry-run [OPTIONS] --input <FILE>...
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>...  A file of the old program's export; repeat it for each file. At most 256 MiB in total
+  -h, --help             Print help
+
+$ wordlegger-cli migration stage --help
+Stage a separate dataset. Needs an idempotency key, and --dry-run or --confirm with the report digest that --dry-run shows
+
+Usage: wordlegger-cli migration stage [OPTIONS] --input <FILE>... --idempotency-key <KEY>
+
+Options:
+      --format <FORMAT>        Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+      --input <FILE>...        A file of the old program's export; repeat it for each file. At most 256 MiB in total
+      --idempotency-key <KEY>  Repeating the command with the same key resumes the same run
+      --dry-run                Show the plan and write nothing
+      --confirm <TOKEN>        Apply the plan that has this token
+  -h, --help                   Print help
+
+$ wordlegger-cli migration report --help
+The reconciliation report of a staged run
+
+Usage: wordlegger-cli migration report [OPTIONS] <ID>
+
+Arguments:
+  <ID>  
+
+Options:
+      --format <FORMAT>  Form of the answer on stdout. Without it, JSON; `document preview` then writes the pages instead [possible values: json, csv, table]
+  -h, --help             Print help
+

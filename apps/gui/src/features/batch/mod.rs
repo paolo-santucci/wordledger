@@ -3,10 +3,13 @@
 //! report (C54, C60).
 
 pub mod model;
+mod tables;
 mod view;
 pub mod worker;
 
 #[cfg(test)]
 mod batch_tests;
+#[cfg(test)]
+mod grid_tests;
 
 pub use model::Model;

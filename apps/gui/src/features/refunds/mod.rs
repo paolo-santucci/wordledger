@@ -11,3 +11,16 @@ mod view_record;
 pub mod worker;
 
 pub use model::{Model, RefundStart};
+
+use crate::features::handoff::Handoff;
+
+impl Model {
+    /// What `Feature::receive` does here: a refund asked by a credit note.
+    fn accept(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::Refund(start) => self.start_for(start),
+            Handoff::New => self.start_new(),
+            _ => debug_assert!(false, "unexpected hand-off for refunds"),
+        }
+    }
+}

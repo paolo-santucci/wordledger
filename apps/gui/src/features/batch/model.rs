@@ -8,6 +8,7 @@ use wl_backend_api::{
     PaymentBatchRequest, PaymentId, Plan, ProjectId,
 };
 
+use super::tables::Tables;
 use super::worker::{Found, InvoiceLines, Pick, Reply, Request};
 use crate::features::Context;
 use crate::forms::cash::{AllocationEntries, AllocationRow, Entries};
@@ -343,7 +344,8 @@ pub enum Intent {
     StartOver,
     Keep,
     Reload,
-    Open(usize),
+    /// Reads the report of a batch again.
+    Open(BatchId),
     CloseReport,
 }
 
@@ -354,6 +356,9 @@ pub struct Model {
     pub payments: Wizard<Receipts, PaymentBatchPreview>,
     pub picking: Option<Picking>,
     pub runs: Vec<Run>,
+    pub tables: Tables,
+    /// The report last asked for again, to retry it.
+    pub asked: Option<BatchId>,
     /// The report of the last commit.
     committed: Option<Box<BatchReport>>,
     /// A report read again.
@@ -718,12 +723,10 @@ impl Model {
             Intent::StartOver => self.start_over(),
             Intent::Keep => self.resolve(false),
             Intent::Reload => self.resolve(true),
-            Intent::Open(index) => {
-                if let Some(run) = self.runs.get(index) {
-                    let request = Request::Report(run.id);
-                    let tag = self.reopened.begin(cx.tags, REPORT);
-                    cx.send(Command::Batch(tag, request));
-                }
+            Intent::Open(id) => {
+                self.asked = Some(id);
+                let tag = self.reopened.begin(cx.tags, REPORT);
+                cx.send(Command::Batch(tag, Request::Report(id)));
             }
             Intent::CloseReport => {
                 self.committed = None;
@@ -757,7 +760,7 @@ impl Model {
 fn invoice_names(lines: &InvoiceLines) -> Vec<String> {
     let groups = lines.groups.iter();
     let drafts = groups.map(|group| format!("{} · {}", group.client, group.currency));
-    let excluded = lines.excluded.iter().map(|(job, _)| job.clone());
+    let excluded = lines.excluded.iter().map(|(_, job, _)| job.clone());
     drafts.chain(excluded).collect()
 }
 

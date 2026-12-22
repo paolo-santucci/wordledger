@@ -6,16 +6,17 @@
 // time-zone source without a new dependency (OQ-24). -->
 
 use eframe::egui;
-use wl_backend_api::{BackendError, FieldId, Language};
+use wl_backend_api::{BackendError, ColumnId, FieldId, JobId, JobRow, Language};
 
 use super::model::{Completion, Intent, Model, Record};
-use super::view::{action, shown_date, work_status};
+use super::view::{action, column, shown_date, status_cell, work_status};
 use super::worker::ProjectRecord;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, GridRows};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::{special_status, status};
@@ -53,7 +54,9 @@ pub fn show(
     }
     details(ui, model, project, language, texts, intents);
     ui.add_space(SECTION_GAP);
-    jobs(ui, record, language, texts, intents);
+    if let Some(record) = &mut model.record {
+        jobs(ui, record, language, texts, intents);
+    }
 }
 
 /// The completion date, typed and sent without leaving the record.
@@ -231,9 +234,36 @@ fn details(
     }
 }
 
+/// The jobs of the open project only: the query names it.
+struct JobRows<'a> {
+    jobs: &'a [JobRow],
+    language: Language,
+    texts: &'static Catalog,
+}
+
+impl GridRows<JobId> for JobRows<'_> {
+    fn len(&self) -> usize {
+        self.jobs.len()
+    }
+
+    fn id(&self, index: usize) -> JobId {
+        self.jobs[index].id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let job = &self.jobs[index];
+        match column.as_str() {
+            "code" => Cell::text(&job.code),
+            "name" => Cell::text(&job.name),
+            "deadline" => Cell::text(shown_date(self.language, job.deadline_at)),
+            _ => status_cell(&job.status, self.texts),
+        }
+    }
+}
+
 fn jobs(
     ui: &mut egui::Ui,
-    record: &Record,
+    record: &mut Record,
     language: Language,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
@@ -251,35 +281,28 @@ fn jobs(
         intents.push(Intent::MoreJobs);
     }
     let columns = [
-        Column::text(texts.tr("projects.column.code"), 120.0),
-        Column::text(texts.tr("field.job.name"), 260.0),
-        Column::text(texts.tr("field.job.deadline_at"), 140.0),
-        Column::text(texts.tr("projects.column.status"), 130.0),
+        column("code", texts.tr("projects.column.code")),
+        column("name", texts.tr("field.job.name")),
+        column("deadline", texts.tr("field.job.deadline_at")),
+        column("status", texts.tr("projects.column.status")),
     ];
-    let rows = record.jobs.rows();
-    let row = |index: usize| {
-        let job = &rows[index];
-        let (tone, status) = work_status(&job.status, texts);
-        Row::new([
-            job.code.clone(),
-            job.name.clone(),
-            shown_date(language, job.deadline_at),
-        ])
-        .status(tone, status)
-    };
-    let has_more = record.jobs.has_more();
-    let event = grid::show(
-        ui,
-        "project-jobs",
-        &columns,
-        rows.len(),
-        record.job,
-        has_more,
-        row,
+    let rows = JobRows {
+        jobs: record.jobs.rows(),
+        language,
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) | GridEvent::Open(index) => Intent::SelectJob(index),
-        GridEvent::More => Intent::MoreJobs,
+    };
+    let spec = CoreSpec {
+        id_salt: "project-jobs",
+        columns: &columns,
+        label: texts.tr("projects.jobs.title"),
+        has_more: record.jobs.has_more(),
+        loading: record.grid.loading_more,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut record.grid.core, &rows, &spec);
+    intents.extend(actions.into_iter().filter_map(|action| match action {
+        CoreAction::Selected(_) => None,
+        CoreAction::Open(job) => Some(Intent::SelectJob(job)),
+        CoreAction::More => Some(Intent::MoreJobs),
     }));
 }

@@ -105,7 +105,7 @@ The seven commands of the task are rows 1 to 7 (rows 1 to 6 are the six exit com
 - Native screen reader (Orca, NVDA, Narrator) walk: not run: native-a11y job. The headless AccessKit audits of TASK-52 ran inside command 3; they are not a screen-reader run.
 - 200 % scaling and large-text layout on a real display: not run: native-a11y job.
 - Native Windows accessibility (UI Automation) run: not run: native-a11y job.
-- Native Italian review of the catalogs: pending (owner item; the 'job' term is inconsistent across catalogs: incarico, commessa, lavoro).
+- Native Italian review of the catalogs: pending (owner item; the Italian term for 'job' is Lavoro, UI-CANON-0.9 AM-17).
 - Native perf (frame rate, sort, UI-thread block, idle CPU on a real display): not run: native-perf job.
 
 ### Blockers (recorded and escalated, not fixed: outside TASK-53 scope)
@@ -146,7 +146,7 @@ Run-log checker used for this section: a scratch script (outside the repository)
 - Native timing (frame rate, sort, UI-thread block, idle CPU on a real display; Windows and Flatpak timing): not run: native-perf job.
 - Offline `strace -f -e trace=network` session of the packaged app: not run: offline job (row 9 is the in-container `unshare -rn` guard only).
 - Native screen reader and 200 % scaling: not run: native-a11y job.
-- Native Italian review of the catalogs: pending (open owner item: the term for 'job' is incarico, commessa or lavoro depending on the catalog).
+- Native Italian review of the catalogs: pending (open owner item; the term for 'job' is Lavoro, UI-CANON-0.9 AM-17).
 
 ### Declared-equals-offered and the CLI `pending_w4` module
 
@@ -220,7 +220,7 @@ No statement in this section is about real 5D data.
 - Native timing (frame rate, sort, UI-thread block, idle CPU on a real display; Windows and Flatpak timing): not run: native-perf job.
 - Offline `strace -f -e trace=network` session of the packaged app: not run: offline job (row 9 is the in-container `unshare -rn` guard only).
 - Native screen reader and 200 % scaling: not run: native-a11y job.
-- Native Italian review of the catalogs: pending (open owner item: the term for 'job' is incarico, commessa or lavoro depending on the catalog).
+- Native Italian review of the catalogs: pending (open owner item; the term for 'job' is Lavoro, UI-CANON-0.9 AM-17).
 
 ### Blockers (recorded and escalated, not fixed: outside TASK-103 scope)
 
@@ -275,7 +275,7 @@ MC-04 reconciliation/signoff row: now PASS for staged synthetic data at backend 
 - veraPDF conformance: not run: CI job.
 - `.github/workflows/ci.yml` YAML parse: not run here (no YAML parser in the container); the GitHub Actions run is the evidence.
 - typst, age and rage dependent tests (row 3): run in CI where the tools are installed.
-- Native Italian review of the catalogs: pending (open owner item: the Italian term for 'job' is incarico, commessa or lavoro depending on the catalog).
+- Native Italian review of the catalogs: pending (open owner item; the Italian term for 'job' is Lavoro, UI-CANON-0.9 AM-17).
 
 ### Result
 

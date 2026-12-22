@@ -6,6 +6,8 @@ mod credit_notes_tests;
 #[cfg(test)]
 mod documents_tests;
 mod flow;
+#[cfg(test)]
+mod list_tests;
 mod model;
 mod view;
 mod view_form;

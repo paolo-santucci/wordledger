@@ -4,6 +4,7 @@
 //! role is never derived by inverting. Views name a role, never a colour.
 
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Stroke, TextStyle};
+use wl_backend_api::ThemeMode;
 use wl_design_system as tokens;
 pub use wl_design_system::ColorRole;
 
@@ -271,6 +272,15 @@ pub fn install(ctx: &egui::Context) {
     }
 }
 
+/// Draws with the stored theme: only System follows the operating system.
+pub fn apply_theme(ctx: &egui::Context, theme: ThemeMode) {
+    ctx.set_theme(match theme {
+        ThemeMode::System => egui::ThemePreference::System,
+        ThemeMode::Light => egui::ThemePreference::Light,
+        ThemeMode::Dark => egui::ThemePreference::Dark,
+    });
+}
+
 /// Draws the outline round the control that has the keyboard focus: an
 /// independent 2 pt stroke, offset outside the control so that it stays
 /// visible over hover, selection and error states (canon 2.2). It follows the
@@ -353,6 +363,36 @@ mod tests {
             let chain = &fonts.families[&family];
             assert!(chain[0].starts_with("Inter-"), "{family:?}");
             assert!(chain.len() > 1, "{family:?} has no fallback");
+        }
+    }
+
+    fn dark_under(ctx: &egui::Context, system: egui::Theme) -> bool {
+        let input = egui::RawInput {
+            system_theme: Some(system),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |_| {});
+        ctx.style().visuals.dark_mode
+    }
+
+    #[test]
+    fn fr_36_only_the_system_choice_follows_the_system() {
+        let ctx = egui::Context::default();
+        for (mode, preference) in [
+            (ThemeMode::System, egui::ThemePreference::System),
+            (ThemeMode::Light, egui::ThemePreference::Light),
+            (ThemeMode::Dark, egui::ThemePreference::Dark),
+        ] {
+            apply_theme(&ctx, mode);
+            assert_eq!(ctx.options(|options| options.theme_preference), preference);
+        }
+        apply_theme(&ctx, ThemeMode::System);
+        assert!(dark_under(&ctx, egui::Theme::Dark));
+        assert!(!dark_under(&ctx, egui::Theme::Light));
+        for (mode, dark) in [(ThemeMode::Light, false), (ThemeMode::Dark, true)] {
+            apply_theme(&ctx, mode);
+            assert_eq!(dark_under(&ctx, egui::Theme::Dark), dark);
+            assert_eq!(dark_under(&ctx, egui::Theme::Light), dark);
         }
     }
 

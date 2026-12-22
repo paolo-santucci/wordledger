@@ -91,6 +91,37 @@ pub trait DatasetAdmin {
     fn copy_aside_damaged(&self, progress: &dyn ProgressSink) -> Result<CopyAsideReport>;
 }
 
+/// The colour theme of the interface (FR-34, FR-35).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    /// Follows the operating system.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl ThemeMode {
+    /// The code stored in the profile registry.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "system" => Some(Self::System),
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            _ => None,
+        }
+    }
+}
+
 /// Preferences stay readable when the business store is damaged.
 pub trait PreferenceAdmin {
     fn language(&self) -> Result<Language>;
@@ -99,6 +130,9 @@ pub trait PreferenceAdmin {
     /// document locale, the currency and the OS time zone, which is never stored.
     fn format_region(&self) -> Result<FormatRegion>;
     fn set_format_region(&self, region: FormatRegion) -> Result<()>;
+    /// Unset, unknown or unreadable: `Ok(ThemeMode::System)`.
+    fn theme(&self) -> Result<ThemeMode>;
+    fn set_theme(&self, theme: ThemeMode) -> Result<()>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -206,4 +240,49 @@ pub struct CopyAsideReport {
     pub location_display: String,
     pub files: u32,
     pub bytes: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ThemeMode;
+
+    const MODES: [(ThemeMode, &str); 3] = [
+        (ThemeMode::System, "system"),
+        (ThemeMode::Light, "light"),
+        (ThemeMode::Dark, "dark"),
+    ];
+
+    #[test]
+    fn fr_34_theme_codes_round_trip() {
+        for (mode, code) in MODES {
+            assert_eq!(mode.code(), code);
+            assert_eq!(ThemeMode::from_code(code), Some(mode));
+            let json = format!("\"{code}\"");
+            assert_eq!(serde_json::to_string(&mode).unwrap(), json);
+            assert_eq!(serde_json::from_str::<ThemeMode>(&json).unwrap(), mode);
+        }
+    }
+
+    #[test]
+    fn fr_35_unknown_theme_codes_are_refused() {
+        let long = "d".repeat(10_000);
+        for code in [
+            "sepia",
+            "",
+            "DARK",
+            " dark",
+            "dark\0",
+            "high-contrast",
+            &long,
+        ] {
+            assert_eq!(ThemeMode::from_code(code), None);
+            let json = serde_json::to_string(code).unwrap();
+            assert!(serde_json::from_str::<ThemeMode>(&json).is_err());
+        }
+    }
+
+    #[test]
+    fn fr_35_the_default_theme_follows_the_system() {
+        assert_eq!(ThemeMode::default(), ThemeMode::System);
+    }
 }

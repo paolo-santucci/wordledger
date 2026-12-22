@@ -6,21 +6,28 @@
 // egui has no live region, and arrows move focus without selecting. -->
 
 use eframe::egui;
-use wl_backend_api::{ArchivedFilter, FieldError, FieldId, WorkflowMode, WorkflowView};
+use wl_backend_api::{
+    ArchivedFilter, ColumnId, FieldError, FieldId, SpecialStatusId, SpecialStatusView,
+    WorkflowMode, WorkflowView,
+};
 
-use super::Model;
-use super::model::{APPLIES_TO, COLOURS, Intent, ModeReview, StatusForm, context_of};
+use super::model::{
+    APPLIES_TO, COLOURS, Intent, ModeReview, STATUS_COLUMNS, StatusForm, column_infos, context_of,
+};
 use super::worker::Write;
+use super::{Model, Page};
 use crate::features::catalog::editing::{self, EditIntent};
 use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Commit, Field};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, GridRows};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::mode;
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 const FILTERS: [(ArchivedFilter, &str); 3] = [
@@ -51,8 +58,12 @@ impl Feature for Model {
             editor(ui, self, texts)
         } else if self.review.is_some() {
             review(ui, self, texts)
+        } else if self.page == Page::Preferences {
+            let focus = std::mem::take(&mut self.focus_page);
+            self.preferences.show_page(ui, focus, cx)
         } else {
-            let intent = overview(ui, self, texts);
+            let entry = preferences_entry(ui, std::mem::take(&mut self.focus_page), texts);
+            let intent = overview(ui, self, texts).or(entry);
             ui.add_space(SECTION_GAP);
             self.base_currency.show(ui, cx);
             ui.add_space(SECTION_GAP);
@@ -64,7 +75,7 @@ impl Feature for Model {
             ui.add_space(SECTION_GAP);
             self.documents.show(ui, cx);
             ui.add_space(SECTION_GAP);
-            self.preferences.show(ui, cx);
+            self.preferences.show_formats(ui, cx);
             intent
         };
         let confirmed =
@@ -126,6 +137,7 @@ impl Feature for Model {
         // overview shows it.
         let overview = self.edit.open.is_none() && self.review.is_none();
         if overview && self.base_currency.is_dirty() {
+            self.page = Page::Overview;
             return self.base_currency.ask();
         }
         let intent = if self.review.is_some() {
@@ -172,11 +184,10 @@ impl Model {
     }
 }
 
-/// Ctrl+S of a bar with its own actions. Behind a modal dialog it does nothing
-/// and stays unconsumed (FR-30).
+/// Ctrl+S of a bar with its own actions, from the shortcut registry. Behind a
+/// modal dialog it does nothing and stays unconsumed (FR-30).
 pub(super) fn save_key(ui: &egui::Ui) -> bool {
-    !form::modal_open(ui)
-        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S))
+    keys::take(ui, Shortcut::Save)
 }
 
 /// C31: the dirty text, or the save in flight.
@@ -241,8 +252,18 @@ fn mode_name(mode: WorkflowMode) -> &'static str {
     }
 }
 
+/// The way to the Preferences page, at the top of Settings.
+fn preferences_entry(ui: &mut egui::Ui, focus: bool, texts: &'static Catalog) -> Option<Intent> {
+    let entry = ui.button(texts.tr("settings.preferences.open"));
+    if focus {
+        entry.request_focus();
+    }
+    ui.add_space(SECTION_GAP);
+    entry.clicked().then_some(Intent::OpenPreferences)
+}
+
 /// V35: the committed mode, read only, and the statuses.
-fn overview(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+fn overview(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
     let mut intent = committed_mode(ui, model, texts);
     ui.add_space(SECTION_GAP);
     ui.strong(texts.tr("settings.status.title"));
@@ -251,11 +272,14 @@ fn overview(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option
     model.edit.show_failure(ui, texts);
     if let Some(panel) = model.list.panel() {
         let action = state::show(ui, panel, Some(texts.tr("settings.status.new")), texts);
-        return action
-            .map(|action| match action {
-                PanelAction::Create => Intent::New,
-                PanelAction::Retry => Intent::Retry,
-            })
+        let cleared = panel == Panel::NoMatches && clear_filters(ui, texts);
+        let action = action.map(|action| match action {
+            PanelAction::Create => Intent::New,
+            PanelAction::Retry => Intent::Retry,
+        });
+        return cleared
+            .then_some(Intent::Filter(ArchivedFilter::Active))
+            .or(action)
             .or(intent);
     }
     table(ui, model, texts).or(intent)
@@ -422,68 +446,93 @@ fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
     intent
 }
 
-/// The actions of the list and of its selected row.
+/// The actions of the list and of its selected row: without a selection the
+/// single-record ones are drawn disabled.
 fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let selected = model
-        .selected
-        .and_then(|index| Some((index, model.list.rows().get(index)?)));
-    let active = selected.filter(|(_, status)| status.archived_at.is_none());
+    let selected = model.selected();
+    let read_only = selected.is_some_and(|status| status.archived_at.is_some());
+    let active = selected
+        .filter(|status| status.archived_at.is_none())
+        .map(|status| status.id);
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
         if ui.button(texts.tr("settings.status.new")).clicked() {
             intent = Some(Intent::New);
         }
-        let Some((index, _)) = active else {
+        // An archived status is read only: it has no actions to disable.
+        if read_only {
             return;
-        };
-        if ui.button(texts.tr("settings.status.edit")).clicked() {
-            intent = Some(Intent::Edit(index));
+        }
+        let edit = egui::Button::new(texts.tr("settings.status.edit"));
+        if ui.add_enabled(active.is_some(), edit).clicked() {
+            intent = active.map(Intent::Edit);
         }
         let archive = texts.tr("settings.status.archive");
-        if button::add(ui, ActionRole::Destructive, true, archive).clicked() {
-            intent = Some(Intent::Archive(index));
+        if button::add(ui, ActionRole::Destructive, active.is_some(), archive).clicked() {
+            intent = active.map(Intent::Archive);
         }
     });
     intent
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let columns = [
-        Column::text(texts.tr("field.special_status.name"), 220.0),
-        Column::text(texts.tr("field.special_status.colour"), 120.0),
-        Column::text(texts.tr("field.special_status.applies_to"), 180.0),
-        Column::text(texts.tr("catalog.column.status"), 120.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| {
-        let status = &rows[index];
-        let (tone, state) = if status.archived_at.is_some() {
-            (Tone::Warning, "catalog.status.archived")
-        } else {
-            (Tone::Neutral, "catalog.status.active")
-        };
-        Row::new([
-            status.name.as_str(),
-            texts.tr(context_of(&COLOURS, status.colour.value)),
-            texts.tr(context_of(&APPLIES_TO, status.applies_to.value)),
-        ])
-        .status(tone, texts.tr(state))
-    };
-    let event = grid::show(
-        ui,
-        "special-statuses",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
+/// The Clear filters action of the no-match state (V42).
+// <!-- CANON GAP: no catalog context is neutral to the module for Clear
+// filters; the invoices one is reused, as the template lists do. -->
+fn clear_filters(ui: &mut egui::Ui, texts: &'static Catalog) -> bool {
+    let clear = ui.vertical_centered(|ui| ui.button(texts.tr("invoices.filter.clear")));
+    clear.inner.clicked()
+}
+
+/// The loaded statuses as the grid reads them.
+struct Rows<'a> {
+    rows: &'a [SpecialStatusView],
+    texts: &'static Catalog,
+}
+
+impl GridRows<SpecialStatusId> for Rows<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> SpecialStatusId {
+        self.rows[index].id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let (status, texts) = (&self.rows[index], self.texts);
+        match column.as_str() {
+            "name" => Cell::text(status.name.as_str()),
+            "colour" => Cell::text(texts.tr(context_of(&COLOURS, status.colour.value))),
+            "applies_to" => Cell::text(texts.tr(context_of(&APPLIES_TO, status.applies_to.value))),
+            _ if status.archived_at.is_some() => {
+                Cell::status(Tone::Warning, texts.tr("catalog.status.archived"))
+            }
+            _ => Cell::status(Tone::Neutral, texts.tr("catalog.status.active")),
+        }
+    }
+}
+
+/// The statuses on the grid core. Every status is read at once, so there is
+/// no later page; Enter and a double click edit an active status.
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let columns = column_infos(&STATUS_COLUMNS, texts);
+    let rows = Rows {
+        rows: model.list.rows(),
         texts,
-    );
-    event.and_then(|event| match event {
-        GridEvent::Select(index) => Some(Intent::Select(index)),
-        GridEvent::Open(index) => Some(Intent::Edit(index)),
-        // Every status is read at once.
-        GridEvent::More => None,
+    };
+    let spec = CoreSpec {
+        id_salt: "special-statuses",
+        columns: &columns,
+        label: texts.tr("settings.status.title"),
+        has_more: false,
+        loading: false,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.core.0, &rows, &spec);
+    actions.into_iter().find_map(|action| match action {
+        CoreAction::Open(id) => Some(Intent::Edit(id)),
+        // A click selects inside the core; nothing is paged.
+        CoreAction::Selected(_) | CoreAction::More => None,
     })
 }
 

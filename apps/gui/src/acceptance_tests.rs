@@ -17,13 +17,12 @@ use crate::features::{
     accounts, batch, catalog, clients, credit_notes, documents, invoices, jobs, payments, prices,
     projects, quotes, rates, refunds, settings,
 };
+/// The window sizes of the layout harness, for the tests that open a [`Window`].
+pub(crate) use crate::layout_tests::Size;
 use crate::shell::{Leave, Route};
 use crate::worker::{Command, Event};
 
-/// The minimum window, in logical points. OS scaling changes only the pixels
-/// per point (canon 2.4).
-pub(super) const WIDTH: f32 = 900.0;
-pub(super) const HEIGHT: f32 = 640.0;
+/// OS scaling changes only the pixels per point (canon 2.4).
 pub(super) const SCALES: [f32; 2] = [1.0, 2.0];
 pub(super) const LANGUAGES: [Language; 2] = [Language::It, Language::En];
 
@@ -242,6 +241,9 @@ pub(super) struct World {
     pub(super) finance: Finance,
     /// Leaves the finance reads unanswered.
     pub(super) held: bool,
+    /// Answers what is not scripted by running it on the mock backend, so that
+    /// no view stays loading (layout harness).
+    pub(super) backed: bool,
     /// The writes the window sent, in order (M6 keyboard workflows).
     pub(super) log: Vec<&'static str>,
 }
@@ -490,6 +492,8 @@ pub(super) struct Window {
     pub(super) world: World,
     pub(super) scale: f32,
     pub(super) language: Language,
+    /// The window size in logical points.
+    pub(super) canvas: egui::Vec2,
     pub(super) tree: Option<accesskit::TreeUpdate>,
     pub(super) viewport_commands: Vec<egui::ViewportCommand>,
     /// What the last frame painted.
@@ -501,14 +505,25 @@ pub(super) struct Window {
 }
 
 impl Window {
-    pub(super) fn open(language: Language, scale: f32) -> Self {
+    pub(super) fn open(language: Language, scale: f32, size: Size) -> Self {
+        let ready = DatasetState::Ready { schema: 3 };
+        Self::open_state(language, scale, size, ready)
+    }
+
+    /// The window over a dataset in this state.
+    pub(super) fn open_state(
+        language: Language,
+        scale: f32,
+        size: Size,
+        state: DatasetState,
+    ) -> Self {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let (command_tx, commands) = mpsc::channel();
         let (events, event_rx) = mpsc::channel();
         let app = App::headless(&ctx, command_tx, event_rx);
         let status = DatasetStatus {
-            state: DatasetState::Ready { schema: 3 },
+            state,
             supported_schema: 3,
             app_version: "0.0.0-test".to_owned(),
             synthetic: true,
@@ -519,6 +534,7 @@ impl Window {
             generation: 0,
             language: Some(language),
             format_region: None,
+            theme: None,
             status: Ok(status),
         };
         events.send(loaded).expect("the window listens");
@@ -532,10 +548,12 @@ impl Window {
                 created: Vec::new(),
                 finance: Finance::new(),
                 held: false,
+                backed: false,
                 log: Vec::new(),
             },
             scale,
             language,
+            canvas: size.dims(),
             tree: None,
             viewport_commands: Vec::new(),
             shapes: Vec::new(),
@@ -548,10 +566,7 @@ impl Window {
 
     pub(super) fn frame(&mut self, events: Vec<egui::Event>, closing: bool) {
         let mut input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(WIDTH, HEIGHT),
-            )),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.canvas)),
             modifiers: events
                 .iter()
                 .find_map(|event| match event {
@@ -567,6 +582,13 @@ impl Window {
         if closing {
             root.events.push(egui::ViewportEvent::Close);
         }
+        // The navigation panel has a fixed width: forgetting it each frame
+        // leaves a state only when the last frame drew the shell.
+        self.ctx.data_mut(|data| {
+            for panel in ["modules", "module-rail"] {
+                data.remove::<egui::containers::panel::PanelState>(egui::Id::new(panel));
+            }
+        });
         let app = &mut self.app;
         let mut output = self.ctx.run(input, |ctx| app.draw(ctx));
         self.tree = output.platform_output.accesskit_update.take();
@@ -667,22 +689,84 @@ impl Window {
         for _ in 0..120 {
             let focused = self.focused();
             // A grid row is named by all of its cells.
-            if focused == name || focused.starts_with(&format!("{name}, ")) {
-                if self.ring_required {
-                    // The outline follows a scroll that the focus asked for.
-                    self.frame(Vec::new(), false);
-                }
-                if self.ring_required
-                    && let Err(why) = self.focus_outline()
-                {
-                    panic!("{name:?} has focus without the outline: {why}");
-                }
+            if names(&focused, name) {
+                self.assert_outline(name);
                 return;
             }
             seen.push(focused);
             self.tab();
         }
         panic!("Tab never reaches {name:?}: {seen:?}");
+    }
+
+    /// Moves the focus to the grid row with this name, whichever way the list
+    /// is built: a legacy row is a Tab stop; a core grid is one Tab stop whose
+    /// rows are reached by Home and ArrowDown on its active descendant.
+    pub(super) fn tab_to_row(&mut self, name: &str) {
+        let mut seen = Vec::new();
+        for _ in 0..120 {
+            let focused = self.focused();
+            if names(&focused, name) {
+                self.assert_outline(name);
+                return;
+            }
+            if self.grid_focused() && self.walk_grid_to(name, &mut seen) {
+                self.assert_outline(name);
+                return;
+            }
+            seen.push(focused);
+            self.tab();
+        }
+        panic!("Tab never reaches {name:?}: {seen:?}");
+    }
+
+    fn grid_focused(&self) -> bool {
+        let tree = self.tree();
+        let found = tree.nodes.iter().find(|(id, _)| *id == tree.focus);
+        found.is_some_and(|(_, node)| node.role() == accesskit::Role::Grid)
+    }
+
+    /// The row that the focused grid keeps as its active descendant.
+    fn grid_cursor(&self) -> Option<String> {
+        let tree = self.tree();
+        let (_, grid) = tree.nodes.iter().find(|(id, _)| *id == tree.focus)?;
+        let cursor = grid.active_descendant()?;
+        let (_, row) = tree.nodes.iter().find(|(id, _)| *id == cursor)?;
+        Some(self.name_of(row))
+    }
+
+    /// Home, then ArrowDown until the cursor row carries the name or stops
+    /// moving. The rows met on the way are added to `seen`.
+    fn walk_grid_to(&mut self, name: &str, seen: &mut Vec<String>) -> bool {
+        self.key(egui::Key::Home, egui::Modifiers::NONE);
+        let mut last = None;
+        for _ in 0..500 {
+            let Some(row) = self.grid_cursor() else {
+                return false;
+            };
+            if names(&row, name) {
+                return true;
+            }
+            if last.as_ref() == Some(&row) {
+                return false;
+            }
+            seen.push(row.clone());
+            last = Some(row);
+            self.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
+        }
+        false
+    }
+
+    fn assert_outline(&mut self, name: &str) {
+        if self.ring_required {
+            // The outline follows a scroll that the focus asked for.
+            self.frame(Vec::new(), false);
+        }
+        if self.ring_required
+            && let Err(why) = self.focus_outline()
+        {
+            panic!("{name:?} has focus without the outline: {why}");
+        }
     }
 
     /// Whether the control in focus is wrapped by the 2 pt focus stroke of
@@ -733,6 +817,12 @@ impl Window {
         self.key(egui::Key::Space, egui::Modifiers::NONE);
     }
 
+    /// Space on a grid row selects it.
+    pub(super) fn select_row(&mut self, row: &str) {
+        self.tab_to_row(row);
+        self.key(egui::Key::Space, egui::Modifiers::NONE);
+    }
+
     pub(super) fn press(&mut self, context: &'static str) {
         let name = self.tr(context);
         self.press_named(&name);
@@ -744,6 +834,13 @@ impl Window {
         self.settle();
     }
 
+    /// Straight to a module, at any window size.
+    pub(super) fn show(&mut self, route: Route) {
+        self.app.leave(Leave::To(route));
+        self.settle();
+        assert_eq!(self.app.shell.routes.current(), route);
+    }
+
     /// Through the module menu of the narrow window.
     pub(super) fn go(&mut self, route: Route) {
         self.press("shell.navigation.menu");
@@ -753,7 +850,7 @@ impl Window {
 
     /// Enter on a grid row opens it.
     pub(super) fn open_row(&mut self, row: &str) {
-        self.tab_to(row);
+        self.tab_to_row(row);
         self.key(egui::Key::Enter, egui::Modifiers::NONE);
     }
 
@@ -805,7 +902,7 @@ impl Window {
             let Some(bounds) = node.bounds().filter(|_| control || !grid) else {
                 continue;
             };
-            if bounds.x0 < -0.5 || bounds.x1 > f64::from(WIDTH) + 0.5 {
+            if bounds.x0 < -0.5 || bounds.x1 > f64::from(self.canvas.x) + 0.5 {
                 let name = self.name_of(node);
                 problems.push(format!(
                     "outside: {:?} {name:?} {:.0}..{:.0}",
@@ -853,7 +950,7 @@ impl Window {
             let shown = response.interact_rect;
             let whole = shown.width() + 1.0 >= response.rect.width()
                 && shown.height() + 1.0 >= response.rect.height();
-            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(WIDTH, HEIGHT));
+            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, self.canvas);
             if !whole || !window.expand(1.0).contains_rect(response.rect) {
                 problems.push(format!(
                     "focus not visible: {name:?} {:?} shows {shown:?}",
@@ -1030,7 +1127,7 @@ fn every_m3_view_is_named_unclipped_and_walked_by_tab_at_the_minimum_window() {
     for language in LANGUAGES {
         for scale in SCALES {
             for (view, route, kind, steps) in views() {
-                let mut window = Window::open(language, scale);
+                let mut window = Window::open(language, scale, Size::Min);
                 assert!((window.ctx.pixels_per_point() - scale).abs() < f32::EPSILON);
                 window.go(route);
                 steps(&mut window);
@@ -1049,7 +1146,7 @@ fn a_job_is_created_by_keyboard_in_each_workflow_mode() {
             WorkflowMode::Project,
             WorkflowMode::Independent,
         ] {
-            let mut window = Window::open(language, 1.0);
+            let mut window = Window::open(language, 1.0, Size::Min);
             window.world.mode = mode;
             window.go(Route::Jobs);
             window.press("jobs.new");
@@ -1080,10 +1177,10 @@ fn a_job_is_created_by_keyboard_in_each_workflow_mode() {
 
 #[test]
 fn shift_tab_goes_back_over_a_scrolled_form_without_nameless_stops() {
-    let mut window = Window::open(Language::En, 1.0);
+    let mut window = Window::open(Language::En, 1.0, Size::Min);
     window.go(Route::Clients);
     window.press("clients.action.new_client");
-    let window_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(WIDTH, HEIGHT));
+    let window_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, window.canvas);
     for _ in 0..80 {
         window.key(egui::Key::Tab, egui::Modifiers::SHIFT);
         let focused = window.ctx.memory(|memory| memory.focused());
@@ -1109,7 +1206,7 @@ fn shift_tab_goes_back_over_a_scrolled_form_without_nameless_stops() {
 
 /// A new job with a typed name, left unsaved.
 pub(super) fn dirty(language: Language) -> Window {
-    let mut window = Window::open(language, 1.0);
+    let mut window = Window::open(language, 1.0, Size::Min);
     window.go(Route::Jobs);
     window.press("jobs.new");
     let name = window.required("field.job.name");
@@ -1193,7 +1290,7 @@ fn italian_and_english_show_identical_amounts() {
                 view,
                 "prices" | "jobs" | "job record" | "quotes" | "quote record"
             ) {
-                let mut window = Window::open(language, 1.0);
+                let mut window = Window::open(language, 1.0, Size::Min);
                 window.go(route);
                 steps(&mut window);
                 let found = amounts(&window);
@@ -1894,6 +1991,7 @@ impl World {
                 let reply = settings::base_currency::handle(&finance.mock, request);
                 Event::BaseCurrency(tag, reply)
             }
+            other if self.backed => return finance.run(other),
             _ => return None,
         })
     }
@@ -2012,7 +2110,7 @@ fn draft_issue_pay_credit_and_refund_complete_by_keyboard_with_identical_amounts
     let mut per_language = Vec::new();
     for language in LANGUAGES {
         for scale in SCALES {
-            let mut window = Window::open(language, scale);
+            let mut window = Window::open(language, scale, Size::Min);
             per_language.push(finance_flow(&mut window, &mut report));
 
             let finance = &window.world.finance;
@@ -2063,7 +2161,7 @@ fn every_m4_module_is_named_unclipped_and_walked_by_tab_at_the_minimum_window() 
     for language in LANGUAGES {
         for scale in SCALES {
             for (view, route, kind, steps) in m4_views() {
-                let mut window = Window::open(language, scale);
+                let mut window = Window::open(language, scale, Size::Min);
                 window.world.finance.complete();
                 window.go(route);
                 steps(&mut window);
@@ -2091,12 +2189,12 @@ pub(super) fn shows(window: &Window, context: &'static str) -> bool {
 fn every_m4_list_tells_loading_and_no_data_apart() {
     for language in LANGUAGES {
         for (route, _) in M4_LISTS {
-            let mut window = Window::open(language, 1.0);
+            let mut window = Window::open(language, 1.0, Size::Min);
             window.world.held = true;
             window.go(route);
             assert!(shows(&window, "shell.state.loading"), "{route:?}");
             assert!(!shows(&window, "shell.state.no_data"), "{route:?}");
-            let mut window = Window::open(language, 1.0);
+            let mut window = Window::open(language, 1.0, Size::Min);
             window.go(route);
             assert!(shows(&window, "shell.state.no_data"), "{route:?}");
             assert!(!shows(&window, "shell.state.loading"), "{route:?}");
@@ -2112,7 +2210,7 @@ fn every_m4_list_tells_a_load_error_and_a_refusal_apart_from_no_data_and_retries
                 (BackendError::Busy, "failure.busy"),
                 (BackendError::AccessDenied, "failure.access_denied"),
             ] {
-                let mut window = Window::open(language, 1.0);
+                let mut window = Window::open(language, 1.0, Size::Min);
                 window.world.finance.complete();
                 window.world.finance.fault = Some(fault);
                 window.go(route);
@@ -2150,7 +2248,7 @@ fn every_m4_record_that_fails_to_load_says_why_and_retries() {
     for language in LANGUAGES {
         for (route, row, detail) in M4_RECORDS {
             for (fault, message) in FAULTS {
-                let mut window = Window::open(language, 1.0);
+                let mut window = Window::open(language, 1.0, Size::Min);
                 window.world.finance.complete();
                 window.go(route);
                 window.world.finance.fault = Some(fault);
@@ -2171,7 +2269,7 @@ fn every_m4_record_that_fails_to_load_says_why_and_retries() {
 
 /// The valuation of the accounts, with the tab chosen and nothing asked yet.
 pub(super) fn valuation_tab(language: Language) -> Window {
-    let mut window = Window::open(language, 1.0);
+    let mut window = Window::open(language, 1.0, Size::Min);
     window.go(Route::Accounts);
     window.press("accounts.tab.valuation");
     window
@@ -2203,13 +2301,13 @@ fn the_valuation_tells_loading_errors_and_no_position_apart() {
 #[test]
 fn the_finance_settings_tell_loading_and_errors_apart() {
     for language in LANGUAGES {
-        let mut window = Window::open(language, 1.0);
+        let mut window = Window::open(language, 1.0, Size::Min);
         window.world.held = true;
         window.go(Route::Settings);
         assert!(shows(&window, "shell.state.loading"));
 
         for (fault, message) in FAULTS {
-            let mut window = Window::open(language, 1.0);
+            let mut window = Window::open(language, 1.0, Size::Min);
             window.world.finance.fault = Some(fault);
             window.go(Route::Settings);
             let text = window.tr(message);
@@ -2224,7 +2322,7 @@ fn the_finance_settings_tell_loading_and_errors_apart() {
 #[test]
 fn fr_ux_01_no_demo() {
     for language in LANGUAGES {
-        let window = Window::open(language, 1.0);
+        let window = Window::open(language, 1.0, Size::Min);
         let texts = window.texts();
         let lower: Vec<String> = texts.iter().map(|text| text.to_lowercase()).collect();
         for banned in ["demo", "prototype", "prototipo", "counter", "contatore"] {
@@ -2236,4 +2334,9 @@ fn fr_ux_01_no_demo() {
             "{language:?}: the product name is shown"
         );
     }
+}
+
+/// Whether a focused name is this one: a grid row is named by all its cells.
+fn names(focused: &str, name: &str) -> bool {
+    focused == name || focused.starts_with(&format!("{name}, "))
 }

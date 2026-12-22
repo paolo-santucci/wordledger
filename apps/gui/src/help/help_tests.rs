@@ -6,13 +6,15 @@ use eframe::egui;
 use wl_backend_api::{FieldId, Language, mock::MockBackend};
 
 use super::flows::{Flow, Step};
-use super::{Help, topics};
+use super::{Help, topics, view};
 use crate::acceptance_tests::{LANGUAGES, Window};
 use crate::features::clients::model::Intent as ClientIntent;
 use crate::features::clients::worker::{Request as ClientRequest, handle};
 use crate::features::quotes::model::Intent as QuoteIntent;
 use crate::features::{Context, Feature};
 use crate::i18n::catalog;
+use crate::layout_tests::Size;
+use crate::shell::keys::{self, Binding};
 use crate::shell::{Route, Shell};
 use crate::worker::Command;
 
@@ -48,7 +50,7 @@ fn fr_other_06_help_topics_are_distinct_and_all_used() {
 #[test]
 fn fr_other_06_f1_opens_the_jobs_topic() {
     for language in LANGUAGES {
-        let mut window = Window::open(language, 1.0);
+        let mut window = Window::open(language, 1.0, Size::Min);
         window.go(Route::Jobs);
         assert!(!window.app.help.is_open());
         window.key(egui::Key::F1, egui::Modifiers::NONE);
@@ -296,4 +298,61 @@ fn fr_other_06_guided_invalid_input_stays_on_the_form() {
         &mut cx,
     );
     assert!(rig.shell.features.quotes.edit.open.is_some());
+}
+
+/// The texts of the V93 shortcuts list drawn from `bindings`.
+fn listed(bindings: &[Binding], language: Language) -> Vec<String> {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let output = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            view::shortcuts(ui, bindings, catalog(language));
+        });
+    });
+    let tree = output.platform_output.accesskit_update.expect("a tree");
+    tree.nodes
+        .iter()
+        .filter(|(_, node)| node.role() == egui::accesskit::Role::Label)
+        .filter_map(|(_, node)| node.value().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn fr_25_the_shortcuts_list_is_one_row_for_each_binding() {
+    for language in LANGUAGES {
+        // The heading, then the keys and the action of each row.
+        assert_eq!(listed(&keys::REGISTRY, language).len(), 1 + 2 * 11);
+    }
+}
+
+#[test]
+fn fr_25_a_new_binding_is_listed_with_no_other_edit() {
+    let mut bindings = keys::REGISTRY.to_vec();
+    bindings.push(Binding {
+        keys_text: "help.title",
+        action_text: "help.close",
+        ..keys::REGISTRY[0]
+    });
+    let shown = listed(&bindings, Language::En);
+    assert_eq!(shown.len(), 1 + 2 * 12);
+    let added = catalog(Language::En).tr("help.close");
+    assert!(shown.iter().any(|text| text == added), "{shown:?}");
+}
+
+#[test]
+fn fr_25_the_help_dialog_fits_the_minimum_window() {
+    for language in LANGUAGES {
+        let mut window = Window::open(language, 1.0, Size::Min);
+        window.go(Route::Jobs);
+        window.key(egui::Key::F1, egui::Modifiers::NONE);
+        let close = window.tr("help.close");
+        assert_eq!(window.focused(), close, "{language:?}");
+        let id = window.ctx.memory(|memory| memory.focused()).expect("Close");
+        let shown = window.ctx.read_response(id).expect("Close is drawn");
+        assert!(
+            shown.rect.bottom() <= 640.0,
+            "{language:?}: {:?}",
+            shown.rect
+        );
+    }
 }

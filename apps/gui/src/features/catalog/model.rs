@@ -1,7 +1,7 @@
 //! What the catalog module has loaded and is editing.
 
 use wl_backend_api::{
-    ArchivedFilter, Cursor, FieldError, FieldId, FieldReason, Language, NewService,
+    ArchivedFilter, ColumnId, Cursor, FieldError, FieldId, FieldReason, Language, NewService,
     NewServiceGroup, NewUnit, NewUnitRatio, Patch, RecordId, ServiceGroupId, ServiceGroupPatch,
     ServiceGroupView, ServicePatch, ServiceView, UnitId, UnitKind, UnitPatch, UnitRatioId,
     UnitRatioPatch, UnitRatioView, UnitView,
@@ -12,6 +12,8 @@ use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::forms::pricing_editor::{canonical, localized};
 use crate::messages::Failure;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::{PagedList, Remote};
 use crate::worker::{Command, RequestTag};
 
@@ -416,15 +418,68 @@ fn form_of(record: &Record, language: Language) -> CatalogForm {
     }
 }
 
+/// Id, title, default width and whether it is an amount.
+pub type ColumnSpec = (&'static str, &'static str, u16, bool);
+
+const STATUS: ColumnSpec = ("status", "catalog.column.status", 130, false);
+
+/// The default columns of a tab, within the 750pt of AM-05.
+pub fn columns(tab: Tab) -> &'static [ColumnSpec] {
+    match tab {
+        Tab::Groups => &[
+            ("name", "field.service_group.name", 320, false),
+            ("parent", "field.service_group.parent", 290, false),
+            STATUS,
+        ],
+        Tab::Services => &[
+            ("name", "field.service.name", 220, false),
+            ("group", "field.service.group", 170, false),
+            ("type", "field.service.service_type", 130, false),
+            ("languages", "catalog.column.languages", 100, false),
+            STATUS,
+        ],
+        Tab::Units => &[
+            ("name", "field.unit.name", 320, false),
+            ("kind", "field.unit.kind", 290, false),
+            STATUS,
+        ],
+        Tab::Ratios => &[
+            ("from", "field.ratio.from", 250, false),
+            ("to", "field.ratio.to", 250, false),
+            ("ratio", "field.ratio.ratio", 120, false),
+            STATUS,
+        ],
+    }
+}
+
+fn tab_grid(tab: Tab) -> GridCore<RecordId> {
+    let columns = columns(tab).iter().map(|&(name, _, width, _)| ColumnDef {
+        id: ColumnId::new(name).expect("a valid column id"),
+        min_width: 64,
+        default_width: width,
+    });
+    GridCore::new(columns.collect(), SelectionMode::Single).expect("a valid column catalogue")
+}
+
+/// The grid of each tab, in the order of [`Tab`].
+struct Grids([GridCore<RecordId>; 4]);
+
+impl Default for Grids {
+    fn default() -> Self {
+        Self([Tab::Groups, Tab::Services, Tab::Units, Tab::Ratios].map(tab_grid))
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum Intent {
     Tab(Tab),
     Filter(ArchivedFilter),
-    Select(usize),
+    Select(RecordId),
     New,
-    Edit(usize),
-    Archive(usize),
-    Unarchive(usize),
+    Edit(RecordId),
+    Archive(RecordId),
+    Unarchive(RecordId),
+    ClearFilters,
     More,
     Retry,
     Editor(EditIntent),
@@ -436,7 +491,9 @@ pub struct Model {
     pub filter: ArchivedFilter,
     pub list: PagedList<Record>,
     pub names: Remote<Names>,
-    pub selected: Option<usize>,
+    grids: Grids,
+    /// A following page is on its way.
+    pub loading_more: bool,
     pub edit: Editing<CatalogForm>,
     current: Remote<Record>,
     /// The record to read again after a conflict.
@@ -450,6 +507,48 @@ impl Model {
         self.list.rows()
     }
 
+    /// Columns, selection and cursor of the tab shown.
+    pub fn grid(&self) -> &GridCore<RecordId> {
+        &self.grids.0[self.tab as usize]
+    }
+
+    pub fn grid_mut(&mut self) -> &mut GridCore<RecordId> {
+        &mut self.grids.0[self.tab as usize]
+    }
+
+    /// The selected record, while it is loaded.
+    pub fn selected(&self) -> Option<&Record> {
+        let selection = self.grid().selection();
+        if selection.is_empty() {
+            return None;
+        }
+        let mut rows = self.list.rows().iter();
+        rows.find(|record| selection.contains(&record.target().id))
+    }
+
+    /// The grid to draw, with what its reader borrows meanwhile.
+    pub fn parts(&mut self) -> (&mut GridCore<RecordId>, &[Record], Option<&Names>) {
+        let grid = &mut self.grids.0[self.tab as usize];
+        (grid, self.list.rows(), self.names.value())
+    }
+
+    fn find(&self, id: RecordId) -> Option<&Record> {
+        let mut rows = self.list.rows().iter();
+        rows.find(|record| record.target().id == id)
+    }
+
+    /// Tells the grid what the list now holds (FR-06).
+    fn sync_grid(&mut self) {
+        self.loading_more = false;
+        if self.list.failure().is_some() {
+            self.grid_mut().load_failed();
+        } else if !self.list.needs_load() {
+            let ids: Vec<_> = self.list.rows().iter().map(|r| r.target().id).collect();
+            let total = self.list.total();
+            self.grid_mut().loaded(&ids, total);
+        }
+    }
+
     /// A stale tag must change nothing.
     pub fn apply(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
         match tag.view {
@@ -458,7 +557,9 @@ impl Model {
                     Reply::Page(page) => Ok(page),
                     _ => Err(Failure::BackendUnavailable),
                 });
-                self.list.accept(tag, result);
+                if self.list.accept(tag, result) {
+                    self.sync_grid();
+                }
             }
             NAMES => {
                 let result = result.and_then(|reply| match reply {
@@ -505,7 +606,7 @@ impl Model {
     fn reload(&mut self) {
         self.list.invalidate();
         self.names.invalidate();
-        self.selected = None;
+        self.loading_more = false;
     }
 
     /// Sends what the view is missing.
@@ -548,13 +649,20 @@ impl Model {
                 self.filter = filter;
                 self.reload();
             }
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::New => self.edit.start(None, blank(self.tab)),
-            Intent::Edit(index) => self.open(index, cx.language),
-            Intent::Archive(index) => self.ask(index, Write::Archive),
-            Intent::Unarchive(index) => self.ask(index, Write::Unarchive),
+            // The grid is Single and offers every loaded row.
+            Intent::Select(id) => drop(self.grid_mut().select(id)),
+            Intent::New => self.start_new(),
+            Intent::Edit(id) => self.open(id, cx.language),
+            Intent::Archive(id) => self.ask(id, Write::Archive),
+            Intent::Unarchive(id) => self.ask(id, Write::Unarchive),
+            Intent::ClearFilters => {
+                self.filter = ArchivedFilter::default();
+                self.reload();
+            }
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.loading_more = true;
+                    self.grid_mut().load_pending();
                     self.send_list(tag, Some(cursor), cx);
                 }
             }
@@ -577,18 +685,24 @@ impl Model {
         }
     }
 
-    fn open(&mut self, index: usize, language: Language) {
-        let Some(record) = self.list.rows().get(index) else {
+    /// The New action of the list, by its button or by Ctrl+N.
+    pub fn start_new(&mut self) {
+        self.edit.start(None, blank(self.tab));
+    }
+
+    fn open(&mut self, id: RecordId, language: Language) {
+        let Some(record) = self.find(id) else {
             return;
         };
         if record.can_edit() {
             let (target, form) = (record.target(), form_of(record, language));
             self.edit.start(Some(target), form);
+            self.grid_mut().reveal_cursor_on_return();
         }
     }
 
-    fn ask(&mut self, index: usize, write: fn(Tab, Target) -> Write) {
-        if let Some(record) = self.list.rows().get(index) {
+    fn ask(&mut self, id: RecordId, write: fn(Tab, Target) -> Write) {
+        if let Some(record) = self.find(id) {
             let target = record.target();
             self.edit.ask(write(self.tab, target));
         }

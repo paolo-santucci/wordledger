@@ -2,7 +2,7 @@
 //! them into tagged requests and applies only the latest replies.
 
 use wl_backend_api::{
-    Amount, BackendError, ClientId, CreditNoteId, CreditNoteRow, DocumentTarget, FieldId,
+    Amount, BackendError, ClientId, ColumnId, CreditNoteId, CreditNoteRow, DocumentTarget, FieldId,
     IdempotencyKey, Language, LegRole, RecordKind, RefundId, RuleViolation, SettlementId,
 };
 
@@ -13,8 +13,11 @@ use crate::forms::flow::{Flow, Typed, outdated, resolve};
 use crate::forms::key::new_key;
 use crate::messages::Failure;
 use crate::widgets::amount::amount;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
+use crate::widgets::state::Panel;
 use crate::worker::{Command, RequestTag};
 
 const LIST: &str = "refunds_list";
@@ -184,8 +187,8 @@ pub struct Undoing {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Intent {
-    Select(usize),
-    Open(usize),
+    Select(RefundId),
+    Open(RefundId),
     More,
     Retry,
     Back,
@@ -214,10 +217,39 @@ pub enum Intent {
     RemoveAllocation(usize),
 }
 
-#[derive(Default)]
+// <!-- CANON GAP: the V25 column minimums sum to more than the 750pt that the
+// grid allows (AM-05), so the amounts and the date start narrower. -->
+/// The columns of the V25 grid: id, narrowest and default width.
+pub const COLUMNS: [(&str, u16, u16); 7] = [
+    ("refund", 104, 104),
+    ("client", 144, 144),
+    ("date", 96, 96),
+    ("gross", 96, 96),
+    ("net", 96, 96),
+    ("unallocated", 96, 96),
+    ("status", 112, 112),
+];
+
+fn grid() -> GridCore<RefundId> {
+    let columns = COLUMNS.map(|(id, min_width, default_width)| ColumnDef {
+        id: ColumnId::new(id).expect("a lowercase column id"),
+        min_width,
+        default_width,
+    });
+    GridCore::new(columns.to_vec(), SelectionMode::Single).expect("the refund columns fit the grid")
+}
+
+/// The cash movement a row shows.
+pub fn line_id(line: &Line) -> RefundId {
+    RefundId(line.row.id.id)
+}
+
 pub struct Model {
     pub list: PagedList<Line>,
-    pub selected: Option<usize>,
+    /// Selection and cursor by refund id; the rows stay in `list`.
+    pub grid: GridCore<RefundId>,
+    /// The following page is on its way.
+    pub loading_more: bool,
     pub shown: Option<RefundId>,
     pub record: Remote<Box<Record>>,
     pub recording: Option<Recording>,
@@ -225,6 +257,23 @@ pub struct Model {
     pub allocating: Option<Allocating>,
     pub undoing: Option<Undoing>,
     language: Option<Language>,
+}
+
+impl Default for Model {
+    fn default() -> Self {
+        Self {
+            list: PagedList::default(),
+            grid: grid(),
+            loading_more: false,
+            shown: None,
+            record: Remote::default(),
+            recording: None,
+            reversing: None,
+            allocating: None,
+            undoing: None,
+            language: None,
+        }
+    }
 }
 
 /// A refusal of the amounts allocated: it is shown beside them and, as no plan
@@ -288,7 +337,10 @@ impl Model {
                     Reply::Page(page) => Ok(page),
                     _ => Err(OTHER),
                 });
-                self.list.accept(tag, page);
+                if self.list.accept(tag, page) {
+                    self.loading_more = false;
+                    self.keep_loaded();
+                }
             }
             RECORD => {
                 let record = result.and_then(|reply| match reply {
@@ -416,10 +468,45 @@ impl Model {
         }
     }
 
+    /// A page arrived: the selection keeps only the refunds still listed.
+    fn keep_loaded(&mut self) {
+        if self.list.failure().is_none() && self.list.panel() != Some(Panel::Loading) {
+            let ids: Vec<_> = self.list.rows().iter().map(line_id).collect();
+            self.grid.loaded(&ids, self.list.total());
+        }
+    }
+
+    /// The selected refund, while it is listed.
+    pub fn selected(&self) -> Option<RefundId> {
+        let selection = self.grid.selection();
+        let mut ids = self.list.rows().iter().map(line_id);
+        ids.find(|id| selection.contains(id))
+    }
+
+    fn select(&mut self, id: RefundId) {
+        // A Single list refuses nothing.
+        let _ = self.grid.select(id);
+        self.grid.set_cursor(Some(id));
+    }
+
+    /// The list, or a record form still being typed, offers New.
+    pub fn offers_new(&self) -> bool {
+        let idle = |form: &Recording| !form.flow.is_committing() && form.flow.plan().is_none();
+        self.shown.is_none() && self.recording.as_ref().is_none_or(idle)
+    }
+
+    pub(super) fn start_new(&mut self) {
+        self.close_forms();
+        self.shown = None;
+        self.record.invalidate();
+        self.recording = Some(Recording::new(Flow::default()));
+    }
+
     /// The record and the list are read again before they are shown.
     fn reread(&mut self) {
         self.record.invalidate();
         self.list.invalidate();
+        self.loading_more = false;
     }
 
     fn open_record(&mut self, id: RefundId) {
@@ -483,16 +570,15 @@ impl Model {
 
     pub fn act(&mut self, intent: Intent, cx: &mut Context) {
         match intent {
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::Open(index) => {
-                if let Some(line) = self.list.rows().get(index) {
-                    self.shown = Some(RefundId(line.row.id.id));
-                    self.selected = Some(index);
-                    self.record.invalidate();
-                }
+            Intent::Select(id) => self.select(id),
+            Intent::Open(id) => {
+                self.select(id);
+                self.shown = Some(id);
+                self.record.invalidate();
             }
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.loading_more = true;
                     let cursor = Some(cursor);
                     cx.send(Command::Refunds(tag, Request::List { cursor }));
                 }
@@ -507,8 +593,9 @@ impl Model {
             Intent::Back => {
                 self.shown = None;
                 self.record.invalidate();
+                self.grid.reveal_cursor_on_return();
             }
-            Intent::New => self.recording = Some(Recording::new(Flow::default())),
+            Intent::New => self.start_new(),
             Intent::Reverse => self.start_reversal(),
             Intent::Allocate => self.start_allocation(),
             Intent::ReverseAllocation(index) => self.start_undo(index),
@@ -765,7 +852,6 @@ impl Model {
     }
 
     pub(super) fn drop_reads(&mut self) {
-        self.selected = None;
         self.reread();
         if let Some(recording) = &mut self.recording {
             recording.flow.invalidate();

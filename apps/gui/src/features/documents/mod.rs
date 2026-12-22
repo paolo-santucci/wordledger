@@ -22,6 +22,7 @@ use wl_backend_api::{DocumentType, IssuedDocument, Language, PreviewPages, Recor
 
 use self::archive::Archive;
 use self::preview::Preview;
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, credit_notes, invoices};
 use crate::messages::Failure;
 use crate::shell::Route;
@@ -43,7 +44,19 @@ pub enum Ask {
     Archive {
         record: RecordRef,
         issued: Option<IssuedDocument>,
+        /// What follows once the archive is read.
+        then: ArchiveStep,
     },
+}
+
+/// The step to take once the archive is loaded.
+// Open and Export are first asked by the invoice actions, TASK-30.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveStep {
+    Show,
+    Open,
+    Export,
 }
 
 /// The module whose reply a reply of the library lane is.
@@ -102,9 +115,11 @@ impl Model {
                 doc_type,
                 language,
             } => View::Preview(Box::new(Preview::new(record, doc_type, language))),
-            Ask::Archive { record, issued } => {
-                View::Archive(Box::new(Archive::new(record, issued)))
-            }
+            Ask::Archive {
+                record,
+                issued,
+                then,
+            } => View::Archive(Box::new(Archive::new(record, issued, then))),
         };
     }
 
@@ -174,6 +189,7 @@ impl Model {
                     return;
                 }
                 Intent::Retry => archive.invalidate(),
+                Intent::RetryAction => archive.retry_action(cx),
                 Intent::Select(id) => archive.select(id),
                 Intent::Open(action) => archive.open(action, cx),
                 Intent::Export(what) => archive.save(what, cx),
@@ -184,6 +200,13 @@ impl Model {
 }
 
 impl Feature for Model {
+    fn receive(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::Document(ask) => self.open(ask),
+            _ => debug_assert!(false, "unexpected hand-off for documents"),
+        }
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
         match &mut self.view {

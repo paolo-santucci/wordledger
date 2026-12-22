@@ -6,17 +6,20 @@
 // so the list shows its status and the record says so. -->
 
 use eframe::egui;
-use wl_backend_api::{Coded, Language, QuoteStatus};
+use wl_backend_api::{Coded, ColumnId, Language, QuoteId, QuoteStatus};
 
-use super::model::{Intent, Pick};
+use super::model::{COLUMNS, Intent, Pick};
 use super::worker::Listed;
 use super::{Model, view_form, view_record};
 use crate::features::catalog::editing::EditIntent;
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
-use crate::widgets::state::{self, PanelAction};
+use crate::shell::keys::{self, Shortcut};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 const STATUSES: [(Option<QuoteStatus>, &str); 6] = [
@@ -88,6 +91,17 @@ impl Feature for Model {
         self.item = None;
         self.edit.close();
     }
+
+    fn can_start_new(&self) -> bool {
+        self.is_listing() && !self.is_acting()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        debug_assert!(matches!(handoff, Handoff::New), "quotes only start a quote");
+        if matches!(handoff, Handoff::New) {
+            self.start_new();
+        }
+    }
 }
 
 fn title(pick: Pick, texts: &'static Catalog) -> &'static str {
@@ -119,16 +133,11 @@ pub fn amount(amount: &str, currency: &str, language: Language, texts: &'static 
     format!("{} {currency}", localized(language, amount))
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
     actions(ui, model, texts, intents);
     filters(ui, model, texts, intents);
     if let Some(panel) = model.list.panel() {
-        let create = Some(texts.tr("quotes.new"));
-        match state::show(ui, panel, create, texts) {
-            Some(PanelAction::Create) => intents.push(Intent::New),
-            Some(PanelAction::Retry) => intents.push(Intent::Retry),
-            None => {}
-        }
+        empty(ui, panel, texts, intents);
         return;
     }
     if let Some(failure) = model.list.failure()
@@ -139,18 +148,38 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut
     table(ui, model, texts, intents);
 }
 
+/// Loading, empty, no match and error stand in place of the grid.
+fn empty(ui: &mut egui::Ui, panel: Panel, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let create = Some(texts.tr("quotes.new"));
+    match state::show(ui, panel, create, texts) {
+        Some(PanelAction::Create) => intents.push(Intent::New),
+        Some(PanelAction::Retry) => intents.push(Intent::Retry),
+        None => {}
+    }
+    if panel == Panel::NoMatches {
+        ui.vertical_centered(|ui| {
+            if ui.button(texts.tr("invoices.filter.clear")).clicked() {
+                intents.push(Intent::ClearFilters);
+            }
+        });
+    }
+}
+
 fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let selected = model
-        .selected
-        .and_then(|index| model.list.rows().get(index));
+    let selected = model.selected();
     ui.horizontal_wrapped(|ui| {
-        if crate::widgets::button::primary(ui, texts.tr("quotes.new")).clicked() {
+        let new = crate::widgets::button::primary(ui, texts.tr("quotes.new"));
+        if new
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+        {
             intents.push(Intent::New);
         }
-        if let Some(listed) = selected
-            && ui.button(texts.tr("quotes.open")).clicked()
+        let open = egui::Button::new(texts.tr("quotes.open"));
+        if ui.add_enabled(selected.is_some(), open).clicked()
+            && let Some(id) = selected
         {
-            intents.push(Intent::Open(listed.row.id));
+            intents.push(Intent::Open(id));
         }
     });
 }
@@ -180,41 +209,81 @@ fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &
     });
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let columns = [
-        Column::text(texts.tr("quotes.column.code"), 120.0),
-        Column::text(texts.tr("field.quote.title"), 220.0),
-        Column::text(texts.tr("field.quote.client"), 200.0),
-        Column::number(texts.tr("quotes.total"), 120.0),
-        Column::text(texts.tr("field.quote.status"), 160.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| quote_row(&rows[index], model.language(), texts);
-    let event = grid::show(
-        ui,
-        "quotes",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
-        texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(rows[index].row.id),
-        GridEvent::More => Intent::More,
-    }));
+/// The loaded rows as the grid reads them; only the rows in view are formatted.
+struct Rows<'a> {
+    rows: &'a [Listed],
+    language: Language,
+    texts: &'static Catalog,
 }
 
-fn quote_row(listed: &Listed, language: Language, texts: &'static Catalog) -> Row {
-    let quote = &listed.row;
-    let (tone, status) = status_text(&quote.status, texts);
-    Row::new([
-        quote.code.clone(),
-        quote.title.clone(),
-        listed.client.clone(),
-        amount(&quote.total.amount, &quote.total.currency, language, texts),
-    ])
-    .status(tone, status)
+impl GridRows<QuoteId> for Rows<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> QuoteId {
+        self.rows[index].row.id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let listed = &self.rows[index];
+        let quote = &listed.row;
+        match column.as_str() {
+            "code" => Cell::text(&quote.code),
+            "title" => Cell::text(&quote.title),
+            "client" => Cell::text(&listed.client),
+            "total" => {
+                let total = &quote.total;
+                let text = amount(&total.amount, &total.currency, self.language, self.texts);
+                Cell::text(text)
+            }
+            _ => {
+                let (tone, status) = status_text(&quote.status, self.texts);
+                Cell::status(tone, status)
+            }
+        }
+    }
+}
+
+/// The column titles, in the order of [`COLUMNS`].
+fn columns(texts: &'static Catalog) -> Vec<ColumnInfo> {
+    let titles = [
+        "quotes.column.code",
+        "field.quote.title",
+        "field.quote.client",
+        "quotes.total",
+        "field.quote.status",
+    ];
+    let named = COLUMNS.iter().zip(titles);
+    named
+        .map(|(&(id, _), title)| ColumnInfo {
+            id: ColumnId::new(id).expect("a fixed column id"),
+            title: texts.tr(title).to_owned(),
+            numeric: id == "total",
+        })
+        .collect()
+}
+
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let language = model.language();
+    let columns = columns(texts);
+    let spec = CoreSpec {
+        id_salt: "quotes",
+        columns: &columns,
+        label: texts.tr("quotes.title"),
+        has_more: model.list.has_more(),
+        loading: model.paging,
+        texts,
+    };
+    let rows = Rows {
+        rows: model.list.rows(),
+        language,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.grid, &rows, &spec);
+    intents.extend(actions.into_iter().map(|action| match action {
+        CoreAction::Selected(id) => Intent::Select(id),
+        CoreAction::Open(id) => Intent::Open(id),
+        CoreAction::More => Intent::More,
+    }));
 }

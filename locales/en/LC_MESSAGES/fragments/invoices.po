@@ -572,3 +572,23 @@ msgstr "Record payments"
 msgctxt "invoices.bulk.settle_unavailable"
 msgid "Only issued invoices with an amount outstanding can be settled in a batch."
 msgstr "Only issued invoices with an amount outstanding can be settled in a batch."
+
+msgctxt "invoices.action.record_payment"
+msgid "Record payment"
+msgstr "Record payment"
+
+msgctxt "invoices.action.credit_note"
+msgid "Credit note"
+msgstr "Credit note"
+
+msgctxt "invoices.action.open_document"
+msgid "Open issued document"
+msgstr "Open issued document"
+
+msgctxt "invoices.action.export_document"
+msgid "Export issued document"
+msgstr "Export issued document"
+
+msgctxt "invoices.action.paid"
+msgid "Nothing is left to pay on this invoice."
+msgstr "Nothing is left to pay on this invoice."

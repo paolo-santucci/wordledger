@@ -58,7 +58,8 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
         }
         match &invoice {
             Some(invoice) => credited(ui, editor, invoice, page),
-            None if editor.entries.invoice.is_some() => {
+            // A failed read leaves the editor empty under its error (EC-39).
+            None if editor.entries.invoice.is_some() && editor.invoice.failure().is_none() => {
                 ui.spinner();
                 ui.label(texts.tr("shell.state.loading"));
             }

@@ -32,7 +32,7 @@ mod work;
 pub use admin::{
     AccessProblem, BackupRunId, CancelToken, CopyAsideReport, DamageReason, DatasetAdmin,
     DatasetState, DatasetStatus, DestinationId, FormatRegion, Language, OperationStage,
-    PreOperationBackup, PreferenceAdmin, ProgressSink, ProtectionInfo, UpgradeReport,
+    PreOperationBackup, PreferenceAdmin, ProgressSink, ProtectionInfo, ThemeMode, UpgradeReport,
     UserConfirmed,
 };
 pub use backup::{

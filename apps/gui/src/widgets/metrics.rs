@@ -17,6 +17,11 @@ pub const PICKER_WIDTH: f32 = 560.0;
 pub const PICKER_HEIGHT: f32 = 480.0;
 pub const SIDEBAR_WIDTH: f32 = tokens::SIDEBAR_WIDTH;
 pub const RAIL_WIDTH: f32 = tokens::SIDEBAR_RAIL_WIDTH;
-/// From this window width the module navigation is expanded (canon 3.1).
-pub const EXPANDED_NAVIGATION: f32 = 1040.0;
+/// From this window width the sidebar is shown and the owner may collapse it
+/// into the rail (canon 3.1); below it the rail opens an overlay drawer.
+pub const COLLAPSIBLE_NAVIGATION: f32 = 1040.0;
+/// From this window width the 216pt sidebar is always shown (canon 3.1).
+pub const EXPANDED_NAVIGATION: f32 = 1280.0;
+/// The widest a form (and so a two-column page) grows (canon 3.1).
+pub const FORM_MAX_WIDTH: f32 = 1200.0;
 pub const MARKER_WIDTH: f32 = 3.0;

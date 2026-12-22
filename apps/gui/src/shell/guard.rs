@@ -28,6 +28,8 @@ pub enum Leave {
     /// Out of one open record (Ctrl+W, or its close button), staying in the
     /// window.
     Record(Route, DraftId),
+    /// Into a route, or staying on it, to start what the shell holds for it.
+    Start(Route),
 }
 
 /// What the V43 dialog is about: one form, one record, or several.
@@ -81,12 +83,13 @@ impl Guard {
     }
 
     /// Returns `leave` when nothing is unsaved, else asks. A later leave
-    /// replaces the one being asked about.
+    /// replaces the one being asked about, except a start, which is refused.
     pub fn request(&mut self, leave: Leave, dirty: bool) -> Option<Leave> {
         if !dirty {
             return Some(leave);
         }
         match &mut self.question {
+            Some(_) if matches!(leave, Leave::Start(_)) => {}
             Some(question) => question.leave = leave,
             None => {
                 self.question = Some(Question {

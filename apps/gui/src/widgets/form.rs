@@ -6,11 +6,12 @@
 use eframe::egui;
 use wl_backend_api::{BackendError, FieldError, FieldId, FieldReason};
 
-use super::metrics::{FIELD_GAP, NOTES_HEIGHT, TWO_COLUMNS};
+use super::metrics::{FIELD_GAP, FORM_MAX_WIDTH, NOTES_HEIGHT, TWO_COLUMNS};
 use super::palette::{CONTROL_LABEL, styled};
 use super::scroll;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::shell::keys::{self, Shortcut};
 use wl_design_system::CONTROL_HEIGHT_COMPACT;
 
 /// The label and the state of one input.
@@ -258,14 +259,21 @@ pub fn set_shell_modal(ctx: &egui::Context, open: bool) {
 /// egui modal counts from the frame after it is first drawn, a shell modal
 /// from the frame it is pending.
 pub fn modal_open(ui: &egui::Ui) -> bool {
-    let ctx = ui.ctx();
-    let shell = ctx
-        .data(|data| data.get_temp::<ShellModal>(shell_modal_key()))
-        .is_some_and(|ShellModal(open)| open);
-    let above = ctx
+    let above = ui
+        .ctx()
         .memory(|memory| memory.top_modal_layer())
         .is_some_and(|layer| layer != ui.layer_id());
-    shell || above
+    shell_modal(ui.ctx()) || above
+}
+
+/// [`modal_open`] for the window as a whole, which is inside no modal.
+pub fn any_modal_open(ctx: &egui::Context) -> bool {
+    shell_modal(ctx) || ctx.memory(|memory| memory.top_modal_layer()).is_some()
+}
+
+fn shell_modal(ctx: &egui::Context) -> bool {
+    ctx.data(|data| data.get_temp::<ShellModal>(shell_modal_key()))
+        .is_some_and(|ShellModal(open)| open)
 }
 
 /// C31: the dirty text, Save (also Ctrl+S) and Cancel. A save in flight
@@ -277,9 +285,7 @@ pub fn commit_bar(
     saving: bool,
     texts: &'static Catalog,
 ) -> Option<Commit> {
-    let behind_modal = modal_open(ui);
-    let shortcut = !behind_modal
-        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    let shortcut = keys::take(ui, Shortcut::Save);
     ui.separator();
     // The state on the left; Save then Cancel on the right, Cancel rightmost
     // (Windows order on every platform, owner decision of 19 December 2026).
@@ -341,9 +347,14 @@ pub fn columns(
     second: impl FnOnce(&mut egui::Ui),
 ) {
     if ui.available_width() >= TWO_COLUMNS {
-        ui.columns(2, |columns| {
-            first(&mut columns[0]);
-            second(&mut columns[1]);
+        // The content width decides, never the window's; a wide page keeps
+        // the form at its maximum, at the start of the page.
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(FORM_MAX_WIDTH));
+            ui.columns(2, |columns| {
+                first(&mut columns[0]);
+                second(&mut columns[1]);
+            });
         });
     } else {
         first(ui);

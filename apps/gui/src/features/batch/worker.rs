@@ -38,6 +38,7 @@ pub struct Found {
 /// One draft of the preview, with its records named.
 #[derive(Debug, Clone)]
 pub struct GroupLine {
+    pub client_id: ClientId,
     pub client: String,
     pub currency: String,
     pub jobs: Vec<String>,
@@ -47,7 +48,7 @@ pub struct GroupLine {
 #[derive(Debug, Clone, Default)]
 pub struct InvoiceLines {
     pub groups: Vec<GroupLine>,
-    pub excluded: Vec<(String, ExclusionReason)>,
+    pub excluded: Vec<(JobId, String, ExclusionReason)>,
 }
 
 /// What the views ask for. A commit runs as `DryRun` or `Confirm` only, and a
@@ -100,6 +101,7 @@ fn job_name(backend: &impl WorkBackend, id: JobId) -> String {
 
 fn lines(backend: &(impl CrmBackend + WorkBackend), preview: &InvoiceBatchPreview) -> InvoiceLines {
     let groups = preview.groups.iter().map(|group| GroupLine {
+        client_id: group.client,
         client: client_name(backend, group.client),
         currency: group.currency.clone(),
         jobs: group.jobs.iter().map(|&id| job_name(backend, id)).collect(),
@@ -109,7 +111,7 @@ fn lines(backend: &(impl CrmBackend + WorkBackend), preview: &InvoiceBatchPrevie
     InvoiceLines {
         groups: groups.collect(),
         excluded: excluded
-            .map(|&(id, why)| (job_name(backend, id), why))
+            .map(|&(id, why)| (id, job_name(backend, id), why))
             .collect(),
     }
 }

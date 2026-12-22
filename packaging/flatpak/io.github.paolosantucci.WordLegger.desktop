@@ -2,7 +2,7 @@
 Type=Application
 Name=WordLegger
 Comment=Invoicing and job management for a translation business
-Comment[it]=Fatturazione e gestione degli incarichi per un'attività di traduzione
+Comment[it]=Fatturazione e gestione dei lavori per un'attività di traduzione
 Exec=wordlegger
 Icon=io.github.paolosantucci.WordLegger
 Terminal=false

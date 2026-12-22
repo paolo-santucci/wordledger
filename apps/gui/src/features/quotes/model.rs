@@ -2,9 +2,9 @@
 //! model turns them into tagged requests and applies only the latest replies.
 
 use wl_backend_api::{
-    BackendError, ClientId, Coded, ContactId, ConversionKind, ConversionTarget, Cursor,
-    FieldReason, ItemPreview, Language, QuoteDecision, QuoteId, QuoteQuery, QuoteStatus, QuoteView,
-    RecordId, RuleViolation, WorkflowMode,
+    BackendError, ClientId, Coded, ColumnId, ContactId, ConversionKind, ConversionTarget, Cursor,
+    FieldReason, ItemPreview, Language, Page, QuoteDecision, QuoteId, QuoteQuery, QuoteStatus,
+    QuoteView, RecordId, RuleViolation, WorkflowMode,
 };
 
 use super::form::{ItemErrors, ItemForm, QuoteForm};
@@ -14,8 +14,11 @@ use crate::features::catalog::editing::{EditIntent, Editing, Finished, Target};
 use crate::forms::pricing_editor::{Item, PricingEditor};
 use crate::messages::Failure;
 use crate::shell::Route;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
+use crate::widgets::state::Panel;
 use crate::worker::{Command, RequestTag};
 
 const LIST: &str = "quotes_list";
@@ -29,6 +32,44 @@ const WORKFLOW: &str = "quotes_workflow";
 const WRITE: &str = "quotes_write";
 const ACTION: &str = "quotes_action";
 const CURRENT: &str = "quotes_current";
+
+/// The list columns (V15): identifier and default width.
+pub const COLUMNS: [(&str, u16); 5] = [
+    ("code", 110),
+    ("title", 200),
+    ("client", 180),
+    ("total", 120),
+    ("status", 130),
+];
+
+/// The list's grid state: one quote at a time, selected by id.
+pub struct ListGrid(GridCore<QuoteId>);
+
+impl Default for ListGrid {
+    fn default() -> Self {
+        let columns = COLUMNS.iter().map(|&(name, width)| ColumnDef {
+            id: ColumnId::new(name).expect("a fixed column id"),
+            min_width: width / 2,
+            default_width: width,
+        });
+        let core = GridCore::new(columns.collect(), SelectionMode::Single);
+        Self(core.expect("a fixed column catalogue"))
+    }
+}
+
+impl std::ops::Deref for ListGrid {
+    type Target = GridCore<QuoteId>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for ListGrid {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
 
 /// What narrows the list.
 #[derive(Default)]
@@ -67,12 +108,13 @@ pub enum Pick {
 
 #[derive(Debug, Clone)]
 pub enum Intent {
-    Select(usize),
+    Select(QuoteId),
     Open(QuoteId),
     More,
     Retry,
     Status(Option<QuoteStatus>),
     AllClients,
+    ClearFilters,
     New,
     Back,
     Edit,
@@ -139,7 +181,9 @@ pub fn targets(mode: &Coded<WorkflowMode>) -> &'static [ConversionKind] {
 pub struct Model {
     pub filter: Filter,
     pub list: PagedList<Listed>,
-    pub selected: Option<usize>,
+    pub grid: ListGrid,
+    /// The next page is on its way.
+    pub paging: bool,
     /// The quote whose record is shown.
     pub shown: Option<QuoteId>,
     pub record: Remote<Box<Record>>,
@@ -223,7 +267,7 @@ impl Model {
                     Reply::Page(page) => Some(page),
                     _ => None,
                 });
-                self.list.accept(tag, page);
+                self.apply_page(tag, page);
             }
             RECORD => self.apply_record(tag, result),
             REFS => {
@@ -269,6 +313,38 @@ impl Model {
         }
     }
 
+    /// Selected ids that the pages no longer hold are dropped; a failed page
+    /// keeps them.
+    fn apply_page(&mut self, tag: RequestTag, page: Result<Page<Listed>, Failure>) {
+        if !self.list.accept(tag, page) {
+            return;
+        }
+        self.paging = false;
+        if self.list.failure().is_some() {
+            self.grid.load_failed();
+        } else if self.list.panel() != Some(Panel::Loading) {
+            let ids: Vec<_> = self
+                .list
+                .rows()
+                .iter()
+                .map(|listed| listed.row.id)
+                .collect();
+            self.grid.loaded(&ids, self.list.total());
+        }
+    }
+
+    /// The selected quote, while its row is loaded.
+    pub fn selected(&self) -> Option<QuoteId> {
+        let id = self.grid.selection().ids().next().copied()?;
+        let loaded = self.list.rows().iter().any(|listed| listed.row.id == id);
+        loaded.then_some(id)
+    }
+
+    /// The list is what the module shows.
+    pub fn is_listing(&self) -> bool {
+        self.shown.is_none() && self.edit.open.is_none() && self.item.is_none()
+    }
+
     /// A review stays only while the quote read can still be converted.
     fn apply_record(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
         if !self.record.accept(tag, record_of(result)) {
@@ -291,7 +367,7 @@ impl Model {
                 page.rows
                     .retain(|(_, name, _)| name.to_lowercase().contains(&search));
                 let rows = page.rows.into_iter();
-                Some(wl_backend_api::Page {
+                Some(Page {
                     rows: rows
                         .map(|(id, name, detail)| Choice { id, name, detail })
                         .collect(),
@@ -381,7 +457,6 @@ impl Model {
     /// A new epoch: what was read is dropped, what was typed stays.
     pub fn invalidate_reads(&mut self) {
         self.list.invalidate();
-        self.selected = None;
         self.record.invalidate();
         self.refs.invalidate();
         self.pricing.invalidate();
@@ -402,7 +477,6 @@ impl Model {
             self.load_references(cx);
         } else if self.list.needs_load() {
             let filtered = self.filter.status.is_some() || self.filter.client.is_some();
-            self.selected = None;
             let tag = self.list.refresh(cx.tags, LIST, filtered);
             self.send_list(tag, None, cx);
         }
@@ -487,10 +561,14 @@ impl Model {
 
     pub fn act(&mut self, intent: Intent, cx: &mut Context) {
         match intent {
-            Intent::Select(index) => self.selected = Some(index),
+            Intent::Select(id) => {
+                // A single list never refuses a selection.
+                let _ = self.grid.select(id);
+            }
             Intent::Open(id) => self.show_record(id),
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.paging = true;
                     self.send_list(tag, Some(cursor), cx);
                 }
             }
@@ -503,12 +581,17 @@ impl Model {
                 self.filter.client = None;
                 self.list.invalidate();
             }
-            Intent::New => self.start(None, QuoteForm::default()),
+            Intent::ClearFilters => {
+                self.filter = Filter::default();
+                self.list.invalidate();
+            }
+            Intent::New => self.start_new(),
             Intent::Back => {
                 self.shown = None;
                 self.review = None;
                 self.failure = None;
                 self.action = None;
+                self.grid.reveal_cursor_on_return();
             }
             Intent::Edit => self.edit_shown(),
             Intent::Choose(pick) => self.choose(pick, cx),
@@ -569,6 +652,10 @@ impl Model {
         } else {
             self.list.invalidate();
         }
+    }
+
+    pub fn start_new(&mut self) {
+        self.start(None, QuoteForm::default());
     }
 
     fn start(&mut self, target: Option<Target>, form: QuoteForm) {

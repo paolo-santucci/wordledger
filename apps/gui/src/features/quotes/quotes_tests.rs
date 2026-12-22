@@ -17,6 +17,13 @@ use crate::messages::Failure;
 use crate::shell::{Leave, Route};
 use crate::worker::{Command, RequestTag};
 
+#[path = "list_tests.rs"]
+mod list;
+
+fn amount_text(amount: &str, language: Language) -> String {
+    super::view::amount(amount, "EUR", language, crate::i18n::catalog(language))
+}
+
 fn id(n: u8) -> RecordId {
     RecordId::from_bytes([n; 16])
 }
@@ -144,7 +151,7 @@ struct Desk {
 impl Desk {
     fn new(language: Language, quote: QuoteView) -> Self {
         let mut desk = Self {
-            screen: Screen::new(language),
+            screen: Screen::windowed(language, 1440.0, 900.0),
             model: Model::default(),
             quote,
             mode: coded(WorkflowMode::Mixed, "mixed"),
@@ -240,7 +247,18 @@ impl Desk {
     }
 
     fn open_record(&mut self) -> Frame {
-        self.press_named("QT-1");
+        // A grid row is not a Tab stop: the pointer selects it.
+        let at = list::row(&self.sync(), "QT-1").center();
+        for pressed in [true, false] {
+            let button = egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::default(),
+            };
+            let events = vec![egui::Event::PointerMoved(at), button];
+            self.screen.frame(&mut self.model, events);
+        }
         self.press("quotes.open")
     }
 
@@ -1227,4 +1245,74 @@ fn fr_30_ctrl_s_applies_the_item_only_when_no_modal_dialog_is_above() {
         desk.model.item.is_none(),
         "without one the item is applied once"
     );
+}
+
+/// FR-46, FR-47, NFR-02, NFR-03: every state of the module fits both window
+/// sizes in both languages (bible 3.1, C31).
+#[test]
+fn quote_scenes_fit_both_window_sizes_in_both_languages() {
+    for size in [
+        crate::layout_tests::Size::Min,
+        crate::layout_tests::Size::Wide,
+    ] {
+        for language in [Language::It, Language::En] {
+            for scene in [
+                "quotes",
+                "quote record",
+                "new quote",
+                "quote item",
+                "quote edit",
+                "quote conversion",
+            ] {
+                let found = crate::layout_tests::run_scene(
+                    crate::shell::Route::Quotes,
+                    scene,
+                    size,
+                    language,
+                );
+                assert!(found.is_empty(), "{scene} {size:?} {language:?}: {found:?}");
+            }
+        }
+    }
+}
+
+/// The page root has one scroll owner, no wrapped row holds a frame and no
+/// control has a literal pixel width.
+#[test]
+fn quote_views_keep_the_layout_rules() {
+    let sources: [(&str, &str); 3] = [
+        ("view.rs", include_str!("view.rs")),
+        ("view_record.rs", include_str!("view_record.rs")),
+        ("view_form.rs", include_str!("view_form.rs")),
+    ];
+    for (name, source) in sources {
+        let lines: Vec<&str> = source.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            let wraps = line.contains("horizontal_wrapped");
+            let framed = lines
+                .iter()
+                .skip(at)
+                .take(8)
+                .any(|next| next.contains("Frame"));
+            assert!(!(wraps && framed), "{name}:{}: a wrapped frame", at + 1);
+        }
+        assert!(
+            !source.contains("egui::ScrollArea"),
+            "{name}: a scroll area beside the page's"
+        );
+        for width in [
+            "desired_width(",
+            "set_width(",
+            "set_min_width(",
+            "add_sized(",
+        ] {
+            for (at, _) in source.match_indices(width) {
+                let next = source[at + width.len()..].chars().next();
+                assert!(
+                    !next.is_some_and(|c| c.is_ascii_digit()),
+                    "{name}: a literal width"
+                );
+            }
+        }
+    }
 }

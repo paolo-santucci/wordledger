@@ -10,9 +10,15 @@ use super::worker::{Reply, Request, Write};
 use super::{base_currency, documents, folders, issuer, numbering, preferences};
 use crate::features::Context;
 use crate::features::catalog::editing::{EditIntent, Editing, Finished, Form, Target, refused};
+use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::grid::core::{GridCore, SelectionMode};
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::view::ColumnInfo;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::worker::{Command, RequestTag};
+use std::hash::Hash;
+use wl_backend_api::ColumnId;
 
 const WORKFLOW: &str = "settings_workflow";
 const LIST: &str = "settings_statuses";
@@ -42,6 +48,57 @@ pub fn context_of<T: PartialEq>(table: &[(T, &'static str)], value: Option<T>) -
         .iter()
         .find(|(listed, _)| Some(listed) == value.as_ref());
     found.map_or("settings.value.unrecognised", |(_, context)| context)
+}
+
+/// A column of a settings list: its id, the context of its title, its width and
+/// whether it holds numbers.
+pub(super) type Spec = (&'static str, &'static str, u16, bool);
+
+/// Narrowest a column of a settings list is resized to.
+const MIN_WIDTH: u16 = 64;
+
+/// The grid state of a settings list; the widths of `columns` sum to at most
+/// the 750pt that the minimum window shows.
+pub(super) fn grid_core<I: Ord + Clone + Hash>(
+    columns: &[Spec],
+    mode: SelectionMode,
+) -> GridCore<I> {
+    let defs = columns.iter().map(|(id, _, width, _)| ColumnDef {
+        id: column(id),
+        min_width: MIN_WIDTH,
+        default_width: *width,
+    });
+    GridCore::new(defs.collect(), mode).expect("the columns of a settings list fit")
+}
+
+pub(super) fn column_infos(columns: &[Spec], texts: &'static Catalog) -> Vec<ColumnInfo> {
+    let infos = columns.iter().map(|(id, context, _, numeric)| ColumnInfo {
+        id: column(id),
+        title: texts.tr(context).to_owned(),
+        numeric: *numeric,
+    });
+    infos.collect()
+}
+
+fn column(id: &str) -> ColumnId {
+    ColumnId::new(id).expect("a valid column id")
+}
+
+/// The columns of the special statuses.
+pub(super) const STATUS_COLUMNS: [Spec; 4] = [
+    ("name", "field.special_status.name", 220, false),
+    ("colour", "field.special_status.colour", 120, false),
+    ("applies_to", "field.special_status.applies_to", 180, false),
+    ("status", "catalog.column.status", 120, false),
+];
+
+/// The state of the grid of the special statuses, keyed by status.
+pub struct StatusGrid(pub(super) GridCore<SpecialStatusId>);
+
+impl Default for StatusGrid {
+    fn default() -> Self {
+        Self(grid_core(&STATUS_COLUMNS, SelectionMode::Single))
+    }
 }
 
 /// The entries of one special status. An unrecognised stored code is no choice.
@@ -176,11 +233,12 @@ pub enum Intent {
     ApplyMode,
     CancelMode,
     Filter(ArchivedFilter),
-    Select(usize),
     New,
-    Edit(usize),
-    Archive(usize),
+    Edit(SpecialStatusId),
+    Archive(SpecialStatusId),
     Retry,
+    OpenPreferences,
+    ClosePreferences,
     Editor(EditIntent),
 }
 
@@ -191,12 +249,15 @@ pub struct Model {
     pub folders: folders::Model,
     pub issuer: issuer::Model,
     pub documents: documents::Model,
-    pub preferences: preferences::Model,
+    pub preferences: preferences::Preferences,
+    pub page: super::Page,
+    /// The page just changed: its entry or its Back takes the focus once.
+    pub focus_page: bool,
     pub workflow: Remote<WorkflowView>,
     pub review: Option<ModeReview>,
     pub filter: ArchivedFilter,
     pub list: PagedList<SpecialStatusView>,
-    pub selected: Option<usize>,
+    pub(super) core: StatusGrid,
     pub edit: Editing<StatusForm>,
     current: Remote<SpecialStatusView>,
     wanted: Option<SpecialStatusId>,
@@ -226,7 +287,10 @@ impl Model {
                     }),
                     _ => Err(wrong),
                 });
-                self.list.accept(tag, result);
+                let arrived = result.is_ok();
+                if self.list.accept(tag, result) {
+                    self.listed(arrived);
+                }
             }
             MODE_WRITE => {
                 let result = result.and_then(|reply| match reply {
@@ -320,9 +384,27 @@ impl Model {
         }
     }
 
+    /// The grid learns which statuses are loaded: a selection or a cursor on a
+    /// status that is gone ends with it (FR-06).
+    fn listed(&mut self, arrived: bool) {
+        if arrived {
+            let ids: Vec<SpecialStatusId> = self.list.rows().iter().map(|row| row.id).collect();
+            self.core.0.loaded(&ids, None);
+        } else {
+            self.core.0.load_failed();
+        }
+    }
+
+    /// The list is read again; its selection waits for the rows to arrive.
     fn reload_list(&mut self) {
         self.list.invalidate();
-        self.selected = None;
+        self.core.0.load_pending();
+    }
+
+    /// The selected status, if it is loaded.
+    pub(super) fn selected(&self) -> Option<&SpecialStatusView> {
+        let id = self.core.0.selection().ids().next()?;
+        self.list.rows().iter().find(|row| row.id == *id)
     }
 
     /// A new epoch: what was read is dropped, what was typed stays.
@@ -370,16 +452,15 @@ impl Model {
                 self.filter = filter;
                 self.reload_list();
             }
-            Intent::Select(index) => self.selected = Some(index),
             Intent::New => self.edit.start(None, StatusForm::default()),
-            Intent::Edit(index) => {
-                if let Some(status) = self.active(index) {
+            Intent::Edit(id) => {
+                if let Some(status) = self.active(id) {
                     let (target, form) = (target_of(status), status.into());
                     self.edit.start(Some(target), form);
                 }
             }
-            Intent::Archive(index) => {
-                if let Some(status) = self.active(index) {
+            Intent::Archive(id) => {
+                if let Some(status) = self.active(id) {
                     let write = Write::Archive(status.id, status.revision);
                     self.edit.ask(write);
                 }
@@ -388,6 +469,8 @@ impl Model {
                 self.workflow.invalidate();
                 self.reload_list();
             }
+            Intent::OpenPreferences => self.turn_to(super::Page::Preferences),
+            Intent::ClosePreferences => self.turn_to(super::Page::Overview),
             Intent::Editor(intent) => {
                 if let Some((tag, write)) = self.edit.act(intent, cx, WRITE) {
                     cx.send(Command::Settings(tag, Request::Write(write)));
@@ -396,9 +479,14 @@ impl Model {
         }
     }
 
+    fn turn_to(&mut self, page: super::Page) {
+        self.page = page;
+        self.focus_page = true;
+    }
+
     /// An archived status is read only.
-    fn active(&self, index: usize) -> Option<&SpecialStatusView> {
-        let status = self.list.rows().get(index)?;
+    fn active(&self, id: SpecialStatusId) -> Option<&SpecialStatusView> {
+        let status = self.list.rows().iter().find(|row| row.id == id)?;
         status.archived_at.is_none().then_some(status)
     }
 

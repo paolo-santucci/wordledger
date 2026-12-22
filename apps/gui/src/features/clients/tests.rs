@@ -23,6 +23,7 @@ struct Rig {
     ctx: egui::Context,
     language: Language,
     left: bool,
+    size: egui::Vec2,
 }
 
 impl Rig {
@@ -37,6 +38,7 @@ impl Rig {
             ctx,
             language: Language::En,
             left: false,
+            size: egui::vec2(900.0, 4000.0),
         }
     }
 
@@ -112,11 +114,17 @@ impl Rig {
             })
             .into_iter()
             .collect();
+        self.frame_events(events, modifiers)
+    }
+
+    fn frame_events(
+        &mut self,
+        events: Vec<egui::Event>,
+        modifiers: egui::Modifiers,
+    ) -> egui::FullOutput {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(900.0, 4000.0),
-            )),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+            modifiers,
             events,
             ..Default::default()
         };
@@ -168,7 +176,7 @@ impl Rig {
                         .or(node.value())
                         .is_some_and(|shown| shown == name || shown.starts_with(&row))
             });
-            if found {
+            if found || self.cursor_to_row(name) {
                 self.frame(Some(key));
                 self.frame(None);
                 return;
@@ -176,6 +184,27 @@ impl Rig {
             self.frame(Some(egui::Key::Tab));
         }
         panic!("no control named {name} is reached by Tab");
+    }
+
+    /// On a focused grid, moves the cursor to the row of this name.
+    fn cursor_to_row(&mut self, name: &str) -> bool {
+        let prefix = format!("{name}, ");
+        let mut key = egui::Key::Home;
+        let mut previous = None;
+        loop {
+            self.frame(Some(key));
+            let Some((id, label)) = grid_cursor(&self.frame(None)) else {
+                return false;
+            };
+            if label.starts_with(&prefix) {
+                return true;
+            }
+            if previous == Some(id) {
+                return false;
+            }
+            previous = Some(id);
+            key = egui::Key::ArrowDown;
+        }
     }
 
     fn activate(&mut self, name: &str) {
@@ -265,11 +294,26 @@ impl Rig {
     }
 }
 
+// The marker keeps the path out of the catalogue scan of `i18n`.
+#[cfg(test)]
+#[path = "list_tests.rs"]
+mod list;
+
 fn nodes(output: &egui::FullOutput) -> Vec<(accesskit::NodeId, accesskit::Node)> {
     let update = output.platform_output.accesskit_update.as_ref();
     update
         .map(|update| update.nodes.clone())
         .unwrap_or_default()
+}
+
+/// The cursor row of the grid that has the focus.
+fn grid_cursor(output: &egui::FullOutput) -> Option<(accesskit::NodeId, String)> {
+    let update = output.platform_output.accesskit_update.as_ref()?;
+    let nodes = nodes(output);
+    let find = |wanted| nodes.iter().find(|(id, _)| *id == wanted).map(|(_, n)| n);
+    let grid = find(update.focus).filter(|node| node.role() == accesskit::Role::Grid)?;
+    let row = grid.active_descendant()?;
+    Some((row, find(row)?.label()?.to_owned()))
 }
 
 fn page<T>(rows: Vec<T>) -> Page<T> {
@@ -1188,6 +1232,119 @@ fn archiving_a_client_and_a_contact_is_destructive_in_both_themes() {
         assert!(roles::destructive(&buttons).is_empty(), "dark: {dark}");
         for neighbour in ["Unarchive", "Unarchive contact"] {
             assert_eq!(roles::role_of(&buttons, neighbour), None, "{neighbour}");
+        }
+    }
+}
+
+/// TASK-33: every scene of the module draws without a layout violation at
+/// both window sizes in both languages (FR-46, FR-47, NFR-02, NFR-03).
+#[test]
+fn every_client_scene_is_free_of_layout_violations() {
+    use crate::layout_tests::{Size, Violation, run_scene};
+    use crate::shell::Route;
+    const SCENES: &[&str] = &[
+        "clients",
+        "client record",
+        "new client",
+        "client edit",
+        "new contact",
+        "new note",
+    ];
+    let mut found: Vec<String> = Vec::new();
+    for size in [Size::Min, Size::Wide] {
+        for language in [Language::It, Language::En] {
+            for scene in SCENES {
+                let violations: Vec<Violation> = run_scene(Route::Clients, scene, size, language);
+                found.extend(
+                    violations
+                        .iter()
+                        .map(|v| format!("{scene} {size:?} {language:?}: {v:?}")),
+                );
+            }
+        }
+    }
+    assert!(found.is_empty(), "layout violations:\n{}", found.join("\n"));
+}
+
+/// Source scan of the page and record views of clients, projects and jobs
+/// (TASK-33): one scroll owner, wrapped rows without frames, no literal width.
+mod layout_source {
+    const VIEWS: [&str; 9] = [
+        "clients/view.rs",
+        "clients/view_record.rs",
+        "clients/view_form.rs",
+        "projects/view.rs",
+        "projects/view_record.rs",
+        "projects/view_form.rs",
+        "jobs/view.rs",
+        "jobs/view_record.rs",
+        "jobs/view_form.rs",
+    ];
+
+    fn source(name: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/features")
+            .join(name);
+        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{name}: {error}"))
+    }
+
+    /// The text of the block that opens at `open` (a `{`), braces balanced.
+    fn block(text: &str, open: usize) -> &str {
+        let mut depth = 0usize;
+        for (at, ch) in text[open..].char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &text[open..=open + at];
+                    }
+                }
+                _ => {}
+            }
+        }
+        &text[open..]
+    }
+
+    #[test]
+    fn a_view_has_no_scroll_area_of_its_own_beside_the_scroll_owner() {
+        for name in VIEWS {
+            let text = source(name);
+            assert!(
+                !text.contains("egui::ScrollArea") && !text.contains("scroll::show"),
+                "{name}: the page root owns the one vertical scroll"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wrapped_row_holds_no_frame() {
+        for name in VIEWS {
+            let text = source(name);
+            for (at, _) in text.match_indices("horizontal_wrapped(") {
+                let open = at + text[at..].find('{').expect("a closure body");
+                let body = block(&text, open);
+                assert!(
+                    !body.contains("Frame::") && !body.contains(".frame("),
+                    "{name}: a wrapped row around a frame"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_control_has_no_literal_pixel_width() {
+        for name in VIEWS {
+            let text = source(name);
+            for call in ["desired_width(", "set_width(", "set_min_width("] {
+                for (at, _) in text.match_indices(call) {
+                    let argument = text[at + call.len()..].trim_start();
+                    assert!(
+                        !argument.starts_with(|c: char| c.is_ascii_digit()),
+                        "{name}: {call} with a literal"
+                    );
+                }
+            }
         }
     }
 }

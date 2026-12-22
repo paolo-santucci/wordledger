@@ -10,7 +10,9 @@ use super::Model;
 use super::worker::{Reply, Request, handle};
 use crate::features::{Context, Feature};
 use crate::i18n::{self, po};
+use crate::layout_tests::{Size, run_scene};
 use crate::messages::Failure;
+use crate::shell::Route;
 use crate::worker::{Command, RequestTag, Tags};
 
 const ITALIAN: &str = include_str!("../../../../../locales/it/LC_MESSAGES/fragments/dashboard.po");
@@ -493,4 +495,136 @@ fn fr_other_01_gui_dashboard_reads_take_the_read_lane_and_writes_the_write_lane(
         revision: 1,
     };
     assert!(!super::worker::is_read(&reset));
+}
+
+/// Every card, with the long figures that a narrow tile must not break.
+fn long_figures() -> DashboardView {
+    let mut view = busy();
+    view.widgets[3] = Widget::Outstanding {
+        totals: vec![money("EUR", "1234567.00"), money("USD", "300.00")],
+    };
+    view
+}
+
+/// One frame of a content area exactly `width` wide, with the canon theme.
+fn drawn(language: Language, view: DashboardView, width: f32) -> egui::FullOutput {
+    let mut rig = Rig::opened(language, view, Vec::new());
+    crate::widgets::palette::install(&rig.ctx);
+    let mut output = None;
+    for _ in 0..3 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(width, 900.0),
+            )),
+            ..Default::default()
+        };
+        output = Some(rig.ctx.run(input, |ctx| {
+            let panel = egui::CentralPanel::default().frame(egui::Frame::NONE);
+            panel.show(ctx, |ui| {
+                let mut cx = Context::new(language, &mut rig.tags, &mut rig.commands);
+                rig.model.show(ui, &mut cx);
+            });
+        }));
+    }
+    output.expect("a frame")
+}
+
+/// The rectangles of the metric tiles, each one named node.
+fn tile_rects(output: &egui::FullOutput) -> Vec<egui::Rect> {
+    nodes(output)
+        .into_iter()
+        .filter(|(_, node)| node.value().is_some_and(|value| value.contains(": ")))
+        .filter_map(|(_, node)| node.bounds())
+        .map(|bounds| {
+            egui::Rect::from_min_max(
+                egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+                egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+            )
+        })
+        .collect()
+}
+
+/// How many lines the painted text `wanted` takes.
+fn painted_rows(output: &egui::FullOutput, wanted: &str) -> Option<usize> {
+    output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == wanted => Some(text.galley.rows.len()),
+            _ => None,
+        })
+}
+
+#[test]
+fn fr_48_tiles_reflow_in_equal_rows_without_overlap_at_every_width() {
+    for language in [Language::It, Language::En] {
+        for width in [700.0, 840.0, 1000.0, 1200.0, 1400.0] {
+            let output = drawn(language, long_figures(), width);
+            let tiles = tile_rects(&output);
+            let at = format!("{language:?} at {width}: {tiles:?}");
+            assert_eq!(tiles.len(), 6, "{at}");
+            for (n, a) in tiles.iter().enumerate() {
+                assert!(a.left() >= -0.5 && a.right() <= width + 0.5, "cut, {at}");
+                assert!(
+                    a.width() >= 180.0 - 0.5 && a.height() >= 104.0 - 0.5,
+                    "{at}"
+                );
+                assert!((a.width() - tiles[0].width()).abs() < 0.5, "widths, {at}");
+                for b in &tiles[n + 1..] {
+                    let shared = a.intersect(*b);
+                    assert!(
+                        shared.width() <= 0.5 || shared.height() <= 0.5,
+                        "overlap, {at}"
+                    );
+                    if (a.top() - b.top()).abs() < 0.5 {
+                        assert!((a.height() - b.height()).abs() < 0.5, "row, {at}");
+                    }
+                }
+            }
+            // The rows fill the width: no ragged right edge in a full row.
+            let right = tiles.iter().map(|tile| tile.right()).fold(0.0, f32::max);
+            assert!((right - width).abs() < 1.5, "not filled, {at}");
+        }
+    }
+}
+
+#[test]
+fn fr_48_a_figure_is_never_broken_over_two_lines() {
+    for width in [700.0, 840.0, 1200.0] {
+        let output = drawn(Language::En, long_figures(), width);
+        assert_eq!(
+            painted_rows(&output, "1,234,567.00 EUR"),
+            Some(1),
+            "{width}"
+        );
+    }
+}
+
+#[test]
+fn fr_48_scene_has_no_layout_violation_at_both_sizes_and_languages() {
+    for size in [Size::Min, Size::Wide] {
+        for language in [Language::It, Language::En] {
+            let found = run_scene(Route::Dashboard, "dashboard", size, language);
+            assert!(found.is_empty(), "{size:?} {language:?}: {found:?}");
+        }
+    }
+}
+
+#[test]
+fn fr_48_the_view_reflows_by_width_and_takes_its_type_from_the_theme() {
+    let source = include_str!("view.rs");
+    assert!(!source.contains("horizontal_wrapped"));
+    let sized = source
+        .match_indices(".size(")
+        .any(|(at, found)| !source[at + found.len()..].starts_with(')'));
+    assert!(!sized, "a type-scale token, not a size");
+}
+
+#[test]
+fn fr_48_an_empty_dataset_draws_no_tile_at_any_width() {
+    for width in [700.0, 1400.0] {
+        let output = drawn(Language::It, empty(), width);
+        assert!(tile_rects(&output).is_empty(), "{width}");
+    }
 }

@@ -65,7 +65,7 @@ const COLUMNS: [Column; 6] = [
         id: "status",
         title: "jobs.column.status",
         sort: Some(JobSortKey::Status),
-        width: (96, 110),
+        width: (96, 140),
         numeric: false,
     },
     Column {

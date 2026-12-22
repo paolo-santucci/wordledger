@@ -6,17 +6,15 @@ use eframe::egui;
 use super::flows::Flow;
 use super::topics::Topic;
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Binding};
+use crate::widgets::scroll;
 
 /// Canon C56 asks for 600 to 800 points.
 const WIDTH: f32 = 640.0;
 
-/// The shortcuts that exist, with the catalog context of what each does.
-const SHORTCUTS: [(&str, &str); 4] = [
-    ("F1", "help.shortcut.help"),
-    ("Ctrl+S", "help.shortcut.save"),
-    ("Ctrl+W", "help.shortcut.close_record"),
-    ("Alt+Left", "help.shortcut.back"),
-];
+/// The most of the dialog that the topic and the shortcuts take before they
+/// scroll, so that the flows and Close stay in the minimum window.
+const READING_HEIGHT: f32 = 360.0;
 
 pub enum DialogAction {
     Close,
@@ -37,12 +35,17 @@ pub fn dialog(
     let modal = egui::Modal::new(egui::Id::new("help-topic")).show(ctx, |ui| {
         ui.set_max_width(WIDTH);
         ui.heading(texts.tr("help.title"));
-        if let Some(topic) = topic {
-            ui.strong(texts.tr(topic.title));
-            ui.label(texts.tr(topic.body));
-        }
-        ui.separator();
-        shortcuts(ui, texts);
+        let area = egui::ScrollArea::vertical()
+            .id_salt("help-reading")
+            .max_height(READING_HEIGHT);
+        scroll::show(ui, area, |ui| {
+            if let Some(topic) = topic {
+                ui.strong(texts.tr(topic.title));
+                ui.label(texts.tr(topic.body));
+            }
+            ui.separator();
+            shortcuts(ui, &keys::REGISTRY, texts);
+        });
         ui.separator();
         let started = flows(ui, texts);
         ui.separator();
@@ -58,12 +61,12 @@ pub fn dialog(
     modal.inner.or(dismissed)
 }
 
-fn shortcuts(ui: &mut egui::Ui, texts: &'static Catalog) {
+pub(super) fn shortcuts(ui: &mut egui::Ui, bindings: &[Binding], texts: &'static Catalog) {
     ui.strong(texts.tr("help.shortcuts.heading"));
     egui::Grid::new("help-shortcuts").show(ui, |ui| {
-        for (keys, what) in SHORTCUTS {
-            ui.monospace(keys);
-            ui.label(texts.tr(what));
+        for binding in bindings {
+            ui.monospace(keys::key_display(binding, texts));
+            ui.label(texts.tr(binding.action_text));
             ui.end_row();
         }
     });

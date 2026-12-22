@@ -10,13 +10,14 @@ use wl_backend_api::Language;
 use crate::acceptance_tests::{
     Kind, LANGUAGES, Report, Shown, Window, invoice_and_payment, m4_views, views,
 };
+use crate::layout_tests::Size;
 use crate::shell::Route;
 use crate::widgets::{palette, status};
 
 const SAVE: egui::Modifiers = egui::Modifiers::COMMAND;
 
 fn window(language: Language) -> Window {
-    let mut window = Window::open(language, 1.0);
+    let mut window = Window::open(language, 1.0, Size::Min);
     window.ring_required = true;
     window
 }
@@ -180,7 +181,7 @@ fn fr_ux_01_accesskit_names() {
     for language in LANGUAGES {
         let every_view = views().into_iter().chain(m4_views());
         for (view, route, _kind, steps) in every_view {
-            let mut window = Window::open(language, 1.0);
+            let mut window = Window::open(language, 1.0, Size::Min);
             window.go(route);
             steps(&mut window);
             for problem in gaps(window.tree()) {
@@ -559,7 +560,7 @@ fn fr_30_ctrl_s_behind_the_archive_confirmation_writes_nothing() {
         window.go(Route::Catalog);
         window.press("catalog.tab.units");
         // Space selects the row; Enter would open its editor.
-        window.press_named("word");
+        window.select_row("word");
         window.press("catalog.archive");
         let title = window.tr("catalog.confirm.archive_title");
         assert!(

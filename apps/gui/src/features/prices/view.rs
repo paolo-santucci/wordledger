@@ -8,19 +8,24 @@ use std::cell::RefCell;
 
 use eframe::egui;
 use wl_backend_api::{
-    ArchivedFilter, FieldError, FieldId, PriceScope, ResolutionSource, ServiceId,
+    ArchivedFilter, ColumnId, FieldError, FieldId, Language, PriceId, PriceScope, ResolutionSource,
+    ServiceId,
 };
 
 use super::Model;
-use super::model::{Intent, Lookup, Names, Pick, PriceForm, PriceRow, Write, can_copy};
+use super::model::{COLUMNS, Intent, Lookup, Names, Pick, PriceForm, PriceRow, Write, can_copy};
 use crate::features::catalog::editing::{self, EditIntent};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
+use crate::shell::Route;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 const FILTERS: [(ArchivedFilter, &str); 3] = [
@@ -60,6 +65,21 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_all();
+    }
+
+    fn can_start_new(&self) -> bool {
+        let idle = !self.edit.is_saving() && !self.edit.is_reviewing();
+        idle && self.edit.open.is_none() && self.lookup.is_none()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        debug_assert!(
+            matches!(handoff, Handoff::New),
+            "prices are only asked for New"
+        );
+        if matches!(handoff, Handoff::New) {
+            self.start_new();
+        }
     }
 
     fn page_layout(&self) -> PageLayout {
@@ -141,7 +161,7 @@ fn describe(
     )
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
     let mut intent = filters(ui, model, texts);
     intent = actions(ui, model, texts).or(intent);
     model.edit.show_failure(ui, texts);
@@ -149,13 +169,7 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Int
         state::error(ui, failure, texts);
     }
     if let Some(panel) = model.list.panel() {
-        let action = state::show(ui, panel, Some(texts.tr("prices.new")), texts);
-        return action
-            .map(|action| match action {
-                PanelAction::Create => Intent::New,
-                PanelAction::Retry => Intent::Retry,
-            })
-            .or(intent);
+        return states(ui, panel, texts).or(intent);
     }
     if let Some(failure) = model.list.failure() {
         intent = state::error(ui, failure, texts)
@@ -163,6 +177,22 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Int
             .or(intent);
     }
     table(ui, model, texts).or(intent)
+}
+
+/// What stands in place of the grid (C47, C48, C74, V42).
+fn states(ui: &mut egui::Ui, panel: Panel, texts: &'static Catalog) -> Option<Intent> {
+    let action = state::show(ui, panel, Some(texts.tr("prices.new")), texts);
+    let clear = panel == Panel::NoMatches
+        && ui
+            .vertical_centered(|ui| ui.button(texts.tr("invoices.filter.clear")).clicked())
+            .inner;
+    if clear {
+        return Some(Intent::ClearFilters);
+    }
+    action.map(|action| match action {
+        PanelAction::Create => Intent::New,
+        PanelAction::Retry => Intent::Retry,
+    })
 }
 
 fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
@@ -201,13 +231,12 @@ fn filters(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
 
 /// The actions of the list and of its selected row.
 fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let selected = model
-        .selected
-        .and_then(|index| Some((index, model.list.rows().get(index)?)));
     let mut intent = None;
     let mut button = |ui: &mut egui::Ui, name, chosen: Intent| {
         let response = match chosen {
-            Intent::New => button::primary(ui, texts.tr(name)),
+            Intent::New => {
+                button::primary(ui, texts.tr(name)).on_hover_text(keys::hint(Shortcut::New, texts))
+            }
             Intent::Archive(_) => button::add(ui, ActionRole::Destructive, true, texts.tr(name)),
             _ => ui.button(texts.tr(name)),
         };
@@ -221,20 +250,36 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
         if model.list.rows().iter().any(can_copy) {
             button(ui, "prices.copy_all", Intent::Copy(None));
         }
-        let Some((index, row)) = selected else {
+        let Some(row) = model.selected() else {
+            if !model.list.rows().is_empty() {
+                unavailable(ui, model.filter, texts);
+            }
             return;
         };
+        let id = row.price.id;
         if row.price.archived_at.is_some() {
-            button(ui, "prices.unarchive", Intent::Unarchive(index));
+            button(ui, "prices.unarchive", Intent::Unarchive(id));
             return;
         }
-        button(ui, "prices.edit", Intent::Edit(index));
-        button(ui, "prices.archive", Intent::Archive(index));
+        button(ui, "prices.edit", Intent::Edit(id));
+        button(ui, "prices.archive", Intent::Archive(id));
         if can_copy(row) {
-            button(ui, "prices.copy", Intent::Copy(Some(index)));
+            button(ui, "prices.copy", Intent::Copy(Some(id)));
         }
     });
     intent
+}
+
+/// The record actions while no price is selected.
+fn unavailable(ui: &mut egui::Ui, filter: ArchivedFilter, texts: &'static Catalog) {
+    if filter == ArchivedFilter::Archived {
+        let unarchive = egui::Button::new(texts.tr("prices.unarchive"));
+        ui.add_enabled(false, unarchive);
+        return;
+    }
+    ui.add_enabled(false, egui::Button::new(texts.tr("prices.edit")));
+    let archive = texts.tr("prices.archive");
+    button::add(ui, ActionRole::Destructive, false, archive);
 }
 
 /// The name of a service, and of its group.
@@ -247,63 +292,75 @@ fn service_names(names: &Names, id: ServiceId) -> (String, String) {
     (group, service.name.clone())
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let column = |title| Column::text(texts.tr(title), 130.0);
-    let columns = [
-        column("field.job.service_group"),
-        column("field.price.service"),
-        column("field.price.unit"),
-        Column::number(texts.tr("field.price.unit_price"), 120.0),
-        column("field.price.currency"),
-        column("prices.column.source"),
-        column("field.price.client"),
-        column("catalog.column.status"),
-    ];
-    let empty = Names::default();
-    let names = model.names.value().unwrap_or(&empty);
-    let rows = model.list.rows();
-    let row = |index: usize| row_of(&rows[index], names, model, texts);
-    let event = grid::show(
-        ui,
-        "prices",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
-        texts,
-    );
-    event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Edit(index),
-        GridEvent::More => Intent::More,
-    })
+/// The loaded prices as the grid reads them, formatted only when in view.
+struct Prices<'a> {
+    rows: &'a [PriceRow],
+    names: &'a Names,
+    language: Language,
+    texts: &'static Catalog,
 }
 
-fn row_of(row: &PriceRow, names: &Names, model: &Model, texts: &'static Catalog) -> Row {
-    let price = &row.price;
-    let (group, service) = service_names(names, price.service);
-    let unit = names.units.iter().find(|unit| unit.id == price.unit);
-    let source = if price.client.is_some() {
-        "pricing.source.client"
-    } else {
-        "pricing.source.general"
+impl GridRows<PriceId> for Prices<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> PriceId {
+        self.rows[index].price.id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let row = &self.rows[index];
+        let price = &row.price;
+        let texts = self.texts;
+        let text = match column.as_str() {
+            "group" => service_names(self.names, price.service).0,
+            "service" => service_names(self.names, price.service).1,
+            "unit" => {
+                let unit = self.names.units.iter().find(|unit| unit.id == price.unit);
+                unit.map(|unit| unit.name.clone()).unwrap_or_default()
+            }
+            "unit_price" => localized(self.language, &price.unit_price),
+            "currency" => price.currency.clone(),
+            "source" if price.client.is_some() => texts.tr("pricing.source.client").to_owned(),
+            "source" => texts.tr("pricing.source.general").to_owned(),
+            "client" => row.client_name.clone().unwrap_or_default(),
+            _ if price.archived_at.is_some() => {
+                return Cell::status(Tone::Warning, texts.tr("catalog.status.archived"));
+            }
+            _ => return Cell::status(Tone::Neutral, texts.tr("catalog.status.active")),
+        };
+        Cell::text(text)
+    }
+}
+
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let columns = COLUMNS.map(|(name, title, _, numeric)| ColumnInfo {
+        id: ColumnId::new(name).expect("a valid column id"),
+        title: texts.tr(title).to_owned(),
+        numeric,
+    });
+    let spec = CoreSpec {
+        id_salt: "prices",
+        columns: &columns,
+        label: texts.tr(Route::Prices.title()),
+        has_more: model.list.has_more(),
+        loading: model.loading_more,
+        texts,
     };
-    let (tone, status) = if price.archived_at.is_some() {
-        (Tone::Warning, "catalog.status.archived")
-    } else {
-        (Tone::Neutral, "catalog.status.active")
+    let empty = Names::default();
+    let prices = Prices {
+        rows: model.list.rows(),
+        names: model.names.value().unwrap_or(&empty),
+        language: model.language(),
+        texts,
     };
-    Row::new([
-        group,
-        service,
-        unit.map(|unit| unit.name.clone()).unwrap_or_default(),
-        localized(model.language(), &price.unit_price),
-        price.currency.clone(),
-        texts.tr(source).to_owned(),
-        row.client_name.clone().unwrap_or_default(),
-    ])
-    .status(tone, texts.tr(status))
+    let actions = core_view::show(ui, &mut model.grid, &prices, &spec);
+    actions.into_iter().last().map(|action| match action {
+        CoreAction::Selected(id) => Intent::Select(id),
+        CoreAction::Open(id) => Intent::Edit(id),
+        CoreAction::More => Intent::More,
+    })
 }
 
 /// The entry of a field, with its error and the focus it may take once.

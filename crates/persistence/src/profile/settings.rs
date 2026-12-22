@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use wl_application::files::ProfileSettings;
-use wl_backend_api::{BackendError, FormatRegion, Result};
+use wl_backend_api::{BackendError, FormatRegion, Result, ThemeMode};
 
 use super::SqliteProfileCatalog;
 use crate::{error::sql, migrations::REGISTRY_VERSION};
@@ -14,6 +14,7 @@ use crate::{error::sql, migrations::REGISTRY_VERSION};
 const BUSINESS_ROOT: &str = "business_root";
 const VALIDATOR_PATH: &str = "validator_path";
 const CREATE_FOLDERS: &str = "create_folders_on_record_creation";
+const THEME: &str = "ui.theme";
 
 const CREATE_TABLE: &str =
     "CREATE TABLE IF NOT EXISTS profile_setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT";
@@ -109,6 +110,18 @@ impl SqliteProfileCatalog {
         })
     }
 
+    /// Cosmetic, so it never fails: unset, unknown or unreadable is `System`.
+    pub fn theme(&self) -> Result<ThemeMode> {
+        let stored = self.setting(THEME).ok().flatten();
+        Ok(stored
+            .and_then(|code| ThemeMode::from_code(&code))
+            .unwrap_or_default())
+    }
+
+    pub fn set_theme(&self, theme: ThemeMode) -> Result<()> {
+        self.set_setting(THEME, Some(theme.code()))
+    }
+
     fn setting(&self, key: &str) -> Result<Option<String>> {
         self.read(|database| {
             if !has_table(database)? {
@@ -140,5 +153,103 @@ impl SqliteProfileCatalog {
             .map_err(sql)?;
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+    use wl_application::ProfileCatalog;
+    use wl_backend_api::{Language, ThemeMode};
+
+    use super::*;
+    use crate::migrations::SUPPORTED_SCHEMA;
+
+    const MODES: [ThemeMode; 3] = [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark];
+
+    fn profile() -> (tempfile::TempDir, SqliteProfileCatalog) {
+        let root = tempfile::tempdir().unwrap();
+        let catalog = SqliteProfileCatalog::new(root.path());
+        (root, catalog)
+    }
+
+    fn registry(root: &tempfile::TempDir) -> Connection {
+        Connection::open(root.path().join("profile.sqlite")).unwrap()
+    }
+
+    #[test]
+    fn fr_35_an_absent_theme_reads_system() {
+        let (root, catalog) = profile();
+        assert_eq!(catalog.theme(), Ok(ThemeMode::System));
+        assert!(!root.path().join("profile.sqlite").exists());
+        // A registry without the settings table.
+        catalog.set_language(Language::En).unwrap();
+        assert_eq!(catalog.theme(), Ok(ThemeMode::System));
+    }
+
+    #[test]
+    fn fr_34_a_stored_theme_is_read_back() {
+        let (root, catalog) = profile();
+        for mode in MODES {
+            catalog.set_theme(mode).unwrap();
+            catalog.set_theme(mode).unwrap();
+            let reopened = SqliteProfileCatalog::new(root.path());
+            assert_eq!(reopened.theme(), Ok(mode));
+        }
+        let stored: String = registry(&root)
+            .query_row(
+                "SELECT value FROM profile_setting WHERE key='ui.theme'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, "dark");
+    }
+
+    #[test]
+    fn nfr_10_an_unknown_theme_reads_system_and_is_overwritten() {
+        let (root, catalog) = profile();
+        catalog.set_theme(ThemeMode::Dark).unwrap();
+        for value in ["sepia", ""] {
+            registry(&root)
+                .execute("UPDATE profile_setting SET value=?1", [value])
+                .unwrap();
+            assert_eq!(catalog.theme(), Ok(ThemeMode::System));
+        }
+        catalog.set_theme(ThemeMode::Light).unwrap();
+        assert_eq!(catalog.theme(), Ok(ThemeMode::Light));
+    }
+
+    #[test]
+    fn nfr_10_an_unreadable_theme_leaves_the_language_readable() {
+        let (root, catalog) = profile();
+        catalog.set_language(Language::En).unwrap();
+        registry(&root)
+            .execute_batch("CREATE TABLE profile_setting(key TEXT PRIMARY KEY)")
+            .unwrap();
+        assert_eq!(catalog.theme(), Ok(ThemeMode::System));
+        assert_eq!(catalog.language(), Ok(Language::En));
+    }
+
+    #[test]
+    fn nfr_10_a_damaged_registry_reads_system() {
+        let (root, catalog) = profile();
+        std::fs::write(root.path().join("profile.sqlite"), b"not a database").unwrap();
+        assert_eq!(catalog.theme(), Ok(ThemeMode::System));
+        assert_eq!(
+            catalog.set_theme(ThemeMode::Dark),
+            Err(BackendError::DatasetDamaged)
+        );
+    }
+
+    #[test]
+    fn nfr_13_storing_a_theme_changes_no_version() {
+        let (root, catalog) = profile();
+        catalog.set_theme(ThemeMode::Dark).unwrap();
+        let version: i64 = registry(&root)
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!((version, REGISTRY_VERSION), (2, 2));
+        assert_eq!(SUPPORTED_SCHEMA, 7);
     }
 }

@@ -3,17 +3,21 @@
 
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_decimal};
 use wl_backend_api::{
-    BackendError, ExchangeRateId, ExchangeRateView, Execution, FieldError, FieldId, FieldReason,
-    Language, NewExchangeRate, Page, RateQuery,
+    BackendError, ColumnId, ExchangeRateId, ExchangeRateView, Execution, FieldError, FieldId,
+    FieldReason, Language, NewExchangeRate, Page, RateQuery,
 };
 
 use super::worker::{Reply, Request, Write};
 use crate::features::Context;
+use crate::features::handoff::Handoff;
 use crate::forms::flow::{Answer, Dated, Flow, outdated, refused, shown_date};
 use crate::forms::input::Input;
 use crate::forms::key::new_key;
 use crate::messages::Failure;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::PagedList;
+use crate::widgets::state::Panel;
 use crate::worker::{Command, RequestTag};
 
 const LIST: &str = "rates_list";
@@ -49,10 +53,11 @@ pub struct Editor {
 #[derive(Debug, Clone, Copy)]
 pub enum Intent {
     Filter,
-    Select(usize),
+    Select(ExchangeRateId),
+    ClearFilter,
     Retry,
     New,
-    Supersede(usize),
+    Supersede(ExchangeRateId),
     /// A dry run, or with `true` the confirmation of the plan shown.
     Send(bool),
     /// The C53 answer: keep the draft or drop it.
@@ -61,15 +66,46 @@ pub enum Intent {
     Cancel,
 }
 
-#[derive(Default)]
+/// The columns of the V95 grid: id, narrowest and default width.
+pub const COLUMNS: [(&str, u16, u16); 5] = [
+    ("source", 104, 120),
+    ("target", 104, 120),
+    ("rate", 112, 136),
+    ("date", 120, 144),
+    ("status", 116, 128),
+];
+
+fn grid() -> GridCore<ExchangeRateId> {
+    let columns = COLUMNS.map(|(id, min_width, default_width)| ColumnDef {
+        id: ColumnId::new(id).expect("a lowercase column id"),
+        min_width,
+        default_width,
+    });
+    GridCore::new(columns.to_vec(), SelectionMode::Single).expect("the rate columns fit the grid")
+}
+
 pub struct Model {
     pub list: PagedList<ExchangeRateView>,
     /// The currency typed in the filter and the one asked for.
     pub filter: String,
     asked: Option<String>,
-    pub selected: Option<usize>,
+    /// Selection and cursor by rate id; the rows stay in `list`.
+    pub grid: GridCore<ExchangeRateId>,
     pub editor: Option<Editor>,
     language: Language,
+}
+
+impl Default for Model {
+    fn default() -> Self {
+        Self {
+            list: PagedList::default(),
+            filter: String::new(),
+            asked: None,
+            grid: grid(),
+            editor: None,
+            language: Language::default(),
+        }
+    }
 }
 
 /// A code as the backend names it.
@@ -93,6 +129,7 @@ impl Model {
                     _ => Err(wrong),
                 });
                 if self.list.accept(tag, result) {
+                    self.keep_loaded();
                     self.follow_target();
                 }
             }
@@ -140,6 +177,14 @@ impl Model {
         }
     }
 
+    /// A page arrived: the selection keeps only the rates still listed.
+    fn keep_loaded(&mut self) {
+        if self.list.failure().is_none() && self.list.panel() != Some(Panel::Loading) {
+            let ids: Vec<_> = self.list.rows().iter().map(|row| row.id).collect();
+            self.grid.loaded(&ids, self.list.total());
+        }
+    }
+
     /// The row being replaced is taken at the revision now listed.
     fn follow_target(&mut self) {
         if let Some(Editor {
@@ -154,7 +199,6 @@ impl Model {
 
     pub fn reload(&mut self) {
         self.list.invalidate();
-        self.selected = None;
     }
 
     /// Whether another listed rate replaced this one. The whole filtered
@@ -166,11 +210,36 @@ impl Model {
             .any(|row| row.superseded == Some(id))
     }
 
-    /// Only a current rate can be replaced.
-    pub fn replaceable(&self) -> Option<usize> {
-        let index = self.selected?;
-        let row = self.list.rows().get(index)?;
-        (!self.is_superseded(row.id)).then_some(index)
+    /// The selected rate, if it can be replaced: listed and current.
+    pub fn replaceable(&self) -> Option<ExchangeRateId> {
+        let selection = self.grid.selection();
+        let row = self
+            .list
+            .rows()
+            .iter()
+            .find(|r| selection.contains(&r.id))?;
+        (!self.is_superseded(row.id)).then_some(row.id)
+    }
+
+    /// The list, or an editor still being typed, offers New.
+    pub fn offers_new(&self) -> bool {
+        let idle = |editor: &Editor| !editor.flow.is_committing() && editor.flow.plan().is_none();
+        self.editor.as_ref().is_none_or(idle)
+    }
+
+    /// What `Feature::receive` does here.
+    pub fn accept(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::New => self.start_new(),
+            _ => debug_assert!(false, "unexpected hand-off for rates"),
+        }
+    }
+
+    fn start_new(&mut self) {
+        self.editor = Some(Editor {
+            flow: Flow::default(),
+            target: Target::Add(new_key()),
+        });
     }
 
     /// Sends what the view is missing.
@@ -198,15 +267,19 @@ impl Model {
                 self.asked = Some(code(&self.filter)).filter(|code| !code.is_empty());
                 self.reload();
             }
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::Retry => self.reload(),
-            Intent::New => {
-                self.editor = Some(Editor {
-                    flow: Flow::default(),
-                    target: Target::Add(new_key()),
-                });
+            Intent::Select(id) => {
+                // A Single list refuses nothing.
+                let _ = self.grid.select(id);
+                self.grid.set_cursor(Some(id));
             }
-            Intent::Supersede(index) => self.supersede(index),
+            Intent::ClearFilter => {
+                self.filter.clear();
+                self.asked = None;
+                self.reload();
+            }
+            Intent::Retry => self.reload(),
+            Intent::New => self.start_new(),
+            Intent::Supersede(id) => self.supersede(id),
             Intent::Send(confirm) => self.send(confirm, cx),
             Intent::Keep | Intent::Reload => {
                 if matches!(intent, Intent::Reload) {
@@ -219,8 +292,8 @@ impl Model {
         }
     }
 
-    fn supersede(&mut self, index: usize) {
-        let Some(row) = self.list.rows().get(index) else {
+    fn supersede(&mut self, id: ExchangeRateId) {
+        let Some(row) = self.list.rows().iter().find(|row| row.id == id) else {
             return;
         };
         let shown = shown_rate(&row.rate, self.language);

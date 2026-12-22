@@ -1,28 +1,45 @@
 //! V91: a legacy RTF template or document is catalogued byte for byte and
 //! mapped to a draft. What cannot be mapped is listed with its byte offset, the
 //! raw source is kept, and nothing is claimed to be a lossless conversion.
+// <!-- CANON GAP: V91 rows carry no key (a construct is a name and a byte
+// offset), so the report is read-only (FR-12, OQ-29). -->
 // <!-- CANON GAP: C34 asks for a path chooser; the RTF path is typed. -->
 // <!-- CANON GAP: V91 columns "Sample output" and "Preserve original" have no
 // data in the mapping report; the original is kept as a whole and said so once. -->
 
 use eframe::egui;
 use wl_backend_api::{
-    LegacyKind, LegacyMappingReport, LegacySourceView, TemplateId, UserChosenPath,
+    ColumnId, LegacyConstruct, LegacyKind, LegacyMappingReport, LegacySourceView, TemplateId,
+    UserChosenPath,
 };
 
 use super::labels;
+use super::lists::{self, Spec};
 use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::form::{self, Field};
-use crate::widgets::grid::{self, Column, Row};
+use crate::widgets::grid::core::{GridCore, SelectionMode};
+use crate::widgets::grid::core_view::{self, CoreSpec};
+use crate::widgets::grid::view::{Cell, GridRows};
 use crate::widgets::paged::Remote;
+use crate::widgets::state::{self, Panel};
 use crate::widgets::status::Tone;
 use crate::worker::Command;
 
 pub const CATALOGUE: &str = "templates_legacy_catalogue";
 pub const MAP: &str = "templates_legacy_map";
+const SALT: &str = "templates-legacy";
+const COLUMNS: [Spec; 3] = [
+    ("construct", "templates.legacy.construct", 320),
+    ("offset", "templates.legacy.offset", 120),
+    ("status", "templates.legacy.status", 200),
+];
+
+/// Names a painted row, never a selection: the byte offset of the construct and
+/// whether it was mapped.
+type Line = (u64, bool);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Intent {
@@ -31,10 +48,11 @@ pub enum Intent {
 }
 
 pub struct Legacy {
-    path: String,
+    pub(super) path: String,
     kind: LegacyKind,
     source: Remote<LegacySourceView>,
     report: Remote<LegacyMappingReport>,
+    pub(super) core: GridCore<Line>,
 }
 
 impl Default for Legacy {
@@ -44,6 +62,7 @@ impl Default for Legacy {
             kind: LegacyKind::Template,
             source: Remote::default(),
             report: Remote::default(),
+            core: lists::core(&COLUMNS, SelectionMode::None),
         }
     }
 }
@@ -64,7 +83,13 @@ impl Legacy {
             Reply::LegacyMapped(report) => Ok(report),
             _ => Err(Failure::BackendUnavailable),
         });
-        self.report.accept(tag, result);
+        if self.report.accept(tag, result)
+            && let Some(report) = self.report.value()
+        {
+            let rows = Rows::of(report, None);
+            let ids: Vec<Line> = (0..rows.len()).map(|index| rows.id(index)).collect();
+            self.core.loaded(&ids, None);
+        }
     }
 
     pub fn invalidate(&mut self) {
@@ -72,7 +97,7 @@ impl Legacy {
         self.report.invalidate();
     }
 
-    fn catalogue(&mut self, cx: &mut Context) {
+    pub(super) fn catalogue(&mut self, cx: &mut Context) {
         if self.source.is_loading() || self.path.trim().is_empty() {
             return;
         }
@@ -164,42 +189,84 @@ impl Legacy {
         }
         let report = self.report.value()?;
         let opened = ui.button(texts.tr("templates.legacy.open_draft")).clicked();
-        report_grid(ui, report, texts);
+        report_grid(ui, &mut self.core, report, texts);
         opened.then_some(Intent::OpenDraft(report.draft.template))
     }
 }
 
 /// The constructs that could not be mapped first: they are what the owner has to
 /// look at.
-fn report_grid(ui: &mut egui::Ui, report: &LegacyMappingReport, texts: &'static Catalog) {
-    let columns = [
-        Column::text(texts.tr("templates.legacy.construct"), 240.0),
-        Column::number(texts.tr("templates.legacy.offset"), 120.0),
-        Column::text(texts.tr("templates.legacy.status"), 160.0),
-    ];
-    let entries: Vec<_> = report
-        .unmapped
-        .iter()
-        .map(|construct| (construct, false))
-        .chain(report.mapped.iter().map(|construct| (construct, true)))
-        .collect();
-    let row = |index: usize| {
-        let (construct, mapped) = entries[index];
-        let (tone, status) = if mapped {
-            (Tone::Neutral, texts.tr("templates.legacy.mapped"))
-        } else {
-            (Tone::Warning, texts.tr("templates.legacy.unmapped"))
-        };
-        Row::new([construct.construct.clone(), construct.offset.to_string()]).status(tone, status)
-    };
-    grid::show(
-        ui,
-        "templates-legacy",
-        &columns,
-        entries.len(),
-        None,
-        false,
-        row,
+struct Rows<'a> {
+    unmapped: &'a [LegacyConstruct],
+    mapped: &'a [LegacyConstruct],
+    /// Absent where only the ids are read.
+    texts: Option<&'static Catalog>,
+}
+
+impl<'a> Rows<'a> {
+    fn of(report: &'a LegacyMappingReport, texts: Option<&'static Catalog>) -> Self {
+        Self {
+            unmapped: &report.unmapped,
+            mapped: &report.mapped,
+            texts,
+        }
+    }
+
+    fn entry(&self, index: usize) -> (&'a LegacyConstruct, bool) {
+        match self.unmapped.get(index) {
+            Some(construct) => (construct, false),
+            None => (&self.mapped[index - self.unmapped.len()], true),
+        }
+    }
+}
+
+impl GridRows<Line> for Rows<'_> {
+    fn len(&self) -> usize {
+        self.unmapped.len() + self.mapped.len()
+    }
+
+    fn id(&self, index: usize) -> Line {
+        let (construct, mapped) = self.entry(index);
+        (construct.offset, mapped)
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let (construct, mapped) = self.entry(index);
+        match column.as_str() {
+            "construct" => Cell::text(construct.construct.clone()),
+            "offset" => Cell::text(construct.offset.to_string()),
+            _ => {
+                let (tone, context) = if mapped {
+                    (Tone::Neutral, "templates.legacy.mapped")
+                } else {
+                    (Tone::Warning, "templates.legacy.unmapped")
+                };
+                Cell::status(tone, self.texts.map_or("", |texts| texts.tr(context)))
+            }
+        }
+    }
+}
+
+fn report_grid(
+    ui: &mut egui::Ui,
+    core: &mut GridCore<Line>,
+    report: &LegacyMappingReport,
+    texts: &'static Catalog,
+) {
+    let rows = Rows::of(report, Some(texts));
+    if rows.len() == 0 {
+        let _ = state::show(ui, Panel::NoData, None, texts);
+        return;
+    }
+    let columns = lists::infos(&COLUMNS, texts);
+    let spec = CoreSpec {
+        id_salt: SALT,
+        columns: &columns,
+        label: texts.tr("templates.title"),
+        has_more: false,
+        loading: false,
         texts,
-    );
+    };
+    // A read-only grid asks for nothing.
+    core_view::show(ui, core, &rows, &spec);
 }

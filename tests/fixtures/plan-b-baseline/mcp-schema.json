@@ -1,0 +1,5246 @@
+{
+  "read_only": [
+    {
+      "description": "Check that this interface may read the business data.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "session_check"
+    },
+    {
+      "description": "List clients and prospects.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "kind": {
+            "description": "Only this kind of party.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "search": {
+            "description": "Case-insensitive substring to look for.",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "client_list"
+    },
+    {
+      "description": "Read one client or prospect.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "client_get"
+    },
+    {
+      "description": "List the contacts of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "contact_list"
+    },
+    {
+      "description": "Read one contact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "contact_get"
+    },
+    {
+      "description": "List the marketing history of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "open_follow_ups_only": {
+            "description": "Only follow-ups that are not done.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "history_list"
+    },
+    {
+      "description": "List service groups.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "service_group_list"
+    },
+    {
+      "description": "List services.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "group": {
+            "description": "Only services of this group.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "search": {
+            "description": "Case-insensitive substring to look for.",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "service_list"
+    },
+    {
+      "description": "Read one service.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "service_get"
+    },
+    {
+      "description": "List units.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "unit_list"
+    },
+    {
+      "description": "List unit ratios.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ratio_list"
+    },
+    {
+      "description": "List prices.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scope": {
+            "default": "all",
+            "description": "Which prices to list.",
+            "oneOf": [
+              {
+                "enum": [
+                  "all",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"client\": <client id>}",
+                "type": "object"
+              }
+            ]
+          },
+          "service": {
+            "description": "Only prices of this service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "price_list"
+    },
+    {
+      "description": "Read one price.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "price_get"
+    },
+    {
+      "description": "Find the price that applies to a client, service, unit and currency.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client; absent looks up the general price.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "service": {
+            "description": "Service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "unit": {
+            "description": "Unit.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "unit",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "name": "price_resolve"
+    },
+    {
+      "description": "Price an item without saving anything.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "pricing": {
+            "description": "How the item is priced: mode, unit, quantity, conversion and rate.",
+            "type": "object"
+          },
+          "service": {
+            "description": "Service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client",
+          "currency",
+          "pricing"
+        ],
+        "type": "object"
+      },
+      "name": "price_preview_item"
+    },
+    {
+      "description": "Read the workflow mode.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "workflow_get"
+    },
+    {
+      "description": "List special statuses.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "special_status_list"
+    },
+    {
+      "description": "List projects.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only projects of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only projects in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "project_list"
+    },
+    {
+      "description": "Read one project.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "project_get"
+    },
+    {
+      "description": "List jobs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only jobs of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "membership": {
+            "description": "Only jobs of this project, or independent jobs.",
+            "oneOf": [
+              {
+                "enum": [
+                  "independent"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"project\": <project id>}",
+                "type": "object"
+              }
+            ]
+          },
+          "status": {
+            "description": "Only jobs in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "job_list"
+    },
+    {
+      "description": "Read one job.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "job_get"
+    },
+    {
+      "description": "List quotes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only quotes of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only quotes in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "quote_list"
+    },
+    {
+      "description": "Read one quote.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "quote_get"
+    },
+    {
+      "description": "Read the business date used by the finance tools.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "finance_today"
+    },
+    {
+      "description": "List invoices.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only invoices of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "overdue_only": {
+            "description": "Only overdue invoices.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Only invoices in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "invoice_list"
+    },
+    {
+      "description": "Read one invoice.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "invoice_get"
+    },
+    {
+      "description": "List the completed jobs that can still be invoiced.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only jobs of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "include_excluded": {
+            "description": "Also list jobs excluded from invoicing.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "project": {
+            "description": "Only jobs of this project.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "invoice_billable_jobs"
+    },
+    {
+      "description": "Calculate the totals of a draft or a proposed invoice. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "description": "{\"draft\": <invoice id>} or {\"proposed\": {client, currency, jobs, components}}.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "type": "object"
+      },
+      "name": "invoice_calculate"
+    },
+    {
+      "description": "List credit notes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only credit notes of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only credit notes in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "credit_note_list"
+    },
+    {
+      "description": "Read one credit note.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "credit_note_get"
+    },
+    {
+      "description": "List payments.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only payments of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "payment_list"
+    },
+    {
+      "description": "Read one payment.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "payment_get"
+    },
+    {
+      "description": "List refunds.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only refunds of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "refund_list"
+    },
+    {
+      "description": "Read one refund.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "refund_get"
+    },
+    {
+      "description": "Read one settlement.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "settlement_get"
+    },
+    {
+      "description": "Show what a settlement would do. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "description": "{\"allocate\": {...}}, {\"adjust\": {...}}, {\"reverse\": {...}} or {\"credit\": {...}}.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "type": "object"
+      },
+      "name": "settlement_simulate"
+    },
+    {
+      "description": "Read the account of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Day to read the account at, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "account_get"
+    },
+    {
+      "description": "List the entries of the account of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Day to read the account at, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "account_activity"
+    },
+    {
+      "description": "Summarise invoicing and cash over a period.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "First day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "finance_summary"
+    },
+    {
+      "description": "List the exchange differences realised over a period.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "from": {
+            "description": "First day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "to": {
+            "description": "Last day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "finance_realized_fx"
+    },
+    {
+      "description": "Value the open balances in the base currency.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Valuation day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "client": {
+            "description": "Only this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Rates to use instead of the catalogue.",
+            "items": {
+              "description": "Rate override.",
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of"
+        ],
+        "type": "object"
+      },
+      "name": "finance_valuation"
+    },
+    {
+      "description": "List exchange rates.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "Only this currency.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "fx_rate_list"
+    },
+    {
+      "description": "Suggest the exchange rate for a currency and day.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "on": {
+            "description": "Day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "on"
+        ],
+        "type": "object"
+      },
+      "name": "fx_rate_suggest"
+    },
+    {
+      "description": "Preview a batch of invoices. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "description": "Extra invoice components.",
+            "items": {
+              "description": "Invoice component.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "selection": {
+            "description": "Which jobs to invoice.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "type": "object"
+      },
+      "name": "batch_invoice_preview"
+    },
+    {
+      "description": "Preview a batch of payments. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Payments to preview.",
+            "items": {
+              "description": "Payment of the batch.",
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "batch_payment_preview"
+    },
+    {
+      "description": "Read the report of one batch.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "batch_get"
+    },
+    {
+      "description": "Show the plan of a proposed action. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "Operation code of the proposed action.",
+            "type": "string"
+          },
+          "note": {
+            "description": "Note for the owner.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payload": {
+            "description": "Request of the proposed operation.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "name": "proposal_simulate"
+    },
+    {
+      "description": "List proposals.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "description": "Only proposals prepared through this interface.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Only proposals in this state.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "proposal_list"
+    },
+    {
+      "description": "Read one proposal.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "proposal_get"
+    },
+    {
+      "description": "Search clients, projects, jobs, quotes, invoices, notes and articles by text. Words match the start of a word.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "include_archived": {
+            "description": "Also search archived records.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kinds": {
+            "description": "Only these kinds of record; absent searches all.",
+            "items": {
+              "enum": [
+                "client",
+                "project",
+                "job",
+                "quote",
+                "invoice",
+                "note",
+                "article"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Most hits to return.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "What to look for: 1 to 256 characters, at most 16 words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "search_records"
+    },
+    {
+      "description": "Read the dashboard: open jobs, what is due this week, overdue invoices, outstanding and revenue per currency, and upcoming reminders.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "dashboard_get"
+    },
+    {
+      "description": "List the dated items between two days, both included: at most 366 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "Only these kinds of entry; absent lists all.",
+            "items": {
+              "enum": [
+                "job_deadline",
+                "job_assigned",
+                "quote_requested",
+                "invoice_due",
+                "follow_up",
+                "reminder"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "statuses": {
+            "description": "Only entries in these states; absent lists all.",
+            "items": {
+              "enum": [
+                "open",
+                "overdue",
+                "done"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "description": "Last day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "calendar_range"
+    },
+    {
+      "description": "List reminders.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "due_before": {
+            "description": "Only reminders due before this moment, RFC 3339 in UTC.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "state": {
+            "description": "Only reminders in this state.",
+            "enum": [
+              "pending",
+              "dismissed",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "reminder_list"
+    },
+    {
+      "description": "Read the running, paused or waiting timer, if there is one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "timer_get"
+    },
+    {
+      "description": "List time entries.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "description": "Only entries already added to their job (true) or not yet (false).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "job": {
+            "description": "Only entries of this job.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "time_entry_list"
+    },
+    {
+      "description": "List the articles under one article, or at the top of the tree.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "parent": {
+            "description": "Article whose children to list; absent lists the top of the tree.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "kb_list"
+    },
+    {
+      "description": "Read one article: its Markdown and its parsed blocks.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "kb_get"
+    }
+  ],
+  "read_write": [
+    {
+      "description": "Check that this interface may read the business data.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "session_check"
+    },
+    {
+      "description": "List clients and prospects.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "kind": {
+            "description": "Only this kind of party.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "search": {
+            "description": "Case-insensitive substring to look for.",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "client_list"
+    },
+    {
+      "description": "Read one client or prospect.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "client_get"
+    },
+    {
+      "description": "List the contacts of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "contact_list"
+    },
+    {
+      "description": "Read one contact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "contact_get"
+    },
+    {
+      "description": "List the marketing history of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "open_follow_ups_only": {
+            "description": "Only follow-ups that are not done.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "history_list"
+    },
+    {
+      "description": "Create a client or prospect.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "Postal address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_info": {
+            "description": "Application information.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "categories": {
+            "description": "Free-text categories.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "company": {
+            "description": "Company name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emails": {
+            "description": "Email addresses.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Kind of record.",
+            "type": "string"
+          },
+          "locale": {
+            "description": "Language of documents and messages.",
+            "enum": [
+              "it",
+              "en",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Name.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phones": {
+            "description": "Telephone numbers.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "salutation": {
+            "description": "Salutation.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tax_code": {
+            "description": "Tax code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_id": {
+            "description": "VAT identification number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "description": "Web site.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "client_create"
+    },
+    {
+      "description": "Change a client; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "Postal address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_info": {
+            "description": "Application information.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "categories": {
+            "description": "Free-text categories.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "company": {
+            "description": "Company name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "description": "ISO 3166-1 alpha-2 country code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emails": {
+            "description": "Email addresses.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "locale": {
+            "description": "Language of documents and messages.",
+            "enum": [
+              "it",
+              "en",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phones": {
+            "description": "Telephone numbers.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pm_contact": {
+            "description": "Contact that acts as project manager.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salutation": {
+            "description": "Salutation.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tax_code": {
+            "description": "Tax code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vat_id": {
+            "description": "VAT identification number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "website": {
+            "description": "Web site.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "client_update"
+    },
+    {
+      "description": "Turn a prospect into a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "client_convert_prospect"
+    },
+    {
+      "description": "Create a contact of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "emails": {
+            "description": "Email addresses.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phones": {
+            "description": "Telephone numbers.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "role": {
+            "description": "Role of the contact.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salutation": {
+            "description": "Salutation.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "client",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "contact_create"
+    },
+    {
+      "description": "Change a contact; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "emails": {
+            "description": "Email addresses.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phones": {
+            "description": "Telephone numbers.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "primary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "role": {
+            "description": "Role of the contact.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salutation": {
+            "description": "Salutation.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "contact_update"
+    },
+    {
+      "description": "Add a marketing history entry.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "due_on": {
+            "description": "Due day, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Kind of record.",
+            "type": "string"
+          },
+          "occurred_on": {
+            "description": "Day the entry took place, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "text": {
+            "description": "Text of the entry.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "client",
+          "kind",
+          "occurred_on",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "history_create"
+    },
+    {
+      "description": "Change a history entry; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "description": "Whether the follow-up is done.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "due_on": {
+            "description": "Due day, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "occurred_on": {
+            "description": "Day the entry took place, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "Text of the entry.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "history_update"
+    },
+    {
+      "description": "List service groups.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "service_group_list"
+    },
+    {
+      "description": "List services.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "group": {
+            "description": "Only services of this group.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "search": {
+            "description": "Case-insensitive substring to look for.",
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "service_list"
+    },
+    {
+      "description": "Read one service.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "service_get"
+    },
+    {
+      "description": "List units.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "unit_list"
+    },
+    {
+      "description": "List unit ratios.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ratio_list"
+    },
+    {
+      "description": "List prices.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scope": {
+            "default": "all",
+            "description": "Which prices to list.",
+            "oneOf": [
+              {
+                "enum": [
+                  "all",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"client\": <client id>}",
+                "type": "object"
+              }
+            ]
+          },
+          "service": {
+            "description": "Only prices of this service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "price_list"
+    },
+    {
+      "description": "Read one price.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "price_get"
+    },
+    {
+      "description": "Find the price that applies to a client, service, unit and currency.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client; absent looks up the general price.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "service": {
+            "description": "Service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "unit": {
+            "description": "Unit.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "unit",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "name": "price_resolve"
+    },
+    {
+      "description": "Price an item without saving anything.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "pricing": {
+            "description": "How the item is priced: mode, unit, quantity, conversion and rate.",
+            "type": "object"
+          },
+          "service": {
+            "description": "Service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client",
+          "currency",
+          "pricing"
+        ],
+        "type": "object"
+      },
+      "name": "price_preview_item"
+    },
+    {
+      "description": "Read the workflow mode.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "workflow_get"
+    },
+    {
+      "description": "List special statuses.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": "active",
+            "description": "Which records to list.",
+            "enum": [
+              "active",
+              "archived",
+              "all",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "special_status_list"
+    },
+    {
+      "description": "List projects.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only projects of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only projects in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "project_list"
+    },
+    {
+      "description": "Read one project.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "project_get"
+    },
+    {
+      "description": "List jobs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only jobs of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "membership": {
+            "description": "Only jobs of this project, or independent jobs.",
+            "oneOf": [
+              {
+                "enum": [
+                  "independent"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"project\": <project id>}",
+                "type": "object"
+              }
+            ]
+          },
+          "status": {
+            "description": "Only jobs in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "job_list"
+    },
+    {
+      "description": "Read one job.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "job_get"
+    },
+    {
+      "description": "List quotes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only quotes of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only quotes in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "quote_list"
+    },
+    {
+      "description": "Read one quote.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "quote_get"
+    },
+    {
+      "description": "Create a project.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "deadline_at": {
+            "description": "Deadline. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "description": "Description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name.",
+            "type": "string"
+          },
+          "special_statuses": {
+            "description": "Special statuses.",
+            "items": {
+              "description": "Special status.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start_at": {
+            "description": "Start. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "client",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "project_create"
+    },
+    {
+      "description": "Change a project; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deadline_at": {
+            "description": "Deadline. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "description": "Description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "special_statuses": {
+            "description": "Special statuses.",
+            "items": {
+              "description": "Special status.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start_at": {
+            "description": "Start. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "project_update"
+    },
+    {
+      "description": "Mark a project completed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_at": {
+            "description": "Completion. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": "string"
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "completed_at"
+        ],
+        "type": "object"
+      },
+      "name": "project_complete"
+    },
+    {
+      "description": "Reopen a completed project.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "project_reopen"
+    },
+    {
+      "description": "Create a job.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned_at": {
+            "description": "Assignment. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "client_reference": {
+            "description": "Reference used by the client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact": {
+            "description": "Contact of the client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deadline_at": {
+            "description": "Deadline. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "instructions": {
+            "description": "Instructions from the client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Name.",
+            "type": "string"
+          },
+          "po_number": {
+            "description": "Purchase order number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pricing": {
+            "description": "How the item is priced: mode, unit, quantity, conversion and rate.",
+            "type": "object"
+          },
+          "project": {
+            "description": "Project the job belongs to.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "Service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_group": {
+            "description": "Service group.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "special_statuses": {
+            "description": "Special statuses.",
+            "items": {
+              "description": "Special status.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "work_notes": {
+            "description": "Notes about the work.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "client",
+          "name",
+          "pricing"
+        ],
+        "type": "object"
+      },
+      "name": "job_create"
+    },
+    {
+      "description": "Change a job; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned_at": {
+            "description": "Assignment. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_reference": {
+            "description": "Reference used by the client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact": {
+            "description": "Contact of the client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deadline_at": {
+            "description": "Deadline. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "instructions": {
+            "description": "Instructions from the client.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "po_number": {
+            "description": "Purchase order number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pricing": {
+            "description": "How the item is priced: mode, unit, quantity, conversion and rate.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "Service.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_group": {
+            "description": "Service group.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "special_statuses": {
+            "description": "Special statuses.",
+            "items": {
+              "description": "Special status.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "work_notes": {
+            "description": "Notes about the work.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "job_update"
+    },
+    {
+      "description": "Mark a job completed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_at": {
+            "description": "Completion. Local date and time as YYYY-MM-DDTHH:MM.",
+            "type": "string"
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "completed_at"
+        ],
+        "type": "object"
+      },
+      "name": "job_complete"
+    },
+    {
+      "description": "Reopen a completed job.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "job_reopen"
+    },
+    {
+      "description": "Move a job to a project or make it independent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "membership": {
+            "description": "Project the job moves to, or independent.",
+            "oneOf": [
+              {
+                "enum": [
+                  "independent"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"project\": <project id>}",
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "membership"
+        ],
+        "type": "object"
+      },
+      "name": "job_reassign"
+    },
+    {
+      "description": "Create a quote draft.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "answered_on": {
+            "description": "Day the quote was answered, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "contact": {
+            "description": "Contact of the client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "items": {
+            "description": "Quote items.",
+            "items": {
+              "description": "Quote item.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_on": {
+            "description": "Day the quote was requested, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "client",
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "quote_create"
+    },
+    {
+      "description": "Change a quote; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "answered_on": {
+            "description": "Day the quote was answered, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contact": {
+            "description": "Contact of the client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "items": {
+            "description": "Quote items.",
+            "items": {
+              "description": "Quote item.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_on": {
+            "description": "Day the quote was requested, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "quote_update"
+    },
+    {
+      "description": "Copy a quote into a new draft.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "quote_clone"
+    },
+    {
+      "description": "Convert an accepted quote into a project or independent jobs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "target": {
+            "description": "What the accepted quote becomes.",
+            "oneOf": [
+              {
+                "enum": [
+                  "independent"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"project\": {\"name\": <text or null>}}",
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "idempotency_key",
+          "target"
+        ],
+        "type": "object"
+      },
+      "name": "quote_convert"
+    },
+    {
+      "description": "Read the business date used by the finance tools.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "finance_today"
+    },
+    {
+      "description": "List invoices.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only invoices of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "overdue_only": {
+            "description": "Only overdue invoices.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Only invoices in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "invoice_list"
+    },
+    {
+      "description": "Read one invoice.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "invoice_get"
+    },
+    {
+      "description": "List the completed jobs that can still be invoiced.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only jobs of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "include_excluded": {
+            "description": "Also list jobs excluded from invoicing.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "project": {
+            "description": "Only jobs of this project.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "invoice_billable_jobs"
+    },
+    {
+      "description": "Calculate the totals of a draft or a proposed invoice. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "description": "{\"draft\": <invoice id>} or {\"proposed\": {client, currency, jobs, components}}.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "type": "object"
+      },
+      "name": "invoice_calculate"
+    },
+    {
+      "description": "List credit notes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only credit notes of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only credit notes in this status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "credit_note_list"
+    },
+    {
+      "description": "Read one credit note.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "credit_note_get"
+    },
+    {
+      "description": "List payments.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only payments of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "payment_list"
+    },
+    {
+      "description": "Read one payment.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "payment_get"
+    },
+    {
+      "description": "List refunds.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only refunds of this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "refund_list"
+    },
+    {
+      "description": "Read one refund.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "refund_get"
+    },
+    {
+      "description": "Read one settlement.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "settlement_get"
+    },
+    {
+      "description": "Show what a settlement would do. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "description": "{\"allocate\": {...}}, {\"adjust\": {...}}, {\"reverse\": {...}} or {\"credit\": {...}}.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "type": "object"
+      },
+      "name": "settlement_simulate"
+    },
+    {
+      "description": "Read the account of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Day to read the account at, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "account_get"
+    },
+    {
+      "description": "List the entries of the account of a client.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Day to read the account at, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "name": "account_activity"
+    },
+    {
+      "description": "Summarise invoicing and cash over a period.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "First day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "finance_summary"
+    },
+    {
+      "description": "List the exchange differences realised over a period.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Only this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "from": {
+            "description": "First day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "to": {
+            "description": "Last day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "finance_realized_fx"
+    },
+    {
+      "description": "Value the open balances in the base currency.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Valuation day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "client": {
+            "description": "Only this client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Rates to use instead of the catalogue.",
+            "items": {
+              "description": "Rate override.",
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of"
+        ],
+        "type": "object"
+      },
+      "name": "finance_valuation"
+    },
+    {
+      "description": "List exchange rates.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "Only this currency.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "fx_rate_list"
+    },
+    {
+      "description": "Suggest the exchange rate for a currency and day.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "on": {
+            "description": "Day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "on"
+        ],
+        "type": "object"
+      },
+      "name": "fx_rate_suggest"
+    },
+    {
+      "description": "Preview a batch of invoices. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "description": "Extra invoice components.",
+            "items": {
+              "description": "Invoice component.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "selection": {
+            "description": "Which jobs to invoice.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "type": "object"
+      },
+      "name": "batch_invoice_preview"
+    },
+    {
+      "description": "Preview a batch of payments. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Payments to preview.",
+            "items": {
+              "description": "Payment of the batch.",
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "batch_payment_preview"
+    },
+    {
+      "description": "Read the report of one batch.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "batch_get"
+    },
+    {
+      "description": "Create a draft invoice. It is issued by the owner in the app.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "description": "Client.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "components": {
+            "description": "Extra invoice components.",
+            "items": {
+              "description": "Invoice component.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "type": "string"
+          },
+          "due_on": {
+            "description": "Due day, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "jobs": {
+            "description": "Jobs to invoice.",
+            "items": {
+              "description": "Job.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "client",
+          "currency",
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "name": "invoice_create_draft"
+    },
+    {
+      "description": "Change a draft invoice; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "add_jobs": {
+            "description": "Jobs to add to the draft.",
+            "items": {
+              "description": "Job.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "components": {
+            "description": "Extra invoice components.",
+            "items": {
+              "description": "Invoice component.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "due_on": {
+            "description": "Due day, YYYY-MM-DD.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remove_jobs": {
+            "description": "Jobs to remove from the draft.",
+            "items": {
+              "description": "Job.",
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "invoice_update_draft"
+    },
+    {
+      "description": "Create a draft credit note. It is issued by the owner in the app.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "invoice": {
+            "description": "Invoice.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "What the credit note credits.",
+            "oneOf": [
+              {
+                "enum": [
+                  "remainder"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"lines\": [{\"invoice_line\": <id>, \"amount\": <text>}]}",
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "invoice",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "name": "credit_note_create_draft"
+    },
+    {
+      "description": "Change a draft credit note; null clears an optional field.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Free-text notes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "What the credit note credits.",
+            "oneOf": [
+              {
+                "enum": [
+                  "remainder"
+                ],
+                "type": "string"
+              },
+              {
+                "description": "{\"lines\": [{\"invoice_line\": <id>, \"amount\": <text>}]}",
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "credit_note_update_draft"
+    },
+    {
+      "description": "Show the plan of a proposed action. Saves nothing.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "Operation code of the proposed action.",
+            "type": "string"
+          },
+          "note": {
+            "description": "Note for the owner.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payload": {
+            "description": "Request of the proposed operation.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "name": "proposal_simulate"
+    },
+    {
+      "description": "List proposals.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "description": "Only proposals prepared through this interface.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Only proposals in this state.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "proposal_list"
+    },
+    {
+      "description": "Read one proposal.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "proposal_get"
+    },
+    {
+      "description": "Prepare an action for the owner to review. Nothing changes until the owner approves and executes it in the app.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "description": "Caller-chosen key: repeating a call with the same key and request returns the first result.",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Kind of record.",
+            "type": "string"
+          },
+          "note": {
+            "description": "Free-text note.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payload": {
+            "description": "Request of the proposed operation, as that operation takes it.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "kind",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "name": "proposal_create"
+    },
+    {
+      "description": "Search clients, projects, jobs, quotes, invoices, notes and articles by text. Words match the start of a word.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "include_archived": {
+            "description": "Also search archived records.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kinds": {
+            "description": "Only these kinds of record; absent searches all.",
+            "items": {
+              "enum": [
+                "client",
+                "project",
+                "job",
+                "quote",
+                "invoice",
+                "note",
+                "article"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Most hits to return.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "What to look for: 1 to 256 characters, at most 16 words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "search_records"
+    },
+    {
+      "description": "Read the dashboard: open jobs, what is due this week, overdue invoices, outstanding and revenue per currency, and upcoming reminders.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "dashboard_get"
+    },
+    {
+      "description": "List the dated items between two days, both included: at most 366 days.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "First day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "Only these kinds of entry; absent lists all.",
+            "items": {
+              "enum": [
+                "job_deadline",
+                "job_assigned",
+                "quote_requested",
+                "invoice_due",
+                "follow_up",
+                "reminder"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "statuses": {
+            "description": "Only entries in these states; absent lists all.",
+            "items": {
+              "enum": [
+                "open",
+                "overdue",
+                "done"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "description": "Last day, YYYY-MM-DD.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "calendar_range"
+    },
+    {
+      "description": "List reminders.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "due_before": {
+            "description": "Only reminders due before this moment, RFC 3339 in UTC.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "state": {
+            "description": "Only reminders in this state.",
+            "enum": [
+              "pending",
+              "dismissed",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "reminder_list"
+    },
+    {
+      "description": "Read the running, paused or waiting timer, if there is one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "timer_get"
+    },
+    {
+      "description": "List time entries.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "description": "Only entries already added to their job (true) or not yet (false).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "job": {
+            "description": "Only entries of this job.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "time_entry_list"
+    },
+    {
+      "description": "Create a reminder about a record, or change one: send id and expected_revision together to change it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "due_at": {
+            "description": "Moment the reminder is due, RFC 3339 in UTC.",
+            "type": "string"
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "note": {
+            "description": "Free-text note.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "description": "Record the reminder is about: {\"kind\": <kind of record>, \"id\": <record id>}.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "subject",
+          "due_at"
+        ],
+        "type": "object"
+      },
+      "name": "reminder_save"
+    },
+    {
+      "description": "Dismiss a reminder.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "reminder_dismiss"
+    },
+    {
+      "description": "Start the timer on a job. Only one timer can be active.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "description": "Job the time is booked on.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "type": "object"
+      },
+      "name": "timer_start"
+    },
+    {
+      "description": "Pause the running timer; id is the timer's session.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "timer_pause"
+    },
+    {
+      "description": "Resume the paused timer; id is the timer's session.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "timer_resume"
+    },
+    {
+      "description": "Stop the timer and keep its time as an entry; id is the timer's session.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "name": "timer_stop"
+    },
+    {
+      "description": "List the articles under one article, or at the top of the tree.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque cursor returned as next by the previous page.",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Rows per page.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "parent": {
+            "description": "Article whose children to list; absent lists the top of the tree.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "kb_list"
+    },
+    {
+      "description": "Read one article: its Markdown and its parsed blocks.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "kb_get"
+    },
+    {
+      "description": "Create an article, or change one: send id and expected_revision together to change it. A change made to the file outside WordLegger is never overwritten: the save fails with KB_EXTERNAL_EDIT.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "Markdown text of the article, at most 1 MiB.",
+            "maxLength": 1048576,
+            "type": "string"
+          },
+          "expected_revision": {
+            "description": "Revision of the record as last read; the write fails with REVISION_CONFLICT if it changed.",
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Record identifier, as returned by the list and get tools.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "parent": {
+            "description": "Article the new article sits under; absent is the top of the tree.",
+            "pattern": "^[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "type": "object"
+      },
+      "name": "kb_save"
+    }
+  ]
+}

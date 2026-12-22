@@ -5,6 +5,8 @@ mod a11y_dump_m6;
 #[cfg(test)]
 mod acceptance_m6_tests;
 #[cfg(test)]
+mod acceptance_plan_b_tests;
+#[cfg(test)]
 mod acceptance_tests;
 mod app;
 mod backup;
@@ -16,6 +18,8 @@ mod features;
 mod forms;
 mod help;
 mod i18n;
+#[cfg(test)]
+mod layout_tests;
 mod main_view;
 mod manual;
 mod messages;
@@ -29,6 +33,8 @@ mod restore_view;
 mod shell;
 mod startup;
 mod startup_view;
+#[cfg(any(test, feature = "ui-sweep"))]
+mod sweep;
 mod view_model;
 mod widgets;
 mod worker;

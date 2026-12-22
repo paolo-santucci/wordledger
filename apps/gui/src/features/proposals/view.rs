@@ -1,6 +1,7 @@
 //! The page of the proposals module and its inbox (V100). Views draw what the
-//! model holds and return what was asked for; selecting a row only opens its
-//! review (C75), and every state and eligibility is the backend's.
+//! model holds and return what was asked for; a click selects a row, Enter or
+//! a double click opens its review (C75), and every state and eligibility is
+//! the backend's.
 // UI-CANON-0.7 amendment AM-10 (awaiting ratification, docs/canon/ui-design-bible.md
 // section 22): the creation date is the stored UTC text.
 // UI-CANON-0.7 amendment AM-10 (awaiting ratification, docs/canon/ui-design-bible.md
@@ -8,17 +9,19 @@
 
 use eframe::egui;
 use wl_backend_api::{
-    ExternalInterface, OperationId, PlannedRecord, ProposalState, ProposalView, RecordId,
-    UtcTimestamp,
+    ColumnId, ExternalInterface, OperationId, PlannedRecord, ProposalId, ProposalState,
+    ProposalView, RecordId, UtcTimestamp,
 };
 
 use super::Model;
 use super::intent::Intent;
+use super::model::{COLUMNS, column_id};
 use super::review;
 use crate::features::Context;
 use crate::i18n::Catalog;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 const STATES: [ProposalState; 6] = [
@@ -30,11 +33,11 @@ const STATES: [ProposalState; 6] = [
     ProposalState::Expired,
 ];
 
-pub fn show(model: &Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
+pub fn show(model: &mut Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
     let texts = cx.texts;
     let mut intents = Vec::new();
     review::outcome(ui, model, texts, &mut intents);
-    if model.selected.is_some() {
+    if model.open.is_some() {
         review::show(ui, model, cx.language, texts, &mut intents);
     } else {
         inbox(ui, model, texts, &mut intents);
@@ -45,39 +48,60 @@ pub fn show(model: &Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
     intents
 }
 
-fn inbox(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+/// C47, V42, C48 and C74 stand in place of the grid; a following page that
+/// failed is told above the rows, which stay.
+fn inbox(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
     filter(ui, model.filter, texts, intents);
     if let Some(panel) = model.list.panel() {
-        if state::show(ui, panel, None, texts) == Some(PanelAction::Retry) {
-            intents.push(Intent::Retry);
-        }
+        empty(ui, panel, texts, intents);
         return;
     }
-    let columns = [
-        Column::text(texts.tr("proposals.column.action"), 220.0),
-        Column::text(texts.tr("proposals.column.target"), 160.0),
-        Column::text(texts.tr("proposals.column.origin"), 140.0),
-        Column::text(texts.tr("proposals.column.created"), 200.0),
-        Column::text(texts.tr("proposals.column.state"), 200.0),
-    ];
-    let rows = model.list.rows();
-    let event = grid::show(
-        ui,
-        "proposals",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        |index| row(&rows[index], texts),
+    if let Some(failure) = model.list.failure()
+        && state::error(ui, failure, texts).is_some()
+    {
+        intents.push(Intent::More);
+    }
+    grid(ui, model, texts, intents);
+}
+
+fn empty(ui: &mut egui::Ui, panel: Panel, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    if state::show(ui, panel, None, texts) == Some(PanelAction::Retry) {
+        intents.push(Intent::Retry);
+    }
+    if panel != Panel::NoMatches {
+        return;
+    }
+    let clear = |ui: &mut egui::Ui| ui.button(texts.tr("invoices.filter.clear")).clicked();
+    if ui.vertical_centered(clear).inner {
+        intents.push(Intent::Filter(None));
+    }
+}
+
+fn grid(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let columns = COLUMNS.map(|(id, title, _)| ColumnInfo {
+        id: column_id(id),
+        title: texts.tr(title).to_owned(),
+        numeric: false,
+    });
+    let spec = CoreSpec {
+        id_salt: "proposals",
+        columns: &columns,
+        label: texts.tr("proposals.title"),
+        has_more: model.list.has_more(),
+        loading: model.paging,
         texts,
-    );
-    // Selecting and Enter alike only open the review.
-    match event {
-        Some(GridEvent::Select(index) | GridEvent::Open(index)) => {
-            intents.push(Intent::Select(index));
+    };
+    let rows = Rows {
+        rows: model.list.rows(),
+        texts,
+    };
+    for action in core_view::show(ui, &mut model.grid.0, &rows, &spec) {
+        match action {
+            // The core keeps the selection.
+            CoreAction::Selected(_) => {}
+            CoreAction::Open(id) => intents.push(Intent::Open(id)),
+            CoreAction::More => intents.push(Intent::More),
         }
-        Some(GridEvent::More) => intents.push(Intent::More),
-        None => {}
     }
 }
 
@@ -106,18 +130,41 @@ fn filter(
         });
 }
 
-fn row(proposal: &ProposalView, texts: &'static Catalog) -> Row {
-    let tone = match proposal.state {
+/// The loaded proposals as the grid reads them.
+struct Rows<'a> {
+    rows: &'a [ProposalView],
+    texts: &'static Catalog,
+}
+
+impl GridRows<ProposalId> for Rows<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> ProposalId {
+        self.rows[index].id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let (proposal, texts) = (&self.rows[index], self.texts);
+        match column.as_str() {
+            "action" => Cell::text(operation_word(proposal.kind, texts)),
+            "target" => Cell::text(target_words(proposal, texts)),
+            "origin" => Cell::text(origin_word(proposal.source, texts)),
+            "created" => Cell::text(moment(proposal.created_at)),
+            _ => Cell::status(
+                state_tone(proposal.state),
+                state_word(proposal.state, texts),
+            ),
+        }
+    }
+}
+
+fn state_tone(state: ProposalState) -> Tone {
+    match state {
         ProposalState::Stale | ProposalState::Expired => Tone::Warning,
         _ => Tone::Neutral,
-    };
-    Row::new([
-        operation_word(proposal.kind, texts),
-        target_words(proposal, texts),
-        origin_word(proposal.source, texts).to_owned(),
-        moment(proposal.created_at),
-    ])
-    .status(tone, state_word(proposal.state, texts))
+    }
 }
 
 /// The one record it changes by name, or how many.

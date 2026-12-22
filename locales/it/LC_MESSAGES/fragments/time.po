@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-16 00:00+0000\n"
-"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-21 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -21,7 +21,7 @@ msgstr "Tempo"
 
 msgctxt "time.col.job"
 msgid "Job"
-msgstr "Incarico"
+msgstr "Lavoro"
 
 msgctxt "time.state"
 msgid "State"
@@ -53,11 +53,11 @@ msgstr "L'orologio è tornato indietro durante un intervallo: quell'intervallo c
 
 msgctxt "time.choose_job"
 msgid "Choose the job to track"
-msgstr "Scegli l'incarico da tracciare"
+msgstr "Scegli il lavoro da tracciare"
 
 msgctxt "time.no_jobs"
 msgid "No open job to track."
-msgstr "Nessun incarico aperto da tracciare."
+msgstr "Nessun lavoro aperto da tracciare."
 
 msgctxt "time.start"
 msgid "Start timer"
@@ -189,7 +189,7 @@ msgstr "Correggi"
 
 msgctxt "time.correct.line_job"
 msgid "Job: {job}"
-msgstr "Incarico: {job}"
+msgstr "Lavoro: {job}"
 
 msgctxt "time.correct.line_recorded"
 msgid "Recorded: {duration}"
@@ -209,11 +209,11 @@ msgstr "Il valore precedente resta nella cronologia della voce."
 
 msgctxt "time.apply"
 msgid "Apply to job"
-msgstr "Applica all'incarico"
+msgstr "Applica al lavoro"
 
 msgctxt "time.apply.title"
 msgid "Apply time to the job line"
-msgstr "Applica il tempo alla riga dell'incarico"
+msgstr "Applica il tempo alla riga del lavoro"
 
 msgctxt "time.apply.adds"
 msgid "Adds {quantity} to the quantity of {job}."

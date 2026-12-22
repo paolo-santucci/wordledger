@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-21 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -35,7 +35,7 @@ msgstr "Nuova modalità"
 
 msgctxt "settings.mode.jobs"
 msgid "New jobs"
-msgstr "Nuovi incarichi"
+msgstr "Nuovi lavori"
 
 msgctxt "settings.mode.projects"
 msgid "New projects"
@@ -43,15 +43,15 @@ msgstr "Nuovi progetti"
 
 msgctxt "settings.mode.jobs_project"
 msgid "New jobs must belong to a client project."
-msgstr "I nuovi incarichi devono appartenere a un progetto del cliente."
+msgstr "I nuovi lavori devono appartenere a un progetto del cliente."
 
 msgctxt "settings.mode.jobs_independent"
 msgid "New jobs go directly under a client."
-msgstr "I nuovi incarichi sono associati direttamente al cliente."
+msgstr "I nuovi lavori sono associati direttamente al cliente."
 
 msgctxt "settings.mode.jobs_mixed"
 msgid "New jobs can belong to a project or go directly under a client."
-msgstr "I nuovi incarichi possono appartenere a un progetto o essere associati direttamente al cliente."
+msgstr "I nuovi lavori possono appartenere a un progetto o essere associati direttamente al cliente."
 
 msgctxt "settings.mode.projects_allowed"
 msgid "You can create new projects."
@@ -59,15 +59,15 @@ msgstr "Puoi creare nuovi progetti."
 
 msgctxt "settings.mode.projects_forbidden"
 msgid "New projects and project jobs cannot be created."
-msgstr "Non si possono creare nuovi progetti né incarichi di progetto."
+msgstr "Non si possono creare nuovi progetti né lavori di progetto."
 
 msgctxt "settings.mode.existing"
 msgid "Existing projects and jobs"
-msgstr "Progetti e incarichi esistenti"
+msgstr "Progetti e lavori esistenti"
 
 msgctxt "settings.mode.counts"
 msgid "Projects: {projects}. Jobs: {jobs}. All remain visible; eligible jobs remain billable."
-msgstr "Progetti: {projects}. Incarichi: {jobs}. Restano tutti visibili; gli incarichi idonei restano fatturabili."
+msgstr "Progetti: {projects}. Lavori: {jobs}. Restano tutti visibili; i lavori idonei restano fatturabili."
 
 msgctxt "settings.mode.changed"
 msgid "Records and folders changed"
@@ -167,7 +167,7 @@ msgstr "Grigio"
 
 msgctxt "settings.applies.jobs"
 msgid "Jobs"
-msgstr "Incarichi"
+msgstr "Lavori"
 
 msgctxt "settings.applies.projects"
 msgid "Projects"
@@ -175,7 +175,7 @@ msgstr "Progetti"
 
 msgctxt "settings.applies.both"
 msgid "Jobs and projects"
-msgstr "Incarichi e progetti"
+msgstr "Lavori e progetti"
 
 msgctxt "settings.value.unrecognised"
 msgid "Unrecognised value"
@@ -592,3 +592,39 @@ msgstr "Il fuso orario del sistema operativo"
 msgctxt "settings.language.failed"
 msgid "The language could not be saved. The previous language stays in use."
 msgstr "Impossibile salvare la lingua. Resta in uso la lingua precedente."
+
+msgctxt "settings.preferences.open"
+msgid "Preferences"
+msgstr "Preferenze"
+
+msgctxt "settings.preferences.theme"
+msgid "Theme"
+msgstr "Tema"
+
+msgctxt "settings.preferences.theme.explanation"
+msgid "System follows the appearance of the operating system."
+msgstr "Sistema segue l'aspetto del sistema operativo."
+
+msgctxt "settings.preferences.theme.system"
+msgid "System"
+msgstr "Sistema"
+
+msgctxt "settings.preferences.theme.light"
+msgid "Light"
+msgstr "Chiaro"
+
+msgctxt "settings.preferences.theme.dark"
+msgid "Dark"
+msgstr "Scuro"
+
+msgctxt "settings.preferences.language"
+msgid "Interface language"
+msgstr "Lingua dell'interfaccia"
+
+msgctxt "settings.preferences.language.explanation"
+msgid "The language of the application, not of your documents."
+msgstr "La lingua dell'applicazione, non dei documenti."
+
+msgctxt "settings.preferences.failed"
+msgid "The preference could not be saved. The previous choice stays in use."
+msgstr "Impossibile salvare la preferenza. Resta in uso la scelta precedente."

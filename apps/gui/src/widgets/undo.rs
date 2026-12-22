@@ -8,6 +8,7 @@ use wl_design_system::{ColorRole, RADIUS_PANEL, STROKE};
 
 use super::palette::color;
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 
 /// How long the toast stays, in seconds.
 pub const SECONDS: f64 = 8.0;
@@ -47,8 +48,7 @@ pub fn show<T>(ui: &mut egui::Ui, toast: &mut Toast<T>, texts: &'static Catalog)
     }
     ui.ctx()
         .request_repaint_after(std::time::Duration::from_secs_f64(left));
-    let by_key = !ui.ctx().wants_keyboard_input()
-        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::Z));
+    let by_key = keys::take(ui, Shortcut::Undo);
     let frame = egui::Frame::new()
         .fill(color(ui, ColorRole::InfoBg))
         .stroke(egui::Stroke::new(STROKE, color(ui, ColorRole::Line)))

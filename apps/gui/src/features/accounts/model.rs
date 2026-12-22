@@ -10,6 +10,7 @@ use wl_backend_api::{
     ValuationView,
 };
 
+use super::tables::Tables;
 use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::forms::flow::shown_date;
@@ -122,6 +123,7 @@ pub struct Model {
     /// The period totals of the realized FX view.
     pub realized: Report<SummaryQuery, Box<FinancialSummaryView>>,
     pub rows: PagedList<RealizedFxRow>,
+    pub tables: Tables,
     pub valuation: Report<ValuationQuery, Box<ValuationView>>,
     pub export: Remote<ExportSaved>,
     language: Language,
@@ -143,6 +145,7 @@ impl Default for Model {
             summary: Report::default(),
             realized: Report::default(),
             rows: PagedList::default(),
+            tables: Tables::default(),
             valuation: Report::default(),
             export: Remote::default(),
             language: Language::It,
@@ -205,6 +208,7 @@ impl Model {
             Tab::Account => {
                 if let Some((tag, query)) = self.account.due(cx.tags, ACCOUNT) {
                     cx.send(Command::Accounts(tag, Request::Account(query.clone())));
+                    self.tables.activity.reset();
                     let tag = self.activity.refresh(cx.tags, ACTIVITY, false);
                     let cursor = None;
                     cx.send(Command::Accounts(tag, Request::Activity { query, cursor }));
@@ -218,6 +222,7 @@ impl Model {
             Tab::Realized => {
                 if let Some((tag, query)) = self.realized.due(cx.tags, REALIZED) {
                     cx.send(Command::Accounts(tag, Request::Summary(query.clone())));
+                    self.tables.realized.reset();
                     let tag = self.rows.refresh(cx.tags, ROWS, false);
                     let cursor = None;
                     cx.send(Command::Accounts(tag, Request::Realized { query, cursor }));
@@ -225,6 +230,7 @@ impl Model {
             }
             Tab::Valuation => {
                 if let Some((tag, query)) = self.valuation.due(cx.tags, VALUATION) {
+                    self.tables.positions.reset();
                     cx.send(Command::Accounts(tag, Request::Valuation(query)));
                 }
             }
@@ -264,6 +270,7 @@ impl Model {
                     && let Some((tag, cursor)) = self.activity.more(cx.tags, ACTIVITY)
                 {
                     let cursor = Some(cursor);
+                    self.tables.activity.loading = true;
                     cx.send(Command::Accounts(tag, Request::Activity { query, cursor }));
                 }
             }
@@ -272,6 +279,7 @@ impl Model {
                     && let Some((tag, cursor)) = self.rows.more(cx.tags, ROWS)
                 {
                     let cursor = Some(cursor);
+                    self.tables.realized.loading = true;
                     cx.send(Command::Accounts(tag, Request::Realized { query, cursor }));
                 }
             }
@@ -470,7 +478,10 @@ impl Model {
                 self.account.reply.accept(tag, only!(Account));
             }
             ACTIVITY => {
-                self.activity.accept(tag, only!(Activity));
+                if self.activity.accept(tag, only!(Activity)) {
+                    let count = self.activity.rows().len();
+                    self.tables.activity.loaded(count, self.activity.total());
+                }
             }
             SUMMARY => {
                 self.summary.reply.accept(tag, only!(Summary));
@@ -479,10 +490,17 @@ impl Model {
                 self.realized.reply.accept(tag, only!(Summary));
             }
             ROWS => {
-                self.rows.accept(tag, only!(Realized));
+                if self.rows.accept(tag, only!(Realized)) {
+                    let count = self.rows.rows().len();
+                    self.tables.realized.loaded(count, self.rows.total());
+                }
             }
             VALUATION => {
-                self.valuation.reply.accept(tag, only!(Valuation));
+                if self.valuation.reply.accept(tag, only!(Valuation))
+                    && let Some(view) = self.valuation.reply.value()
+                {
+                    self.tables.positions.loaded(view.positions.len(), None);
+                }
             }
             EXPORT => {
                 self.export.accept(tag, only!(Exported));

@@ -1,13 +1,13 @@
 # Messages of the dashboard fragment of WordLegger.
 # Native Italian review: pending (FR-57, OQ-02). The strings are complete; no
-# native speaker has checked them yet. "Incarichi" follows the shared catalog;
-# the Italian term for "job" is an open owner decision.
+# native speaker has checked them yet. The Italian term for "job" is "Lavoro"
+# (UI canon AM-17).
 msgid ""
 msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-16 00:00+0000\n"
-"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-21 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -22,7 +22,7 @@ msgstr "Cruscotto"
 
 msgctxt "dashboard.widget.open_jobs"
 msgid "Open jobs"
-msgstr "Incarichi aperti"
+msgstr "Lavori aperti"
 
 msgctxt "dashboard.widget.due_this_week"
 msgid "Due this week"
@@ -98,8 +98,8 @@ msgstr "Ancora nulla da mostrare"
 
 msgctxt "dashboard.empty.body"
 msgid "Figures appear here once there are jobs, invoices or reminders."
-msgstr "Le cifre compaiono qui quando ci sono incarichi, fatture o promemoria."
+msgstr "Le cifre compaiono qui quando ci sono lavori, fatture o promemoria."
 
 msgctxt "dashboard.empty.action"
 msgid "Open jobs"
-msgstr "Apri gli incarichi"
+msgstr "Apri i lavori"

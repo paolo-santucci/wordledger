@@ -27,4 +27,7 @@ English source are listed for the review. The Italian pass over the dashboard, s
 calendar, time, knowledge, transfer, help and migration fragments follows the
 project glossary; native Italian review: pending.
 
+The Italian term for Job is "Lavoro" (plural "Lavori", UI canon amendment AM-17).
+The gate rejects the two retired terms in any Italian text (rule `job-term`).
+
 Formatting services are later work.

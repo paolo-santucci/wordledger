@@ -56,6 +56,17 @@ impl<I: Ord + Clone> Selection<I> {
         self.select(id)
     }
 
+    /// Makes `id` the whole selection.
+    pub fn only(&mut self, id: I) {
+        self.ids.clear();
+        self.ids.insert(id);
+    }
+
+    /// Deselects every id `keep` rejects; never adds one.
+    pub fn retain(&mut self, keep: impl Fn(&I) -> bool) {
+        self.ids.retain(|id| keep(id));
+    }
+
     pub fn clear(&mut self) {
         self.ids.clear();
     }

@@ -168,6 +168,15 @@ impl Model {
         self.action.is_some()
     }
 
+    /// What is drawn: an editor or record that is gone leaves the list.
+    pub(super) fn front_shown(&self) -> Front {
+        match self.front {
+            Front::Editor if self.editors.active().is_some() => Front::Editor,
+            Front::Record if self.shown.is_some() => Front::Record,
+            _ => Front::List,
+        }
+    }
+
     /// The form of the editor in front.
     pub fn active_form(&self) -> Option<&JobForm> {
         self.editors.active().map(|open| open.draft().value())
@@ -186,6 +195,17 @@ impl Model {
     fn restart_list(&mut self) {
         self.list.invalidate();
         self.browse.grid.load_failed();
+    }
+
+    /// Esc on the list: empties the search and, if one was applied, asks for
+    /// the list without it. Says whether there was anything to clear.
+    pub(super) fn clear_local_search(&mut self) -> bool {
+        let typed = !self.browse.search.is_empty() || self.browse.search_refused;
+        let applied = self.browse.clear_search();
+        if applied {
+            self.restart_list();
+        }
+        typed || applied
     }
 
     /// What the footer says follows what was loaded, never what was asked.
@@ -611,7 +631,7 @@ impl Model {
         }
     }
 
-    fn start_new(&mut self) {
+    pub(super) fn start_new(&mut self) {
         let title = crate::i18n::catalog(self.language()).tr("jobs.form.new");
         self.start(None, title.to_owned(), JobForm::default());
     }

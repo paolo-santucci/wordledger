@@ -10,7 +10,7 @@ use wl_backend_api::{
     CopyAsideReport, DamageReason, DatasetAdmin, DatasetState, DatasetStatus, DemoRecord,
     DestinationId, DestinationStatus, Exposure, ExternalInterface, FieldId, FormatRegion, Language,
     OperationId, PolicyAdmin, PolicyRecord, PreferenceAdmin, ProgressSink, RestoreAdmin, Result,
-    StageRestore, StagedRestore, StagedRestoreId, UpgradeReport, UserConfirmed,
+    StageRestore, StagedRestore, StagedRestoreId, ThemeMode, UpgradeReport, UserConfirmed,
 };
 use wl_domain::{Clock, UtcTimestamp};
 use wl_persistence::{
@@ -428,6 +428,13 @@ impl PreferenceAdmin for GuiBackend {
     fn set_format_region(&self, region: FormatRegion) -> Result<()> {
         let _held = self.0.locks()?.acquire(LockKind::MaintenanceExclusive)?;
         self.0.catalog().set_format_region(region)
+    }
+    fn theme(&self) -> Result<ThemeMode> {
+        self.0.catalog().theme()
+    }
+    fn set_theme(&self, theme: ThemeMode) -> Result<()> {
+        let _held = self.0.locks()?.acquire(LockKind::MaintenanceExclusive)?;
+        self.0.catalog().set_theme(theme)
     }
 }
 impl BackupAdmin for GuiBackend {

@@ -1,16 +1,24 @@
 //! The V43 guard and the route stack.
 
 use eframe::egui;
-use wl_backend_api::{BackendError, Language};
+use wl_backend_api::{
+    BackendError, ClientId, CreditNoteRow, DocumentStatus, DocumentType, Language, RecordId,
+    RecordKind, RecordRef,
+};
 
 use super::guard::Subject;
 use super::records::{self, Dirty, Modules};
 use super::routes::Group;
-use super::{Guard, Leave, Route, Routes, Shell, Tags, strip};
+use super::{Guard, Leave, Route, Routes, Shell, Tags, lost_by, page_shortcuts, strip};
+use crate::acceptance_tests::Window;
+use crate::features::documents::Ask;
+use crate::features::handoff::Handoff;
+use crate::features::refunds::RefundStart;
 use crate::features::{Context, Feature, RecordHost};
 use crate::forms::draft::Draft;
 use crate::forms::records::{DraftId, OpenRecords, RecordSummary};
 use crate::i18n::catalog;
+use crate::layout_tests::harness::Size;
 use crate::worker::Command;
 
 struct Form {
@@ -406,24 +414,39 @@ fn a_rate_or_base_currency_write_has_the_reports_read_again() {
     }
 }
 
-#[test]
-fn a_refund_asked_by_a_credit_note_opens_in_the_refunds_module() {
-    use crate::features::refunds::RefundStart;
-    use wl_backend_api::{
-        ClientId, CreditNoteRow, DocumentStatus, RecordId, RecordKind, RecordRef,
-    };
+// --- TASK-11: feature hooks, hand-off through the guard and page shortcuts ---
 
-    let (commands, _sent) = std::sync::mpsc::channel();
-    let (_events, received) = std::sync::mpsc::channel();
-    let mut app = crate::app::App::headless(&egui::Context::default(), commands, received);
+/// A module that overrides nothing.
+struct Plain;
+
+impl Feature for Plain {
+    fn show(&mut self, _: &mut egui::Ui, _: &mut Context) {}
+    fn invalidate(&mut self) {}
+}
+
+#[test]
+fn a_module_without_hooks_starts_and_searches_nothing() {
+    assert!(!Plain.can_start_new());
+    assert_eq!(Plain.local_search(), None);
+    assert!(!Plain.escape());
+}
+
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "Plain")]
+fn an_unexpected_hand_off_names_the_module() {
+    Plain.receive(Handoff::New);
+}
+
+fn refund_start() -> RefundStart {
     let reference = |kind, n| RecordRef {
         kind,
         id: RecordId::from_bytes([n; 16]),
         code: None,
-        number: None,
+        number: Some(format!("N-{n}")),
     };
     let client = ClientId(RecordId::from_bytes([1; 16]));
-    app.shell.features.credit_notes.refund_asked = Some(RefundStart {
+    RefundStart {
         client,
         client_name: "Aster".to_owned(),
         note: CreditNoteRow {
@@ -438,10 +461,344 @@ fn a_refund_asked_by_a_credit_note_opens_in_the_refunds_module() {
             unrefunded: None,
             revision: 1,
         },
+    }
+}
+
+fn preview_ask() -> Ask {
+    Ask::Preview {
+        record: RecordRef {
+            kind: RecordKind::Invoice,
+            id: RecordId::from_bytes([5; 16]),
+            code: None,
+            number: None,
+        },
+        doc_type: DocumentType::Invoice,
+        language: Language::En,
+    }
+}
+
+/// Asks as a view does: the hand-off is held, then the route is left for.
+fn ask_to_start(window: &mut Window, route: Route, handoff: Handoff) {
+    let leave = window.app.shell.hold(route, handoff);
+    window.app.leave(leave);
+    window.app.hand_over();
+    window.settle();
+}
+
+#[test]
+fn a_start_is_delivered_once_to_its_module() {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    ask_to_start(&mut window, Route::Refunds, Handoff::Refund(refund_start()));
+    assert_eq!(window.app.shell.routes.current(), Route::Refunds);
+    assert!(window.app.shell.features.refunds.recording.is_some());
+
+    window.app.shell.features.refunds.recording = None;
+    window.app.hand_over();
+    assert!(window.app.shell.features.refunds.recording.is_none());
+}
+
+/// A refund form with something typed in it, on its own route.
+fn dirty_refund() -> Window {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    ask_to_start(&mut window, Route::Refunds, Handoff::Refund(refund_start()));
+    let name = window.required("refunds.field.amount");
+    window.enter(&name, "400");
+    assert!(window.app.shell.features.refunds.is_dirty());
+    window
+}
+
+#[test]
+fn keep_editing_drops_the_hand_off_and_changes_nothing() {
+    let mut window = dirty_refund();
+    ask_to_start(&mut window, Route::Refunds, Handoff::Refund(refund_start()));
+    assert!(window.app.shell.modal_open(), "V43 asks first");
+    window.press("shell.unsaved.keep");
+    assert!(!window.app.shell.modal_open());
+    assert!(window.app.shell.features.refunds.is_dirty());
+
+    window.app.shell.features.refunds.recording = None;
+    window.app.hand_over();
+    assert!(window.app.shell.features.refunds.recording.is_none());
+}
+
+#[test]
+fn a_request_while_v43_is_open_is_refused_and_discard_delivers_the_first() {
+    let mut window = dirty_refund();
+    ask_to_start(&mut window, Route::Refunds, Handoff::Refund(refund_start()));
+    ask_to_start(
+        &mut window,
+        Route::Documents,
+        Handoff::Document(preview_ask()),
+    );
+    assert!(window.app.shell.modal_open());
+    assert_eq!(window.app.shell.routes.current(), Route::Refunds);
+
+    window.press("shell.unsaved.discard");
+    assert_eq!(window.app.shell.routes.current(), Route::Refunds);
+    assert!(window.app.shell.features.refunds.recording.is_some());
+    assert!(!window.app.shell.features.refunds.is_dirty());
+}
+
+#[test]
+fn a_dirty_form_in_another_module_is_asked_about_before_a_start() {
+    let mut window = dirty_refund();
+    ask_to_start(
+        &mut window,
+        Route::Documents,
+        Handoff::Document(preview_ask()),
+    );
+    assert!(window.app.shell.modal_open());
+    window.press("shell.unsaved.discard");
+    assert_eq!(window.app.shell.routes.current(), Route::Documents);
+    assert!(!window.texts().contains(&window.tr("documents.nothing")));
+}
+
+#[test]
+fn a_module_that_keeps_records_starts_another_without_a_question() {
+    let (mut jobs, _) = three_job_editors();
+    for current in [Route::Jobs, Route::Clients] {
+        assert!(lost_by(&mut jobs, Leave::Start(Route::Jobs), current).is_empty());
+    }
+    assert_eq!(
+        lost_by(&mut jobs, Leave::To(Route::Home), Route::Jobs).len(),
+        3
+    );
+}
+
+#[test]
+fn a_later_start_of_the_same_frame_replaces_the_earlier() {
+    let (mut tags, mut commands) = (Tags::default(), Vec::new());
+    let mut cx = Context::new(Language::En, &mut tags, &mut commands);
+    cx.start(Route::Refunds, Handoff::Refund(refund_start()));
+    cx.start(Route::Documents, Handoff::Document(preview_ask()));
+    assert_eq!(cx.requested(), Some(Leave::Start(Route::Documents)));
+    assert!(matches!(cx.take_handoff(), Some(Handoff::Document(_))));
+    assert!(cx.take_handoff().is_none());
+
+    cx.start(Route::Documents, Handoff::Document(preview_ask()));
+    cx.navigate(Route::Clients);
+    assert!(cx.take_handoff().is_none());
+}
+
+#[test]
+fn a_preview_asked_by_an_invoice_opens_in_documents() {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    window.world.finance.invoice = Some(DocumentStatus::Draft);
+    window.show(Route::Invoices);
+    window.open_row("2026-0001");
+    window.press("documents.record.preview");
+    assert_eq!(window.app.shell.routes.current(), Route::Documents);
+    assert!(!window.texts().contains(&window.tr("documents.nothing")));
+}
+
+#[test]
+fn a_preview_asked_by_a_credit_note_opens_in_documents() {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    window.world.finance.invoice = Some(DocumentStatus::Issued);
+    window.show(Route::CreditNotes);
+    window.press("credit_notes.new");
+    window.press("credit_notes.invoice.choose");
+    window.press_named("2026-0001 · Aster");
+    window.press("credit_notes.review");
+    window.press("credit_notes.review.plan");
+    window.press("documents.record.preview");
+    assert_eq!(window.app.shell.routes.current(), Route::Documents);
+    assert!(!window.texts().contains(&window.tr("documents.nothing")));
+}
+
+#[test]
+fn the_old_hand_off_fields_are_gone() {
+    let gone = [concat!("refund", "_asked"), concat!("document", "_asked")];
+    fn check(folder: &std::path::Path, gone: &[&str]) {
+        for entry in std::fs::read_dir(folder).expect("the sources") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                check(&path, gone);
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).expect("readable");
+            for name in gone {
+                assert!(!text.contains(name), "{name} in {}", path.display());
+            }
+        }
+    }
+    let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    check(&sources, &gone);
+}
+
+/// A module with a list to start a record in and a local search.
+#[derive(Default)]
+struct Listing {
+    eligible: bool,
+    search: String,
+    cleared: usize,
+    searchable: bool,
+}
+
+const LISTING_SEARCH: &str = "listing-search";
+
+impl Feature for Listing {
+    fn show(&mut self, ui: &mut egui::Ui, _: &mut Context) {
+        ui.add(egui::TextEdit::singleline(&mut self.search).id(egui::Id::new(LISTING_SEARCH)));
+    }
+    fn invalidate(&mut self) {}
+    fn can_start_new(&self) -> bool {
+        self.eligible
+    }
+    fn local_search(&self) -> Option<egui::Id> {
+        self.searchable.then(|| egui::Id::new(LISTING_SEARCH))
+    }
+    fn escape(&mut self) -> bool {
+        if self.search.is_empty() {
+            return false;
+        }
+        self.search.clear();
+        self.cleared += 1;
+        true
+    }
+}
+
+/// One frame of a page followed by the shortcuts, as the window draws it.
+/// Returns whether a new record is asked for and whether the key was left.
+fn press_on(
+    ctx: &egui::Context,
+    module: &mut Listing,
+    chord: Option<(egui::Key, egui::Modifiers)>,
+    popup_was_open: bool,
+) -> (bool, bool) {
+    let events: Vec<_> = chord
+        .map(|(key, modifiers)| key_event(key, modifiers))
+        .into_iter()
+        .collect();
+    let input = egui::RawInput {
+        modifiers: chord.map(|(_, modifiers)| modifiers).unwrap_or_default(),
+        events,
+        ..Default::default()
+    };
+    let mut seen = (false, false);
+    let _ = ctx.run(input, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let (mut tags, mut commands) = (Tags::default(), Vec::new());
+            module.show(
+                ui,
+                &mut Context::new(Language::En, &mut tags, &mut commands),
+            );
+            seen.0 = page_shortcuts(ui, module, popup_was_open);
+            seen.1 = chord.is_some_and(|(key, _)| ui.input(|input| input.key_pressed(key)));
+        });
     });
-    app.hand_over();
-    assert!(app.shell.features.refunds.recording.is_some());
-    assert!(app.shell.features.credit_notes.refund_asked.is_none());
+    seen
+}
+
+fn key_event(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
+}
+
+const CTRL_N: (egui::Key, egui::Modifiers) = (egui::Key::N, egui::Modifiers::COMMAND);
+const CTRL_F: (egui::Key, egui::Modifiers) = (egui::Key::F, egui::Modifiers::COMMAND);
+const ESCAPE: (egui::Key, egui::Modifiers) = (egui::Key::Escape, egui::Modifiers::NONE);
+
+#[test]
+fn ctrl_n_asks_for_a_new_record_only_where_one_can_start() {
+    let ctx = egui::Context::default();
+    let mut module = Listing::default();
+    assert_eq!(
+        press_on(&ctx, &mut module, Some(CTRL_N), false),
+        (false, true)
+    );
+    module.eligible = true;
+    assert_eq!(
+        press_on(&ctx, &mut module, Some(CTRL_N), false),
+        (true, false)
+    );
+
+    crate::widgets::form::set_shell_modal(&ctx, true);
+    assert_eq!(
+        press_on(&ctx, &mut module, Some(CTRL_N), false),
+        (false, true)
+    );
+}
+
+#[test]
+fn ctrl_f_focuses_the_local_search_and_nothing_else() {
+    let ctx = egui::Context::default();
+    let mut module = Listing::default();
+    assert_eq!(
+        press_on(&ctx, &mut module, Some(CTRL_F), false),
+        (false, true)
+    );
+    press_on(&ctx, &mut module, None, false);
+    assert_eq!(ctx.memory(|memory| memory.focused()), None);
+
+    module.searchable = true;
+    assert_eq!(
+        press_on(&ctx, &mut module, Some(CTRL_F), false),
+        (false, false)
+    );
+    press_on(&ctx, &mut module, None, false);
+    let field = Some(egui::Id::new(LISTING_SEARCH));
+    assert_eq!(ctx.memory(|memory| memory.focused()), field);
+}
+
+#[test]
+fn escape_clears_the_local_search_once_and_waits_for_a_popup() {
+    let ctx = egui::Context::default();
+    let mut module = Listing {
+        search: "ast".to_owned(),
+        ..Listing::default()
+    };
+    press_on(&ctx, &mut module, Some(ESCAPE), true);
+    assert_eq!(module.search, "ast", "the popup had the key");
+    press_on(&ctx, &mut module, Some(ESCAPE), false);
+    press_on(&ctx, &mut module, Some(ESCAPE), false);
+    assert_eq!((module.search.as_str(), module.cleared), ("", 1));
+}
+
+#[test]
+fn escape_with_the_drawer_open_closes_only_the_drawer() {
+    let ctx = egui::Context::default();
+    let mut shell = Shell {
+        drawer_open: true,
+        ..Shell::default()
+    };
+    let mut module = Listing {
+        search: "ast".to_owned(),
+        ..Listing::default()
+    };
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(900.0, 640.0),
+        )),
+        events: vec![key_event(ESCAPE.0, ESCAPE.1)],
+        ..Default::default()
+    };
+    let _ = ctx.run(input, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            shell.navigation(ui, crate::i18n::catalog(Language::En));
+            page_shortcuts(ui, &mut module, false);
+        });
+    });
+    assert!(!shell.drawer_open);
+    assert_eq!(module.search, "ast");
+}
+
+#[test]
+fn ctrl_n_does_nothing_on_routes_without_a_new_action() {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    for route in [Route::Dashboard, Route::Documents, Route::Settings] {
+        window.show(route);
+        let before = window.texts();
+        window.key(egui::Key::N, egui::Modifiers::COMMAND);
+        assert_eq!(window.app.shell.routes.current(), route);
+        assert_eq!(window.texts(), before, "{route:?}");
+    }
 }
 
 #[test]
@@ -1034,4 +1391,230 @@ fn a_pending_guard_counts_as_an_open_modal() {
     assert!(!shell.modal_open());
     assert_eq!(shell.guard.request(Leave::Close, true), None);
     assert!(shell.modal_open());
+}
+
+#[test]
+fn the_width_bands_follow_bible_3_1() {
+    use super::navigation::{NavBand, band};
+    let expected = [
+        (600.0, NavBand::Rail),
+        (899.0, NavBand::Rail),
+        (900.0, NavBand::Rail),
+        (1039.0, NavBand::Rail),
+        (1040.0, NavBand::Collapsible),
+        (1279.0, NavBand::Collapsible),
+        (1280.0, NavBand::Expanded),
+        (1440.0, NavBand::Expanded),
+    ];
+    for (width, band_of) in expected {
+        assert_eq!(band(width), band_of, "{width}");
+    }
+}
+
+/// The module panel of the last frame: its identifier and its width.
+fn side_panel(window: &Window) -> (&'static str, f32) {
+    ["modules", "module-rail"]
+        .into_iter()
+        .find_map(|id| {
+            egui::containers::panel::PanelState::load(&window.ctx, egui::Id::new(id))
+                .map(|state| (id, state.rect.width()))
+        })
+        .expect("a module panel")
+}
+
+#[test]
+fn the_shell_frame_shows_the_arrangement_of_each_band_with_the_page_unclipped() {
+    let widths = [
+        (600.0, "module-rail"),
+        (899.0, "module-rail"),
+        (900.0, "module-rail"),
+        (1039.0, "module-rail"),
+        (1040.0, "modules"),
+        (1279.0, "modules"),
+        (1280.0, "modules"),
+        (1440.0, "modules"),
+    ];
+    for (width, id) in widths {
+        let mut window = Window::open(Language::En, 1.0, Size::Wide);
+        window.canvas = egui::vec2(width, 640.0);
+        window.show(Route::Dashboard);
+        assert_eq!(side_panel(&window).0, id, "{width}");
+        assert_eq!(window.outside(false), Vec::<String>::new(), "{width}");
+    }
+}
+
+#[test]
+fn the_menu_of_the_collapsible_band_folds_the_sidebar_into_the_rail_and_back() {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    window.canvas = egui::vec2(1100.0, 640.0);
+    window.show(Route::Dashboard);
+    assert_eq!(side_panel(&window).0, "modules");
+    window.press("shell.navigation.menu");
+    assert_eq!(side_panel(&window).0, "module-rail");
+    window.press("shell.navigation.menu");
+    assert_eq!(side_panel(&window).0, "modules");
+    // The expanded band has no menu: the sidebar is always there.
+    window.canvas = egui::vec2(1440.0, 640.0);
+    window.settle();
+    assert!(!window.texts().is_empty());
+    assert_eq!(side_panel(&window).0, "modules");
+}
+
+#[test]
+fn a_module_label_of_the_drawer_keeps_its_full_text_as_accessible_name() {
+    let mut window = Window::open(Language::It, 1.0, Size::Min);
+    window.show(Route::Dashboard);
+    window.press("shell.navigation.menu");
+    let texts = catalog(Language::It);
+    let tree = window.tree();
+    let named: Vec<String> = tree
+        .nodes
+        .iter()
+        .map(|(_, node)| window.name_of(node))
+        .collect();
+    assert!(named.iter().any(|name| name == "Estratti conto clienti"));
+    for route in Route::ALL.iter().filter(|route| route.is_listed()) {
+        let title = texts.tr(route.title());
+        assert!(named.iter().any(|name| name == title), "{title}");
+    }
+}
+
+#[test]
+fn a_label_that_does_not_fit_its_row_is_found_by_measuring() {
+    let ctx = egui::Context::default();
+    let mut fits = (true, true);
+    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            fits = (
+                super::navigation::fits(ui, "Estratti conto clienti", 192.0),
+                super::navigation::fits(
+                    ui,
+                    "Estratti conto clienti e altri rapporti lunghi",
+                    100.0,
+                ),
+            );
+        });
+    });
+    assert_eq!(fits, (true, false));
+}
+
+#[test]
+fn the_page_roots_have_one_vertical_scroll_owner_and_never_shrink_both_axes() {
+    let sources = [
+        ("app.rs", include_str!("../app.rs")),
+        ("scroll.rs", include_str!("../widgets/scroll.rs")),
+        ("form.rs", include_str!("../widgets/form.rs")),
+        ("navigation.rs", include_str!("navigation.rs")),
+        ("routes.rs", include_str!("routes.rs")),
+    ];
+    for (name, source) in sources {
+        let code = source.split("#[cfg(test)]").next().unwrap_or(source);
+        assert!(!code.contains("auto_shrink([true, true])"), "{name}");
+    }
+    let app = sources[0].1;
+    assert!(
+        !app.contains("egui::ScrollArea::vertical()"),
+        "app.rs scrolls a page through scroll::page only"
+    );
+    assert_eq!(app.matches("scroll::page(").count(), 2, "Home and features");
+    let scroll = sources[1].1;
+    assert!(scroll.contains(".auto_shrink([false, false])"));
+}
+
+#[test]
+fn central_pages_span_the_panel_at_the_minimum_and_the_wide_window() {
+    use crate::layout_tests::{Violation, run_scene};
+    for (route, scene) in [
+        (Route::Dashboard, "dashboard"),
+        (Route::Clients, "clients"),
+        (Route::Settings, "settings"),
+    ] {
+        for size in [Size::Min, Size::Wide] {
+            let found = run_scene(route, scene, size, Language::En);
+            let narrow: Vec<_> = found
+                .iter()
+                .filter(|violation| matches!(violation, Violation::NotFullWidth { .. }))
+                .collect();
+            assert!(narrow.is_empty(), "{route:?} {size:?}: {narrow:?}");
+        }
+    }
+}
+
+/// The top of the C02 status footer in a window of this height.
+fn footer_top(window: &Window) -> f64 {
+    f64::from(window.canvas.y) - 28.0
+}
+
+/// The bounds of the focused control.
+fn focused_bounds(window: &Window) -> egui::accesskit::Rect {
+    let tree = window.tree();
+    let (_, node) = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == tree.focus)
+        .expect("a focused node");
+    node.bounds().expect("bounds of the focused control")
+}
+
+#[test]
+fn every_module_is_reachable_above_the_status_footer_at_the_minimum_and_the_wide_window() {
+    for size in [Size::Min, Size::Wide] {
+        let mut window = Window::open(Language::En, 1.0, size);
+        window.show(Route::Dashboard);
+        let narrow = side_panel(&window).0 == "module-rail";
+        if narrow {
+            window.press("shell.navigation.menu");
+        }
+        let footer = footer_top(&window);
+        let panel =
+            egui::containers::panel::PanelState::load(&window.ctx, egui::Id::new("modules"))
+                .expect("the open sidebar");
+        assert!(
+            f64::from(panel.rect.bottom()) <= footer,
+            "{size:?}: the sidebar ends at {} under the footer top {footer}",
+            panel.rect.bottom()
+        );
+        for route in Route::ALL.iter().filter(|route| route.is_listed()) {
+            let title = window.tr(route.title());
+            window.tab_to(&title);
+            let bounds = focused_bounds(&window);
+            assert!(
+                bounds.y1 <= footer + 0.5 && bounds.y0 >= -0.5,
+                "{size:?}: {title:?} is focused at {}..{} under the footer top {footer}",
+                bounds.y0,
+                bounds.y1
+            );
+        }
+    }
+}
+
+/// The scroll bar of the sidebar list: the painted rectangles in its right
+/// margin, from the track to the handle.
+fn sidebar_bar_widths(window: &Window) -> Vec<f32> {
+    let panel = egui::containers::panel::PanelState::load(&window.ctx, egui::Id::new("modules"))
+        .expect("the open sidebar");
+    window
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Rect(rect) => Some(rect.rect),
+            _ => None,
+        })
+        .filter(|rect| {
+            rect.right() <= panel.rect.right() && rect.right() >= panel.rect.right() - 12.0
+        })
+        .filter(|rect| rect.width() <= 12.0 && rect.height() > 30.0)
+        .map(|rect| rect.width())
+        .collect()
+}
+
+#[test]
+fn a_sidebar_list_taller_than_the_window_shows_a_solid_scroll_bar_without_hovering() {
+    let mut window = Window::open(Language::En, 1.0, Size::Wide);
+    window.show(Route::Dashboard);
+    let widths = sidebar_bar_widths(&window);
+    assert!(
+        widths.iter().any(|width| *width >= 4.0),
+        "the 25 modules do not fit 900pt and only a hairline hints at the rest: {widths:?}"
+    );
 }

@@ -43,6 +43,17 @@ pub fn show<R>(
     shown.inner
 }
 
+/// The one vertical scroll owner of a page (`PageLayout::ShellScroll`): it
+/// fills the whole content width and height, whatever the page holds (canon
+/// 3.1), so a short page never shrinks to its widest line.
+pub fn page<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    show(
+        ui,
+        egui::ScrollArea::vertical().auto_shrink([false, false]),
+        add,
+    )
+}
+
 /// Scrolls to a newly focused control of this content. Only the innermost area
 /// does, so it runs once for each change of focus and never fights the wheel.
 fn follow_focus(ui: &egui::Ui) {

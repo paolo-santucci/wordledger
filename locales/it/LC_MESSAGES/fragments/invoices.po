@@ -572,3 +572,23 @@ msgstr "Registra i pagamenti"
 msgctxt "invoices.bulk.settle_unavailable"
 msgid "Only issued invoices with an amount outstanding can be settled in a batch."
 msgstr "Solo le fatture emesse con un importo residuo possono essere saldate in blocco."
+
+msgctxt "invoices.action.record_payment"
+msgid "Record payment"
+msgstr "Registra pagamento"
+
+msgctxt "invoices.action.credit_note"
+msgid "Credit note"
+msgstr "Nota di credito"
+
+msgctxt "invoices.action.open_document"
+msgid "Open issued document"
+msgstr "Apri il documento emesso"
+
+msgctxt "invoices.action.export_document"
+msgid "Export issued document"
+msgstr "Esporta il documento emesso"
+
+msgctxt "invoices.action.paid"
+msgid "Nothing is left to pay on this invoice."
+msgstr "Non resta nulla da pagare su questa fattura."

@@ -195,7 +195,7 @@ impl Desk {
     fn opened(&mut self) {
         self.load();
         self.serve();
-        self.act(Intent::Select(0));
+        self.act(Intent::Open(id(1)));
         self.serve();
     }
 }
@@ -237,8 +237,8 @@ fn late_reply_is_discarded() {
     // A review read twice counts only for the second one.
     desk.load();
     desk.serve();
-    desk.act(Intent::Select(0));
-    desk.act(Intent::Select(0));
+    desk.act(Intent::Open(id(1)));
+    desk.act(Intent::Open(id(1)));
     let requests = desk.take();
     assert_eq!(requests.len(), 2);
     let (first, second) = (requests[0].0, requests[1].0);

@@ -17,12 +17,22 @@ Each rule fails naming the file, the context and the rule:
   duplicate               a context defined twice
   unregistered-fragment   a fragment on disk the GUI does not load
   no-context, parse-error unreadable or unnamed entries
+  job-term              an Italian msgstr that uses a retired term for Job
+                        (FR-32; the term is Lavoro, UI canon AM-17)
+
+With --identity [BASELINE] (FR-29; default: the snapshot of commit 22e3d4e in
+tests/fixtures/plan-b-baseline):
+
+  identity-changed        a baseline context that is gone and not in
+                          REMOVED_CONTEXTS, or whose msgid, msgid_plural or
+                          English msgstr differs
 
 An Italian msgstr equal to its English msgid is only listed for the native review.
 """
 
 import argparse
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 import re
 import sys
@@ -36,10 +46,15 @@ SOURCE_ROOT = Path("apps/gui/src")
 REGISTRATION = SOURCE_ROOT / "i18n" / "mod.rs"
 DEFAULT_PLURAL_FORMS = 2
 LANGUAGES = ("it", "en", "pot")
+IDENTITY_BASELINE = REPOSITORY / "tests/fixtures/plan-b-baseline/catalog-identity.json"
+# Baseline contexts that a task removed on purpose.
+REMOVED_CONTEXTS = frozenset({"shell.grid.loaded"})
 CFG_TEST = re.compile(r"#\[cfg\(test\)\]")
 RUST_TOKEN = re.compile(r"""//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|[;{}]|\bmod\b""")
 DYNAMIC_PREFIX = re.compile(r"((?:[a-z][a-z0-9_]*\.)+)\{[^{}]*\}")
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
+# The five forms of FR-32, whole words only: "incaricato" and "commesso" are other words.
+JOB_TERM = re.compile(r"\b(?:incaric(?:o|hi)|commess[ae])\b", re.IGNORECASE)
 PLURAL_FORMS = re.compile(r"nplurals\s*=\s*(\d+)")
 REGISTERED_FRAGMENT = re.compile(r"fragments/([A-Za-z0-9_]+)\.po")
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
@@ -379,6 +394,11 @@ class Gate:
         expected = placeholders(entry.msgid or "")
         if entry.msgid_plural is not None and placeholders(entry.msgid_plural) != expected:
             self.add(po, entry.line, "placeholder-mismatch", entry.context, "msgid and msgid_plural differ", language)
+        if language == "it":
+            found = sorted({m.group() for form in entry.msgstr for m in JOB_TERM.finditer(form)})
+            if found:
+                self.add(po, entry.line, "job-term", entry.context,
+                         "%s: the term for Job is Lavoro" % ", ".join(found), language)
         for form in entry.msgstr:
             if form == "":
                 rule = "empty-italian" if language == "it" else "empty-english"
@@ -434,7 +454,67 @@ class Gate:
                      "fragment on disk is not loaded by the GUI")
 
 
-def check(root):
+# --- identity against a baseline --------------------------------------------
+
+def identity_fields(entry, language):
+    """What must not change; msgstr is compared in English only."""
+    fields = {"msgid": entry.msgid, "msgid_plural": entry.msgid_plural}
+    if language == "en":
+        fields["msgstr"] = entry.msgstr
+    return fields
+
+
+def language_entries(root, language):
+    """{context: (path, entry)} over the shared catalog and every fragment."""
+    entries = {}
+    for paths in catalog_paths(root).values():
+        path = paths[language]
+        if path is None or not path.is_file():
+            continue
+        shown = relative(root, path)
+        for entry in parse_po(path.read_text(encoding="utf-8"), shown).entries:
+            if entry.context:
+                entries[entry.context] = (shown, entry)
+    return entries
+
+
+def identity_snapshot(root):
+    """{context: set name, msgid, msgid_plural, English msgstr} of a tree."""
+    root = Path(root)
+    english = language_entries(root, "en")
+    sets = {relative(root, paths["en"]): name
+            for name, paths in catalog_paths(root).items() if paths["en"]}
+    return {
+        context: {"set": sets[path], **identity_fields(entry, "en")}
+        for context, (path, entry) in sorted(english.items())
+    }
+
+
+def identity_findings(root, baseline, removed=REMOVED_CONTEXTS):
+    root = Path(root)
+    contexts = json.loads(Path(baseline).read_text(encoding="utf-8"))["contexts"]
+    sets = catalog_paths(root)
+    findings = []
+    for language in LANGUAGES:
+        entries = language_entries(root, language)
+        for context, expected in contexts.items():
+            if context in entries:
+                path, entry = entries[context]
+                changed = [key for key, value in identity_fields(entry, language).items()
+                           if value != expected[key]]
+                if changed:
+                    findings.append(Finding(
+                        path, entry.line, "identity-changed", context,
+                        ", ".join(changed) + " differs from the baseline", language))
+            elif context not in removed:
+                path = sets.get(expected["set"], {}).get(language)
+                findings.append(Finding(
+                    relative(root, path) if path else expected["set"], 0,
+                    "identity-changed", context, "removed and not listed", language))
+    return findings
+
+
+def check(root, identity=None):
     root = Path(root)
     gate = Gate(root)
     sets = catalog_paths(root)
@@ -448,6 +528,8 @@ def check(root):
     templated = {c for name in sets for c in gate.contexts(name, "pot")}
     gate.check_code(used, templated)
     gate.check_registration(set(sets))
+    if identity:
+        gate.findings += identity_findings(root, identity)
     counts = {
         "fragments": len(sets) - 1,
         "files": len(gate.files),
@@ -479,8 +561,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=REPOSITORY)
     parser.add_argument("--report", type=Path, help="also write the output to this file")
+    parser.add_argument("--identity", type=Path, nargs="?", const=IDENTITY_BASELINE,
+                        help="also compare with a catalog identity baseline")
     arguments = parser.parse_args(argv)
-    text = render(check(arguments.root))
+    text = render(check(arguments.root, arguments.identity))
     sys.stdout.write(text)
     if arguments.report:
         arguments.report.write_text(text, encoding="utf-8")

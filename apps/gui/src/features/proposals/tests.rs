@@ -154,7 +154,7 @@ impl Rig {
             next: None,
             total: None,
         }));
-        rig.act(Intent::Select(0));
+        rig.act(Intent::Open(ProposalId(id(1))));
         rig.reply(Reply::Review(Box::new(review)));
         rig
     }
@@ -259,6 +259,27 @@ impl Rig {
             self.frame(Some(egui::Key::Tab));
         }
         false
+    }
+
+    /// Tabs to the grid, moves to its first row and opens it.
+    fn open_first_row(&mut self) {
+        self.frame(None);
+        for _ in 0..80 {
+            let output = self.frame(None);
+            let update = output.platform_output.accesskit_update.as_ref();
+            let focus = update.map(|update| update.focus);
+            let on_grid = nodes(&output)
+                .into_iter()
+                .any(|(id, node)| Some(id) == focus && node.role() == accesskit::Role::Grid);
+            if on_grid {
+                self.frame(Some(egui::Key::ArrowDown));
+                self.frame(Some(egui::Key::Enter));
+                self.frame(None);
+                return;
+            }
+            self.frame(Some(egui::Key::Tab));
+        }
+        panic!("Tab never reaches the grid");
     }
 
     /// Tabs to the control and presses Space on it.
@@ -414,7 +435,8 @@ fn an_inbox_row_opens_the_review_and_sends_nothing_else() {
     assert!(rig.shows("2 records"));
     let name =
         "Record payment, 2 records, MCP assistant, 2027-01-15T08:00:00.000Z, Waiting for review";
-    rig.activate(name);
+    assert!(rig.shows(name), "the row is read with all its cells");
+    rig.open_first_row();
     let sent = rig.requests();
     assert!(
         matches!(sent.as_slice(), [(_, Request::Review(_))]),

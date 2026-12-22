@@ -12936,7 +12936,7 @@ Decisions requiring verification/approval: multiple business profiles are explic
 | [AM-02](#am-02) | OQ-28 | V32 has no validator setting | `features/settings/documents.rs` |
 | [AM-03](#am-03) | OQ-16 | V28 and V118 have no action that exports a template bundle | `features/templates/transfer.rs` |
 | [AM-04](#am-04) | OQ-16 | V35 lists three folders only and names no unavailable-root state | `features/settings/folders.rs` |
-| [AM-05](#am-05) | M6 | C38 to C42 grid on the shared widget | `widgets/grid/view.rs`, `legacy.rs` |
+| [AM-05](#am-05) | M6 | C38 to C42 grid on the shared widget | `widgets/grid/view.rs` |
 | [AM-06](#am-06) | M6 | Saved-view bar (no component names it) | `widgets/grid/view_bar.rs` |
 | [AM-07](#am-07) | M6 | Module navigation holds every module | `shell/routes.rs` |
 | [AM-08](#am-08) | M6 | C66 words and states | `shell/strip.rs` |
@@ -13106,3 +13106,54 @@ Reference images: [Light](mockups/AM15-archive-undo-light.png) · [Dark](mockups
 
 The ready window follows the 3.1 shell and the mockups: the sidebar (`sidebar` fill) starts with the temporary "W" tile, the product name and "Local workspace"; each module row carries its Lucide line icon (ISC, a bundled subset) left of its title, and the icon is decoration, never the accessible name. A header bar above every page holds the module title (24/600) and, on the right, the global search; the line under it separates the page. A 28pt status footer on `surface` shows the backup health with its mark, the database kind (its tooltip names the graphics adapter, which no longer sits on the home page), the last verified backup and the language choice. Tab runs sidebar, header, page, footer. On a rail the menu button comes first and the tile under it carries the product name. The startup and recovery pages keep the product title and the language choice at the top, as before. Module titles are drawn by the header only, not again by the module.
 
+## 24. UI-CANON-0.9 amendment (owner decisions of 21 December 2026)
+
+**Status: PROPOSED.** Recorded for plan B (canon compliance) and, like sections 22 and 23, waiting for formal ratification (OQ-03). AM-17 and AM-18 record owner decisions. AM-19 is a design reading of C38 to C42 that the owner has not confirmed separately. Sections 1 to 21 are not edited; in section 22 only the AM-05 row of 22.1 changes (AM-19). Nothing here adds a token: every rule uses the roles of 2.2, the scale of 2.4 and the components of section 9.
+
+<a id="am-17"></a>
+#### AM-17 Glossary: Job = Lavoro (section 13)
+
+This row supersedes the "Job" row of the section 13 glossary, and closes the open item of 22.4 about the Italian term.
+
+| English | Italian |
+|---|---|
+| Job | Lavoro |
+
+The plural is **Lavori**. The noun is masculine, so articles and participles agree with it ("il lavoro", "un nuovo lavoro"). "Incarico" and "Commessa" are no longer used for a job.
+
+These phrases are kept: "Note di lavoro", "Modalità di lavoro", "Stato del lavoro" and "Area di lavoro". A sentence in which the job sense meets another sense of "lavoro" is rewritten so that it reads in one way only.
+
+English keeps "Job". CLI and MCP identifiers stay language-neutral, as do catalog message IDs and contexts, JSON keys and exit codes (section 13). User-authored and imported text, and documents already issued, stay as they are.
+
+Where a mockup or a string table of sections 1 to 21 shows another term, this glossary overrules it. The images and tables are not redrawn:
+
+- mockups [V04 edit job, Italian, light](mockups/V04-edit-job-it-light.png) (`V04-edit-job-it-light.png`) and [dark](mockups/V04-edit-job-it-dark.png) (`V04-edit-job-it-dark.png`): page title, breadcrumb, module name, section title, field label and note hint say "incarico" or "Incarichi";
+- the V75 string table (Change workflow mode), rows that say "incarico" or "incarichi";
+- the Italian name of the job confirmation document in V28 ("Conferma di incarico" reads "Conferma di lavoro").
+
+<a id="am-18"></a>
+#### AM-18 Shortcut registry (4.4, V93)
+
+The keyboard map of 4.4 applies as written. The application shortcuts live in **one registry**: Ctrl+N, Ctrl+S, Ctrl+F, Ctrl+Shift+F, Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab, Alt+Left, F1, Escape and Ctrl+Z (AM-15). No view reads one of these on its own. The other keys of 4.4 (Tab, arrows, Home, End, Page Up, Page Down, Space, Enter, Ctrl+C, Ctrl+A), and Enter or Escape inside a focused field or an open popup, stay with the control that has the focus.
+
+| Rule | Behaviour |
+|---|---|
+| Modal gate | Nothing in the registry acts behind a modal dialog or layer; the modal or popup handles its own Escape |
+| Ctrl+N | The New action of the current list, through the dirty guard; nothing when the route has no eligible New |
+| Ctrl+S | Saves the current editable draft only; never issues a document |
+| Ctrl+F | Focuses the local search of the route; nothing when there is none, and never the global search |
+| Ctrl+Shift+F | Focuses the global search from every route |
+| Alt+Left, Ctrl+W | Go through the dirty guard |
+| Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+Z | Not taken while a text field has the focus (assumed reading of "own semantics" for Tab) |
+| Escape | Closes the topmost popup or modal, otherwise the navigation drawer or an active local search; never discards a draft |
+
+The V93 shortcuts list is read-only and **generated from the registry**: the same rows in the same order, with key names and descriptions from the message catalog in both languages. It replaces the typed-input reading of the "Keyboard shortcuts" row of the V93 field table. A tooltip that names a shortcut takes it from the registry (4.4, hints).
+
+**Ctrl+K is withdrawn.** It is not in 4.4; the application opened the global search with it. It now does nothing and appears in no list, hint or catalog. The global search is Ctrl+Shift+F.
+
+<a id="am-19"></a>
+#### AM-19 Grid core (C38 to C42)
+
+Sorting is done by the backend (AM-05). A list that the backend does not sort draws C38 to C42 with **no sort arrow, no click-to-sort and no group menu**, in the header and in the header menu alike. No list sorts or groups only the rows it has loaded. Everything else in AM-05 and AM-14 applies to it: virtualized rows, selection by row ID shown by the `selection` fill and a leading mark, the focus outline, keyboard row navigation, column widths and the footer. Lists that the backend sorts keep their sort arrow, header menu and grouping.
+
+The reference of AM-05 to the legacy grid source (22.1) is retired: the shared grid is the only grid, and the legacy one is to be removed.

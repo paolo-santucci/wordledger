@@ -14,8 +14,10 @@ use wl_backend_api::{
 use super::grid::{self, Rows, SETTLE};
 use super::model::Intent;
 use super::{Model, view_draft, view_record, view_review};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::amount::amount;
 use crate::widgets::grid::view::{self, BulkAction, DateChip, GridAction, GridSpec};
 use crate::widgets::state::{self, Panel, PanelAction};
@@ -96,6 +98,54 @@ impl Feature for Model {
     fn close_editor(&mut self) {
         self.editor = None;
     }
+
+    /// The list and the draft editor, which makes way through the guard; an
+    /// invoice read and the issue review offer no New.
+    fn can_start_new(&self) -> bool {
+        let reading = self.shown.is_some() || view_review::is_review(self);
+        !self.is_saving() && (self.editor.is_some() || !reading)
+    }
+
+    fn local_search(&self) -> Option<egui::Id> {
+        shows_list(self).then(search_id)
+    }
+
+    fn escape(&mut self) -> bool {
+        shows_list(self) && clear_local_search(self)
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::New => self.new_draft(),
+            _ => debug_assert!(false, "unexpected hand-off for invoices"),
+        }
+    }
+}
+
+fn search_id() -> egui::Id {
+    egui::Id::new("invoices-local-search")
+}
+
+fn shows_list(model: &Model) -> bool {
+    model.editor.is_none() && model.shown.is_none() && !view_review::is_review(model)
+}
+
+/// Esc on the list: empties the search and, if one was applied, asks for the
+/// list without it; the other filters stay. Says whether it did anything.
+fn clear_local_search(model: &mut Model) -> bool {
+    let typed = !model.search_text.is_empty();
+    model.search_text.clear();
+    if model.refused == Some("invoices.search.invalid") {
+        model.refused = None;
+    }
+    let applied = model
+        .grid
+        .edit_filters(|query| query.search = None)
+        .is_some();
+    if applied {
+        model.list.invalidate();
+    }
+    typed || applied
 }
 
 pub fn status_word(status: DocumentStatus) -> &'static str {
@@ -178,8 +228,14 @@ fn list(
     let new = texts.tr("invoices.new");
     let panel = model.list.panel();
     // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
-        intents.push(Intent::New);
+    if panel != Some(Panel::NoData) {
+        let button = crate::widgets::button::primary(ui, new);
+        if button
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+        {
+            intents.push(Intent::New);
+        }
     }
     filters(ui, model, texts, intents);
     if let Some(panel) = panel {
@@ -236,9 +292,9 @@ fn search(
 ) {
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("invoices.search.label"));
-        let field = ui
-            .add(crate::widgets::form::line(&mut model.search_text))
-            .labelled_by(label.id);
+        let entry = crate::widgets::form::line(&mut model.search_text).id(search_id());
+        let hint = keys::hint(Shortcut::LocalSearch, texts);
+        let field = ui.add(entry).labelled_by(label.id).on_hover_text(hint);
         let entered = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
         if entered || ui.button(texts.tr("invoices.search.apply")).clicked() {
             intents.push(Intent::Search);
@@ -310,3 +366,7 @@ fn table(
     // The grid is its own model's reader: the rows are borrowed from the list.
     actions.extend(view::show(ui, &mut model.grid, &rows, &spec));
 }
+
+#[cfg(test)]
+#[path = "finance_layout_tests.rs"]
+mod finance_layout_tests;

@@ -13,7 +13,8 @@
 // as in the proposal inbox; no time zone exists to convert it. -->
 
 use eframe::egui;
-use wl_backend_api::{Amount, DashboardView, ReminderView, Widget};
+use wl_backend_api::{Amount, ReminderView, Widget};
+use wl_design_system::SPACE;
 
 use super::intent::{Intent, Step};
 use super::model::{Model, code};
@@ -21,13 +22,14 @@ use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::widgets::amount::amount;
 use crate::widgets::metrics::{EMPTY_TEXT_WIDTH, FIELD_GAP, ROW_HEIGHT, SECTION_GAP};
+use crate::widgets::palette;
 use crate::widgets::state::{self, Panel, PanelAction};
 
-/// The canon dimensions of a KPI metric (C44).
+/// The canon dimensions of a KPI metric (C44); the padding is on the spacing
+/// scale.
 const TILE_MIN_WIDTH: f32 = 180.0;
 const TILE_MIN_HEIGHT: f32 = 104.0;
-const TILE_PADDING: f32 = 16.0;
-const TILE_VALUE_SIZE: f32 = 28.0;
+const TILE_PADDING: f32 = SPACE[5];
 
 pub fn show(model: &Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
     let texts = cx.texts;
@@ -38,7 +40,7 @@ pub fn show(model: &Model, ui: &mut egui::Ui, cx: &Context) -> Vec<Intent> {
     }
     match (model.view(), model.failure()) {
         (Some(view), _) if super::model::is_empty(view) => empty(ui, texts, &mut intents),
-        (Some(view), _) => ready(model, view, ui, cx, &mut intents),
+        (Some(_), _) => ready(model, ui, cx, &mut intents),
         (None, Some(failure)) => {
             if state::error(ui, failure, texts) == Some(PanelAction::Retry) {
                 intents.push(Intent::Retry);
@@ -67,13 +69,7 @@ fn empty(ui: &mut egui::Ui, texts: &'static Catalog, intents: &mut Vec<Intent>) 
     });
 }
 
-fn ready(
-    model: &Model,
-    view: &DashboardView,
-    ui: &mut egui::Ui,
-    cx: &Context,
-    intents: &mut Vec<Intent>,
-) {
+fn ready(model: &Model, ui: &mut egui::Ui, cx: &Context, intents: &mut Vec<Intent>) {
     let texts = cx.texts;
     let label = if model.is_arranging() {
         "dashboard.arrange.done"
@@ -88,73 +84,203 @@ fn ready(
     if model.is_arranging() {
         arrangement(model, &cards, ui, texts, intents);
     } else {
-        tiles(&cards, view, ui, cx);
+        tiles(&cards, ui, cx);
     }
 }
 
-fn tiles(cards: &[&Widget], _: &DashboardView, ui: &mut egui::Ui, cx: &Context) {
-    ui.horizontal_wrapped(|ui| {
-        for widget in cards {
-            card(widget, ui, cx);
+/// What one card of the grid draws: a figure, or the list of reminders.
+enum Tile<'a> {
+    Metric {
+        name: String,
+        value: String,
+    },
+    Reminders {
+        name: &'a str,
+        reminders: &'a [ReminderView],
+    },
+}
+
+fn contents<'a>(cards: &[&'a Widget], cx: &Context) -> Vec<Tile<'a>> {
+    let texts = cx.texts;
+    let mut tiles = Vec::new();
+    for widget in cards {
+        let name = widget_name(widget, texts);
+        let metric = |value: String| Tile::Metric {
+            name: name.to_owned(),
+            value,
+        };
+        match widget {
+            Widget::OpenJobs { count }
+            | Widget::DueThisWeek { count }
+            | Widget::OverdueInvoices { count } => tiles.push(metric(count.to_string())),
+            Widget::Outstanding { totals } | Widget::RevenueThisYear { totals } => {
+                currency_tiles(&mut tiles, name, totals, cx);
+            }
+            Widget::UpcomingReminders { reminders } => {
+                tiles.push(Tile::Reminders { name, reminders });
+            }
+        }
+    }
+    tiles
+}
+
+/// One tile per currency, and the words for a card that has no amount: never a zero.
+fn currency_tiles(tiles: &mut Vec<Tile>, name: &str, totals: &[Amount], cx: &Context) {
+    let texts = cx.texts;
+    if totals.is_empty() {
+        tiles.push(Tile::Metric {
+            name: name.to_owned(),
+            value: texts.tr("dashboard.tile.no_amounts").to_owned(),
+        });
+    }
+    for total in totals {
+        let args = [("name", name), ("currency", &total.currency)];
+        tiles.push(Tile::Metric {
+            name: texts.tr_args("dashboard.tile.currency", &args),
+            value: amount(total, cx.language),
+        });
+    }
+}
+
+/// The columns of equal tiles that fill the width.
+#[derive(Clone, Copy)]
+struct Columns {
+    count: usize,
+    width: f32,
+}
+
+/// As many columns as hold the C44 minimum and the longest figure on one line.
+fn columns(tiles: &[Tile], ui: &egui::Ui) -> Columns {
+    let margin = frame(ui).total_margin().sum().x;
+    let minimum = tiles
+        .iter()
+        .filter_map(|tile| match tile {
+            Tile::Metric { value, .. } => {
+                let value = galley(ui, figure(ui, value), egui::TextWrapMode::Extend, f32::MAX);
+                Some(value.x + margin)
+            }
+            Tile::Reminders { .. } => None,
+        })
+        .fold(TILE_MIN_WIDTH, f32::max);
+    let available = ui.available_width();
+    let count = (((available + FIELD_GAP) / (minimum + FIELD_GAP)).floor() as usize).max(1);
+    let width = (available - FIELD_GAP * (count - 1) as f32) / count as f32;
+    Columns {
+        count,
+        width: width.floor(),
+    }
+}
+
+/// The metrics in rows of equal tiles, in the order of the cards; the list of
+/// reminders takes a whole row of its own.
+// <!-- CANON GAP: C44 describes a metric; no component covers the reminder list
+// card, which takes the full width. -->
+fn tiles(cards: &[&Widget], ui: &mut egui::Ui, cx: &Context) {
+    let tiles = contents(cards, cx);
+    let columns = columns(&tiles, ui);
+    let spacing = ui.spacing().item_spacing;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = egui::Vec2::splat(FIELD_GAP);
+        let is_list = |tile: &Tile| matches!(tile, Tile::Reminders { .. });
+        for run in tiles.chunk_by(|a, b| !is_list(a) && !is_list(b)) {
+            if let [Tile::Reminders { name, reminders }] = run {
+                reminder_list(ui, name, reminders, spacing, cx.texts);
+                continue;
+            }
+            for row in run.chunks(columns.count) {
+                metric_row(ui, row, columns.width, spacing, cx.texts);
+            }
         }
     });
 }
 
-fn card(widget: &Widget, ui: &mut egui::Ui, cx: &Context) {
-    let texts = cx.texts;
-    let name = widget_name(widget, texts);
-    match widget {
-        Widget::OpenJobs { count }
-        | Widget::DueThisWeek { count }
-        | Widget::OverdueInvoices { count } => tile(ui, name, &count.to_string(), texts),
-        Widget::Outstanding { totals } | Widget::RevenueThisYear { totals } => {
-            totals_tiles(ui, name, totals, cx);
+fn metric_row(
+    ui: &mut egui::Ui,
+    row: &[Tile],
+    width: f32,
+    spacing: egui::Vec2,
+    texts: &'static Catalog,
+) {
+    let margin = frame(ui).total_margin().sum();
+    let inner_width = width - margin.x;
+    let wrapped = |ui: &egui::Ui, text: egui::WidgetText| {
+        galley(ui, text, egui::TextWrapMode::Wrap, inner_width).y
+    };
+    let inner_height = row
+        .iter()
+        .filter_map(|tile| match tile {
+            Tile::Metric { name, value } => {
+                Some(wrapped(ui, name.into()) + spacing.y + wrapped(ui, figure(ui, value)))
+            }
+            Tile::Reminders { .. } => None,
+        })
+        .fold(TILE_MIN_HEIGHT - margin.y, f32::max);
+    let inner = egui::vec2(inner_width, inner_height);
+    ui.horizontal_top(|ui| {
+        for tile in row {
+            if let Tile::Metric { name, value } = tile {
+                metric(ui, name, value, inner, spacing, texts);
+            }
         }
-        Widget::UpcomingReminders { reminders } => reminder_list(ui, name, reminders, texts),
-    }
-}
-
-/// One tile per currency, and the words for a card that has no amount: never a zero.
-fn totals_tiles(ui: &mut egui::Ui, name: &str, totals: &[Amount], cx: &Context) {
-    let texts = cx.texts;
-    if totals.is_empty() {
-        tile(ui, name, texts.tr("dashboard.tile.no_amounts"), texts);
-    }
-    for total in totals {
-        let named = texts.tr_args(
-            "dashboard.tile.currency",
-            &[("name", name), ("currency", &total.currency)],
-        );
-        tile(ui, &named, &amount(total, cx.language), texts);
-    }
+    });
 }
 
 /// A KPI metric (C44): label and value, named as one for a screen reader.
-fn tile(ui: &mut egui::Ui, name: &str, value: &str, texts: &'static Catalog) {
+fn metric(
+    ui: &mut egui::Ui,
+    name: &str,
+    value: &str,
+    inner: egui::Vec2,
+    spacing: egui::Vec2,
+    texts: &'static Catalog,
+) {
     let accessible = texts.tr_args("dashboard.tile.named", &[("name", name), ("value", value)]);
-    let inner = TILE_PADDING * 2.0;
-    let framed = egui::Frame::group(ui.style())
-        .inner_margin(TILE_PADDING)
-        .show(ui, |ui| {
-            ui.set_min_size(egui::vec2(TILE_MIN_WIDTH - inner, TILE_MIN_HEIGHT - inner));
+    let framed = frame(ui).show(ui, |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = spacing;
+            ui.set_width(inner.x);
+            ui.set_min_height(inner.y);
             ui.label(name);
-            ui.label(egui::RichText::new(value).size(TILE_VALUE_SIZE).strong());
+            ui.label(figure(ui, value));
         });
+    });
     framed
         .response
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &accessible));
+}
+
+fn frame(ui: &egui::Ui) -> egui::Frame {
+    egui::Frame::group(ui.style()).inner_margin(TILE_PADDING)
+}
+
+/// The value of a metric in the display type of the canon.
+fn figure(ui: &egui::Ui, value: &str) -> egui::WidgetText {
+    palette::styled(ui, value, palette::DISPLAY).strong().into()
+}
+
+/// The size the text takes when laid out, before it is drawn.
+fn galley(
+    ui: &egui::Ui,
+    text: egui::WidgetText,
+    wrap: egui::TextWrapMode,
+    width: f32,
+) -> egui::Vec2 {
+    text.into_galley(ui, Some(wrap), width, egui::TextStyle::Body)
+        .size()
 }
 
 fn reminder_list(
     ui: &mut egui::Ui,
     name: &str,
     reminders: &[ReminderView],
+    spacing: egui::Vec2,
     texts: &'static Catalog,
 ) {
-    egui::Frame::group(ui.style())
-        .inner_margin(TILE_PADDING)
-        .show(ui, |ui| {
-            ui.set_min_width(TILE_MIN_WIDTH * 2.0);
+    let width = ui.available_width() - frame(ui).total_margin().sum().x;
+    frame(ui).show(ui, |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing = spacing;
+            ui.set_width(width);
             ui.label(name);
             if reminders.is_empty() {
                 ui.strong(texts.tr("dashboard.reminders.none"));
@@ -166,6 +292,7 @@ fn reminder_list(
                 }
             }
         });
+    });
 }
 
 fn reminder_line(reminder: &ReminderView) -> String {

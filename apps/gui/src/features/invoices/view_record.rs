@@ -16,15 +16,14 @@ use wl_backend_api::{
 use super::Model;
 use super::model::Intent;
 use super::view::{date, flag_word, money, state_text, status_word};
+use super::view_actions;
 use super::view_draft::exclusion_word;
 use super::worker::{Invoice, Record};
 use crate::features::documents;
-use crate::forms::flow::action_button;
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::amount::{amount, available, gain_or_loss};
-use crate::widgets::button::ActionRole;
 use crate::widgets::form::read_only;
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::scroll;
@@ -97,7 +96,7 @@ pub fn show(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: 
         }
         Some(Record::Invoice(invoice)) => {
             let busy = model.action.pending.is_some();
-            actions(ui, &page, invoice, busy, intents);
+            view_actions::show(ui, &page, invoice, busy, intents);
             let issued = model.issued.as_ref();
             if let Some((_, evidence)) = issued.filter(|(id, _)| *id == invoice.detail.id) {
                 documents::panel::result(ui, evidence, texts);
@@ -121,66 +120,6 @@ fn record(ui: &mut egui::Ui, page: &Page, client: &str, invoice: &Invoice) {
     balance(ui, page, detail);
     settlements(ui, page, invoice);
     linked(ui, page, detail);
-}
-
-/// What the status allows (V20). The backend still decides.
-fn actions(
-    ui: &mut egui::Ui,
-    page: &Page,
-    invoice: &Invoice,
-    busy: bool,
-    intents: &mut Vec<Intent>,
-) {
-    let detail = &invoice.detail;
-    let offered: &[(&str, Intent)] = match detail.status {
-        DocumentStatus::Draft => &[
-            ("invoices.review", Intent::Review),
-            ("invoices.edit", Intent::Edit),
-            ("invoices.discard", Intent::Discard),
-        ],
-        DocumentStatus::Issued => &[("invoices.void", Intent::Void)],
-        DocumentStatus::Void => &[("invoices.correct", Intent::Correct)],
-    };
-    let blocked = detail.status == DocumentStatus::Issued && !detail.void_blockers.is_empty();
-    ui.horizontal_wrapped(|ui| {
-        for (name, intent) in offered {
-            // Discarding a draft and voiding an invoice end it (C12).
-            let role =
-                matches!(intent, Intent::Discard | Intent::Void).then_some(ActionRole::Destructive);
-            let enabled = !busy && !blocked;
-            if action_button(ui, role, enabled, page.texts.tr(name)).clicked() {
-                intents.push(*intent);
-            }
-        }
-        // V20: the preview of a draft, and the archive of an issued original.
-        let documents: &[(&str, Intent, bool)] = &[
-            (
-                "documents.record.preview",
-                Intent::Preview,
-                detail.status == DocumentStatus::Draft,
-            ),
-            (
-                "documents.record.archive",
-                Intent::Archive,
-                detail.original.is_some(),
-            ),
-        ];
-        for (name, intent, offered) in documents {
-            let button = egui::Button::new(page.texts.tr(name));
-            if *offered && ui.add_enabled(!busy, button).clicked() {
-                intents.push(*intent);
-            }
-        }
-        if busy {
-            ui.spinner();
-        }
-    });
-    if blocked {
-        let reason = page.texts.tr("invoices.void.blocked");
-        status::label(ui, Tone::Warning, reason);
-        let blockers = blocker_labels(invoice, page).join("; ");
-        page.field(ui, "invoices.field.blockers", &blockers);
-    }
 }
 
 /// The jobs a correction draft could not take over (FR-11).

@@ -6,6 +6,10 @@ is marked awaiting ratification, names OQ-16 and OQ-28, and has an anchor for
 every gap; each resolved CANON GAP comment cites its anchor, and the coverage
 matrix cites the amendment. Ratification stays an open owner decision.
 
+Section 24 (UI-CANON-0.9, plan B TASK-06, FR-30) adds AM-17 (Job = Lavoro),
+AM-18 (shortcut registry) and AM-19 (grid core). The frozen v0.5 file and
+sections 1 to 21 keep their recorded digests.
+
 Run from the repository root: python3 -I tests/test_canon_amendment.py
 """
 
@@ -17,10 +21,17 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 BIBLE = ROOT / "docs/canon/ui-design-bible.md"
 MATRIX = ROOT / "docs/traceability/canon-coverage-matrix.md"
+RATIFIED_05 = ROOT / "docs/canon/ui-design-bible-v0.5-ratified.md"
 
 # SHA-256 of the whole UI-CANON-0.6 file as ratified (the bytes before the
 # amendment heading). It does not depend on git history.
 BODY_SHA256 = "12d5e68592af0354eb94e7be2d3ba2b0839dd0294bd0533fa7bb303bd1f0e999"
+# SHA-256 of the frozen ratified 0.5 file.
+RATIFIED_05_SHA256 = "3eb7d2409960c83d126397cdca30395ad7cfb6c0ad2e64f8353e2fa42f5a3eb6"
+
+HEADING_09 = re.compile(
+    r"^## 24\. UI-CANON-0\.9 amendment \(owner decisions of 21 December 2026\)$", re.M
+)
 
 HEADING = re.compile(r"^## 22\. UI-CANON-0\.7 amendment \(awaiting ratification\)$", re.M)
 
@@ -30,10 +41,7 @@ GAPS = {
     "AM-02": ("OQ-28", ["apps/gui/src/features/settings/documents.rs"]),
     "AM-03": ("OQ-16", ["apps/gui/src/features/templates/transfer.rs"]),
     "AM-04": ("OQ-16", ["apps/gui/src/features/settings/folders.rs"]),
-    "AM-05": ("M6", [
-        "apps/gui/src/widgets/grid/view.rs",
-        "apps/gui/src/widgets/grid/legacy.rs",
-    ]),
+    "AM-05": ("M6", ["apps/gui/src/widgets/grid/view.rs"]),
     "AM-06": ("M6", ["apps/gui/src/widgets/grid/view_bar.rs"]),
     "AM-07": ("M6", ["apps/gui/src/shell/routes.rs"]),
     "AM-08": ("M6", ["apps/gui/src/shell/strip.rs"]),
@@ -57,6 +65,19 @@ def split(data):
 
 def body_digest(data):
     return hashlib.sha256(split(data)[0]).hexdigest()
+
+
+def section_09(data):
+    """Return section 24 (from its heading to the end of the file), or None."""
+    text = data.decode("utf-8")
+    found = HEADING_09.search(text)
+    return text[found.start() :] if found else None
+
+
+def entry(text, anchor):
+    """Return the text of one amendment entry, from its anchor to the next anchor."""
+    found = re.search(r'<a id="%s"></a>(.*?)(?=<a id="am-|^##+ \d|\Z)' % anchor, text, re.S | re.M)
+    return found.group(1) if found else ""
 
 
 class CanonAmendment(unittest.TestCase):
@@ -104,6 +125,66 @@ class CanonAmendment(unittest.TestCase):
         for gap in ("AM-01", "AM-02", "AM-03", "AM-04"):
             self.assertIn(gap, text)
         self.assertRegex(text, r"(?i)awaiting ratification")
+
+    def test_frozen_05_file_is_byte_identical(self):
+        self.assertEqual(hashlib.sha256(RATIFIED_05.read_bytes()).hexdigest(), RATIFIED_05_SHA256)
+
+    def test_one_changed_character_in_any_of_sections_1_to_21_is_detected(self):
+        for number in range(1, 22):
+            found = re.search(rb"^## %d\. " % number, self.body, re.M)
+            self.assertIsNotNone(found, f"section {number} not found")
+            # The first character after "## N. " is the first letter of the title.
+            at = found.end()
+            seeded = self.data[:at] + bytes([self.data[at] ^ 0x20]) + self.data[at + 1 :]
+            self.assertNotEqual(body_digest(seeded), BODY_SHA256, f"section {number}")
+
+    def test_am_05_no_longer_names_legacy_rs(self):
+        row = next(line for line in self.amendment.splitlines() if line.startswith("| [AM-05]"))
+        section = entry(self.amendment, "am-05")
+        self.assertIn("Shared grid", section)
+        self.assertNotIn("legacy.rs", row + section)
+
+
+class CanonAmendment09(unittest.TestCase):
+    def setUp(self):
+        self.data = BIBLE.read_bytes()
+        self.section = section_09(self.data)
+        self.assertIsNotNone(self.section, "no '## 24. UI-CANON-0.9 amendment' heading")
+
+    def test_section_24_follows_section_23(self):
+        text = self.data.decode("utf-8")
+        self.assertLess(text.index("\n## 23. "), text.index("\n## 24. "))
+
+    def test_entries_have_anchors_and_ids(self):
+        for number in (17, 18, 19):
+            self.assertIn(f"#### AM-{number} ", entry(self.section, f"am-{number}"))
+
+    def test_am_17_records_the_glossary(self):
+        text = entry(self.section, "am-17")
+        for word in (
+            "| Job | Lavoro |",
+            "Lavori",
+            "Note di lavoro",
+            "Modalità di lavoro",
+            "Stato del lavoro",
+            "Area di lavoro",
+            "section 13",
+            "CLI and MCP",
+            "V04-edit-job-it-light.png",
+            "V04-edit-job-it-dark.png",
+        ):
+            self.assertIn(word, text)
+
+    def test_am_18_records_the_registry(self):
+        text = entry(self.section, "am-18")
+        for word in ("4.4", "V93", "modal", "Ctrl+K", "Ctrl+Shift+F", "local search", "global search"):
+            self.assertIn(word, text)
+        self.assertRegex(text, r"Ctrl\+K is withdrawn")
+
+    def test_am_19_records_the_grid_core(self):
+        text = entry(self.section, "am-19")
+        for word in ("C38 to C42", "no sort arrow", "no click-to-sort", "no group menu", "AM-05"):
+            self.assertIn(word, text)
 
 
 if __name__ == "__main__":

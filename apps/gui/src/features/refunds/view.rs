@@ -5,20 +5,27 @@
 // CashQuery filters by client only. It adds the net outflow and a status. -->
 
 use eframe::egui;
-use wl_backend_api::{FinanceFlag, Language};
+use wl_backend_api::{ColumnId, FinanceFlag, Language, RefundId};
 
-use super::model::{Intent, Model};
+use super::model::{COLUMNS, Intent, Model, line_id};
 use super::worker::Line;
 use super::{view_form, view_record};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::forms::flow::shown_date;
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::amount::{amount, available};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 impl Feature for Model {
+    fn receive(&mut self, handoff: Handoff) {
+        self.accept(handoff);
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         self.load(cx);
         let texts = cx.texts;
@@ -97,6 +104,11 @@ impl Feature for Model {
 
     fn close_editor(&mut self) {
         self.close_forms();
+        self.grid.reveal_cursor_on_return();
+    }
+
+    fn can_start_new(&self) -> bool {
+        self.offers_new()
     }
 }
 
@@ -130,34 +142,84 @@ fn state_text(line: &Line, texts: &'static Catalog) -> (Tone, String) {
     (tone, text.join(" · "))
 }
 
-fn line_row(line: &Line, language: Language, texts: &'static Catalog) -> Row {
-    let row = &line.row;
-    let code = row.id.number.as_ref().or(row.id.code.as_ref());
-    let (tone, state) = state_text(line, texts);
-    Row::new([
-        code.cloned().unwrap_or_default(),
-        line.client.clone(),
-        shown_date(row.date, language),
-        available(&row.gross, language),
-        available(&row.net, language),
-        amount(&row.unallocated, language),
-    ])
-    .status(tone, state)
+/// The loaded refunds as cells; every figure is the backend's.
+struct RefundRows<'a> {
+    lines: &'a [Line],
+    language: Language,
+    texts: &'static Catalog,
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let selected = model
-        .selected
-        .filter(|index| *index < model.list.rows().len());
-    if let Some(index) = selected
-        && ui.button(texts.tr("refunds.open")).clicked()
-    {
-        intents.push(Intent::Open(index));
+impl GridRows<RefundId> for RefundRows<'_> {
+    fn len(&self) -> usize {
+        self.lines.len()
     }
+
+    fn id(&self, index: usize) -> RefundId {
+        line_id(&self.lines[index])
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let line = &self.lines[index];
+        let row = &line.row;
+        Cell::text(match column.as_str() {
+            "refund" => {
+                let code = row.id.number.as_ref().or(row.id.code.as_ref());
+                code.cloned().unwrap_or_default()
+            }
+            "client" => line.client.clone(),
+            "date" => shown_date(row.date, self.language),
+            "gross" => available(&row.gross, self.language),
+            "net" => available(&row.net, self.language),
+            "unallocated" => amount(&row.unallocated, self.language),
+            _ => {
+                let (tone, state) = state_text(line, self.texts);
+                return Cell {
+                    text: state,
+                    tone: Some(tone),
+                };
+            }
+        })
+    }
+}
+
+fn column_titles(texts: &'static Catalog) -> [ColumnInfo; 7] {
+    let titles = [
+        "refunds.column.refund",
+        "refunds.field.client",
+        "refunds.field.date",
+        "refunds.field.gross",
+        "refunds.field.net",
+        "refunds.field.unallocated",
+        "refunds.field.status",
+    ];
+    std::array::from_fn(|index| {
+        let (id, ..) = COLUMNS[index];
+        ColumnInfo {
+            id: ColumnId::new(id).expect("a lowercase column id"),
+            title: texts.tr(titles[index]).to_owned(),
+            numeric: matches!(id, "gross" | "net" | "unallocated"),
+        }
+    })
+}
+
+fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
     let new = texts.tr("refunds.record");
     let panel = model.list.panel();
+    // <!-- CANON GAP: a disabled action states its reason (canon 2.2); no
+    // catalog text says why "Open" waits for a selection. -->
+    if panel.is_none() {
+        let selected = model.selected();
+        let open = egui::Button::new(texts.tr("refunds.open"));
+        if ui.add_enabled(selected.is_some(), open).clicked() {
+            intents.extend(selected.map(Intent::Open));
+        }
+    }
     // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
+    if panel != Some(Panel::NoData)
+        && crate::widgets::button::primary(ui, new)
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+    {
         intents.push(Intent::New);
     }
     if let Some(panel) = panel {
@@ -173,30 +235,29 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut
     {
         intents.push(Intent::More);
     }
-    let columns = [
-        Column::text(texts.tr("refunds.column.refund"), 120.0),
-        Column::text(texts.tr("refunds.field.client"), 200.0),
-        Column::text(texts.tr("refunds.field.date"), 136.0),
-        Column::number(texts.tr("refunds.field.gross"), 128.0),
-        Column::number(texts.tr("refunds.field.net"), 128.0),
-        Column::number(texts.tr("refunds.field.unallocated"), 128.0),
-        Column::text(texts.tr("refunds.field.status"), 280.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| line_row(&rows[index], model.language(), texts);
-    let event = grid::show(
-        ui,
-        "refunds",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
+    table(ui, model, texts, intents);
+}
+
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    const SALT: &str = "refunds";
+    let language = model.language();
+    let rows = RefundRows {
+        lines: model.list.rows(),
+        language,
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(index),
-        GridEvent::More => Intent::More,
+    };
+    let spec = CoreSpec {
+        id_salt: SALT,
+        columns: &column_titles(texts),
+        label: texts.tr("refunds.title"),
+        has_more: model.list.has_more(),
+        loading: model.loading_more,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.grid, &rows, &spec);
+    intents.extend(actions.into_iter().map(|action| match action {
+        CoreAction::Selected(id) => Intent::Select(id),
+        CoreAction::Open(id) => Intent::Open(id),
+        CoreAction::More => Intent::More,
     }));
 }

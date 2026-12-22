@@ -10,6 +10,7 @@ use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::restore::{Action, Phase, RestoreState};
 use crate::view_model::stage_text;
+use crate::widgets::scroll;
 
 const ACTION_HEIGHT: f32 = 36.0;
 const SECTION_GAP: f32 = 16.0;
@@ -35,7 +36,8 @@ pub fn show(
     ui.add_space(SECTION_GAP);
     let chosen = actions(ui, state, texts);
     ui.add_space(SECTION_GAP);
-    egui::ScrollArea::vertical().show(ui, |ui| content(ui, state, texts));
+    let area = egui::ScrollArea::vertical().auto_shrink(false);
+    scroll::show(ui, area, |ui| content(ui, state, texts));
     chosen
 }
 
@@ -340,6 +342,112 @@ fn rows(ui: &mut egui::Ui, rows: &[Row]) {
         ui.add_space(SECTION_GAP / 2.0);
         let label = ui.label(egui::RichText::new(*label).small());
         ui.add(egui::Label::new(value).wrap()).labelled_by(label.id);
+    }
+}
+
+/// The restore screen in the whole window (FR-46, NFR-02).
+#[cfg(test)]
+mod layout {
+    use eframe::egui::accesskit::Role;
+    use wl_backend_api::{ArchiveRejection, BackendError, Language};
+
+    use crate::acceptance_tests::Window;
+    use crate::layout_tests::Size;
+    use crate::restore::RestoreEvent;
+    use crate::restore::tests::staged;
+    use crate::shell::{Leave, Route};
+    use crate::startup_view::layout::{assert_inside, assert_scene_is_clean, windows};
+    use crate::worker::Event;
+
+    fn long_path() -> String {
+        format!(
+            "/synthetic/{}archive.zip.age",
+            "cartella-molto-lunga/".repeat(8)
+        )
+    }
+
+    fn choosing(language: Language, scale: f32, size: Size) -> Window {
+        let mut window = Window::open(language, scale, size);
+        window.app.leave(Leave::Restore);
+        window.settle();
+        window
+    }
+
+    fn answer(window: &mut Window, event: RestoreEvent) {
+        window
+            .events
+            .send(Event::Restore(event))
+            .expect("the window listens");
+        window.settle();
+    }
+
+    fn verifying(language: Language, scale: f32, size: Size) -> Window {
+        let mut window = choosing(language, scale, size);
+        let archive = window.tr("restore.archive");
+        window.enter(&archive, &long_path());
+        window.press("restore.action.verify");
+        window
+    }
+
+    fn rejected(window: &mut Window) {
+        let failure = BackendError::ArchiveRejected(ArchiveRejection::DecryptionFailed);
+        answer(window, RestoreEvent::Staged(Err(failure.into())));
+    }
+
+    #[test]
+    fn the_restore_scene_has_no_layout_violation() {
+        assert_scene_is_clean(Route::Protection, "restore");
+    }
+
+    #[test]
+    fn every_restore_action_is_inside_the_window() {
+        for (language, scale, size) in windows() {
+            let mut window = choosing(language, scale, size);
+            let cancel = "policy.confirm.cancel";
+            assert_inside(
+                &mut window,
+                &[cancel, "restore.action.verify"],
+                false,
+                "choose",
+            );
+
+            let mut window = verifying(language, scale, size);
+            answer(&mut window, RestoreEvent::Staged(Ok(staged())));
+            let actions = [cancel, "restore.action.activate"];
+            assert_inside(&mut window, &actions, false, "review");
+
+            window.press("restore.action.activate");
+            let failure = BackendError::PreOperationBackupFailed.into();
+            answer(&mut window, RestoreEvent::Activated(Err(failure)));
+            let actions = [cancel, "action.retry_backup"];
+            assert_inside(&mut window, &actions, false, "refused backup");
+
+            let mut window = verifying(language, scale, size);
+            rejected(&mut window);
+            assert_inside(
+                &mut window,
+                &[cancel, "restore.action.verify"],
+                false,
+                "rejected",
+            );
+        }
+    }
+
+    #[test]
+    fn long_italian_texts_of_a_restore_wrap_inside_the_panel() {
+        let mut window = verifying(Language::It, 1.0, Size::Min);
+        answer(&mut window, RestoreEvent::Staged(Ok(staged())));
+        let path = long_path();
+        let shown = window
+            .tree()
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == Role::Label)
+            .filter(|(_, node)| node.value().or_else(|| node.label()) == Some(path.as_str()))
+            .find_map(|(_, node)| node.bounds())
+            .expect("the path is shown");
+        assert!(shown.x0 >= 0.0 && shown.x1 <= 900.0, "{shown:?}");
+        assert!(shown.height() > 24.0, "not wrapped: {shown:?}");
     }
 }
 

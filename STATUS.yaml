@@ -1,7 +1,7 @@
 schema-version: 2
-last-updated: "2026-12-21T10:30:00+00:00"
+last-updated: "2026-12-22T13:20:00+00:00"
 active-plan: null
-last-plan: docs/plans/archive/sp-20261220-ui-canon-defects-plan.md
+last-plan: docs/plans/archive/sp-20261221-ui-canon-compliance-plan.md
 
 short-plan:
   feature: null
@@ -76,25 +76,21 @@ recently-completed:
     summary: "M2 and M3 merged to main (PRs 3, 4, 5) with a public README"
 
 in-progress:
-  - title: UI canon defects (Plan A) built and verified, uncommitted
-    state: All 22 tasks and 6 waves done; workspace tests 3312 passed 0 failed; plan and spec archived. Changes are in the working tree on fix/ui-canon-defects, nothing committed.
-    touched: [apps/gui, crates/application, crates/backend-api, crates/backend-local, docs/plans/archive/sp-20261220-ui-canon-defects-plan.md]
-    next-step: Commit and open a pull request via infra-ops; then decide on Plan B (layout and compliance).
+  - title: UI canon compliance (Plan B) built and verified, uncommitted
+    state: 43 tasks in 8 waves done; workspace 3884 passed, 0 failed, 17 ignored; fmt, clippy, architecture and catalog gates clean; 216-PNG sweep captured. Plan and spec archived. Working tree on ui/plan-b-canon-compliance, nothing committed.
+    touched: [apps/gui, crates/backend-api, crates/backend-local, crates/persistence, locales, docs/canon/ui-design-bible.md, docs/traceability/plan-b-run-log.md]
+    next-step: Commit and open a pull request via infra-ops, stacked on PR 18 (fix/ui-canon-defects); retarget after PR 18 merges.
     blocker: null
 
 next-steps:
-  - "Plan B: layout and canon compliance, Incarico rename, Preferences with theme, issued-invoice actions, shortcuts, single grid."
-  - "Decide whether a search hit on the same module with a dirty draft should show the V43 dialog (TASK-05 observation)."
+  - "Owner: native Italian review of the Lavoro rename (sentences where both senses of lavoro meet) and the 45 identical it/en entries."
+  - "Owner: review the 207 unviewed sweep PNGs and the visible cell truncations; confirm the 56pt module rail width."
+  - "Decide on the core_view body_stop AccessKit node covering ui.clip_rect() (plan section 6 observation)."
+  - "Decide the disposition of the 125 CANON GAP markers in apps and crates."
+  - "Decide whether a search hit on the same module with a dirty draft should show the V43 dialog."
   - "CJK in PDFs and previews (render worker) stays a known issue, see README."
-  - "Owner: release decision (project licence is AGPL-3.0-or-later; packaging stays not-releasable), native Italian review, UI canon ratification."
+  - "Owner: release decision (AGPL-3.0-or-later; packaging stays not-releasable) and UI canon ratification of amendment 0.9."
   - "Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7."
-  - "Decide on the six deferred M5 GUI items: record picker, relocation clean-up listing, per-path plan rows, Reveal action, per-locale template defaults, default revision."
-  - "Add independent PDF/A validation (veraPDF with Java) to CI."
-  - "Verify the CMYK ICC profile licence in Compact-ICC-Profiles and the ICU data licence (inferred as Unicode-3.0)."
-  - "Bootstrap docs/canon/spec (canon-bootstrap) so spec deltas can be consolidated."
-  - "Add docs/sessions and the agent folders to .gitignore."
-  - "Try the GUI in a real window: screen reader, contrast, 200% text scale and keyboard."
-  - "Confirm the M3 and M4 assumed decisions (M3 spec OQ-22 to OQ-40, M4 spec section 8)."
 
 known-issues:
   - severity: warning

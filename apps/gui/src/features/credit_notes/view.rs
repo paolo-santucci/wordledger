@@ -3,25 +3,33 @@
 //! is the one the backend sent.
 // <!-- CANON GAP: V21 asks for the invoice cell to open the invoice; the shared
 // grid opens rows only, so it is text. CreditNoteQuery filters by client and
-// status: no search, date filter, column choice or export is offered. The status
-// column is last because the shared grid appends the status cell. -->
+// status: no search, date filter, sort or export is offered. C47 asks for the
+// module's own empty text; the catalogs have only the shared one. -->
 
 use eframe::egui;
 use wl_backend_api::input::{ForLanguage, RegionalFormat, format_date};
-use wl_backend_api::{Amount, CivilDate, DocumentStatus, Language};
+use wl_backend_api::{
+    Amount, CivilDate, ColumnId, CreditNoteId, DocumentStatus, Language, RecordRef,
+};
 
-use super::model::{Intent, Model};
+use super::model::{COLUMNS, Intent, Model};
 use super::worker::{Line, Why};
 use super::{view_form, view_record, view_review};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::amount::amount;
 use crate::widgets::form::read_only;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
+
+/// The id salt of the list's grid.
+const SALT: &str = "credit_notes";
 
 const STATUSES: [(Option<DocumentStatus>, &str); 4] = [
     (None, "credit_notes.status.any"),
@@ -136,6 +144,14 @@ impl Feature for Model {
         self.drop_reads();
     }
 
+    fn can_start_new(&self) -> bool {
+        self.editor.is_none() && self.operation.is_none() && self.shown.is_none()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        self.accept(handoff);
+    }
+
     fn page_layout(&self) -> PageLayout {
         if self.operation.as_ref().is_some_and(|o| o.is_issue()) || self.editor.is_some() {
             PageLayout::OwnScroll
@@ -182,45 +198,75 @@ impl Feature for Model {
     }
 }
 
-fn line_row(line: &Line, page: Page) -> Row {
-    let row = &line.row;
-    let number = row.id.number.as_ref().or(row.id.code.as_ref());
-    let invoice = row.invoice.number.as_ref().or(row.invoice.code.as_ref());
-    let money = |figure: &Option<Amount>| match figure {
-        Some(figure) => page.money(figure),
-        None => page.texts.tr("credit_notes.value.none").to_owned(),
-    };
-    let tone = match row.status {
-        DocumentStatus::Void => Tone::Warning,
-        _ => Tone::Neutral,
-    };
-    Row::new([
-        number.cloned().unwrap_or_default(),
-        invoice.cloned().unwrap_or_default(),
-        line.client.clone(),
-        page.date(row.issue_on),
-        money(&row.total),
-        money(&row.unrefunded),
-    ])
-    .status(tone, page.texts.tr(status_word(row.status)).to_owned())
+/// The loaded rows as the grid reads them: the backend's own values.
+struct Lines<'a> {
+    lines: &'a [Line],
+    page: Page,
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, page: Page, intents: &mut Vec<Intent>) {
+impl GridRows<CreditNoteId> for Lines<'_> {
+    fn len(&self) -> usize {
+        self.lines.len()
+    }
+
+    fn id(&self, index: usize) -> CreditNoteId {
+        CreditNoteId(self.lines[index].row.id.id)
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let (page, line) = (self.page, &self.lines[index]);
+        let row = &line.row;
+        let named = |record: &RecordRef| {
+            let name = record.number.as_ref().or(record.code.as_ref());
+            name.cloned().unwrap_or_default()
+        };
+        let money = |figure: &Option<Amount>| match figure {
+            Some(figure) => page.money(figure),
+            None => page.texts.tr("credit_notes.value.none").to_owned(),
+        };
+        Cell::text(match column.as_str() {
+            "number" => named(&row.id),
+            "invoice" => named(&row.invoice),
+            "client" => line.client.clone(),
+            "issue_on" => page.date(row.issue_on),
+            "total" => money(&row.total),
+            "remaining" => money(&row.unrefunded),
+            _ => {
+                let tone = match row.status {
+                    DocumentStatus::Void => Tone::Warning,
+                    _ => Tone::Neutral,
+                };
+                return Cell::status(tone, page.texts.tr(status_word(row.status)));
+            }
+        })
+    }
+}
+
+fn columns(texts: &'static Catalog) -> Vec<ColumnInfo> {
+    COLUMNS
+        .iter()
+        .map(|&(id, ..)| {
+            let title = match id {
+                "number" => "credit_notes.column.credit_note",
+                "invoice" => "credit_notes.field.invoice",
+                "client" => "credit_notes.field.client",
+                "issue_on" => "credit_notes.field.date",
+                "total" => "credit_notes.field.total",
+                "remaining" => "credit_notes.field.remaining",
+                _ => "credit_notes.field.status",
+            };
+            ColumnInfo {
+                id: ColumnId::new(id).expect("a fixed column id"),
+                title: texts.tr(title).to_owned(),
+                numeric: matches!(id, "total" | "remaining"),
+            }
+        })
+        .collect()
+}
+
+fn list(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<Intent>) {
     let texts = page.texts;
-    let selected = model
-        .selected
-        .filter(|index| *index < model.list.rows().len());
-    if let Some(index) = selected
-        && ui.button(texts.tr("credit_notes.open")).clicked()
-    {
-        intents.push(Intent::Open(index));
-    }
-    let new = texts.tr("credit_notes.new");
-    let panel = model.list.panel();
-    // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
-        intents.push(Intent::New);
-    }
+    actions(ui, model, texts, intents);
     ui.horizontal_wrapped(|ui| {
         for (status, name) in STATUSES {
             if ui.radio(model.status == status, texts.tr(name)).clicked() {
@@ -228,12 +274,8 @@ fn list(ui: &mut egui::Ui, model: &Model, page: Page, intents: &mut Vec<Intent>)
             }
         }
     });
-    if let Some(panel) = panel {
-        match state::show(ui, panel, Some(new), texts) {
-            Some(PanelAction::Retry) => intents.push(Intent::Retry),
-            Some(PanelAction::Create) => intents.push(Intent::New),
-            None => {}
-        }
+    if let Some(panel) = model.list.panel() {
+        outside_rows(ui, panel, texts, intents);
         return;
     }
     if let Some(failure) = model.list.failure()
@@ -241,30 +283,70 @@ fn list(ui: &mut egui::Ui, model: &Model, page: Page, intents: &mut Vec<Intent>)
     {
         intents.push(Intent::More);
     }
-    let columns = [
-        Column::text(texts.tr("credit_notes.column.credit_note"), 120.0),
-        Column::text(texts.tr("credit_notes.field.invoice"), 120.0),
-        Column::text(texts.tr("credit_notes.field.client"), 200.0),
-        Column::text(texts.tr("credit_notes.field.date"), 136.0),
-        Column::number(texts.tr("credit_notes.field.total"), 128.0),
-        Column::number(texts.tr("credit_notes.field.remaining"), 128.0),
-        Column::text(texts.tr("credit_notes.field.status"), 136.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| line_row(&rows[index], page);
-    let event = grid::show(
-        ui,
-        "credit_notes",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
-        texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(index),
-        GridEvent::More => Intent::More,
+    rows(ui, model, page, intents);
+}
+
+fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let panel = model.list.panel();
+    if panel.is_none() {
+        let selected = model.selected();
+        let open = egui::Button::new(texts.tr("credit_notes.open"));
+        if ui.add_enabled(selected.is_some(), open).clicked()
+            && let Some(id) = selected
+        {
+            intents.push(Intent::Open(id));
+        }
+    }
+    // An empty list offers its one create action in the panel (C47).
+    if panel != Some(Panel::NoData)
+        && crate::widgets::button::primary(ui, texts.tr("credit_notes.new"))
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+    {
+        intents.push(Intent::New);
+    }
+}
+
+/// Loading, empty, no match and error (FR-14).
+fn outside_rows(
+    ui: &mut egui::Ui,
+    panel: Panel,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
+    match state::show(ui, panel, Some(texts.tr("credit_notes.new")), texts) {
+        Some(PanelAction::Retry) => intents.push(Intent::Retry),
+        Some(PanelAction::Create) => intents.push(Intent::New),
+        None => {}
+    }
+    if panel == Panel::NoMatches {
+        ui.vertical_centered(|ui| {
+            if ui.button(texts.tr("invoices.filter.clear")).clicked() {
+                intents.push(Intent::Status(None));
+            }
+        });
+    }
+}
+
+fn rows(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<Intent>) {
+    let columns = columns(page.texts);
+    let spec = CoreSpec {
+        id_salt: SALT,
+        columns: &columns,
+        label: page.texts.tr("credit_notes.title"),
+        has_more: model.list.has_more(),
+        loading: model.paging,
+        texts: page.texts,
+    };
+    let lines = Lines {
+        lines: model.list.rows(),
+        page,
+    };
+    let asked = core_view::show(ui, &mut model.grid, &lines, &spec);
+    // The one Tab stop of the grid is named after its list.
+    intents.extend(asked.into_iter().map(|action| match action {
+        CoreAction::Selected(id) => Intent::Select(id),
+        CoreAction::Open(id) => Intent::Open(id),
+        CoreAction::More => Intent::More,
     }));
 }
