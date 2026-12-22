@@ -115,8 +115,8 @@ msgctxt "help.topic.transfer"
 msgid "Export your records to files and import them from files. Review the report before anything is applied."
 msgstr "Esporta i tuoi record in file e importali da file. Controlla il rapporto prima che venga applicato qualcosa."
 
-msgctxt "help.topic.settings"
-msgid "Language, regional formats, folders, numbering, document settings and the access of the command line and assistants."
+msgctxt "help.topic.settings_preferences"
+msgid "Theme and language are set in Preferences, which you open from Settings. Settings also holds regional formats, folders, numbering, document settings and the access of the command line and assistants."
 msgstr "Lingua, formati regionali, cartelle, numerazione, impostazioni dei documenti e accesso della riga di comando e degli assistenti. Tema e lingua si scelgono in Preferenze, che si apre da Impostazioni."
 
 msgctxt "help.topic.protection"

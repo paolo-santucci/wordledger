@@ -321,13 +321,16 @@ class RealTreeTest(unittest.TestCase):
         self.assertGreater(result.counts["contexts"], 50)
 
     def test_tk_32_identity_accepts_the_retired_grid_header_only_because_it_is_listed(self):
-        self.assertEqual(checker.REMOVED_CONTEXTS, frozenset({"shell.grid.loaded"}))
+        self.assertEqual(
+            checker.REMOVED_CONTEXTS, frozenset({"shell.grid.loaded", "help.topic.settings"})
+        )
         findings = checker.identity_findings(checker.REPOSITORY, checker.IDENTITY_BASELINE)
         self.assertEqual([str(f) for f in findings], [])
         unlisted = checker.identity_findings(
             checker.REPOSITORY, checker.IDENTITY_BASELINE, removed=frozenset())
         self.assertEqual(
-            {(f.rule, f.context) for f in unlisted}, {("identity-changed", "shell.grid.loaded")}
+            {(f.rule, f.context) for f in unlisted},
+            {("identity-changed", "shell.grid.loaded"), ("identity-changed", "help.topic.settings")},
         )
 
     def test_tk_32_restoring_the_retired_grid_header_fails_as_orphan(self):
