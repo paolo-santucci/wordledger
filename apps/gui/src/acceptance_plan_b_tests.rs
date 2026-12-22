@@ -161,6 +161,7 @@ enum ThemeStore {
     /// Accepts every choice.
     Scripted,
     /// The profile registry of the local backend.
+    #[cfg(target_os = "linux")]
     Real(wl_backend_local::GuiBackend),
     /// Refuses every choice, as the registry does while it is locked.
     Refused(BackendError),
@@ -337,6 +338,7 @@ impl Rig {
             Command::SetTheme(mode) => {
                 let stored = match &self.themes {
                     ThemeStore::Scripted => Ok(()),
+                    #[cfg(target_os = "linux")]
                     ThemeStore::Real(backend) => backend.set_theme(mode).map_err(Failure::from),
                     ThemeStore::Refused(error) => Err(Failure::from(*error)),
                 };
@@ -1438,7 +1440,9 @@ fn nfr_09_the_sort_keys_of_the_backend_are_the_ones_of_22e3d4e() {
 
 // 4. The theme round trip on the profile registry (FR-34, FR-35, NFR-10).
 
+#[cfg(target_os = "linux")]
 const CHILD: &str = "WL_PLAN_B_CHILD";
+#[cfg(target_os = "linux")]
 const PROFILE: &str = "plan-b-theme";
 
 /// Runs `body` in a child of this test binary whose data directory is its own,
@@ -1493,6 +1497,7 @@ fn stored(name: &str) -> Vec<std::path::PathBuf> {
 }
 
 /// A failure line of a page starts with this mark.
+#[cfg(target_os = "linux")]
 fn shows_failure(rig: &Rig) -> bool {
     rig.texts().iter().any(|text| text.contains('\u{26a0}'))
 }
