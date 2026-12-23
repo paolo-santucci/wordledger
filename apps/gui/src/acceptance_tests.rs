@@ -601,6 +601,13 @@ impl Window {
 
     /// Frames until every request is answered and the layout is still.
     pub(super) fn settle(&mut self) {
+        self.settle_seen(&mut |_| {});
+    }
+
+    /// [Self::settle], showing each request it answers to `seen` first, for a
+    /// test that counts what a key caused: a request that leaves while the
+    /// window settles is not lost to the count.
+    pub(super) fn settle_seen(&mut self, seen: &mut dyn FnMut(&Command)) {
         for _ in 0..20 {
             // As the window does: draw again while a repaint is asked for.
             for drawn in 0..60 {
@@ -613,6 +620,7 @@ impl Window {
             let asked: Vec<_> = self.commands.try_iter().collect();
             let mut answered = false;
             for command in asked {
+                seen(&command);
                 if let Some(event) = self.world.answer(command) {
                     self.events.send(event).expect("the window listens");
                     answered = true;
