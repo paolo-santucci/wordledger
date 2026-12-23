@@ -441,3 +441,335 @@ fn fr_ux_01_the_focus_outline_is_drawn_at_each_stop_of_a_scrolled_form() {
     }
     let _ = Kind::Page;
 }
+
+// --- TASK-22: Ctrl+S behind a modal in the whole window (FR-30, EC-33) and the
+// viewport coverage of the listed editors (FR-17) ---
+
+fn ctrl_s_does_nothing_behind_the_unsaved_changes_dialog(language: Language) {
+    let mut window = window(language);
+    window.go(Route::Jobs);
+    window.press("jobs.new");
+    window.press("jobs.choose_client");
+    window.press_named("Aster · CL-1");
+    let name = window.required("field.job.name");
+    window.enter(&name, "Manuale");
+    window.press("pricing.mode.free");
+    window.press("shell.navigation.menu");
+    window.press("clients.title");
+    let keep = window.tr("shell.unsaved.keep");
+    assert_eq!(window.focused(), keep, "{language:?}");
+
+    window.key(egui::Key::S, SAVE);
+
+    let title = window.tr("shell.unsaved.title");
+    assert!(
+        window.world.log.is_empty(),
+        "{language:?}: {:?}",
+        window.world.log
+    );
+    assert!(
+        window.texts().contains(&title),
+        "{language:?}: the dialog stays"
+    );
+    assert_eq!(window.focused(), keep, "{language:?}");
+
+    window.press("shell.unsaved.keep");
+
+    assert_eq!(
+        window.app.shell.routes.current(),
+        Route::Jobs,
+        "{language:?}"
+    );
+    assert!(
+        window.texts().iter().any(|shown| shown == "Manuale"),
+        "{language:?}"
+    );
+    window.key(egui::Key::S, SAVE);
+    assert_eq!(
+        window.world.log,
+        ["create_job"],
+        "{language:?}: saved once after the dialog"
+    );
+}
+
+#[test]
+fn fr_30_ctrl_s_behind_the_unsaved_changes_dialog_sends_no_save_and_keep_editing_returns_to_the_dirty_form()
+ {
+    for language in LANGUAGES {
+        ctrl_s_does_nothing_behind_the_unsaved_changes_dialog(language);
+    }
+}
+
+/// The C51 dialog over a dirty record editor: a unit is saved only after the
+/// owner confirms it, so the confirmation is the modal that Ctrl+S must not
+/// reach through. The archive confirmation is drawn by the list, with no
+/// editor beside it (see the report).
+#[test]
+fn fr_30_ctrl_s_behind_a_c51_confirmation_sends_no_write_and_saves_once_after_cancel() {
+    for language in LANGUAGES {
+        let mut window = window(language);
+        window.go(Route::Catalog);
+        window.press("catalog.tab.units");
+        window.open_row("word");
+        let name = window.required("field.unit.name");
+        window.enter(&name, " 2");
+
+        window.key(egui::Key::S, SAVE);
+        let title = window.tr("catalog.confirm.save_title");
+        assert!(
+            window.texts().contains(&title),
+            "{language:?}: the review is open"
+        );
+        window.key(egui::Key::S, SAVE);
+
+        assert!(
+            window.world.log.is_empty(),
+            "{language:?}: {:?}",
+            window.world.log
+        );
+        assert!(
+            window.texts().contains(&title),
+            "{language:?}: the review stays"
+        );
+
+        window.press("policy.confirm.cancel");
+        assert!(
+            !window.texts().contains(&title),
+            "{language:?}: Cancel closes it"
+        );
+        window.key(egui::Key::S, SAVE);
+        assert!(
+            window.texts().contains(&title),
+            "{language:?}: Ctrl+S asks again"
+        );
+        assert!(
+            window.world.log.is_empty(),
+            "{language:?}: asking is not writing"
+        );
+
+        window.press("catalog.confirm.save_accept");
+        assert_eq!(window.world.log, ["catalog_write"], "{language:?}");
+    }
+}
+
+#[test]
+fn fr_30_ctrl_s_behind_the_archive_confirmation_writes_nothing() {
+    for language in LANGUAGES {
+        let mut window = window(language);
+        window.go(Route::Catalog);
+        window.press("catalog.tab.units");
+        // Space selects the row; Enter would open its editor.
+        window.press_named("word");
+        window.press("catalog.archive");
+        let title = window.tr("catalog.confirm.archive_title");
+        assert!(
+            window.texts().contains(&title),
+            "{language:?}: archive is asked"
+        );
+
+        window.key(egui::Key::S, SAVE);
+
+        assert!(
+            window.world.log.is_empty(),
+            "{language:?}: {:?}",
+            window.world.log
+        );
+        assert!(
+            window.texts().contains(&title),
+            "{language:?}: the dialog stays"
+        );
+    }
+}
+
+/// One listed editor of spec 7.3 and the test that keeps its commit actions in
+/// the window: the source it lives in, its name and a text that proves the
+/// test opens this editor.
+struct Viewport {
+    editor: &'static str,
+    source: &'static str,
+    test: &'static str,
+    proof: &'static str,
+}
+
+const fn viewport(
+    editor: &'static str,
+    source: &'static str,
+    test: &'static str,
+    proof: &'static str,
+) -> Viewport {
+    Viewport {
+        editor,
+        source,
+        test,
+        proof,
+    }
+}
+
+const JOBS: &str = include_str!("features/jobs/tests.rs");
+const CLIENTS: &str = include_str!("features/clients/tests.rs");
+const PROJECTS: &str = include_str!("features/projects/projects_tests.rs");
+const QUOTES: &str = include_str!("features/quotes/quotes_tests.rs");
+const INVOICES: &str = include_str!("features/invoices/invoices_tests.rs");
+const CREDIT_NOTES: &str = include_str!("features/credit_notes/credit_notes_tests.rs");
+const PAYMENTS: &str = include_str!("features/payments/payments_tests.rs");
+const REFUNDS: &str = include_str!("features/refunds/refunds_tests.rs");
+const CATALOG: &str = include_str!("features/catalog/catalog_tests.rs");
+const PRICES: &str = include_str!("features/prices/prices_tests.rs");
+const RATES: &str = include_str!("features/rates/rates_tests.rs");
+const TEMPLATES: &str = include_str!("features/templates/templates_tests.rs");
+const SETTINGS: &str = include_str!("features/settings/groups_tests.rs");
+const FILES: &str = include_str!("features/files/files_tests.rs");
+
+const SETTINGS_TEST: &str = "the_commit_actions_stay_inside_the_window_at_every_scroll";
+const CLIENT_TEST: &str = "every_client_form_keeps_its_commit_bar_in_the_window";
+const PAYMENT_TEST: &str = "the_payment_commit_bar_is_fixed_in_every_editor";
+const REFUND_TEST: &str = "the_refund_commit_bar_is_fixed_in_every_editor";
+
+/// The editors of spec 7.3 (FR-17, FR-18).
+const LISTED_EDITORS: [Viewport; 30] = [
+    viewport(
+        "job",
+        JOBS,
+        "fr_17_the_job_editor_keeps_its_commit_bar_in_the_window",
+        "",
+    ),
+    viewport("client", CLIENTS, CLIENT_TEST, "(\"client\","),
+    viewport("contact", CLIENTS, CLIENT_TEST, "(\"contact\","),
+    viewport("client history", CLIENTS, CLIENT_TEST, "(\"entry\","),
+    viewport(
+        "project",
+        PROJECTS,
+        "fr_17_the_project_editor_keeps_its_commit_bar_in_the_window",
+        "",
+    ),
+    viewport(
+        "quote header",
+        QUOTES,
+        "fr_17_the_quote_editor_keeps_its_commit_bar_in_the_window",
+        "",
+    ),
+    viewport(
+        "quote item",
+        QUOTES,
+        "fr_17_the_item_editor_keeps_its_actions_in_the_window",
+        "",
+    ),
+    viewport(
+        "invoice draft",
+        INVOICES,
+        "the_invoice_draft_keeps_its_commit_bar_in_the_window_and_after_its_fields",
+        "",
+    ),
+    viewport(
+        "invoice issue review",
+        INVOICES,
+        "the_invoice_issue_review_keeps_its_actions_in_the_window_and_enter_never_accepts",
+        "",
+    ),
+    viewport(
+        "credit note draft",
+        CREDIT_NOTES,
+        "the_credit_note_draft_keeps_its_commit_bar_in_the_window_and_after_its_fields",
+        "",
+    ),
+    viewport(
+        "credit note issue review",
+        CREDIT_NOTES,
+        "the_credit_note_issue_review_keeps_its_actions_in_the_window_and_enter_never_accepts",
+        "",
+    ),
+    viewport("payment record", PAYMENTS, PAYMENT_TEST, "(\"record\","),
+    viewport("payment allocate", PAYMENTS, PAYMENT_TEST, "(\"allocate\","),
+    viewport("payment reversal", PAYMENTS, PAYMENT_TEST, "(\"reversal\","),
+    viewport("refund record", REFUNDS, REFUND_TEST, "(\"record\","),
+    viewport("refund allocate", REFUNDS, REFUND_TEST, "(\"allocate\","),
+    viewport("refund reversal", REFUNDS, REFUND_TEST, "(\"reversal\","),
+    viewport(
+        "catalog entry",
+        CATALOG,
+        "every_catalog_editor_keeps_its_commit_bar_in_the_window",
+        "",
+    ),
+    viewport(
+        "price",
+        PRICES,
+        "the_price_editor_keeps_its_commit_bar_in_the_window",
+        "",
+    ),
+    viewport(
+        "rate",
+        RATES,
+        "the_rate_editor_keeps_its_commit_bar_in_the_window",
+        "",
+    ),
+    viewport(
+        "template defaults",
+        TEMPLATES,
+        "nfr_08_the_defaults_actions_stay_inside_the_window_at_every_scroll_position",
+        "",
+    ),
+    viewport("issuer", SETTINGS, SETTINGS_TEST, "name: \"issuer\""),
+    viewport(
+        "document settings",
+        SETTINGS,
+        SETTINGS_TEST,
+        "name: \"documents\"",
+    ),
+    viewport("numbering", SETTINGS, SETTINGS_TEST, "name: \"numbering\""),
+    viewport("settings mode", SETTINGS, SETTINGS_TEST, "name: \"mode\""),
+    viewport("folders", SETTINGS, SETTINGS_TEST, "name: \"folders\""),
+    viewport(
+        "file association",
+        FILES,
+        "nfr_08_the_association_actions_stay_inside_the_window_at_every_scroll_position",
+        "",
+    ),
+    viewport(
+        "payment allocation reversal",
+        PAYMENTS,
+        PAYMENT_TEST,
+        "\"allocation reversal\"",
+    ),
+    viewport(
+        "refund allocation reversal",
+        REFUNDS,
+        REFUND_TEST,
+        "\"allocation reversal\"",
+    ),
+    viewport(
+        "settings status",
+        SETTINGS,
+        SETTINGS_TEST,
+        "name: \"status\"",
+    ),
+];
+
+/// Whether `source` holds `test` as an active test, not skipped.
+fn is_active_test(source: &str, test: &str) -> bool {
+    let Some(at) = source.find(&format!("fn {test}(")) else {
+        return false;
+    };
+    let before = source[..at].trim_end();
+    let attribute = before.lines().last().unwrap_or_default().trim();
+    attribute == "#[test]"
+}
+
+#[test]
+fn fr_17_every_listed_editor_has_a_viewport_test() {
+    let missing: Vec<String> = LISTED_EDITORS
+        .iter()
+        .filter(|row| !is_active_test(row.source, row.test) || !row.source.contains(row.proof))
+        .map(|row| format!("{}: {}", row.editor, row.test))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "editors without a viewport test: {missing:#?}"
+    );
+}
+
+#[test]
+fn fr_17_a_viewport_test_that_is_missing_is_found() {
+    assert!(!is_active_test(JOBS, "no_such_test_exists"));
+    assert!(!is_active_test("fn a_test() {}", "a_test"));
+    assert!(is_active_test("#[test]\nfn a_test() {}", "a_test"));
+}

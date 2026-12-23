@@ -20,8 +20,10 @@ use super::view::{Page, status_word};
 use super::view_review::{commit_buttons, entry, outcome};
 use super::worker::Record;
 use crate::features::documents;
+use crate::forms::flow::action_button;
 use crate::forms::pricing_editor::localized;
 use crate::widgets::amount::{available, gain_or_loss};
+use crate::widgets::button::ActionRole;
 use crate::widgets::form;
 use crate::widgets::metrics::PICKER_WIDTH;
 use crate::widgets::scroll;
@@ -97,9 +99,14 @@ fn details(ui: &mut egui::Ui, record: &Record, page: Page, intents: &mut Vec<Int
     };
     status::label(ui, tone, texts.tr(status_word(row.status)));
     if row.status == DocumentStatus::Issued {
-        let void = egui::Button::new(texts.tr("credit_notes.void"));
         let blocked = !view.void_blockers.is_empty();
-        if ui.add_enabled(!blocked, void).clicked() {
+        let void = action_button(
+            ui,
+            Some(ActionRole::Destructive),
+            !blocked,
+            texts.tr("credit_notes.void"),
+        );
+        if void.clicked() {
             intents.push(Intent::Void);
         }
         if blocked {

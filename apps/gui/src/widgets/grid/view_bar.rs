@@ -19,6 +19,7 @@ use wl_backend_api::{
 use super::layout::LayoutRefusal;
 use super::model::{GridModel, GridQuery};
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::dialog::{self, Confirmation};
 
 /// A query as text, in the two fields of a [`ViewDefinition`].
@@ -385,10 +386,8 @@ fn view_items(
         memory.focus = true;
         ui.close();
     }
-    if ui
-        .button(texts.tr_args("grid.views.delete", &args))
-        .clicked()
-    {
+    let delete = texts.tr_args("grid.views.delete", &args);
+    if button::add(ui, ActionRole::Destructive, true, &delete).clicked() {
         memory.mode = Mode::Deleting {
             id: view.id,
             revision: view.revision,
@@ -495,7 +494,7 @@ fn confirm_delete(
         title: &title,
         consequences: &[note],
         accept: texts.tr("grid.views.delete_accept"),
-        role: crate::widgets::button::ActionRole::Primary,
+        role: ActionRole::Destructive,
     };
     let answer = dialog::show(ui.ctx(), &dialog, &mut memory.focus, texts)?;
     *memory = Memory::default();
@@ -503,4 +502,190 @@ fn confirm_delete(
         id,
         expected_revision: revision,
     })
+}
+
+/// Test support shared by the tests of the destructive roles (FR-27, FR-28):
+/// what a view paints, and whether a painted label sits on the C12 fill.
+#[cfg(test)]
+pub(crate) mod role_probe {
+    use eframe::egui::{self, Shape, epaint::ClippedShape};
+    use wl_design_system::ColorRole;
+
+    use crate::widgets::palette::Role;
+
+    /// Light, then dark.
+    pub const THEMES: [bool; 2] = [false, true];
+
+    /// The shapes of the last of eight frames of `show` in one theme; a dialog
+    /// takes a frame to be measured and some time to fade in.
+    pub fn drawn(dark: bool, mut show: impl FnMut(&mut egui::Ui)) -> Vec<ClippedShape> {
+        let ctx = egui::Context::default();
+        let visuals = if dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        };
+        ctx.set_visuals(visuals);
+        let mut shapes = Vec::new();
+        // The clock advances so that a dialog finishes fading in: a fading
+        // fill is not the role's colour yet.
+        for frame in 0..8 {
+            let input = egui::RawInput {
+                time: Some(f64::from(frame) * 0.2),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 4000.0),
+                )),
+                ..Default::default()
+            };
+            shapes = ctx
+                .run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| show(ui));
+                })
+                .shapes;
+        }
+        shapes
+    }
+
+    fn flatten<'a>(shape: &'a Shape, found: &mut Vec<&'a Shape>) {
+        match shape {
+            Shape::Vec(inner) => inner.iter().for_each(|shape| flatten(shape, found)),
+            other => found.push(other),
+        }
+    }
+
+    /// For each place `label` was painted, whether a rectangle in the C12
+    /// `danger_bg` fill is under its centre.
+    fn on_fill(shapes: &[ClippedShape], dark: bool, label: &str) -> Vec<bool> {
+        let mut flat = Vec::new();
+        shapes
+            .iter()
+            .for_each(|clipped| flatten(&clipped.shape, &mut flat));
+        let danger = Role::of_role(ColorRole::DangerBg).of(dark);
+        let fills = |at: egui::Pos2| {
+            flat.iter().any(|shape| {
+                matches!(shape, Shape::Rect(rect) if rect.fill == danger && rect.rect.contains(at))
+            })
+        };
+        flat.iter()
+            .filter_map(|shape| match shape {
+                Shape::Text(text) if text.galley.text() == label => {
+                    Some(text.pos + text.galley.rect.center().to_vec2())
+                }
+                _ => None,
+            })
+            .map(fills)
+            .collect()
+    }
+
+    /// The button named `label` is drawn with the destructive role.
+    #[track_caller]
+    pub fn assert_destructive(shapes: &[ClippedShape], dark: bool, label: &str) {
+        let found = on_fill(shapes, dark, label);
+        assert!(
+            !found.is_empty() && found.iter().all(|fill| *fill),
+            "{label:?} is not destructive (dark {dark}): {found:?}"
+        );
+    }
+
+    /// The button named `label` is drawn, and not with the destructive role.
+    #[track_caller]
+    pub fn assert_not_destructive(shapes: &[ClippedShape], dark: bool, label: &str) {
+        let found = on_fill(shapes, dark, label);
+        assert!(
+            !found.is_empty() && found.iter().all(|fill| !*fill),
+            "{label:?} is destructive or missing (dark {dark}): {found:?}"
+        );
+    }
+
+    /// The key as one frame of input.
+    pub fn key(key: egui::Key) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::default(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::role_probe::{THEMES, assert_destructive, assert_not_destructive, drawn};
+    use super::*;
+    use crate::i18n::catalog;
+    use wl_backend_api::{Language, ModuleId, RecordId};
+
+    fn saved() -> SavedView {
+        SavedView {
+            id: ViewId(RecordId::from_bytes([1; 16])),
+            revision: 3,
+            module: ModuleId::new("jobs").expect("a module"),
+            kind: ViewKind::View,
+            name: "Late".to_owned(),
+            definition: ViewDefinition {
+                v: ViewDefinition::VERSION,
+                filter: String::new(),
+                sort: None,
+                columns: Vec::new(),
+                group_by: None,
+                widgets: Vec::new(),
+            },
+            dropped_columns: Vec::new(),
+        }
+    }
+
+    fn spec(views: &[SavedView]) -> ViewBarSpec<'_> {
+        ViewBarSpec {
+            id_salt: "roles",
+            kind: ViewKind::View,
+            views,
+            dropped: 0,
+            texts: catalog(Language::En),
+        }
+    }
+
+    #[test]
+    fn deleting_a_view_is_destructive_and_applying_updating_or_renaming_it_is_not() {
+        let texts = catalog(Language::En);
+        let views = [saved()];
+        for dark in THEMES {
+            let mut memory = Memory::default();
+            let shapes = drawn(dark, |ui| {
+                view_items(ui, &spec(&views), &views[0], &mut memory);
+            });
+            assert_destructive(
+                &shapes,
+                dark,
+                &texts.tr_args("grid.views.delete", &[("name", "Late")]),
+            );
+            for neutral in ["grid.views.apply", "grid.views.update", "grid.views.rename"] {
+                let label = texts.tr_args(neutral, &[("name", "Late")]);
+                assert_not_destructive(&shapes, dark, &label);
+            }
+        }
+    }
+
+    #[test]
+    fn the_delete_confirmation_accepts_with_the_destructive_role_and_keeps_the_cancel_focus() {
+        let texts = catalog(Language::En);
+        let views = [saved()];
+        for dark in THEMES {
+            let mut memory = Memory {
+                mode: Mode::Deleting {
+                    id: views[0].id,
+                    revision: 3,
+                    name: "Late".to_owned(),
+                },
+                focus: true,
+                ..Memory::default()
+            };
+            let shapes = drawn(dark, |ui| {
+                assert_eq!(confirm_delete(ui, &spec(&views), &mut memory), None);
+            });
+            assert_destructive(&shapes, dark, texts.tr("grid.views.delete_accept"));
+            assert_not_destructive(&shapes, dark, texts.tr("policy.confirm.cancel"));
+        }
+    }
 }

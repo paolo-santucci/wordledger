@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use wl_backend_api::{
     BackendError, CancelToken, CreditNoteId, DocumentTarget, DocumentType, InvoiceId, Language,
     OperationId, ParamValue, ParamValues, PreviewPages, PreviewRequest, PreviewSource, RecordKind,
-    RecordRef, Result,
+    RecordRef, Result, check_page_range,
 };
 
 use super::facts::{self, InvoiceParts, SnapshotCodec};
@@ -22,11 +22,7 @@ use crate::finance::invoices::DEFAULT_TERMS_DAYS;
 use crate::finance::views::{currency, price_draft};
 use crate::finance::{StoredClientFacts, credits};
 use crate::runner::{Ctx, UseCase};
-use crate::templates::TemplateFileRole;
 use crate::{AccessGate, BusinessStore, Fingerprinter, ProfileLock};
-
-/// The most pages one request renders.
-const MAX_PAGES: u32 = 8;
 
 /// Renders pages of a record, a stored rendition or a sample. It writes nothing
 /// and allocates no number; a draft carries a draft marker instead.
@@ -36,10 +32,7 @@ pub fn preview<S: BusinessStore>(
     request: &PreviewRequest,
     cancel: &CancelToken,
 ) -> Result<PreviewPages> {
-    let pages = request.first_page..=request.last_page;
-    if *pages.start() == 0 || pages.is_empty() || pages.end() - pages.start() >= MAX_PAGES {
-        return Err(BackendError::InvalidValue);
-    }
+    check_page_range(request.first_page, request.last_page)?;
     let Source { sheet, template } = run.read(OperationId::DocumentPreview, |tx, ctx| {
         match &request.source {
             PreviewSource::Record(record) => record_source(tx, ctx, ports, record, request),
@@ -257,11 +250,7 @@ where
             explicit: request.template,
         },
     )?;
-    let sample = tx
-        .version_files(template.version)?
-        .into_iter()
-        .find(|file| file.role == TemplateFileRole::Sample)
-        .ok_or(BackendError::TemplateInvalid)?;
-    let sheet = Sheet::decode(ports.codec, doc_type, &ports.blobs.get(&sample.sha256)?)?;
+    let sample = ports.templates.sample(tx, template.version)?;
+    let sheet = Sheet::decode(ports.codec, doc_type, &sample)?;
     Ok(Source { sheet, template })
 }

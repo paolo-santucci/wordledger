@@ -8,7 +8,7 @@ mod markdown;
 mod ports;
 mod service;
 
-pub use markdown::CmarkParser;
+pub use markdown::{CmarkParser, plain_text};
 pub use ports::{
     ArticleFiles, ArticleRecord, ArticleStore, MarkdownParser, StoredArticle, WriteOutcome,
 };

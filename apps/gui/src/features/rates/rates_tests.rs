@@ -7,8 +7,8 @@ use wl_backend_api::*;
 
 use super::model::Model;
 use super::worker::handle;
-use crate::features::Feature;
 use crate::features::catalog::harness::{Frame, Screen};
+use crate::features::{Feature, PageLayout};
 use crate::worker::Command;
 
 fn id(n: u8) -> ExchangeRateId {
@@ -58,8 +58,12 @@ struct Desk {
 
 impl Desk {
     fn new(language: Language, rows: Vec<ExchangeRateView>) -> Self {
+        Self::in_screen(Screen::new(language), rows)
+    }
+
+    fn in_screen(screen: Screen, rows: Vec<ExchangeRateView>) -> Self {
         let desk = Self {
-            screen: Screen::new(language),
+            screen,
             model: Model::default(),
             backend: MockBackend::new(),
         };
@@ -233,4 +237,24 @@ fn a_stale_plan_asks_to_keep_the_draft_or_reload() {
     let frame = desk.press("shell.conflict.keep");
     assert!(!desk.shows(&frame, "shell.conflict.title"));
     assert!(desk.model.is_dirty());
+}
+
+// --- TASK-13: the commit bar of the rate editor stays in the window (FR-17, FR-18) ---
+
+#[test]
+fn the_rate_editor_keeps_its_commit_bar_in_the_window() {
+    for (width, height) in [(900.0, 640.0), (1440.0, 900.0), (900.0, 300.0)] {
+        let screen = Screen::windowed(Language::En, width, height);
+        let mut desk = Desk::in_screen(screen, Vec::new());
+        desk.backend.queue("finance_today", ok(day("2026-12-06")));
+        desk.press("rates.new");
+        let plan = desk.screen.tr("rates.plan");
+        crate::features::catalog::harness::assert_fixed_bar(
+            &mut desk.screen,
+            &mut desk.model,
+            &plan,
+        );
+        desk.model.close_editor();
+        assert_eq!(desk.model.page_layout(), PageLayout::ShellScroll);
+    }
 }

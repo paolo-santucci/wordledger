@@ -17,7 +17,9 @@ use wl_backend_api::{
 use super::model::{Allocating, Intent, Model, Recording, refused_amount};
 use super::view_record::{Page, allocation};
 use crate::forms::cash::{AllocationRow, Entries};
-use crate::forms::flow::{self, Flow, Refused, Step, Typed, entry, failed, figure, shown_date};
+use crate::forms::flow::{
+    self, Actions, Barred, Flow, Readiness, Refused, Step, Typed, entry, failed, figure, shown_date,
+};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::amount::{amount, available};
@@ -25,22 +27,27 @@ use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, Field};
 use crate::widgets::metrics::{FIELD_GAP, SECTION_GAP};
 use crate::widgets::picker::Picker;
-use crate::widgets::scroll;
 
-/// The shared commit buttons, as the intents of this module.
-pub(super) fn commit_buttons<E: Typed>(
-    ui: &mut egui::Ui,
-    flow: &Flow<E>,
-    plan: &'static str,
-    accept: &'static str,
-    texts: &'static Catalog,
-    intents: &mut Vec<Intent>,
-) {
-    let step = flow::commit_buttons(ui, flow, plan, accept, texts);
-    intents.extend(step.map(|step| match step {
+/// What the fixed bar asked for, as the intents of this module.
+pub(super) fn bar_intents(barred: Barred, intents: &mut Vec<Intent>) {
+    intents.extend(barred.step.map(|step| match step {
         Step::Plan => Intent::Plan,
         Step::Commit => Intent::Commit,
     }));
+    if barred.cancel {
+        intents.push(Intent::Close);
+    }
+}
+
+/// The editor frame of this module: body above, commit bar below (C31).
+pub(super) fn framed(
+    ui: &mut egui::Ui,
+    salt: &'static str,
+    (plan, accept): (&'static str, &'static str),
+    texts: &'static Catalog,
+    body: impl FnOnce(&mut egui::Ui) -> Readiness,
+) -> Barred {
+    flow::framed(ui, salt, Actions { plan, accept }, texts, body)
 }
 
 /// The failure at the commit bar; a refused amount is already beside its
@@ -79,29 +86,20 @@ pub fn show(
     } else {
         "refunds.record.title"
     }));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
     if reviewing && ui.button(texts.tr("refunds.review.edit")).clicked() {
         intents.push(Intent::Amend);
     }
-    let area = egui::ScrollArea::vertical().id_salt("refund-form");
-    scroll::show(ui, area, |ui| {
+    let labels = ("refunds.review", "refunds.record.confirm");
+    let barred = framed(ui, "refund-form", labels, texts, |ui| {
         if reviewing {
             review(ui, recording, &Page { language, texts });
         } else {
             entries(ui, recording, &Page { language, texts }, intents);
         }
         outcome(ui, &recording.flow, texts, intents);
-        commit_buttons(
-            ui,
-            &recording.flow,
-            "refunds.review",
-            "refunds.record.confirm",
-            texts,
-            intents,
-        );
+        recording.flow.readiness()
     });
+    bar_intents(barred, intents);
     let title = texts.tr("refunds.client.choose");
     if let Some(event) = recording.picker.show(ui.ctx(), title, None, texts) {
         intents.push(Intent::Picker(event));
@@ -137,14 +135,11 @@ pub fn allocate(
     };
     let reviewing = allocating.flow.plan().is_some();
     ui.strong(texts.tr("refunds.allocate.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
     if reviewing && ui.button(texts.tr("refunds.review.edit")).clicked() {
         intents.push(Intent::Amend);
     }
-    let area = egui::ScrollArea::vertical().id_salt("refund-allocation");
-    scroll::show(ui, area, |ui| {
+    let labels = ("refunds.allocate.review", "refunds.allocate.confirm");
+    let barred = framed(ui, "refund-allocation", labels, texts, |ui| {
         page.field(ui, "refunds.field.code", &allocating.code);
         figure(
             ui,
@@ -184,15 +179,9 @@ pub fn allocate(
         }
         let flow = &allocating.flow;
         outcome(ui, flow, texts, intents);
-        commit_buttons(
-            ui,
-            flow,
-            "refunds.allocate.review",
-            "refunds.allocate.confirm",
-            texts,
-            intents,
-        );
+        flow.readiness()
     });
+    bar_intents(barred, intents);
     choose_credit(ui, &mut allocating.credits.picker, texts, intents);
 }
 

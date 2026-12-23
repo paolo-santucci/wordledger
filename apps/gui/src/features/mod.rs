@@ -106,6 +106,15 @@ pub trait RecordHost {
     fn dataset_changed(&mut self);
 }
 
+/// How a page is scrolled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageLayout {
+    /// The shell wraps the page in one vertical scroll area.
+    ShellScroll,
+    /// The page scrolls its own body above a fixed bar (`form::editor`).
+    OwnScroll,
+}
+
 /// What the shell needs of a module. The defaults are those of a module without
 /// an open form.
 pub trait Feature {
@@ -115,6 +124,11 @@ pub trait Feature {
     /// The dataset may have changed (a new activation epoch): drop every cached
     /// page and record, keep the drafts and count a save in flight as failed.
     fn invalidate(&mut self);
+
+    /// `OwnScroll` while an editor drawn with `form::editor` is open.
+    fn page_layout(&self) -> PageLayout {
+        PageLayout::ShellScroll
+    }
 
     fn is_dirty(&self) -> bool {
         false

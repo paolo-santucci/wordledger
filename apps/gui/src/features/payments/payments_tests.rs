@@ -691,3 +691,193 @@ fn a_legacy_payment_is_read_only() {
     let expected: BTreeSet<String> = [desk.screen.tr("payments.back")].into();
     assert_eq!(desk.controls(), expected);
 }
+
+// --- TASK-15: fixed commit bar for the payment forms (FR-17, FR-18, FR-30) ---
+
+use crate::features::{Feature, PageLayout};
+use crate::forms::flow::window::{Window, assert_fixed_bar};
+use crate::shell::Leave;
+use allocation_tests::{add_invoice, settling};
+
+/// Every payment editor, with the names of its action and of Cancel.
+fn editors() -> Vec<(&'static str, Desk, &'static str)> {
+    let mut all = vec![("record", recording(Language::En), "payments.review")];
+
+    let mut desk = settling(Language::En, "USD", "950");
+    desk.enter_required("payments.field.allocation_amount", "950");
+    all.push(("record with an allocation", desk, "payments.review"));
+
+    let mut desk = opened(Language::En, view(row()));
+    desk.press("payments.allocate");
+    add_invoice(&mut desk);
+    all.push(("allocate", desk, "payments.allocate.review"));
+
+    let mut desk = opened(Language::En, view(row()));
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-02")));
+    desk.press("payments.reverse");
+    all.push(("reversal", desk, "payments.reversal.review"));
+
+    let found = CashView {
+        settlements: vec![allocation()],
+        ..view(row())
+    };
+    let mut desk = opened(Language::En, found);
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-12-13")));
+    desk.backend
+        .queue("invoice", Ok(allocation_tests::invoice()));
+    let undo = desk.screen.tr("payments.allocation.reverse");
+    desk.press_named(&format!("{undo} · IV-5"));
+    all.push((
+        "allocation reversal",
+        desk,
+        "payments.allocation.reversal.review",
+    ));
+    all
+}
+
+#[test]
+fn the_payment_commit_bar_is_fixed_in_every_editor() {
+    for (label, mut desk, action) in editors() {
+        let layout = Feature::page_layout(&desk.model);
+        assert_eq!(layout, PageLayout::OwnScroll, "{label}");
+        let names = (
+            desk.screen.tr(action),
+            desk.screen.tr("shell.commit.cancel"),
+        );
+        let names = (names.0.as_str(), names.1.as_str());
+        assert_fixed_bar(&mut desk.model, Language::En, names, label);
+        desk.press("shell.commit.cancel");
+        assert_eq!(
+            desk.screen.left,
+            Some(Leave::Editor),
+            "{label}: Cancel leaves"
+        );
+        desk.model.close_editor();
+        let layout = Feature::page_layout(&desk.model);
+        assert_eq!(layout, PageLayout::ShellScroll, "{label} closed");
+    }
+}
+
+#[test]
+fn ctrl_s_behind_a_modal_sends_nothing_on_a_payment_form() {
+    let mut desk = recording(Language::En);
+    let mut window = Window::new(Language::En, 900.0, 640.0);
+    window.settle(&mut desk.model);
+    window.commands.clear();
+    window.modal(true);
+    let save = egui::Event::Key {
+        key: egui::Key::S,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    window.frame(&mut desk.model, vec![save]);
+    window.settle(&mut desk.model);
+    assert!(window.commands.is_empty());
+    assert!(Feature::is_dirty(&desk.model), "the draft stays");
+}
+
+// --- TASK-19: the destructive roles of the payment actions (BUG-009, FR-27, C12, C51) ---
+
+use crate::forms::flow::window::assert_roles;
+
+fn named(desk: &Desk, keys: &[&'static str]) -> Vec<String> {
+    keys.iter().map(|key| desk.screen.tr(key)).collect()
+}
+
+#[test]
+fn reversing_a_payment_or_an_allocation_is_destructive_and_allocating_is_not() {
+    let found = CashView {
+        settlements: vec![allocation()],
+        ..view(row())
+    };
+    let mut desk = opened(Language::En, found);
+    desk.sync();
+    let undo = desk.screen.tr("payments.allocation.reverse");
+    let mut destructive = named(&desk, &["payments.reverse"]);
+    destructive.push(format!("{undo} · IV-5"));
+    let other = named(&desk, &["payments.allocate", "payments.back"]);
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&destructive, &other),
+        "record",
+    );
+}
+
+#[test]
+fn the_accept_of_a_payment_reversal_is_destructive_and_the_one_of_a_payment_is_not() {
+    let mut desk = opened(Language::En, view(row()));
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-02")));
+    desk.press("payments.reverse");
+    desk.enter_required("payments.field.reason", "Entered twice");
+    desk.backend.queue("reverse_payment", reversal_plan());
+    desk.press("payments.reversal.review");
+    let roles = (
+        named(&desk, &["payments.reversal.confirm"]),
+        named(&desk, &["shell.commit.cancel"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "reversal",
+    );
+
+    let mut desk = recording(Language::En);
+    desk.backend.queue("record_payment", record_plan(row()));
+    desk.press("payments.review");
+    let roles = (Vec::new(), named(&desk, &["payments.record.confirm"]));
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "record",
+    );
+}
+
+#[test]
+fn the_accept_of_an_allocation_reversal_is_destructive() {
+    let found = CashView {
+        settlements: vec![allocation()],
+        ..view(row())
+    };
+    let mut desk = opened(Language::En, found);
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-12-13")));
+    desk.backend
+        .queue("invoice", Ok(allocation_tests::invoice()));
+    let undo = desk.screen.tr("payments.allocation.reverse");
+    desk.press_named(&format!("{undo} · IV-5"));
+    desk.enter_required("payments.field.reason", "Wrong invoice");
+    let preview = SettlementPreview {
+        settlements: Vec::new(),
+        adjustments: Vec::new(),
+        balances: Vec::new(),
+        unallocated_before: None,
+        unallocated_after: None,
+    };
+    let planned = plan(
+        OperationId::SettlementReverse,
+        FinancialPreview::Settlement(preview),
+    );
+    desk.backend.queue(
+        "reverse_settlement",
+        Ok::<_, BackendError>(Outcome::<SettlementView>::Planned(planned)),
+    );
+    desk.press("payments.allocation.reversal.review");
+    let roles = (
+        named(&desk, &["payments.allocation.reversal.confirm"]),
+        named(&desk, &["shell.commit.cancel"]),
+    );
+    assert_roles(
+        &mut desk.model,
+        Language::En,
+        (&roles.0, &roles.1),
+        "allocation reversal",
+    );
+}

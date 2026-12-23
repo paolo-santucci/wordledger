@@ -9,8 +9,8 @@
 use eframe::egui;
 use wl_backend_api::{
     Amount, DifferenceKind, DocumentStatus, FinanceFlag, InvoiceDetail, InvoiceTotalsView,
-    Language, LegacyInvoiceView, RateSnapshotView, RateSource, RecordRef, SettlementKindView,
-    SettlementView,
+    Language, LegacyInvoiceView, RateSnapshotView, RateSource, RecordKind, RecordRef,
+    SettlementKindView, SettlementView,
 };
 
 use super::Model;
@@ -19,10 +19,12 @@ use super::view::{date, flag_word, money, state_text, status_word};
 use super::view_draft::exclusion_word;
 use super::worker::{Invoice, Record};
 use crate::features::documents;
+use crate::forms::flow::action_button;
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::amount::{amount, available, gain_or_loss};
+use crate::widgets::button::ActionRole;
 use crate::widgets::form::read_only;
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::scroll;
@@ -95,7 +97,7 @@ pub fn show(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: 
         }
         Some(Record::Invoice(invoice)) => {
             let busy = model.action.pending.is_some();
-            actions(ui, &page, &invoice.detail, busy, intents);
+            actions(ui, &page, invoice, busy, intents);
             let issued = model.issued.as_ref();
             if let Some((_, evidence)) = issued.filter(|(id, _)| *id == invoice.detail.id) {
                 documents::panel::result(ui, evidence, texts);
@@ -125,10 +127,11 @@ fn record(ui: &mut egui::Ui, page: &Page, client: &str, invoice: &Invoice) {
 fn actions(
     ui: &mut egui::Ui,
     page: &Page,
-    detail: &InvoiceDetail,
+    invoice: &Invoice,
     busy: bool,
     intents: &mut Vec<Intent>,
 ) {
+    let detail = &invoice.detail;
     let offered: &[(&str, Intent)] = match detail.status {
         DocumentStatus::Draft => &[
             ("invoices.review", Intent::Review),
@@ -141,8 +144,11 @@ fn actions(
     let blocked = detail.status == DocumentStatus::Issued && !detail.void_blockers.is_empty();
     ui.horizontal_wrapped(|ui| {
         for (name, intent) in offered {
-            let button = egui::Button::new(page.texts.tr(name));
-            if ui.add_enabled(!busy && !blocked, button).clicked() {
+            // Discarding a draft and voiding an invoice end it (C12).
+            let role =
+                matches!(intent, Intent::Discard | Intent::Void).then_some(ActionRole::Destructive);
+            let enabled = !busy && !blocked;
+            if action_button(ui, role, enabled, page.texts.tr(name)).clicked() {
                 intents.push(*intent);
             }
         }
@@ -172,7 +178,8 @@ fn actions(
     if blocked {
         let reason = page.texts.tr("invoices.void.blocked");
         status::label(ui, Tone::Warning, reason);
-        page.field(ui, "invoices.field.blockers", &named(&detail.void_blockers));
+        let blockers = blocker_labels(invoice, page).join("; ");
+        page.field(ui, "invoices.field.blockers", &blockers);
     }
 }
 
@@ -334,6 +341,48 @@ fn settlement(ui: &mut egui::Ui, page: &Page, detail: &InvoiceDetail, found: &Se
         let value = format!("{on} · {}", reversal.reason);
         page.field(ui, "invoices.field.reversed", &value);
     }
+}
+
+/// What names each record that blocks voiding (FR-19): a document by its
+/// number or code, a settlement by its kind, its date and the code of the other
+/// leg where it has one. A settlement whose view was not read gets the generic
+/// word, never nothing.
+pub(super) fn blocker_labels(invoice: &Invoice, page: &Page) -> Vec<String> {
+    let blockers = &invoice.detail.void_blockers;
+    blockers
+        .iter()
+        .map(|record| match record.kind {
+            RecordKind::Settlement => settlement_label(invoice, page, record),
+            _ => named_one(record).unwrap_or_else(|| page.texts.tr(GENERIC_SETTLEMENT).to_owned()),
+        })
+        .collect()
+}
+
+const GENERIC_SETTLEMENT: &str = "invoices.settlement_kind.unknown";
+
+fn settlement_label(invoice: &Invoice, page: &Page, record: &RecordRef) -> String {
+    let (language, texts) = (page.language, page.texts);
+    let view = |found: &&SettlementView| found.id.is_some_and(|id| id.0 == record.id);
+    let Some(found) = invoice.settlements.iter().find(view) else {
+        return texts.tr(GENERIC_SETTLEMENT).to_owned();
+    };
+    let on = date(Some(found.effective_on), language, texts);
+    let other = found
+        .legs
+        .iter()
+        .find(|leg| leg.record.id != invoice.detail.id.0);
+    let code = other.and_then(|leg| named_one(&leg.record));
+    let parts = [
+        Some(texts.tr(kind_word(found.kind)).to_owned()),
+        Some(on),
+        code,
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+fn named_one(record: &RecordRef) -> Option<String> {
+    let name = record.number.as_deref().or(record.code.as_deref());
+    name.map(str::to_owned)
 }
 
 fn named(records: &[RecordRef]) -> String {

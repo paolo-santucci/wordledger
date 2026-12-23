@@ -29,7 +29,7 @@ use wl_backend_api::{
     TemplateView,
 };
 
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::messages::Failure;
 use crate::widgets::form::Commit;
 use crate::widgets::paged::Remote;
@@ -198,6 +198,7 @@ impl Model {
         };
         match editor.apply(tag, result) {
             editor::Outcome::Nothing => {}
+            editor::Outcome::Rewritten => self.preview.forget(),
             editor::Outcome::Promoted(version) => {
                 self.notice = Some(Notice::Promoted(version.reference.version_no));
                 self.leave_to_history();
@@ -539,6 +540,13 @@ impl Feature for Model {
             editor.invalidate();
         }
         self.deriving = None;
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        match (self.screen, self.tab) {
+            (Screen::Tabs, Tab::Defaults) => PageLayout::OwnScroll,
+            _ => PageLayout::ShellScroll,
+        }
     }
 
     fn is_dirty(&self) -> bool {

@@ -9,11 +9,12 @@ mod m5;
 use std::{fs, path::Path};
 
 use m5::{blobs, chosen, created, entry, isolated, profile_name, store, stored_zip};
+use wl_application::templates::TemplateTx;
 use wl_application::{BusinessStore, BusinessTx};
 use wl_backend_api::{
-    AccessMode, BackendError, CancelToken, DocumentType, ExternalInterface, Language,
-    LocalizedText, PageRequest, PolicyAdmin, TemplateAdmin, TemplateBackend, TemplateQuery,
-    TemplateVersionId, VersionState, VirtualPath,
+    AccessMode, BackendError, CancelToken, DocumentBackend, DocumentType, ExternalInterface,
+    Language, LocalizedText, PageRequest, PolicyAdmin, PreviewRequest, PreviewSource,
+    TemplateAdmin, TemplateBackend, TemplateQuery, TemplateVersionId, VersionState, VirtualPath,
 };
 use wl_backend_local::{GuiBackend, LocalBackend};
 
@@ -272,6 +273,81 @@ fn fr_tpl_03_external_callers_read_templates_only_as_their_policy_allows() {
             let hidden = mcp.template_resolve(DocumentType::Invoice, None, Language::It);
             assert!(hidden.is_err(), "{hidden:?}");
             assert!(mcp.template_list(&invoices()).is_err());
+        },
+    );
+}
+
+fn sample_preview(doc_type: DocumentType, template: Option<TemplateVersionId>) -> PreviewRequest {
+    PreviewRequest {
+        source: PreviewSource::Sample(doc_type),
+        doc_type: None,
+        period: None,
+        template,
+        params: None,
+        language: Language::En,
+        first_page: 1,
+        last_page: 1,
+        pixels_per_pt: "1".to_owned(),
+    }
+}
+
+/// FR-08: a sample needs no stored built-in, and previewing it writes nothing.
+#[test]
+fn fr_08_a_sample_of_every_builtin_previews_on_a_fresh_store_and_writes_nothing() {
+    isolated(
+        "fr_08_a_sample_of_every_builtin_previews_on_a_fresh_store_and_writes_nothing",
+        |_| {
+            issuing::build_worker();
+            let profile = profile_name("sample");
+            let gui = created(&profile);
+            let before = (counts(&profile), blobs(&profile));
+
+            for doc_type in DocumentType::ALL {
+                let pages = gui
+                    .document_preview(&sample_preview(doc_type, None), &CancelToken::default())
+                    .unwrap_or_else(|error| panic!("{doc_type:?}: {error:?}"));
+                assert!(pages.page_count >= 1, "{doc_type:?}");
+                assert_eq!(pages.pages.len(), 1, "{doc_type:?}");
+            }
+
+            assert_eq!((counts(&profile), blobs(&profile)), before);
+        },
+    );
+}
+
+#[test]
+fn fr_08_a_sample_preview_of_an_unusable_version_says_why() {
+    isolated(
+        "fr_08_a_sample_preview_of_an_unusable_version_says_why",
+        |_| {
+            issuing::build_worker();
+            let profile = profile_name("nosample");
+            let gui = created(&profile);
+            let preview = |version| {
+                let request = sample_preview(DocumentType::Invoice, Some(version));
+                gui.document_preview(&request, &CancelToken::default())
+                    .map(drop)
+            };
+            let unknown = TemplateVersionId(wl_domain::RecordId::from_bytes([0x5a; 16]));
+            assert_eq!(preview(unknown), Err(BackendError::NotFound));
+
+            // No operation publishes a version without a sample, so the test
+            // writes one into the store.
+            let draft = gui
+                .template_derive(builtin_version(&gui), name("Synthetic no sample"))
+                .unwrap();
+            let id = draft.reference.version;
+            store(&profile)
+                .write(|tx| {
+                    tx.remove_version_file(id, &VirtualPath("sample.json".into()))?;
+                    let mut version = tx.version(id)?.ok_or(BackendError::NotFound)?;
+                    version.state = VersionState::Published;
+                    version.published_at = Some(version.created_at);
+                    tx.update_version(&version)
+                })
+                .unwrap();
+
+            assert_eq!(preview(id), Err(BackendError::TemplateInvalid));
         },
     );
 }

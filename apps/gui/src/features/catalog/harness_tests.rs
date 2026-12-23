@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use eframe::egui::{self, accesskit};
 use wl_backend_api::*;
 
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::shell::Leave;
 use crate::worker::{Command, Tags};
 
@@ -14,6 +14,10 @@ use super::worker::Clients;
 
 pub struct Screen {
     ctx: egui::Context,
+    /// The size of the window.
+    size: egui::Vec2,
+    /// Draws the page as the shell does: in its scroll area unless it scrolls itself.
+    windowed: bool,
     pub tags: Tags,
     pub commands: Vec<Command>,
     pub language: Language,
@@ -24,14 +28,53 @@ pub struct Screen {
 pub struct Frame {
     /// The accessible name of the focused control.
     pub focused: String,
+    /// Where the focused control is.
+    pub focus: Option<egui::Rect>,
     /// Every name and text of the tree.
     pub texts: Vec<String>,
+    /// The name, role and place of every node that has one.
+    pub places: Vec<(String, accesskit::Role, egui::Rect)>,
+    /// The names of the nodes that are checked or selected.
+    pub checked: Vec<String>,
+    /// Every text that was painted.
+    pub painted: Vec<String>,
 }
 
 impl Frame {
     pub fn shows(&self, text: &str) -> bool {
         self.texts.iter().any(|found| found.contains(text))
     }
+
+    /// Where the button with this name is.
+    pub fn button(&self, name: &str) -> Option<egui::Rect> {
+        let found = self
+            .places
+            .iter()
+            .find(|(found, role, _)| found == name && *role == accesskit::Role::Button);
+        found.map(|(_, _, rect)| *rect)
+    }
+}
+
+fn painted(shapes: &[egui::epaint::ClippedShape]) -> Vec<String> {
+    fn walk(shape: &egui::Shape, texts: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => texts.push(text.galley.text().to_owned()),
+            egui::Shape::Vec(inner) => inner.iter().for_each(|shape| walk(shape, texts)),
+            _ => {}
+        }
+    }
+    let mut texts = Vec::new();
+    shapes
+        .iter()
+        .for_each(|clipped| walk(&clipped.shape, &mut texts));
+    texts
+}
+
+fn place(node: &accesskit::Node) -> Option<egui::Rect> {
+    let bounds = node.bounds()?;
+    let (min, max) = ((bounds.x0, bounds.y0), (bounds.x1, bounds.y1));
+    let point = |(x, y): (f64, f64)| egui::pos2(x as f32, y as f32);
+    Some(egui::Rect::from_min_max(point(min), point(max)))
 }
 
 /// The nodes of an update depth first from the root, then any not reached.
@@ -83,6 +126,8 @@ impl Screen {
         ctx.enable_accesskit();
         Self {
             ctx,
+            size: egui::vec2(900.0, 4000.0),
+            windowed: false,
             tags: Tags::default(),
             commands: Vec::new(),
             language,
@@ -90,29 +135,51 @@ impl Screen {
         }
     }
 
+    /// A window of this size in which the page is drawn as the shell does.
+    pub fn windowed(language: Language, width: f32, height: f32) -> Self {
+        Self {
+            size: egui::vec2(width, height),
+            windowed: true,
+            ..Self::new(language)
+        }
+    }
+
     pub fn frame(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Frame {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(900.0, 4000.0),
-            )),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
             events,
             ..Default::default()
         };
         let (language, tags, commands) = (self.language, &mut self.tags, &mut self.commands);
         let mut left = None;
+        let windowed = self.windowed;
         let output = self.ctx.run(input, |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let mut cx = Context::new(language, tags, commands);
-                feature.show(ui, &mut cx);
+                if windowed && feature.page_layout() == PageLayout::ShellScroll {
+                    let area = egui::ScrollArea::vertical();
+                    crate::widgets::scroll::show(ui, area, |ui| feature.show(ui, &mut cx));
+                } else {
+                    feature.show(ui, &mut cx);
+                }
                 left = cx.requested();
             });
         });
         self.left = left.or(self.left);
         let update = output.platform_output.accesskit_update.expect("a tree");
         let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
+        let named = |(_, node): &(accesskit::NodeId, accesskit::Node)| name_of(&update, node);
         Frame {
-            focused: focused.map_or_else(String::new, |(_, node)| name_of(&update, node)),
+            focused: focused.map_or_else(String::new, &named),
+            focus: focused.and_then(|(_, node)| place(node)),
+            places: (update.nodes.iter())
+                .filter_map(|found| Some((named(found), found.1.role(), place(&found.1)?)))
+                .collect(),
+            checked: (update.nodes.iter())
+                .filter(|(_, node)| node.toggled() == Some(accesskit::Toggled::True))
+                .map(named)
+                .collect(),
+            painted: painted(&output.shapes),
             texts: {
                 // In tree order, so that a test can read the order of rows.
                 let nodes = tree_order(&update);
@@ -159,6 +226,32 @@ impl Screen {
             seen.push(self.key(feature, egui::Key::Tab).focused);
         }
         panic!("Tab never reaches {name:?}: {seen:?}");
+    }
+
+    /// Scrolls the page by the wheel, `delta` points (negative: towards the end).
+    pub fn wheel(&mut self, feature: &mut impl Feature, delta: f32) -> Frame {
+        let over = egui::pos2(self.size.x / 2.0, self.size.y / 3.0);
+        let wheel = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, delta),
+            modifiers: egui::Modifiers::default(),
+        };
+        self.frame(feature, vec![egui::Event::PointerMoved(over), wheel]);
+        self.settle(feature)
+    }
+
+    /// The control names that Tab visits from here, up to the first repeat,
+    /// each with where the control was.
+    pub fn tab_cycle(&mut self, feature: &mut impl Feature) -> Vec<(String, Option<egui::Rect>)> {
+        let mut seen: Vec<(String, Option<egui::Rect>)> = Vec::new();
+        for _ in 0..300 {
+            let frame = self.key(feature, egui::Key::Tab);
+            if seen.iter().any(|(name, _)| *name == frame.focused) {
+                return seen;
+            }
+            seen.push((frame.focused, frame.focus));
+        }
+        panic!("Tab never comes back: {seen:?}");
     }
 
     /// Reaches the control with Tab and activates it with Space.
@@ -343,4 +436,47 @@ impl PricingBackend for Recorder {
     ) -> Result<Outcome<Vec<PriceView>>> {
         self.wrote(format!("copy {}", r.sources.len()), Some(ex))
     }
+}
+
+/// How far a focus outline reaches beyond its control.
+const OUTLINE: f32 = 3.0;
+
+/// FR-17 and FR-18 for an editor that is open in a window made by
+/// `Screen::windowed`: the commit actions stay inside the window at the top, in
+/// the middle and at the end of the body, Tab visits the fields, then `action`,
+/// then Cancel, and the last field with its outline is above the bar.
+pub fn assert_fixed_bar(screen: &mut Screen, feature: &mut impl Feature, action: &str) {
+    assert_eq!(feature.page_layout(), PageLayout::OwnScroll, "while open");
+    let cancel = screen.tr("shell.commit.cancel");
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, screen.size);
+    let mut bar = None;
+    for delta in [0.0, -250.0, -100_000.0] {
+        let frame = screen.wheel(feature, delta);
+        let save = frame.button(action).unwrap_or_else(|| panic!("{action}"));
+        let stop = frame.button(&cancel).expect("Cancel");
+        assert!(window.contains_rect(save), "{action} at {delta}: {save:?}");
+        assert!(window.contains_rect(stop), "Cancel at {delta}: {stop:?}");
+        assert!(save.right() <= stop.left(), "Cancel is rightmost");
+        assert_eq!(*bar.get_or_insert(save), save, "the bar stays at {delta}");
+    }
+    let bar = bar.expect("a bar");
+    let mut cycle = screen.tab_cycle(feature);
+    // Tab goes round: start after Cancel, with the first control of the form.
+    let at = cycle.iter().position(|(name, _)| *name == cancel);
+    cycle.rotate_left(at.expect("Tab reaches Cancel") + 1);
+    let names: Vec<_> = cycle.iter().map(|(name, _)| name.as_str()).collect();
+    let [.., last_save, last] = names[..] else {
+        panic!("{names:?}");
+    };
+    assert_eq!((last_save, last), (action, cancel.as_str()), "{names:?}");
+    // The body comes before the bar in the reading order of the tree too.
+    let (field, place) = &cycle[cycle.len() - 3];
+    let texts = screen.settle(feature).texts;
+    let at = |name: &str| texts.iter().position(|text| text == name);
+    assert!(at(field) < at(action), "{field} before {action}: {texts:?}");
+    let field = place.expect("the last field has a place");
+    assert!(
+        field.bottom() + OUTLINE <= bar.top(),
+        "{field:?} above {bar:?}"
+    );
 }

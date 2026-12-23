@@ -7,6 +7,7 @@ use wl_backend_api::DestinationKind;
 use crate::backup::{Action, BackupState, Method, Step};
 use crate::backup_model::{BackupModel, DestinationRow, EncryptionChoice, kind_context, refusal};
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 
 const ACTION_HEIGHT: f32 = 36.0;
 const SECTION_GAP: f32 = 16.0;
@@ -32,6 +33,26 @@ impl Screen<'_> {
         let button =
             egui::Button::new(self.texts.tr(context)).min_size(egui::vec2(0.0, ACTION_HEIGHT));
         let response = ui.add_enabled(enabled, button);
+        if response.clicked() {
+            self.chosen = Some(action);
+        }
+        response
+    }
+
+    /// Like `button`, in the C12 destructive role: for what removes something.
+    fn destructive(
+        &mut self,
+        ui: &mut egui::Ui,
+        context: &'static str,
+        enabled: bool,
+        action: Action,
+    ) -> egui::Response {
+        // The role button takes its height from the spacing, which is put back.
+        let height = ui.spacing().interact_size.y;
+        ui.spacing_mut().interact_size.y = height.max(ACTION_HEIGHT);
+        let label = self.texts.tr(context);
+        let response = button::add(ui, ActionRole::Destructive, enabled, label);
+        ui.spacing_mut().interact_size.y = height;
         if response.clicked() {
             self.chosen = Some(action);
         }
@@ -207,7 +228,7 @@ impl Screen<'_> {
                     self.button(ui, "action.retry", true, Action::Retry);
                 }
                 let remove = Action::Remove(row.id, row.revision);
-                self.button(ui, "backup.action.remove", idle, remove);
+                self.destructive(ui, "backup.action.remove", idle, remove);
             });
         });
     }
@@ -473,6 +494,23 @@ mod tests {
             state.form.identity_path = "/synthetic/identity.txt".to_owned();
             state.form.public_key = "age1synthetic".to_owned();
             state
+        }
+    }
+
+    #[test]
+    fn removing_a_destination_is_destructive_and_adding_one_is_not() {
+        use crate::widgets::grid::view_bar::role_probe::{
+            THEMES, assert_destructive, assert_not_destructive, drawn,
+        };
+        let texts = catalog(Language::En);
+        for dark in THEMES {
+            let mut state = loaded(configured(CopyStatus::Failed(CopyFailure::Io)));
+            let model = crate::backup_model::model(&state, texts);
+            let shapes = drawn(dark, |ui| {
+                show(ui, &model, &mut state, texts, false);
+            });
+            assert_destructive(&shapes, dark, texts.tr("backup.action.remove"));
+            assert_not_destructive(&shapes, dark, texts.tr("backup.action.configure"));
         }
     }
 

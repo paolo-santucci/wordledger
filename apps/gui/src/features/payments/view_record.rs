@@ -19,12 +19,14 @@ use super::form::shown_date;
 use super::model::{Intent, Model, Shown};
 use super::view::flag_word;
 use super::view_allocation::figure;
-use super::view_form::{commit_buttons, entry, failed};
+use super::view_form::{bar_intents, entry, failed};
 use super::worker::Record;
+use crate::forms::flow::{action_button, framed_destructive as framed};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::amount::{amount, available, gain_or_loss};
+use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, read_only};
 use crate::widgets::metrics::SECTION_GAP;
@@ -99,7 +101,10 @@ pub fn show(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: 
             client,
         }) => {
             // The one action the backend reports: a payment not yet reversed.
-            if !view.row.reversed && ui.button(texts.tr("payments.reverse")).clicked() {
+            let destructive = Some(ActionRole::Destructive);
+            if !view.row.reversed
+                && action_button(ui, destructive, true, texts.tr("payments.reverse")).clicked()
+            {
                 intents.push(Intent::Reverse);
             }
             if !view.row.reversed
@@ -214,7 +219,8 @@ fn payment(
             && let Some(name) = reversible(settlement)
         {
             let undo = page.texts.tr("payments.allocation.reverse");
-            if ui.button(format!("{undo} · {name}")).clicked() {
+            let label = format!("{undo} · {name}");
+            if action_button(ui, Some(ActionRole::Destructive), true, &label).clicked() {
                 intents.push(Intent::ReverseAllocation(index));
             }
             ui.add_space(SECTION_GAP);
@@ -351,11 +357,11 @@ pub fn undo(
         return;
     };
     ui.strong(texts.tr("payments.allocation.reversal.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("allocation-reversal");
-    scroll::show(ui, area, |ui| {
+    let labels = (
+        "payments.allocation.reversal.review",
+        "payments.allocation.reversal.confirm",
+    );
+    let barred = framed(ui, "allocation-reversal", labels, texts, |ui| {
         if let Some(found) = undoing.revision.failure()
             && state::error(ui, found, texts).is_some()
         {
@@ -387,15 +393,9 @@ pub fn undo(
         {
             balances(ui, &page, preview);
         }
-        commit_buttons(
-            ui,
-            flow,
-            "payments.allocation.reversal.review",
-            "payments.allocation.reversal.confirm",
-            texts,
-            intents,
-        );
+        flow.readiness()
     });
+    bar_intents(barred, intents);
 }
 
 fn legacy(ui: &mut egui::Ui, page: &Page, client: &str, view: &LegacyPaymentView) {
@@ -441,11 +441,8 @@ pub fn reversal(
         return;
     };
     ui.strong(texts.tr("payments.reversal.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
-    let area = egui::ScrollArea::vertical().id_salt("payment-reversal");
-    scroll::show(ui, area, |ui| {
+    let labels = ("payments.reversal.review", "payments.reversal.confirm");
+    let barred = framed(ui, "payment-reversal", labels, texts, |ui| {
         if let Some(found) = record.failure()
             && state::error(ui, found, texts).is_some()
         {
@@ -493,15 +490,9 @@ pub fn reversal(
             let from = page.date(preview.excluded_from);
             page.field(ui, "payments.field.excluded_from", &from);
         }
-        commit_buttons(
-            ui,
-            flow,
-            "payments.reversal.review",
-            "payments.reversal.confirm",
-            texts,
-            intents,
-        );
+        flow.readiness()
     });
+    bar_intents(barred, intents);
 }
 
 /// The allocations that stand in the way of a reversal (FR-27).

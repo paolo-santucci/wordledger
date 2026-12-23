@@ -15,6 +15,10 @@ DATA_DIRECTORY = re.compile(
     r"\{(?:userappdata|localappdata|commonappdata|userdocs)\}", re.IGNORECASE
 )
 REDISTRIBUTABLE = re.compile(r"vcredist|vc_redist", re.IGNORECASE)
+CJK_LICENCE_ENTRY = (
+    r'Source: "..\..\apps\gui\assets\fonts\NotoSansCJK-OFL.txt"; '
+    r'DestDir: "{app}\licenses"; Flags: ignoreversion'
+)
 
 
 def sections(text):
@@ -54,6 +58,8 @@ def installer_problems(text):
         for line in parsed.get(name, []):
             if DATA_DIRECTORY.search(line):
                 problems.append(f"[{name}] touches the data directory: {line}")
+    if CJK_LICENCE_ENTRY not in parsed.get("files", []):
+        problems.append("the CJK font licence is not installed")
     if REDISTRIBUTABLE.search(text):
         problems.append("a Visual C++ redistributable is referenced")
     marked = (setup_value(parsed, "OutputBaseFilename") or "") + (
@@ -67,6 +73,11 @@ def installer_problems(text):
 class WindowsInstallerTests(unittest.TestCase):
     def test_fr_build_02_iss(self):
         self.assertEqual([], installer_problems(INSTALLER.read_text(encoding="utf-8")))
+
+    def test_fr_15_iss_without_the_cjk_font_licence_is_rejected(self):
+        text = INSTALLER.read_text(encoding="utf-8")
+        seeded = "\n".join(l for l in text.splitlines() if "NotoSansCJK-OFL" not in l)
+        self.assertIn("the CJK font licence is not installed", installer_problems(seeded))
 
     def test_fr_build_02_iss_requires_lowest_privileges(self):
         text = INSTALLER.read_text(encoding="utf-8")

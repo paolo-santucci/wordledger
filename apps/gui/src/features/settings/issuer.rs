@@ -304,23 +304,28 @@ impl Model {
         edit.then_some(Intent::Edit)
     }
 
-    /// The editor, which takes the page.
+    /// The editor, which takes the page: the fields and the failure scroll
+    /// above the fixed bar (`PageLayout::OwnScroll`).
     pub fn show_editor(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
         let (saving, dirty) = (self.is_saving(), self.is_dirty());
         let Some(editor) = &mut self.editor else {
             return;
         };
-        ui.strong(texts.tr("settings.issuer.edit"));
-        fields(ui, editor, texts);
-        if let Some(failure) = editor.failure {
-            let color = ui.visuals().error_fg_color;
-            ui.colored_label(color, format!("⚠ {}", failure.message(texts)));
-            if let Some(detail) = failure.detail(texts) {
-                ui.label(detail);
+        let body = |ui: &mut egui::Ui| {
+            ui.strong(texts.tr("settings.issuer.edit"));
+            fields(ui, editor, texts);
+            if let Some(failure) = editor.failure {
+                let color = ui.visuals().error_fg_color;
+                ui.colored_label(color, format!("⚠ {}", failure.message(texts)));
+                if let Some(detail) = failure.detail(texts) {
+                    ui.label(detail);
+                }
             }
-        }
-        match form::commit_bar(ui, dirty, saving, texts) {
+        };
+        let bar = |ui: &mut egui::Ui| form::commit_bar(ui, dirty, saving, texts);
+        let id = egui::Id::new("settings-issuer-editor");
+        match form::editor(ui, id, body, bar).1 {
             Some(Commit::Save) => self.save(cx),
             Some(Commit::Cancel) => cx.leave_editor(),
             None => return,

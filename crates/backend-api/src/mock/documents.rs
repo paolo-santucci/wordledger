@@ -15,6 +15,7 @@ impl DocumentBackend for MockBackend {
     }
 
     fn document_preview(&self, r: &PreviewRequest, cancel: &CancelToken) -> Result<PreviewPages> {
+        check_page_range(r.first_page, r.last_page)?;
         match r.source {
             PreviewSource::Sample(_) => self.scripted("document_preview", &(r, cancel)),
             PreviewSource::Record(_) | PreviewSource::Rendition(_) => {
@@ -59,5 +60,46 @@ impl DocumentSettingsAdmin for MockBackend {
         fn issuer_save(expected_revision: Option<i64>, r: &IssuerInput) -> IssuerView;
         fn validator_set(executable: Option<UserChosenPath>) -> ValidatorStatus;
         fn validator_status() -> ValidatorStatus;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(first_page: u32, last_page: u32) -> PreviewRequest {
+        PreviewRequest {
+            source: PreviewSource::Sample(DocumentType::Invoice),
+            doc_type: None,
+            period: None,
+            template: None,
+            params: None,
+            language: Language::En,
+            first_page,
+            last_page,
+            pixels_per_pt: "1".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_refused_page_range_consumes_no_scripted_answer() {
+        let mock = MockBackend::new();
+        let pages = PreviewPages {
+            page_count: 1,
+            draft: true,
+            pages: Vec::new(),
+            warnings: Vec::new(),
+        };
+        mock.queue("document_preview", Ok(pages.clone()));
+        let cancel = CancelToken::default();
+
+        for (first, last) in [(0, 0), (0, 1), (2, 1), (1, 9)] {
+            assert_eq!(
+                mock.document_preview(&request(first, last), &cancel),
+                Err(BackendError::InvalidValue),
+                "{first}..={last}"
+            );
+        }
+        assert_eq!(mock.document_preview(&request(1, 1), &cancel), Ok(pages));
     }
 }

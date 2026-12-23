@@ -164,6 +164,18 @@ impl<C: SnapshotCodec, F: Filesystem> IssueTemplates for TemplateLibrary<'_, C, 
         })
     }
 
+    fn sample<Tx: TemplateTx + BlobTx>(
+        &self,
+        tx: &mut Tx,
+        version: TemplateVersionId,
+    ) -> Result<Vec<u8>> {
+        let loaded = self.load(tx, version)?;
+        let sample = loaded
+            .file(SAMPLE_PATH)
+            .ok_or(BackendError::TemplateInvalid)?;
+        Ok(sample.bytes.to_vec())
+    }
+
     /// A bundled version is stored when a document first names it, and becomes
     /// the global default of its type if there is none.
     fn register<Tx: TemplateTx + BlobTx>(

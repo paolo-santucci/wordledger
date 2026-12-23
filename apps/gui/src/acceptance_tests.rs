@@ -289,7 +289,7 @@ impl World {
     }
 
     pub(super) fn catalog(
-        &self,
+        &mut self,
         request: catalog::worker::Request,
     ) -> Option<catalog::worker::Reply> {
         use catalog::model::{Names, Record};
@@ -300,6 +300,10 @@ impl World {
                 groups: vec![group()],
                 units: vec![unit()],
             }),
+            Request::Write(_) => {
+                self.log.push("catalog_write");
+                Reply::Written
+            }
             _ => return None,
         })
     }

@@ -1,12 +1,13 @@
 //! The files module (V27, V76, V106, V127 to V129) driven by keyboard: what each
 //! view shows, what it asks the worker for and what it never sends.
 
+use eframe::egui;
 use wl_backend_api::*;
 
 use super::Model;
 use super::worker::{IncidentRow, Reply, Request};
-use crate::features::Feature;
 use crate::features::catalog::harness::Screen;
+use crate::features::{Feature, PageLayout};
 use crate::messages::Failure;
 use crate::shell::{Leave, Route};
 use crate::worker::{Command, RequestTag};
@@ -1135,5 +1136,437 @@ fn fr_i18n_04_the_files_fragment_has_the_same_contexts_in_italian_and_english() 
             "{:?}",
             entry.context
         );
+    }
+}
+
+#[test]
+fn refreshing_the_root_reads_it_and_the_first_page_again() {
+    let (mut screen, mut model) = ready(Language::En, Vec::new());
+    model.refresh_root();
+    screen.settle(&mut model);
+    let queued = requests(&mut screen);
+    let asked = |wanted: fn(&Request) -> bool| queued.iter().any(|(_, request)| wanted(request));
+    assert!(
+        asked(|request| matches!(request, Request::Settings)),
+        "{queued:?}"
+    );
+    assert!(
+        asked(|request| matches!(request, Request::List(_))),
+        "{queued:?}"
+    );
+}
+
+#[test]
+fn refreshing_the_root_keeps_the_form_and_a_pending_write() {
+    let (mut screen, mut model) = open_form(Language::En);
+    screen.press(&mut model, &text(&screen, "files.add.submit"));
+    let (write, request) = one_request(&mut screen);
+    assert!(matches!(request, Request::Associate(_)), "{request:?}");
+    assert!(model.is_saving());
+
+    model.refresh_root();
+    screen.settle(&mut model);
+
+    assert!(model.form.is_some(), "the form stays open");
+    assert!(model.is_saving(), "the write is not marked failed");
+    let result = AssociateResult {
+        applied: Vec::new(),
+        conflicts: Vec::new(),
+    };
+    model.apply(write, Ok(Reply::Associated(result)));
+    assert!(!model.is_saving(), "the write completed with its result");
+}
+
+// --- the fixed commit bar (FR-17, FR-18, NFR-08) ----------------------------------
+
+/// A headless window of a given size that lays the page out as the shell does:
+/// inside a scroll area only for `PageLayout::ShellScroll`.
+struct Window {
+    ctx: egui::Context,
+    tags: crate::worker::Tags,
+    commands: Vec<Command>,
+    size: egui::Vec2,
+}
+
+/// The accessible names with their bounds, and the focused name.
+struct Shot {
+    focused: String,
+    bounds: Vec<(String, egui::Rect)>,
+}
+
+impl Shot {
+    /// The bounds of the control with exactly this name.
+    fn rect(&self, name: &str) -> egui::Rect {
+        let found = self.bounds.iter().find(|(found, _)| found == name);
+        found.map(|(_, rect)| *rect).unwrap_or_else(|| {
+            let names: Vec<_> = self.bounds.iter().map(|(name, _)| name).collect();
+            panic!("no control named {name:?} in {names:?}")
+        })
+    }
+}
+
+fn accessible_name(update: &egui::accesskit::TreeUpdate, node: &egui::accesskit::Node) -> String {
+    let labelled = node.labelled_by().iter().find_map(|id| {
+        let (_, label) = update.nodes.iter().find(|(found, _)| found == id)?;
+        label.label().or_else(|| label.value())
+    });
+    let own = node.label().or_else(|| node.value());
+    labelled.or(own).unwrap_or_default().to_owned()
+}
+
+impl Window {
+    fn new(width: f32, height: f32) -> Self {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        Self {
+            ctx,
+            tags: crate::worker::Tags::default(),
+            commands: Vec::new(),
+            size: egui::vec2(width, height),
+        }
+    }
+
+    fn frame(&mut self, feature: &mut impl Feature, events: Vec<egui::Event>) -> Shot {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, self.size);
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            events,
+            ..Default::default()
+        };
+        let (tags, commands) = (&mut self.tags, &mut self.commands);
+        let output = self.ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let layout = feature.page_layout();
+                let mut cx = crate::features::Context::new(Language::En, tags, commands);
+                match layout {
+                    crate::features::PageLayout::ShellScroll => {
+                        let area = egui::ScrollArea::vertical();
+                        crate::widgets::scroll::show(ui, area, |ui| feature.show(ui, &mut cx));
+                    }
+                    crate::features::PageLayout::OwnScroll => feature.show(ui, &mut cx),
+                }
+            });
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
+        let bounds = update.nodes.iter().filter_map(|(_, node)| {
+            let bounds = node.bounds()?;
+            let rect = egui::Rect::from_min_max(
+                egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+                egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+            );
+            Some((accessible_name(&update, node), rect))
+        });
+        Shot {
+            focused: focused.map_or_else(String::new, |(_, node)| accessible_name(&update, node)),
+            bounds: bounds.collect(),
+        }
+    }
+
+    fn settle(&mut self, feature: &mut impl Feature) -> Shot {
+        for _ in 0..3 {
+            self.frame(feature, Vec::new());
+        }
+        self.frame(feature, Vec::new())
+    }
+
+    /// Turns the wheel over the page by `delta` points (negative: towards the
+    /// end) and lets the scrolling finish.
+    fn wheel(&mut self, feature: &mut impl Feature, delta: f32) -> Shot {
+        let over = egui::pos2(self.size.x / 2.0, self.size.y / 3.0);
+        let turn = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, delta),
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(feature, vec![egui::Event::PointerMoved(over), turn]);
+        for _ in 0..60 {
+            self.frame(feature, Vec::new());
+        }
+        self.settle(feature)
+    }
+
+    fn tab(&mut self, feature: &mut impl Feature) -> Shot {
+        let key = egui::Event::Key {
+            key: egui::Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(feature, vec![key]);
+        // Scrolling to the focus is animated.
+        for _ in 0..30 {
+            self.frame(feature, Vec::new());
+        }
+        self.settle(feature)
+    }
+
+    /// The names that Tab visits, from the first stop until it comes round.
+    fn tab_order(&mut self, feature: &mut impl Feature) -> Vec<String> {
+        let mut order = vec![self.settle(feature).focused];
+        for _ in 0..60 {
+            let next = self.tab(feature).focused;
+            if order.last() == Some(&next) {
+                continue;
+            }
+            if !next.is_empty() && order.contains(&next) {
+                break;
+            }
+            order.push(next);
+        }
+        order
+    }
+}
+
+const WINDOWS: [(f32, f32); 2] = [(900.0, 640.0), (1440.0, 900.0)];
+/// Room that the focus outline takes around a control.
+const OUTLINE: f32 = 3.0;
+
+fn many_conflicts() -> Vec<FileConflictView> {
+    (0..40)
+        .map(|n| FileConflictView {
+            source_name: format!("source-{n}.pdf"),
+            target: format!("Jobs/J-1042/source-{n}.pdf"),
+        })
+        .collect()
+}
+
+/// The association with a path typed and a long list of names that exist, so that
+/// the page is taller than any window of the tests.
+fn tall_form() -> Model {
+    let (mut screen, mut model) = open_form(Language::En);
+    screen.press(&mut model, &text(&screen, "files.add.submit"));
+    let (tag, _) = one_request(&mut screen);
+    let result = AssociateResult {
+        applied: Vec::new(),
+        conflicts: many_conflicts(),
+    };
+    model.apply(tag, Ok(Reply::Associated(result)));
+    model
+}
+
+#[test]
+fn fr_file_02_the_association_is_drawn_in_its_own_scroll_and_closing_it_gives_the_page_back() {
+    let (mut screen, mut model) = ready(Language::En, Vec::new());
+    assert_eq!(model.page_layout(), PageLayout::ShellScroll);
+
+    model.add_files_for(record());
+    screen.settle(&mut model);
+    assert_eq!(model.page_layout(), PageLayout::OwnScroll);
+
+    model.close_editor();
+    assert_eq!(model.page_layout(), PageLayout::ShellScroll);
+}
+
+#[test]
+fn nfr_08_the_association_actions_stay_inside_the_window_at_every_scroll_position() {
+    let submit = Screen::new(Language::En).tr("files.add.submit");
+    let cancel = Screen::new(Language::En).tr("shell.commit.cancel");
+    for (width, height) in WINDOWS {
+        let mut model = tall_form();
+        let mut window = Window::new(width, height);
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, window.size);
+        window.settle(&mut model);
+        let mut tops = Vec::new();
+        for delta in [0.0, -400.0, -100_000.0] {
+            let shown = window.wheel(&mut model, delta);
+            for name in [&submit, &cancel] {
+                let rect = shown.rect(name);
+                assert!(
+                    viewport.contains_rect(rect),
+                    "{name} at {rect:?} outside {viewport:?} ({width}x{height}, wheel {delta})"
+                );
+            }
+            tops.push(shown.rect(&text_of_sources()).top());
+        }
+        assert!(
+            tops[0] > tops[2],
+            "the fields scrolled under the bar: {tops:?} ({width}x{height})"
+        );
+    }
+}
+
+fn text_of_sources() -> String {
+    let texts = crate::i18n::catalog(Language::En);
+    texts.tr_args(
+        "shell.field.required",
+        &[("label", texts.tr("files.add.sources"))],
+    )
+}
+
+#[test]
+fn fr_file_02_tab_visits_the_fields_then_the_action_then_cancel() {
+    let screen = Screen::new(Language::En);
+    let (submit, cancel) = (
+        screen.tr("files.add.submit"),
+        screen.tr("shell.commit.cancel"),
+    );
+    let folder = screen.tr("files.adopt.folder");
+    let mut model = tall_form();
+    let mut window = Window::new(900.0, 640.0);
+
+    let order = window.tab_order(&mut model);
+
+    let at = |name: &String| order.iter().position(|found| found == name);
+    let (folder, submit, cancel) = (at(&folder), at(&submit), at(&cancel));
+    assert!(
+        folder.is_some() && submit.is_some() && cancel.is_some(),
+        "{order:?}"
+    );
+    assert!(folder < submit, "fields before the action: {order:?}");
+    assert_eq!(
+        cancel,
+        submit.map(|n| n + 1),
+        "Cancel right after: {order:?}"
+    );
+}
+
+#[test]
+fn fr_file_02_a_focused_low_field_and_its_outline_stay_above_the_bar() {
+    let screen = Screen::new(Language::En);
+    let (submit, folder) = (
+        screen.tr("files.add.submit"),
+        screen.tr("files.adopt.folder"),
+    );
+    for (width, height) in WINDOWS {
+        let mut model = tall_form();
+        let mut window = Window::new(width, height);
+        let mut shown = window.settle(&mut model);
+        for _ in 0..60 {
+            if shown.focused == folder {
+                break;
+            }
+            shown = window.tab(&mut model);
+        }
+        assert_eq!(shown.focused, folder, "{width}x{height}");
+        let field = shown.rect(&folder).expand(OUTLINE);
+        assert!(
+            field.bottom() <= shown.rect(&submit).top(),
+            "{field:?} reaches the bar ({width}x{height})"
+        );
+        assert!(field.top() >= 0.0, "{field:?} above the window");
+    }
+}
+
+#[test]
+fn fr_file_02_closing_and_reopening_the_form_does_not_fail_a_write_in_flight() {
+    let (mut screen, mut model) = open_form(Language::En);
+    screen.press(&mut model, &text(&screen, "files.add.submit"));
+    let (write, _) = one_request(&mut screen);
+    assert!(model.is_saving());
+
+    model.close_editor();
+    model.add_files_for(record());
+    screen.settle(&mut model);
+    let result = AssociateResult {
+        applied: Vec::new(),
+        conflicts: Vec::new(),
+    };
+    model.apply(write, Ok(Reply::Associated(result)));
+    let shown = screen.settle(&mut model);
+
+    assert!(!model.is_saving());
+    let failure = Failure::BackendUnavailable.message(crate::i18n::catalog(Language::En));
+    assert!(!shown.shows(failure), "no write was marked failed");
+}
+
+/// FR-27 and FR-28 (OQ-03): what ends, removes or overwrites is destructive;
+/// moving a file is not.
+mod roles {
+    use super::*;
+    use crate::widgets::grid::view_bar::role_probe::{
+        THEMES, assert_destructive, assert_not_destructive, drawn, key,
+    };
+
+    fn painted(
+        screen: &mut Screen,
+        model: &mut Model,
+        dark: bool,
+    ) -> Vec<egui::epaint::ClippedShape> {
+        let (language, tags, mut commands) = (screen.language, &mut screen.tags, Vec::new());
+        drawn(dark, |ui| {
+            let mut cx = crate::features::Context::new(language, tags, &mut commands);
+            model.show(ui, &mut cx);
+        })
+    }
+
+    /// Cancel has the focus, and neither Enter nor Escape sends a write.
+    fn assert_safe_dialog(screen: &mut Screen, model: &mut Model) {
+        assert_eq!(
+            screen.settle(model).focused,
+            text(screen, "policy.confirm.cancel")
+        );
+        for pressed in [egui::Key::Enter, egui::Key::Escape] {
+            screen.frame(model, vec![key(pressed)]);
+            screen.settle(model);
+        }
+        assert!(requests(screen).is_empty(), "no write without an accept");
+    }
+
+    #[test]
+    fn removing_a_reference_and_deleting_are_destructive_buttons() {
+        for dark in THEMES {
+            let rows = vec![managed(1, "brief.docx")];
+            let (mut screen, mut model) = ready(Language::En, rows);
+            select(&mut screen, &mut model, view_of(managed(1, "brief.docx")));
+            let shapes = painted(&mut screen, &mut model, dark);
+            for destructive in ["files.action.remove_reference", "files.action.delete"] {
+                assert_destructive(&shapes, dark, &text(&screen, destructive));
+            }
+            assert_not_destructive(&shapes, dark, &text(&screen, "files.action.open"));
+        }
+    }
+
+    #[test]
+    fn the_removal_and_deletion_dialogs_accept_destructively_and_write_nothing_alone() {
+        for dark in THEMES {
+            for (button, accept) in [
+                ("files.action.remove_reference", "files.remove.accept"),
+                ("files.action.delete", "files.delete.accept"),
+            ] {
+                let (mut screen, mut model) = ready(Language::En, vec![managed(1, "brief.docx")]);
+                select(&mut screen, &mut model, view_of(managed(1, "brief.docx")));
+                screen.press(&mut model, &text(&screen, button));
+                let shapes = painted(&mut screen, &mut model, dark);
+                assert_destructive(&shapes, dark, &text(&screen, accept));
+                assert_safe_dialog(&mut screen, &mut model);
+            }
+        }
+    }
+
+    #[test]
+    fn replacing_on_conflict_is_destructive_and_keeping_both_or_skipping_is_not() {
+        for dark in THEMES {
+            let (mut screen, mut model, _) = conflicted(Language::En);
+            let shapes = painted(&mut screen, &mut model, dark);
+            assert_destructive(&shapes, dark, &text(&screen, "files.conflict.replace"));
+            for neutral in ["files.conflict.keep_both", "files.conflict.skip"] {
+                assert_not_destructive(&shapes, dark, &text(&screen, neutral));
+            }
+        }
+    }
+
+    #[test]
+    fn the_replace_dialog_accepts_destructively_and_writes_nothing_alone() {
+        for dark in THEMES {
+            let (mut screen, mut model, _) = conflicted(Language::En);
+            screen.press(&mut model, &text(&screen, "files.conflict.replace"));
+            let shapes = painted(&mut screen, &mut model, dark);
+            assert_destructive(&shapes, dark, &text(&screen, "files.replace.accept"));
+            assert_safe_dialog(&mut screen, &mut model);
+        }
+    }
+
+    #[test]
+    fn the_move_dialog_is_not_destructive() {
+        for dark in THEMES {
+            let (mut screen, mut model) = open_form(Language::En);
+            screen.press(&mut model, &text(&screen, "files.add.mode.move"));
+            screen.press(&mut model, &text(&screen, "files.add.submit"));
+            let shapes = painted(&mut screen, &mut model, dark);
+            assert_not_destructive(&shapes, dark, &text(&screen, "files.add.move_accept"));
+            assert_safe_dialog(&mut screen, &mut model);
+        }
     }
 }

@@ -69,6 +69,22 @@ def build_command_errors(manifest):
     return errors
 
 
+CJK_LICENCE_INSTALL = (
+    "install -Dm644 apps/gui/assets/fonts/NotoSansCJK-OFL.txt "
+    f"/app/share/licenses/{APP_ID}/NotoSansCJK-OFL.txt"
+)
+
+
+def licence_errors(manifest):
+    commands = [
+        command for module in manifest.get("modules", [])
+        for command in module.get("build-commands", [])
+    ]
+    if CJK_LICENCE_INSTALL not in commands:
+        return [f"the CJK font licence is not installed: {CJK_LICENCE_INSTALL}"]
+    return []
+
+
 def load_manifest():
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
 
@@ -105,6 +121,17 @@ class FlatpakManifestTest(unittest.TestCase):
         self.assertIn(f"/app/share/metainfo/{APP_ID}.metainfo.xml", text)
         self.assertIn(f"/app/share/icons/hicolor/scalable/apps/{APP_ID}.svg", text)
         self.assertIn(f"/app/share/applications/{APP_ID}.desktop", text)
+
+    def test_fr_15_manifest_installs_the_cjk_font_licence(self):
+        self.assertEqual(licence_errors(load_manifest()), [])
+
+    def test_fr_15_a_manifest_without_the_cjk_font_licence_is_rejected(self):
+        manifest = load_manifest()
+        for module in manifest["modules"]:
+            module["build-commands"] = [
+                c for c in module["build-commands"] if "NotoSansCJK-OFL" not in c
+            ]
+        self.assertNotEqual(licence_errors(manifest), [])
 
     def test_fr_build_03_network_share_is_rejected(self):
         manifest = load_manifest()

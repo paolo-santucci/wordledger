@@ -32,6 +32,10 @@ The [milestone plan](docs/plans/lp-20261207-wordlegger-mvp-plan.md) sets out the
 
 WordLegger is not an accounting or tax compliance product. Italian electronic invoicing (FatturaPA, SDI) and statutory accounting are outside its scope. It is an independent project, not affiliated with or endorsed by the makers of Translation Office 3000.
 
+## Known issues
+
+- Chinese, Japanese and Korean (CJK) text is missing from generated PDF documents and from the document preview. The fonts given to the document compiler have no CJK glyphs.
+
 ## Build and run
 
 You need an x86-64 Linux machine. The development container has everything installed.

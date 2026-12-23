@@ -13,6 +13,7 @@ use super::view::{action, shown_date, work_status};
 use super::worker::ProjectRecord;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::metrics::SECTION_GAP;
@@ -129,7 +130,14 @@ fn actions(
     ];
     ui.horizontal_wrapped(|ui| {
         for (enabled, label, intent) in buttons {
-            if action(ui, enabled && idle, texts.tr(label)) {
+            let enabled = enabled && idle;
+            // Cancelling ends the project: C12 (FR-27).
+            let clicked = if matches!(intent, Intent::AskCancel) {
+                button::add(ui, ActionRole::Destructive, enabled, texts.tr(label)).clicked()
+            } else {
+                action(ui, enabled, texts.tr(label))
+            };
+            if clicked {
                 intents.push(intent);
             }
         }

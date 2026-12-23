@@ -7,8 +7,12 @@ use wl_backend_api::{SearchHit, SearchKind, SearchResults};
 
 use super::{Ask, Model, State, open};
 use crate::i18n::Catalog;
+use crate::messages::Failure;
 use crate::widgets::metrics::ROW_HEIGHT;
 use crate::widgets::state::{self, Panel, PanelAction};
+
+/// The indeterminate spinner of C48.
+const SPINNER_SIZE: f32 = 20.0;
 
 /// The order of the groups.
 const ORDER: [SearchKind; 7] = [
@@ -45,9 +49,11 @@ pub fn results(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) {
         State::Searching => {
             state::show(ui, Panel::Loading, None, texts);
         }
+        State::Building => building(ui, texts),
         State::Failed(failure) => {
             retry = state::error(ui, *failure, texts) == Some(PanelAction::Retry);
         }
+        State::BuildFailed(failure) => retry = build_failed(ui, *failure, texts),
         State::Found(found) if found.hits.is_empty() => {
             state::show(ui, Panel::NoMatches, None, texts);
         }
@@ -68,6 +74,23 @@ pub fn results(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) {
         ui.ctx().request_repaint();
         model.ask(ask);
     }
+}
+
+/// C48: an indeterminate state with its stage, announced once.
+fn building(ui: &mut egui::Ui, texts: &'static Catalog) {
+    ui.horizontal(|ui| {
+        ui.add(egui::Spinner::new().size(SPINNER_SIZE));
+        let stage = ui.weak(texts.tr("search.building"));
+        ui.ctx().accesskit_node_builder(stage.id, |node| {
+            node.set_live(egui::accesskit::Live::Polite);
+        });
+    });
+}
+
+/// What failed, why, and the Retry that allows one more build.
+fn build_failed(ui: &mut egui::Ui, failure: Failure, texts: &'static Catalog) -> bool {
+    ui.strong(texts.tr("search.build_failed"));
+    state::error(ui, failure, texts) == Some(PanelAction::Retry)
 }
 
 fn groups(

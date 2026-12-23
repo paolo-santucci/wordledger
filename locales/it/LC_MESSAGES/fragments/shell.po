@@ -91,6 +91,10 @@ msgctxt "shell.commit.dirty"
 msgid "Unsaved changes"
 msgstr "Modifiche non salvate"
 
+msgctxt "shell.radio.name"
+msgid "{option}, {group}"
+msgstr "{option}, {group}"
+
 msgctxt "shell.commit.saving"
 msgid "Saving…"
 msgstr "Salvataggio in corso…"

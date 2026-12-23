@@ -17,8 +17,8 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgctxt "dashboard.title"
-msgid "Overview"
-msgstr "Panoramica"
+msgid "Dashboard"
+msgstr "Cruscotto"
 
 msgctxt "dashboard.widget.open_jobs"
 msgid "Open jobs"

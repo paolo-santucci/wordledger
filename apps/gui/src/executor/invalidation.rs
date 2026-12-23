@@ -51,12 +51,24 @@ const TEMPLATE_DEFAULT: &[Module] = &[Module::Templates, Module::Documents];
 const FILES: &[Module] = &[Module::Files];
 const FILES_DOCS: &[Module] = &[Module::Files, Module::Documents];
 const SETTINGS: &[Module] = &[Module::Settings];
+/// Choosing the Business root changes what Files and the knowledgebase read.
+const BUSINESS_ROOT: &[Module] = &[Module::Settings, Module::Files, Module::Knowledge];
+/// Moving or recovering the Business root changes where Settings and the
+/// knowledgebase read from, and the files of a document.
+const FILES_ROOT_MOVE: &[Module] = &[
+    Module::Files,
+    Module::Documents,
+    Module::Settings,
+    Module::Knowledge,
+];
 const INVOICE_DRAFT: &[Module] = &[Module::Invoices, Module::Documents];
+/// Issuing consumes a number, which the numbering group of Settings shows.
 const INVOICE_ISSUE: &[Module] = &[
     Module::Invoices,
     Module::Accounts,
     Module::Payments,
     Module::Documents,
+    Module::Settings,
 ];
 const INVOICE_VOID: &[Module] = &[
     Module::Invoices,
@@ -74,6 +86,7 @@ const CREDIT_ISSUE: &[Module] = &[
     Module::Payments,
     Module::Refunds,
     Module::Documents,
+    Module::Settings,
 ];
 const PAYMENT: &[Module] = &[
     Module::Payments,
@@ -257,14 +270,12 @@ pub const fn invalidates(operation: OperationId) -> &'static [Module] {
         | OperationId::FoldersBulkRename
         | OperationId::FilesSweepOrphans
         | OperationId::FinanceSaveExport => FILES,
-        OperationId::FileRestoreWorkingCopy
-        | OperationId::FileDelete
-        | OperationId::RelocationRun
-        | OperationId::FilesRecover => FILES_DOCS,
-        OperationId::IssuerSave
-        | OperationId::ValidatorSet
-        | OperationId::BusinessRootSet
-        | OperationId::FolderTemplateSave => SETTINGS,
+        OperationId::FileRestoreWorkingCopy | OperationId::FileDelete => FILES_DOCS,
+        OperationId::RelocationRun | OperationId::FilesRecover => FILES_ROOT_MOVE,
+        OperationId::BusinessRootSet => BUSINESS_ROOT,
+        OperationId::IssuerSave | OperationId::ValidatorSet | OperationId::FolderTemplateSave => {
+            SETTINGS
+        }
         OperationId::InvoiceCreateDraft
         | OperationId::InvoiceUpdateDraft
         | OperationId::InvoiceDiscardDraft

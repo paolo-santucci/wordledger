@@ -12,7 +12,7 @@ use super::model::{Intent, Pick};
 use super::worker::Listed;
 use super::{Model, view_form, view_record};
 use crate::features::catalog::editing::EditIntent;
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
 use crate::widgets::grid::{self, Column, GridEvent, Row};
@@ -57,6 +57,14 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.item.is_some() || self.edit.open.is_some() {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {

@@ -18,7 +18,7 @@ use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use wl_backend_api::{
-    BackendError, BusinessBackend, OperationStage, RecordId, RecordKind, RecordRef,
+    BackendError, BusinessBackend, CancelToken, OperationStage, RecordId, RecordKind, RecordRef,
 };
 
 use super::{CancelOutcome, Event as JobEvent, Executor, JobContext, JobId, Outcome, Repaint};
@@ -367,20 +367,35 @@ impl<T> Runner for Shared<T>
 where
     T: BusinessBackend + OwnerSide + Library + Send + Sync,
 {
-    fn run(&self, command: Command, _: &JobContext) -> Done {
+    fn run(&self, command: Command, job: &JobContext) -> Done {
         let backend = &*self.0;
         let records = Records {
             business: backend,
             settings: backend,
             library: backend,
         };
-        Done::events(run_business(records, command))
+        Done::events(run_cancellable(records, command, job.cancel()))
     }
 }
 
-/// The reply of a business command, and the folder failure of a record it
-/// created, when there is one.
+/// [`run_cancellable`] for a test that never cancels.
+#[cfg(test)]
 pub fn run_business<R, A, D>(records: Records<'_, R, A, D>, command: Command) -> Vec<Event>
+where
+    R: BusinessBackend,
+    A: OwnerSide,
+    D: Library,
+{
+    run_cancellable(records, command, &CancelToken::default())
+}
+
+/// The reply of a business command, and the folder failure of a record it
+/// created, when there is one. `cancel` reaches the operations that can stop.
+fn run_cancellable<R, A, D>(
+    records: Records<'_, R, A, D>,
+    command: Command,
+    cancel: &CancelToken,
+) -> Vec<Event>
 where
     R: BusinessBackend,
     A: OwnerSide,
@@ -485,7 +500,7 @@ where
         )),
         Command::Search(tag, request) => reply(Event::Search(
             tag,
-            search::worker::handle(business, owner, request),
+            search::worker::handle(business, owner, request, cancel),
         )),
         Command::Calendar(tag, request) => reply(Event::Calendar(
             tag,

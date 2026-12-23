@@ -5,15 +5,18 @@
 // <!-- CANON GAP: V34 offers languages as a finite choice; no language list
 // exists, so the BCP 47 tag is typed. V33 "Default unit" has no stored field. -->
 
+use std::cell::RefCell;
+
 use eframe::egui;
 use wl_backend_api::{ArchivedFilter, FieldId, ServiceGroupId, UnitId, UnitKind};
 
 use super::Model;
 use super::editing::{self, refused};
 use super::model::{CatalogForm, Intent, Names, Record, Tab, Write};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::state::{self, PanelAction};
@@ -49,9 +52,9 @@ impl Feature for Model {
             list(ui, self, cx.texts)
         };
         let texts = cx.texts;
-        let confirmed = self
-            .edit
-            .confirmation(ui.ctx(), |write| describe(write, texts), texts);
+        let confirmed =
+            self.edit
+                .confirmation(ui.ctx(), |write| describe(write, texts), role, texts);
         intent = confirmed.map(Intent::Editor).or(intent);
         if let Some(intent) = intent {
             self.act(intent, cx);
@@ -61,6 +64,14 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_all();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.edit.open.is_some() {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {
@@ -81,6 +92,14 @@ impl Feature for Model {
 
     fn close_editor(&mut self) {
         self.edit.close();
+    }
+}
+
+/// FR-28: only the write that ends something is confirmed in the destructive role.
+fn role(write: &Write) -> ActionRole {
+    match write {
+        Write::Archive(..) => ActionRole::Destructive,
+        _ => ActionRole::Primary,
     }
 }
 
@@ -153,7 +172,7 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
         .and_then(|index| Some((index, model.list.rows().get(index)?)));
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
-        if crate::widgets::button::primary(ui, texts.tr("catalog.new")).clicked() {
+        if button::primary(ui, texts.tr("catalog.new")).clicked() {
             intent = Some(Intent::New);
         }
         let Some((index, record)) = selected else {
@@ -162,8 +181,11 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<
         if record.can_edit() && ui.button(texts.tr("catalog.edit")).clicked() {
             intent = Some(Intent::Edit(index));
         }
-        if !record.is_archived() && ui.button(texts.tr("catalog.archive")).clicked() {
-            intent = Some(Intent::Archive(index));
+        if !record.is_archived() {
+            let archive = texts.tr("catalog.archive");
+            if button::add(ui, ActionRole::Destructive, true, archive).clicked() {
+                intent = Some(Intent::Archive(index));
+            }
         }
         if record.can_unarchive() && ui.button(texts.tr("catalog.unarchive")).clicked() {
             intent = Some(Intent::Unarchive(index));
@@ -259,33 +281,43 @@ fn row_of(record: &Record, names: &Names, model: &Model, texts: &'static Catalog
     Row::new(cells).status(tone, texts.tr(status))
 }
 
+/// The fields and the failure scroll in the body; the commit bar stays below (C31).
 fn editor(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
     let focus = model.edit.take_focus();
     let empty = Names::default();
     let names = model.names.value().unwrap_or(&empty);
-    if let Some(failure) = model.names.failure() {
-        state::error(ui, failure, texts);
-    }
-    let open = model.edit.open.as_mut()?;
-    let errors: Vec<_> = open.draft.errors().to_vec();
-    let own = open.target.map(|target| target.id);
-    form::error_summary(ui, &errors, texts);
-    let first = errors.first().map(|error| error.field);
-    let mut leading = focus && first.is_none();
-    let mut field = |id, label: &'static str, required| {
-        let error = errors
-            .iter()
-            .find(|error| **error == refused(id, error.reason));
-        Field {
-            label: texts.tr(label),
-            required,
-            error: error.map(|error| error.reason),
-            focus: std::mem::take(&mut leading) || (focus && first == Some(id)),
+    let failure = model.names.failure();
+    // The body edits the draft, the bar reads it: one after the other.
+    let edit = RefCell::new(&mut model.edit);
+    let body = |ui: &mut egui::Ui| {
+        if let Some(failure) = failure {
+            state::error(ui, failure, texts);
         }
+        let mut edit = edit.borrow_mut();
+        let open = edit.open.as_mut()?;
+        let errors: Vec<_> = open.draft.errors().to_vec();
+        let own = open.target.map(|target| target.id);
+        form::error_summary(ui, &errors, texts);
+        let first = errors.first().map(|error| error.field);
+        let mut leading = focus && first.is_none();
+        let mut field = |id, label: &'static str, required| {
+            let error = errors
+                .iter()
+                .find(|error| **error == refused(id, error.reason));
+            Field {
+                label: texts.tr(label),
+                required,
+                error: error.map(|error| error.reason),
+                focus: std::mem::take(&mut leading) || (focus && first == Some(id)),
+            }
+        };
+        fields(ui, open.draft.value_mut(), names, own, &mut field, texts);
+        let shown = |field, value| entry_text(field, value, names, texts);
+        edit.messages(ui, shown, texts)
     };
-    fields(ui, open.draft.value_mut(), names, own, &mut field, texts);
-    let shown = |field, value| entry_text(field, value, names, texts);
-    model.edit.footer(ui, shown, texts).map(Intent::Editor)
+    let bar = |ui: &mut egui::Ui| edit.borrow().bar(ui, texts);
+    let (resolved, commit) = form::editor(ui, egui::Id::new("catalog-editor"), body, bar);
+    commit.or(resolved).map(Intent::Editor)
 }
 
 /// An entry of a comparison: the name of a record or of a kind, never its code.

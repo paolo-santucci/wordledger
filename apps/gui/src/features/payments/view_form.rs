@@ -7,11 +7,11 @@
 use eframe::egui;
 use wl_backend_api::{CashPreview, FieldId, FinancialPreview, InvoiceId};
 
-use super::form::{Entries, Flow, Typed, shown_date};
+use super::form::{Entries, Flow, shown_date};
 use super::model::{Allocating, Intent, Model, Recording};
 use super::view_allocation::{Refused, editor, figure};
 use super::view_record::{Page, allocation, balances};
-use crate::forms::flow::{self, Step};
+use crate::forms::flow::{self, Actions, Barred, Readiness, Step};
 pub(super) use crate::forms::flow::{entry, failed};
 use crate::i18n::Catalog;
 use crate::widgets::amount::{amount, available};
@@ -19,22 +19,27 @@ use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, Field};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::picker::Picker;
-use crate::widgets::scroll;
 
-/// The shared commit buttons, as the intents of this module.
-pub(super) fn commit_buttons<E: Typed>(
-    ui: &mut egui::Ui,
-    flow: &Flow<E>,
-    plan: &'static str,
-    accept: &'static str,
-    texts: &'static Catalog,
-    intents: &mut Vec<Intent>,
-) {
-    let step = flow::commit_buttons(ui, flow, plan, accept, texts);
-    intents.extend(step.map(|step| match step {
+/// What the fixed bar asked for, as the intents of this module.
+pub(super) fn bar_intents(barred: Barred, intents: &mut Vec<Intent>) {
+    intents.extend(barred.step.map(|step| match step {
         Step::Plan => Intent::Plan,
         Step::Commit => Intent::Commit,
     }));
+    if barred.cancel {
+        intents.push(Intent::Close);
+    }
+}
+
+/// The editor frame of this module: body above, commit bar below (C31).
+pub(super) fn framed(
+    ui: &mut egui::Ui,
+    salt: &'static str,
+    (plan, accept): (&'static str, &'static str),
+    texts: &'static Catalog,
+    body: impl FnOnce(&mut egui::Ui) -> Readiness,
+) -> Barred {
+    flow::framed(ui, salt, Actions { plan, accept }, texts, body)
 }
 
 pub fn show(
@@ -53,14 +58,11 @@ pub fn show(
     } else {
         "payments.record.title"
     }));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
     if reviewing && ui.button(texts.tr("payments.review.edit")).clicked() {
         intents.push(Intent::Amend);
     }
-    let area = egui::ScrollArea::vertical().id_salt("payment-form");
-    scroll::show(ui, area, |ui| {
+    let labels = ("payments.review", "payments.record.confirm");
+    let barred = framed(ui, "payment-form", labels, texts, |ui| {
         if reviewing {
             review(ui, recording, language, texts);
         } else {
@@ -76,15 +78,9 @@ pub fn show(
                 _ => {}
             }
         }
-        commit_buttons(
-            ui,
-            &recording.flow,
-            "payments.review",
-            "payments.record.confirm",
-            texts,
-            intents,
-        );
+        recording.flow.readiness()
     });
+    bar_intents(barred, intents);
     let title = texts.tr("payments.client.choose");
     if let Some(event) = recording.picker.show(ui.ctx(), title, None, texts) {
         intents.push(Intent::Picker(event));
@@ -117,14 +113,11 @@ pub fn allocate(
     };
     let reviewing = allocating.flow.plan().is_some();
     ui.strong(texts.tr("payments.allocate.title"));
-    if ui.button(texts.tr("shell.commit.cancel")).clicked() {
-        intents.push(Intent::Close);
-    }
     if reviewing && ui.button(texts.tr("payments.review.edit")).clicked() {
         intents.push(Intent::Amend);
     }
-    let area = egui::ScrollArea::vertical().id_salt("payment-allocation");
-    scroll::show(ui, area, |ui| {
+    let labels = ("payments.allocate.review", "payments.allocate.confirm");
+    let barred = framed(ui, "payment-allocation", labels, texts, |ui| {
         let page = Page { language, texts };
         page.field(ui, "payments.field.code", &allocating.code);
         figure(
@@ -162,15 +155,9 @@ pub fn allocate(
                 _ => {}
             }
         }
-        commit_buttons(
-            ui,
-            flow,
-            "payments.allocate.review",
-            "payments.allocate.confirm",
-            texts,
-            intents,
-        );
+        flow.readiness()
     });
+    bar_intents(barred, intents);
     choose_invoice(ui, &mut allocating.invoices.picker, texts, intents);
 }
 

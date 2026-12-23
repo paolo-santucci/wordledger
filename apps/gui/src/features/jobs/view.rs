@@ -17,7 +17,7 @@ use wl_backend_api::{CivilDateTime, Coded, JobId, Language, WorkStatus};
 use super::grid::{self, DateProblem, Rows};
 use super::model::{Front, Intent, Notice, Panel, Pick};
 use super::{Model, view_form, view_record};
-use crate::features::{Context, Feature, RecordHost};
+use crate::features::{Context, Feature, PageLayout, RecordHost};
 use crate::i18n::Catalog;
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::grid::view::{self as grid_view, DateChip, GridAction, GridSpec};
@@ -65,6 +65,13 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        match self.front {
+            Front::Editor if self.editors.active().is_some() => PageLayout::OwnScroll,
+            _ => PageLayout::ShellScroll,
+        }
     }
 
     fn is_dirty(&self) -> bool {

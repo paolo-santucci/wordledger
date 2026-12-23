@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use wl_domain::{CivilDate, UtcTimestamp};
 
 use crate::{
-    CancelToken, Execution, FieldId, Fields, FileEntryId, IdempotencyKey, Language, Outcome, Page,
-    PageRequest, Patch, RecordRef, RenditionId, Result, TemplateVersionId, TemplateVersionRef,
-    reported,
+    BackendError, CancelToken, Execution, FieldId, Fields, FileEntryId, IdempotencyKey, Language,
+    Outcome, Page, PageRequest, Patch, RecordRef, RenditionId, Result, TemplateVersionId,
+    TemplateVersionRef, reported,
 };
 
 /// A path the owner picked in the graphical interface. It cannot be read from
@@ -303,6 +303,23 @@ pub enum PreviewSource {
     Sample(DocumentType),
 }
 
+/// At most this many pages per preview request.
+pub const MAX_PREVIEW_PAGES: u32 = 8;
+
+/// Accepts a range of pages numbered from 1: `first_page` is at least 1,
+/// `last_page` is not before it and fewer than [`MAX_PREVIEW_PAGES`] after it.
+///
+/// # Errors
+///
+/// `InvalidValue` for any other range.
+pub fn check_page_range(first_page: u32, last_page: u32) -> Result<()> {
+    let span = last_page.checked_sub(first_page);
+    if first_page == 0 || span.is_none_or(|span| span >= MAX_PREVIEW_PAGES) {
+        return Err(BackendError::InvalidValue);
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PreviewRequest {
@@ -318,8 +335,10 @@ pub struct PreviewRequest {
     /// An unsaved customization.
     pub params: Option<ParamValues>,
     pub language: Language,
+    /// The first page to render, numbered from 1.
     pub first_page: u32,
-    /// At most 8 pages after `first_page`.
+    /// The last page to render, numbered from 1; at most
+    /// `MAX_PREVIEW_PAGES - 1` after `first_page`.
     pub last_page: u32,
     /// Decimal text from 0.25 to 4.
     pub pixels_per_pt: String,
@@ -335,6 +354,7 @@ pub struct PreviewPages {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RasterPage {
+    /// The page number, from 1.
     pub index: u32,
     pub width: u32,
     pub height: u32,
@@ -533,4 +553,27 @@ pub trait DocumentSettingsAdmin {
     fn validator_set(&self, executable: Option<UserChosenPath>) -> Result<ValidatorStatus>;
     /// `OperationId::ValidatorStatus`
     fn validator_status(&self) -> Result<ValidatorStatus>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_range_of_up_to_eight_pages_from_one_is_accepted() {
+        for (first, last) in [(1, 1), (1, 8), (9, 16), (u32::MAX - 7, u32::MAX)] {
+            assert_eq!(check_page_range(first, last), Ok(()), "{first}..={last}");
+        }
+    }
+
+    #[test]
+    fn a_page_range_from_zero_reversed_or_too_long_is_refused() {
+        for (first, last) in [(0, 0), (0, 1), (2, 1), (1, 9), (1, u32::MAX)] {
+            assert_eq!(
+                check_page_range(first, last),
+                Err(BackendError::InvalidValue),
+                "{first}..={last}"
+            );
+        }
+    }
 }

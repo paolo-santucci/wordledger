@@ -6,6 +6,10 @@
 //! answer to the latest query is kept (C23). The shell draws the entry and the
 //! results list (`shell/search_box.rs`); the page of the route shows the same
 //! list. A hit is opened, or a grid is filled, through [`open`].
+//!
+//! A query that finds no usable index starts one build of it, and the latest
+//! text is sent again once it ends. At most one build is in flight, and one
+//! query starts at most one by itself.
 // <!-- CANON GAP: C23 reserves Ctrl+F for the local search and Ctrl+Shift+F for
 // the global one; the task also asks for Ctrl+K, so both open the global entry. -->
 
@@ -49,8 +53,24 @@ pub enum State {
     #[default]
     Idle,
     Searching,
+    /// The index is being built (C48).
+    Building,
     Found(SearchResults),
+    /// A query failed.
     Failed(Failure),
+    /// The index could not be built.
+    BuildFailed(Failure),
+}
+
+/// The index build.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Build {
+    #[default]
+    Idle,
+    /// A query found no index: the next frame asks for it.
+    Due,
+    /// Its reply is awaited under this tag; typing and newer queries keep it.
+    InFlight(RequestTag),
 }
 
 #[derive(Default)]
@@ -66,8 +86,11 @@ pub struct Model {
     edited: Option<f64>,
     /// The query whose answer is awaited; any other answer is stale.
     pending: Option<RequestTag>,
-    /// The index is being rebuilt: the next completion sends the query again.
-    awaiting_rebuild: bool,
+    build: Build,
+    /// The latest query of the owner has had its one automatic build.
+    auto_build_used: bool,
+    /// The build ended: the next frame sends the latest text again.
+    resend: bool,
     retry: bool,
     ask: Option<Ask>,
 }
@@ -90,7 +113,6 @@ impl Model {
     /// The text changed at `now`: the query waits for the typing to stop.
     pub fn edit(&mut self, now: f64) {
         self.open = true;
-        self.awaiting_rebuild = false;
         if self.text.trim().is_empty() {
             self.reset();
         } else {
@@ -141,26 +163,43 @@ impl Model {
         self.state = State::Idle;
         self.edited = None;
         self.pending = None;
+        self.resend = false;
         self.retry = false;
     }
 
-    /// Sends the query once the debounce is over. Returns how long to wait
-    /// for it when it is not.
+    /// Sends what is due: the build, the query after it, or the query once the debounce is over. Returns how long to wait
+    /// for the latter when it is not.
     pub fn tick(&mut self, now: f64, cx: &mut Context) -> Option<Duration> {
+        if self.build == Build::Due {
+            let tag = cx.tags.next(VIEW);
+            self.build = Build::InFlight(tag);
+            cx.send(Command::Search(tag, worker::Request::Rebuild));
+        }
         if self.retry {
+            self.send_for_owner(cx);
+            return None;
+        }
+        if self.resend {
             self.send(cx);
             return None;
         }
         let wait = self.edited? + DEBOUNCE - now;
         if wait <= 0.0 {
-            self.send(cx);
+            self.send_for_owner(cx);
             return None;
         }
         Some(Duration::from_secs_f64(wait))
     }
 
+    /// A query the owner asked for, by typing or Retry, may build once.
+    fn send_for_owner(&mut self, cx: &mut Context) {
+        self.auto_build_used = false;
+        self.send(cx);
+    }
+
     fn send(&mut self, cx: &mut Context) {
         self.edited = None;
+        self.resend = false;
         self.retry = false;
         self.pending = None;
         let text = self.text.trim().to_owned();
@@ -180,7 +219,10 @@ impl Model {
         self.searched = text.as_str().to_owned();
         // Rows already shown stay while the new ones are on their way (C48).
         if !matches!(self.state, State::Found(_)) {
-            self.state = State::Searching;
+            self.state = match self.build {
+                Build::Idle => State::Searching,
+                Build::Due | Build::InFlight(_) => State::Building,
+            };
         }
         let query = SearchQuery {
             text,
@@ -191,21 +233,55 @@ impl Model {
         cx.send(Command::Search(tag, worker::Request::Search(query)));
     }
 
-    /// Applies the answer of a query. The answer of any but the latest is
-    /// dropped (C23).
+    /// Applies the answer of the build in flight or of the latest query. Any
+    /// other answer is dropped (C23).
     pub fn apply(&mut self, tag: RequestTag, reply: Result<worker::Reply, Failure>) {
+        if self.build == Build::InFlight(tag) {
+            self.built(reply.err());
+            return;
+        }
         if self.pending != Some(tag) {
             return;
         }
         self.pending = None;
-        self.awaiting_rebuild = false;
-        self.state = match reply {
-            Ok(worker::Reply::Results(results)) => State::Found(results),
-            Err(failure) => {
-                self.awaiting_rebuild =
-                    failure == Failure::Backend(BackendError::SearchIndexRebuilding);
-                State::Failed(failure)
+        match reply {
+            Ok(worker::Reply::Results(results)) => self.state = State::Found(results),
+            // Only the build's own tag carries a report.
+            Ok(worker::Reply::Rebuilt(_)) => {}
+            Err(Failure::Backend(BackendError::SearchIndexRebuilding)) => self.index_missing(),
+            Err(failure) => self.state = State::Failed(failure),
+        }
+    }
+
+    fn index_missing(&mut self) {
+        if self.build == Build::Idle {
+            if self.auto_build_used {
+                let failure = Failure::from(BackendError::SearchIndexRebuilding);
+                self.state = State::Failed(failure);
+                return;
             }
+            self.build = Build::Due;
+            self.auto_build_used = true;
+        }
+        self.state = State::Building;
+    }
+
+    fn built(&mut self, failure: Option<Failure>) {
+        self.build = Build::Idle;
+        // An answer from before the build ended says nothing about the index.
+        self.pending = None;
+        let wanted = !self.text.trim().is_empty();
+        self.state = match failure {
+            // The window is closing; the next launch builds again.
+            Some(Failure::Backend(BackendError::Cancelled)) => State::Idle,
+            Some(failure) if wanted => State::BuildFailed(failure),
+            None if wanted => {
+                // The query sent again is the one this build was for.
+                self.auto_build_used = true;
+                self.resend = true;
+                State::Building
+            }
+            _ => State::Idle,
         };
     }
 }
@@ -215,17 +291,12 @@ impl Feature for Model {
         view::results(ui, self, cx.texts);
     }
 
-    /// The index was rebuilt or a record changed: what was read is dropped.
-    /// A query that failed for the rebuild is sent once more; a list the
-    /// owner is looking at is read again.
+    /// The dataset may have changed: what was read is dropped, with the build
+    /// under way. A list the owner is looking at is read again.
     fn invalidate(&mut self) {
-        self.pending = None;
-        let wanted = self.awaiting_rebuild || (self.open && !self.text.trim().is_empty());
-        self.awaiting_rebuild = false;
-        if wanted {
-            self.retry = true;
-        } else {
-            self.state = State::Idle;
-        }
+        self.reset();
+        self.build = Build::Idle;
+        self.auto_build_used = false;
+        self.retry = self.open && !self.text.trim().is_empty();
     }
 }

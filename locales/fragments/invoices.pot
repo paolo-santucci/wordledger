@@ -269,6 +269,10 @@ msgctxt "invoices.settlement_kind.rounding"
 msgid "Rounding adjustment (non-cash)"
 msgstr ""
 
+msgctxt "invoices.settlement_kind.unknown"
+msgid "Settlement"
+msgstr ""
+
 msgctxt "invoices.settlement_kind.legacy_phantom"
 msgid "Legacy settlement"
 msgstr ""

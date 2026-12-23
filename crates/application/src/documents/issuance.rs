@@ -69,6 +69,19 @@ pub trait IssueTemplates: Send + Sync {
         request: &TemplateRequest,
     ) -> Result<ResolvedTemplate>;
 
+    /// The bytes of `sample.json` of a stored or bundled version. A read: it
+    /// never registers the version.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` for an unknown version, `TemplateInvalid` for a version
+    /// without `sample.json`.
+    fn sample<Tx: TemplateTx + BlobTx>(
+        &self,
+        tx: &mut Tx,
+        version: TemplateVersionId,
+    ) -> Result<Vec<u8>>;
+
     /// Stores the rows of a resolved version that the dataset does not hold yet,
     /// in the transaction that first names it: a bundled template until then.
     fn register<Tx: TemplateTx + BlobTx>(

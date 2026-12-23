@@ -89,15 +89,21 @@ pub(crate) fn issued_document(copy: WorkingCopy) -> IssuedDocument {
 }
 
 fn pages(count: u32, draft: bool) -> PreviewPages {
+    reply(count, draft, &[1])
+}
+
+/// A reply with `count` pages in all, carrying those numbered `indexes`.
+fn reply(count: u32, draft: bool, indexes: &[u32]) -> PreviewPages {
+    let raster = |&index: &u32| RasterPage {
+        index,
+        width: 8,
+        height: 8,
+        rgba: vec![255; 8 * 8 * 4],
+    };
     PreviewPages {
         page_count: count,
         draft,
-        pages: vec![RasterPage {
-            index: 0,
-            width: 8,
-            height: 8,
-            rgba: vec![255; 8 * 8 * 4],
-        }],
+        pages: indexes.iter().map(raster).collect(),
         warnings: Vec::new(),
     }
 }
@@ -192,6 +198,30 @@ impl Desk {
         let (tag, _) = self.asked.last().expect("a preview asked");
         self.model.apply_preview(*tag, result);
         self.sync()
+    }
+
+    /// The first and last page of the request asked last.
+    fn asked_pages(&self) -> (u32, u32) {
+        let (_, request) = self.asked.last().expect("a preview asked");
+        (request.first_page, request.last_page)
+    }
+
+    /// The text alternative of the page drawn.
+    fn alt(&self, page: u32, count: u32) -> String {
+        let (page, count) = (page.to_string(), count.to_string());
+        crate::i18n::catalog(self.screen.language).tr_args(
+            "documents.preview.alt",
+            &[("page", &page), ("count", &count)],
+        )
+    }
+
+    /// Two pages, with page 1 shown and page 2 asked for.
+    fn on_the_way_to_page_2() -> Self {
+        let mut desk = Self::previewing(Language::En);
+        desk.sync();
+        desk.answer(Ok(pages(2, true)));
+        desk.press("documents.preview.next");
+        desk
     }
 
     fn press(&mut self, context: &'static str) -> Frame {
@@ -397,7 +427,7 @@ fn fr_tpl_10_v29_a_draft_preview_is_marked_and_shows_no_number() {
     let (_, request) = &desk.asked[0];
     assert_eq!(request.source, PreviewSource::Record(record(None)));
     assert_eq!(request.language, Language::It, "not the interface language");
-    assert_eq!((request.first_page, request.last_page), (0, 0));
+    assert_eq!((request.first_page, request.last_page), (1, 1));
     assert_eq!(request.pixels_per_pt, "1");
 
     let frame = desk.answer(Ok(pages(2, true)));
@@ -454,6 +484,103 @@ fn fr_tpl_10_v29_a_failure_without_a_valid_page_is_an_error_not_a_blank_page() {
     );
     assert!(!desk.shows(&frame, "documents.preview.draft"));
     assert!(!frame.shows("1 / "), "no page: {:?}", frame.texts);
+}
+
+#[test]
+fn fr_07_v29_pages_are_asked_and_labelled_from_1() {
+    let mut desk = Desk::previewing(Language::En);
+    desk.sync();
+    assert_eq!(desk.asked_pages(), (1, 1));
+    let frame = desk.answer(Ok(pages(2, true)));
+    assert!(frame.shows("1 / 2"), "{:?}", frame.texts);
+    assert!(frame.shows(&desk.alt(1, 2)), "{:?}", frame.texts);
+    let previous = desk.screen.tr("documents.preview.previous");
+    assert!(!desk.controls().contains(&previous), "disabled on page 1");
+
+    desk.press("documents.preview.next");
+    assert_eq!(desk.asked_pages(), (2, 2));
+    let frame = desk.answer(Ok(reply(2, true, &[2])));
+    assert!(frame.shows("2 / 2"), "{:?}", frame.texts);
+    assert!(frame.shows(&desk.alt(2, 2)), "{:?}", frame.texts);
+    let next = desk.screen.tr("documents.preview.next");
+    assert!(
+        !desk.controls().contains(&next),
+        "disabled on the last page"
+    );
+}
+
+#[test]
+fn fr_12_v29_a_shorter_draft_clamps_to_its_last_page_and_asks_for_it() {
+    let mut desk = Desk::on_the_way_to_page_2();
+    desk.answer(Ok(reply(2, true, &[2])));
+    desk.press("documents.preview.zoom_in");
+    assert_eq!(desk.asked_pages(), (2, 2));
+
+    let frame = desk.answer(Ok(reply(1, true, &[])));
+    assert_eq!(desk.asked_pages(), (1, 1));
+    assert_eq!(desk.asked.len(), 4);
+    assert!(!frame.shows("2 / 1"), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "failure.render_failed"));
+    let next = desk.screen.tr("documents.preview.next");
+    assert!(!desk.controls().contains(&next), "no page 2 any more");
+
+    let frame = desk.answer(Ok(pages(1, true)));
+    assert!(frame.shows("1 / 1"), "{:?}", frame.texts);
+    assert!(frame.shows(&desk.alt(1, 1)), "{:?}", frame.texts);
+}
+
+#[test]
+fn fr_13_v29_a_pending_page_leaves_the_last_one_under_its_own_number() {
+    let mut desk = Desk::on_the_way_to_page_2();
+    let frame = desk.sync();
+
+    assert!(desk.shows(&frame, "documents.preview.rendering"));
+    assert!(frame.shows("1 / 2"), "{:?}", frame.texts);
+    assert!(!frame.shows("2 / 2"), "{:?}", frame.texts);
+    assert!(frame.shows(&desk.alt(1, 2)), "{:?}", frame.texts);
+}
+
+#[test]
+fn fr_13_v29_a_failed_page_leaves_the_last_one_stale_under_its_own_number() {
+    let mut desk = Desk::on_the_way_to_page_2();
+    let frame = desk.answer(Err(Failure::Backend(BackendError::RenderFailed)));
+
+    assert!(desk.shows(&frame, "documents.preview.stale"));
+    assert!(desk.shows(&frame, "failure.render_failed"));
+    assert!(frame.shows("1 / 2"), "{:?}", frame.texts);
+    assert!(frame.shows(&desk.alt(1, 2)), "{:?}", frame.texts);
+}
+
+#[test]
+fn fr_07_v29_a_reply_with_no_page_count_is_a_failure_never_a_blank_success() {
+    let mut desk = Desk::previewing(Language::En);
+    desk.sync();
+    let frame = desk.answer(Ok(reply(0, true, &[])));
+    assert!(
+        desk.shows(&frame, "failure.render_failed"),
+        "{:?}",
+        frame.texts
+    );
+    assert!(!frame.shows(" / "), "{:?}", frame.texts);
+
+    let mut desk = Desk::on_the_way_to_page_2();
+    let frame = desk.answer(Ok(reply(0, true, &[])));
+    assert!(desk.shows(&frame, "documents.preview.stale"));
+    assert!(frame.shows("1 / 2"), "{:?}", frame.texts);
+}
+
+#[test]
+fn fr_07_v29_a_reply_without_the_page_asked_for_is_a_failure() {
+    for indexes in [&[][..], &[1], &[2, 3]] {
+        let mut desk = Desk::on_the_way_to_page_2();
+        let frame = desk.answer(Ok(reply(2, true, indexes)));
+        assert!(
+            desk.shows(&frame, "failure.render_failed"),
+            "{indexes:?}: {:?}",
+            frame.texts
+        );
+        assert!(frame.shows(&desk.alt(1, 2)), "{indexes:?}");
+    }
 }
 
 #[test]

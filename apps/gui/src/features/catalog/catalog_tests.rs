@@ -6,7 +6,7 @@ use wl_backend_api::*;
 use super::harness::{Recorder, Screen};
 use super::model::{Model, Names, Record};
 use super::worker::{Reply, Request, handle};
-use crate::features::Feature;
+use crate::features::{Feature, PageLayout};
 use crate::messages::Failure;
 use crate::worker::{Command, RequestTag};
 
@@ -71,7 +71,11 @@ fn answer(screen: &mut Screen, model: &mut Model, rows: &[Record]) {
 }
 
 fn on_tab(tab: &'static str, rows: &[Record]) -> (Screen, Model) {
-    let (mut screen, mut model) = (Screen::new(Language::En), Model::default());
+    on_tab_in(Screen::new(Language::En), tab, rows)
+}
+
+fn on_tab_in(mut screen: Screen, tab: &'static str, rows: &[Record]) -> (Screen, Model) {
+    let mut model = Model::default();
     answer(&mut screen, &mut model, &[]);
     screen.press(&mut model, &screen.tr(tab));
     answer(&mut screen, &mut model, rows);
@@ -336,4 +340,251 @@ fn filters_and_further_pages_are_asked_from_the_keyboard() {
             ..
         }
     )));
+}
+
+// --- TASK-13: the commit bar of the catalog editors stays in the window (FR-17, FR-18) ---
+
+/// The sizes of the window; the last one is shorter than any editor.
+const WINDOWS: [(f32, f32); 3] = [(900.0, 640.0), (1440.0, 900.0), (900.0, 300.0)];
+
+#[test]
+fn every_catalog_editor_keeps_its_commit_bar_in_the_window() {
+    for tab in [
+        "catalog.tab.groups",
+        "catalog.tab.services",
+        "catalog.tab.units",
+        "catalog.tab.ratios",
+    ] {
+        for (width, height) in WINDOWS {
+            let screen = Screen::windowed(Language::En, width, height);
+            let (mut screen, mut model) = on_tab_in(screen, tab, &[]);
+            screen.press(&mut model, &screen.tr("catalog.new"));
+            let save = screen.tr("shell.commit.save");
+            super::harness::assert_fixed_bar(&mut screen, &mut model, &save);
+            model.close_editor();
+            assert_eq!(model.page_layout(), PageLayout::ShellScroll, "{tab}");
+        }
+    }
+}
+
+// --- TASK-20: the destructive role of record rows (FR-27) and the role of each C51 write (FR-28) ---
+
+/// C11 and C12 as a test sees them: which buttons a feature paints with the
+/// primary or the destructive fill, found where their accessible nodes are.
+/// A disabled button is drawn faded, so only enabled ones are recognised.
+mod roles {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::widgets::button::ActionRole;
+    use crate::widgets::palette::{ColorRole, Role};
+    use crate::worker::{Command, Tags};
+
+    /// Light, then dark.
+    pub const THEMES: [bool; 2] = [false, true];
+
+    pub struct Drawn {
+        pub name: String,
+        pub rect: egui::Rect,
+        pub role: Option<ActionRole>,
+    }
+
+    fn filled(shape: &egui::Shape, wanted: egui::Color32, found: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == wanted => found.push(rect.rect),
+            egui::Shape::Vec(inner) => inner.iter().for_each(|shape| filled(shape, wanted, found)),
+            _ => {}
+        }
+    }
+
+    /// Every button of `feature` in the light or the dark theme, with the role
+    /// it is drawn in.
+    pub fn buttons(
+        feature: &mut impl Feature,
+        (tags, commands): (&mut Tags, &mut Vec<Command>),
+        language: Language,
+        dark: bool,
+    ) -> Vec<Drawn> {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        let mut output = None;
+        // Dialogs are measured in their first frames.
+        for _ in 0..40 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 4000.0),
+                )),
+                ..Default::default()
+            };
+            output = Some(ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, &mut *tags, &mut *commands);
+                    feature.show(ui, &mut cx);
+                });
+            }));
+        }
+        let output = output.expect("a frame");
+        let fills = [
+            (ActionRole::Primary, ColorRole::Accent),
+            (ActionRole::Destructive, ColorRole::DangerBg),
+        ]
+        .map(|(role, colour)| {
+            let wanted = Role::of_role(colour).of(dark);
+            let mut found = Vec::new();
+            for clipped in &output.shapes {
+                filled(&clipped.shape, wanted, &mut found);
+            }
+            (role, found)
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let point = |x: f64, y: f64| egui::pos2(x as f32, y as f32);
+        update
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == accesskit::Role::Button)
+            .filter_map(|(_, node)| {
+                let bounds = node.bounds()?;
+                let rect = egui::Rect::from_min_max(
+                    point(bounds.x0, bounds.y0),
+                    point(bounds.x1, bounds.y1),
+                );
+                let role = fills
+                    .iter()
+                    .find(|(_, found)| found.iter().any(|fill| fill.contains(rect.center())))
+                    .map(|(role, _)| *role);
+                Some(Drawn {
+                    name: node.label()?.to_owned(),
+                    rect,
+                    role,
+                })
+            })
+            .collect()
+    }
+
+    /// The names of the buttons in the destructive role.
+    pub fn destructive(drawn: &[Drawn]) -> Vec<&str> {
+        let found = drawn
+            .iter()
+            .filter(|button| button.role == Some(ActionRole::Destructive));
+        found.map(|button| button.name.as_str()).collect()
+    }
+
+    /// The role of the button named `name`, which must be drawn.
+    pub fn role_of(drawn: &[Drawn], name: &str) -> Option<ActionRole> {
+        let found = drawn.iter().find(|button| button.name == name);
+        found.unwrap_or_else(|| panic!("no button {name:?}")).role
+    }
+
+    /// The role of the accept button of the dialog that is open: the button on
+    /// the row of Cancel, not a button of the page that has the same name.
+    pub fn accept_role(drawn: &[Drawn], accept: &str, cancel: &str) -> Option<ActionRole> {
+        let cancel = drawn.iter().find(|button| button.name == cancel);
+        let cancel = cancel.expect("the dialog is open");
+        let beside = |button: &&Drawn| {
+            button.name == accept && (button.rect.center().y - cancel.rect.center().y).abs() < 1.0
+        };
+        drawn.iter().find(beside).expect("an accept").role
+    }
+}
+
+use crate::widgets::button::ActionRole;
+
+/// The buttons of the page in this theme, with the role each is drawn in.
+fn drawn(screen: &mut Screen, model: &mut Model, dark: bool) -> Vec<roles::Drawn> {
+    let language = screen.language;
+    roles::buttons(
+        model,
+        (&mut screen.tags, &mut screen.commands),
+        language,
+        dark,
+    )
+}
+
+/// The role of the accept button of the C51 dialog that is open.
+fn accept_role(
+    screen: &mut Screen,
+    model: &mut Model,
+    dark: bool,
+    accept: &'static str,
+) -> Option<ActionRole> {
+    let buttons = drawn(screen, model, dark);
+    roles::accept_role(
+        &buttons,
+        &screen.tr(accept),
+        &screen.tr("policy.confirm.cancel"),
+    )
+}
+
+/// FR-28, EC-46: save, unarchive and archive in one session are confirmed
+/// with the role of each write.
+#[test]
+fn the_accept_of_each_write_in_one_session_takes_the_role_of_that_write() {
+    let rows = [
+        Record::Unit(unit(20, "word", false)),
+        Record::Unit(unit(21, "page", true)),
+    ];
+    for dark in roles::THEMES {
+        let (mut screen, mut model) = on_tab("catalog.tab.units", &rows);
+        screen.press(&mut model, "word");
+        screen.press(&mut model, &screen.tr("catalog.edit"));
+        let name = screen.required("field.unit.name");
+        screen.enter(&mut model, &name, "s");
+        screen.press(&mut model, &screen.tr("shell.commit.save"));
+        let save = accept_role(&mut screen, &mut model, dark, "catalog.confirm.save_accept");
+        screen.press(&mut model, &screen.tr("policy.confirm.cancel"));
+        model.close_editor();
+        screen.settle(&mut model);
+
+        screen.press(&mut model, "page");
+        screen.press(&mut model, &screen.tr("catalog.unarchive"));
+        let unarchive = accept_role(&mut screen, &mut model, dark, "catalog.unarchive");
+        screen.press(&mut model, &screen.tr("policy.confirm.cancel"));
+
+        screen.press(&mut model, "word");
+        screen.press(&mut model, &screen.tr("catalog.archive"));
+        let archive = accept_role(&mut screen, &mut model, dark, "catalog.archive");
+        assert_eq!(
+            (save, unarchive, archive),
+            (
+                Some(ActionRole::Primary),
+                Some(ActionRole::Primary),
+                Some(ActionRole::Destructive)
+            ),
+            "dark: {dark}"
+        );
+    }
+}
+
+/// FR-27: archiving is drawn in the destructive role; its neighbours are not.
+#[test]
+fn archive_is_destructive_and_edit_and_unarchive_are_not_in_both_themes() {
+    for dark in roles::THEMES {
+        let rows = [Record::Unit(unit(20, "word", false))];
+        let (mut screen, mut model) = on_tab("catalog.tab.units", &rows);
+        screen.press(&mut model, "word");
+        let buttons = drawn(&mut screen, &mut model, dark);
+        assert_eq!(
+            roles::destructive(&buttons),
+            [screen.tr("catalog.archive")],
+            "dark: {dark}"
+        );
+        assert_eq!(roles::role_of(&buttons, &screen.tr("catalog.edit")), None);
+
+        let rows = [Record::Unit(unit(21, "page", true))];
+        let (mut screen, mut model) = on_tab("catalog.tab.units", &rows);
+        screen.press(&mut model, "page");
+        let buttons = drawn(&mut screen, &mut model, dark);
+        assert!(roles::destructive(&buttons).is_empty(), "dark: {dark}");
+        assert_eq!(
+            roles::role_of(&buttons, &screen.tr("catalog.unarchive")),
+            None
+        );
+    }
 }

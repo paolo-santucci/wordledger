@@ -7,7 +7,7 @@ use wl_backend_api::{ArchivedFilter, ClientRow, Coded, PartyKind};
 use super::Model;
 use super::model::{Confirm, Intent};
 use super::{view_form, view_record};
-use crate::features::{Context, Feature};
+use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
 use crate::widgets::dialog::{self, Confirmation};
@@ -46,6 +46,14 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_reads();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        if self.editor.is_some() {
+            PageLayout::OwnScroll
+        } else {
+            PageLayout::ShellScroll
+        }
     }
 
     fn is_dirty(&self) -> bool {

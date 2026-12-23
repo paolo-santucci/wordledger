@@ -19,7 +19,7 @@ use super::{IndexBatch, IndexMeta, IndexState, SearchIndex, SearchSource};
 
 /// The format of the documents the index holds. A different stored value means
 /// a rebuild.
-pub const INDEX_FORMAT_VERSION: u32 = 1;
+pub const INDEX_FORMAT_VERSION: u32 = 2;
 /// Audit entries read and applied at a time.
 pub const CATCH_UP_PAGE: u32 = 500;
 /// More audit entries than this behind the dataset: a rebuild is cheaper than

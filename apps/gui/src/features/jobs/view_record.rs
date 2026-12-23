@@ -11,6 +11,7 @@ use super::view::{status_text, when};
 use super::worker::Record;
 use crate::forms::pricing_editor::{localized, source_text};
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
@@ -84,8 +85,13 @@ fn actions(
     }
     ui.horizontal_wrapped(|ui| {
         for (name, intent) in offered {
-            let button = egui::Button::new(texts.tr(name));
-            if ui.add_enabled(!acting, button).clicked() {
+            // Cancelling ends the job: C12 (FR-27).
+            let clicked = if matches!(intent, Intent::AskCancel) {
+                button::add(ui, ActionRole::Destructive, !acting, texts.tr(name))
+            } else {
+                ui.add_enabled(!acting, egui::Button::new(texts.tr(name)))
+            };
+            if clicked.clicked() {
                 intents.push(intent);
             }
         }

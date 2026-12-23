@@ -13,6 +13,7 @@ use wl_backend_api::{
 use crate::features::Context;
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Commit, Field};
 use crate::widgets::paged::Remote;
 use crate::widgets::state;
@@ -144,11 +145,7 @@ impl Model {
         ui.label(texts.tr("settings.validator.explanation"));
         let intent = self.group(ui, texts);
         if let Some(failure) = self.failure {
-            let color = ui.visuals().error_fg_color;
-            ui.colored_label(color, format!("⚠ {}", failure.message(texts)));
-        }
-        if self.entry.is_some() {
-            self.typed(ui, cx);
+            failed(ui, failure, texts);
         }
         match intent {
             Some(Intent::Change) => {
@@ -181,39 +178,58 @@ impl Model {
         if let Some(version) = &status.version {
             form::read_only(ui, texts.tr("settings.validator.version"), version);
         }
-        if self.entry.is_some() {
-            return None;
-        }
         ui.horizontal(|ui| {
             let change = ui.button(texts.tr("settings.validator.change")).clicked();
             let remove = status.executable_display.is_some() && {
-                let remove = egui::Button::new(texts.tr("settings.validator.remove"));
-                ui.add_enabled(self.pending.is_none(), remove).clicked()
+                let label = texts.tr("settings.validator.remove");
+                let idle = self.pending.is_none();
+                button::add(ui, ActionRole::Destructive, idle, label).clicked()
             };
             (change.then_some(Intent::Change)).or(remove.then_some(Intent::Remove))
         })
         .inner
     }
 
-    fn typed(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
+    pub fn is_editing(&self) -> bool {
+        self.entry.is_some()
+    }
+
+    /// The typed path, which takes the page: the field and the failure scroll
+    /// above the fixed bar (`PageLayout::OwnScroll`).
+    pub fn show_editor(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let (texts, saving, dirty) = (cx.texts, self.is_saving(), self.is_dirty());
+        let failure = self.failure;
         let Some(entry) = &mut self.entry else {
             return;
         };
-        let field = Field {
-            label: texts.tr("settings.validator.path"),
-            required: false,
-            error: None,
-            focus: std::mem::take(&mut entry.focus),
+        let body = |ui: &mut egui::Ui| {
+            ui.strong(texts.tr("settings.validator.title"));
+            ui.label(texts.tr("settings.validator.explanation"));
+            if let Some(failure) = failure {
+                failed(ui, failure, texts);
+            }
+            let field = Field {
+                label: texts.tr("settings.validator.path"),
+                required: false,
+                error: None,
+                focus: std::mem::take(&mut entry.focus),
+            };
+            form::text(ui, field, &mut entry.path, texts);
         };
-        form::text(ui, field, &mut entry.path, texts);
-        match form::commit_bar(ui, dirty, saving, texts) {
+        let bar = |ui: &mut egui::Ui| form::commit_bar(ui, dirty, saving, texts);
+        let id = egui::Id::new("settings-documents-editor");
+        match form::editor(ui, id, body, bar).1 {
             Some(Commit::Save) => self.save(cx),
             Some(Commit::Cancel) => self.close(),
             None => return,
         }
         ui.ctx().request_repaint();
     }
+}
+
+fn failed(ui: &mut egui::Ui, failure: Failure, texts: &'static Catalog) {
+    let color = ui.visuals().error_fg_color;
+    ui.colored_label(color, format!("⚠ {}", failure.message(texts)));
 }
 
 fn state_name(state: ValidatorState) -> &'static str {

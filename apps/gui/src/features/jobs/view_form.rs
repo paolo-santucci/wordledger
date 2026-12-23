@@ -25,7 +25,6 @@ use crate::messages::Failure;
 use crate::widgets::conflict;
 use crate::widgets::form::{self, Commit, Field};
 use crate::widgets::metrics::FIELD_GAP;
-use crate::widgets::scroll;
 use crate::widgets::special_status;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
@@ -92,6 +91,51 @@ pub fn show(
         errors,
         focus: take.then_some(first),
     };
+    let state = RefCell::new((&mut *model, &mut *intents));
+    form::editor(
+        ui,
+        egui::Id::new("job-form"),
+        |ui| {
+            let mut shared = state.borrow_mut();
+            let (model, intents) = &mut *shared;
+            heading(ui, (new, marked), &marks, model, texts, intents);
+            intents.extend(messages(ui, model, texts));
+            drop(shared);
+            // The two columns are drawn one after the other.
+            form::columns(
+                ui,
+                |ui| {
+                    let mut shared = state.borrow_mut();
+                    let (model, intents) = &mut *shared;
+                    context(ui, model, &marks, texts, intents);
+                    work(ui, model, &marks, texts, intents);
+                },
+                |ui| {
+                    let mut shared = state.borrow_mut();
+                    let (model, intents) = &mut *shared;
+                    timeline(ui, model, &marks, texts);
+                    special_statuses(ui, model, &marks, texts, intents);
+                    folder_access(ui, model, texts, intents);
+                },
+            );
+        },
+        |ui| {
+            let mut shared = state.borrow_mut();
+            let (model, intents) = &mut *shared;
+            intents.extend(bar(ui, model, texts));
+        },
+    );
+}
+
+/// Back, the title and what is wrong with the form as a whole.
+fn heading(
+    ui: &mut egui::Ui,
+    (new, marked): (bool, bool),
+    marks: &Marks,
+    model: &Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     if ui.button(texts.tr("jobs.back")).clicked() {
         intents.push(Intent::Back);
     }
@@ -113,34 +157,11 @@ pub fn show(
     {
         intents.push(Intent::Retry);
     }
-    let area = egui::ScrollArea::vertical().id_salt("job-form");
-    let footer = scroll::show(ui, area, |ui| {
-        // The two columns are drawn one after the other.
-        let shared = RefCell::new((&mut *model, &mut *intents));
-        form::columns(
-            ui,
-            |ui| {
-                let mut shared = shared.borrow_mut();
-                let (model, intents) = &mut *shared;
-                context(ui, model, &marks, texts, intents);
-                work(ui, model, &marks, texts, intents);
-            },
-            |ui| {
-                let mut shared = shared.borrow_mut();
-                let (model, intents) = &mut *shared;
-                timeline(ui, model, &marks, texts);
-                special_statuses(ui, model, &marks, texts, intents);
-                folder_access(ui, model, texts, intents);
-            },
-        );
-        footer(ui, model, texts)
-    });
-    intents.extend(footer);
 }
 
-/// The failure, the comparison with the job as it is now and the commit bar
-/// below the fields (C31, C53, C74).
-fn footer(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+/// The failure and the comparison with the job as it is now (C53, C74). They
+/// scroll with the fields, so the commit bar stays in view.
+fn messages(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
     let open = model.editors.active()?;
     if let Some(failure) = model.editors.failure(open.id()) {
         let color = ui.visuals().error_fg_color;
@@ -152,16 +173,19 @@ fn footer(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<I
     let compared = open
         .conflict()
         .filter(|found| found.current_revision().is_some());
-    let resolution = compared
-        .and_then(|found| conflict::show_record(ui, open.title(), found.differences(), texts));
-    let draft = open.draft();
-    let commit = form::commit_bar(ui, draft.is_dirty(), draft.is_saving(), texts);
-    resolution
+    compared
+        .and_then(|found| conflict::show_record(ui, open.title(), found.differences(), texts))
         .map(Intent::Resolve)
-        .or(commit.map(|commit| match commit {
-            Commit::Save => Intent::Save,
-            Commit::Cancel => Intent::CancelEdit,
-        }))
+}
+
+/// The commit bar (C31): Save, also Ctrl+S, and Cancel rightmost.
+fn bar(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+    let draft = model.editors.active()?.draft();
+    let commit = form::commit_bar(ui, draft.is_dirty(), draft.is_saving(), texts);
+    commit.map(|commit| match commit {
+        Commit::Save => Intent::Save,
+        Commit::Cancel => Intent::CancelEdit,
+    })
 }
 
 /// A C19 field: the chosen name and the actions that change it.

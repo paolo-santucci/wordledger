@@ -212,7 +212,7 @@ impl Actions {
             status::label(ui, Tone::Warning, texts.tr("batch.nothing_included"));
         }
         ui.add_enabled_ui(self.included, |ui| {
-            let step = commit_buttons(ui, flow, "batch.review", self.accept, texts);
+            let step = commit_buttons(ui, flow, "batch.review", (self.accept, None), texts);
             intents.extend(step.map(|step| match step {
                 Step::Plan => Intent::Review,
                 Step::Commit => Intent::Commit,

@@ -13,6 +13,7 @@ use super::model::{Intent, Record, needs_review};
 use super::view::{action, coded, failure_line, record_status};
 use super::view_form::{HISTORY_KINDS, KINDS, LOCALES, PERIODS, SCOPES};
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form;
 use crate::widgets::grid::{self, Column, GridEvent, Row};
 use crate::widgets::metrics::SECTION_GAP;
@@ -59,6 +60,11 @@ fn heading(ui: &mut egui::Ui, client: &ClientView, texts: &'static Catalog) {
     status::label(ui, tone, text);
 }
 
+/// An action that archives, drawn in the destructive role (C12, FR-27).
+fn archiving(ui: &mut egui::Ui, enabled: bool, label: &str) -> bool {
+    button::add(ui, ActionRole::Destructive, enabled, label).clicked()
+}
+
 fn actions(
     ui: &mut egui::Ui,
     model: &Model,
@@ -81,7 +87,12 @@ fn actions(
             None => ("clients.action.archive_client", Intent::ArchiveClient),
             Some(_) => ("clients.action.unarchive_client", Intent::UnarchiveClient),
         };
-        if action(ui, idle, texts.tr(label)) {
+        let clicked = if matches!(intent, Intent::ArchiveClient) {
+            archiving(ui, idle, texts.tr(label))
+        } else {
+            action(ui, idle, texts.tr(label))
+        };
+        if clicked {
             intents.push(intent);
         }
         if !idle {
@@ -276,7 +287,12 @@ fn contact_actions(
         } else {
             "clients.action.archive_contact"
         };
-        let change = action(ui, chosen.is_some() && idle, texts.tr(label));
+        let enabled = chosen.is_some() && idle;
+        let change = if archived {
+            action(ui, enabled, texts.tr(label))
+        } else {
+            archiving(ui, enabled, texts.tr(label))
+        };
         if let Some(contact) = chosen {
             if edit {
                 intents.push(Intent::EditContact(contact.id));

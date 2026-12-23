@@ -5,8 +5,8 @@ use wl_backend_api::*;
 
 use super::model::{Model, Names, PriceRow};
 use super::worker::{Reply, Request, handle};
-use crate::features::Feature;
 use crate::features::catalog::harness::{Recorder, Screen};
+use crate::features::{Feature, PageLayout};
 use crate::messages::Failure;
 use crate::worker::{Command, RequestTag};
 
@@ -71,7 +71,11 @@ fn sent(screen: &mut Screen) -> Vec<(RequestTag, Request)> {
 
 /// A screen whose list and names have been answered.
 fn loaded(language: Language, rows: Vec<PriceRow>) -> (Screen, Model) {
-    let (mut screen, mut model) = (Screen::new(language), Model::default());
+    loaded_in(Screen::new(language), rows)
+}
+
+fn loaded_in(mut screen: Screen, rows: Vec<PriceRow>) -> (Screen, Model) {
+    let mut model = Model::default();
     screen.settle(&mut model);
     for (tag, request) in sent(&mut screen) {
         let reply = match request {
@@ -410,4 +414,245 @@ fn the_filters_single_copy_and_form_client_work_from_the_keyboard() {
     assert!(model.is_dirty());
     screen.press(&mut model, &screen.tr("prices.clear_client"));
     assert!(!model.is_dirty());
+}
+
+// --- TASK-13: the commit bar of the price editor stays in the window (FR-17, FR-18) ---
+
+#[test]
+fn the_price_editor_keeps_its_commit_bar_in_the_window() {
+    for (width, height) in [(900.0, 640.0), (1440.0, 900.0), (900.0, 300.0)] {
+        let screen = Screen::windowed(Language::En, width, height);
+        let (mut screen, mut model) = loaded_in(screen, Vec::new());
+        screen.press(&mut model, &screen.tr("prices.new"));
+        let save = screen.tr("shell.commit.save");
+        crate::features::catalog::harness::assert_fixed_bar(&mut screen, &mut model, &save);
+        model.close_editor();
+        assert_eq!(model.page_layout(), PageLayout::ShellScroll);
+    }
+}
+
+// --- TASK-20: the destructive role of record rows (FR-27) and the role of each C51 write (FR-28) ---
+
+/// C11 and C12 as a test sees them: which buttons a feature paints with the
+/// primary or the destructive fill, found where their accessible nodes are.
+/// A disabled button is drawn faded, so only enabled ones are recognised.
+mod roles {
+    use eframe::egui::{self, accesskit};
+    use wl_backend_api::Language;
+
+    use crate::features::{Context, Feature};
+    use crate::widgets::button::ActionRole;
+    use crate::widgets::palette::{ColorRole, Role};
+    use crate::worker::{Command, Tags};
+
+    /// Light, then dark.
+    pub const THEMES: [bool; 2] = [false, true];
+
+    pub struct Drawn {
+        pub name: String,
+        pub rect: egui::Rect,
+        pub role: Option<ActionRole>,
+    }
+
+    fn filled(shape: &egui::Shape, wanted: egui::Color32, found: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Rect(rect) if rect.fill == wanted => found.push(rect.rect),
+            egui::Shape::Vec(inner) => inner.iter().for_each(|shape| filled(shape, wanted, found)),
+            _ => {}
+        }
+    }
+
+    /// Every button of `feature` in the light or the dark theme, with the role
+    /// it is drawn in.
+    pub fn buttons(
+        feature: &mut impl Feature,
+        (tags, commands): (&mut Tags, &mut Vec<Command>),
+        language: Language,
+        dark: bool,
+    ) -> Vec<Drawn> {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        let mut output = None;
+        // Dialogs are measured in their first frames.
+        for _ in 0..40 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 4000.0),
+                )),
+                ..Default::default()
+            };
+            output = Some(ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(language, &mut *tags, &mut *commands);
+                    feature.show(ui, &mut cx);
+                });
+            }));
+        }
+        let output = output.expect("a frame");
+        let fills = [
+            (ActionRole::Primary, ColorRole::Accent),
+            (ActionRole::Destructive, ColorRole::DangerBg),
+        ]
+        .map(|(role, colour)| {
+            let wanted = Role::of_role(colour).of(dark);
+            let mut found = Vec::new();
+            for clipped in &output.shapes {
+                filled(&clipped.shape, wanted, &mut found);
+            }
+            (role, found)
+        });
+        let update = output.platform_output.accesskit_update.expect("a tree");
+        let point = |x: f64, y: f64| egui::pos2(x as f32, y as f32);
+        update
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == accesskit::Role::Button)
+            .filter_map(|(_, node)| {
+                let bounds = node.bounds()?;
+                let rect = egui::Rect::from_min_max(
+                    point(bounds.x0, bounds.y0),
+                    point(bounds.x1, bounds.y1),
+                );
+                let role = fills
+                    .iter()
+                    .find(|(_, found)| found.iter().any(|fill| fill.contains(rect.center())))
+                    .map(|(role, _)| *role);
+                Some(Drawn {
+                    name: node.label()?.to_owned(),
+                    rect,
+                    role,
+                })
+            })
+            .collect()
+    }
+
+    /// The names of the buttons in the destructive role.
+    pub fn destructive(drawn: &[Drawn]) -> Vec<&str> {
+        let found = drawn
+            .iter()
+            .filter(|button| button.role == Some(ActionRole::Destructive));
+        found.map(|button| button.name.as_str()).collect()
+    }
+
+    /// The role of the button named `name`, which must be drawn.
+    pub fn role_of(drawn: &[Drawn], name: &str) -> Option<ActionRole> {
+        let found = drawn.iter().find(|button| button.name == name);
+        found.unwrap_or_else(|| panic!("no button {name:?}")).role
+    }
+
+    /// The role of the accept button of the dialog that is open: the button on
+    /// the row of Cancel, not a button of the page that has the same name.
+    pub fn accept_role(drawn: &[Drawn], accept: &str, cancel: &str) -> Option<ActionRole> {
+        let cancel = drawn.iter().find(|button| button.name == cancel);
+        let cancel = cancel.expect("the dialog is open");
+        let beside = |button: &&Drawn| {
+            button.name == accept && (button.rect.center().y - cancel.rect.center().y).abs() < 1.0
+        };
+        drawn.iter().find(beside).expect("an accept").role
+    }
+}
+
+use crate::widgets::button::ActionRole;
+
+fn drawn(screen: &mut Screen, model: &mut Model, dark: bool) -> Vec<roles::Drawn> {
+    let language = screen.language;
+    roles::buttons(
+        model,
+        (&mut screen.tags, &mut screen.commands),
+        language,
+        dark,
+    )
+}
+
+fn accept_role(
+    screen: &mut Screen,
+    model: &mut Model,
+    dark: bool,
+    accept: &'static str,
+) -> Option<ActionRole> {
+    let buttons = drawn(screen, model, dark);
+    roles::accept_role(
+        &buttons,
+        &screen.tr(accept),
+        &screen.tr("policy.confirm.cancel"),
+    )
+}
+
+/// FR-28, EC-46: save, unarchive and archive in one session are confirmed
+/// with the role of each write.
+#[test]
+fn the_accept_of_each_price_write_in_one_session_takes_the_role_of_that_write() {
+    for dark in roles::THEMES {
+        let rows = vec![price(1, None, false), price(2, Some(9), true)];
+        let (mut screen, mut model) = loaded(Language::En, rows);
+        screen.press(&mut model, "Translation");
+        screen.press(&mut model, &screen.tr("prices.edit"));
+        let field = screen.required("field.price.unit_price");
+        screen.enter(&mut model, &field, "5");
+        screen.press(&mut model, &screen.tr("shell.commit.save"));
+        let save = accept_role(
+            &mut screen,
+            &mut model,
+            dark,
+            "prices.confirm.update_accept",
+        );
+        screen.press(&mut model, &screen.tr("policy.confirm.cancel"));
+        model.close_editor();
+        screen.settle(&mut model);
+
+        screen.press(&mut model, "Aster");
+        screen.press(&mut model, &screen.tr("prices.unarchive"));
+        let unarchive = accept_role(&mut screen, &mut model, dark, "prices.unarchive");
+        screen.press(&mut model, &screen.tr("policy.confirm.cancel"));
+
+        screen.press(&mut model, "Translation");
+        screen.press(&mut model, &screen.tr("prices.archive"));
+        let archive = accept_role(&mut screen, &mut model, dark, "prices.archive");
+        assert_eq!(
+            (save, unarchive, archive),
+            (
+                Some(ActionRole::Primary),
+                Some(ActionRole::Primary),
+                Some(ActionRole::Destructive)
+            ),
+            "dark: {dark}"
+        );
+    }
+}
+
+/// FR-27: archiving a price is destructive; edit, copy, lookup and unarchive are not.
+#[test]
+fn archive_is_destructive_and_its_neighbours_are_not_in_both_themes() {
+    for dark in roles::THEMES {
+        let (mut screen, mut model) = loaded(Language::En, vec![price(1, None, false)]);
+        screen.press(&mut model, "Translation");
+        let buttons = drawn(&mut screen, &mut model, dark);
+        assert_eq!(
+            roles::destructive(&buttons),
+            [screen.tr("prices.archive")],
+            "dark: {dark}"
+        );
+        for neighbour in ["prices.edit", "prices.lookup", "prices.copy"] {
+            assert_eq!(
+                roles::role_of(&buttons, &screen.tr(neighbour)),
+                None,
+                "{neighbour}"
+            );
+        }
+
+        let (mut screen, mut model) = loaded(Language::En, vec![price(2, None, true)]);
+        screen.press(&mut model, "Translation");
+        let buttons = drawn(&mut screen, &mut model, dark);
+        assert!(roles::destructive(&buttons).is_empty(), "dark: {dark}");
+        assert_eq!(
+            roles::role_of(&buttons, &screen.tr("prices.unarchive")),
+            None
+        );
+    }
 }

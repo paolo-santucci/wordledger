@@ -1,5 +1,7 @@
 //! The V43 guard: a dirty form is left only after the owner keeps editing,
-//! discards or saves. Keep editing has the focus and Enter never discards.
+//! discards or saves. It follows the C51 confirmation: Keep editing has the
+//! focus, is first in Tab order and rightmost, Escape keeps editing and Enter
+//! never discards or saves.
 
 use eframe::egui;
 
@@ -7,6 +9,9 @@ use super::Route;
 use crate::features::{Context, Feature};
 use crate::forms::records::DraftId;
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
+use crate::widgets::metrics::FIELD_GAP;
+use crate::widgets::palette::{SECTION, styled};
 
 /// What would take the owner away from a form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,6 +158,35 @@ fn say_what_is_lost(ui: &mut egui::Ui, names: &[String], texts: &'static Catalog
     }
 }
 
+/// Added from the right, so the row reads Save, Discard, Keep editing.
+fn answers(
+    ui: &mut egui::Ui,
+    saving: bool,
+    focus: bool,
+    texts: &'static Catalog,
+) -> Option<Answer> {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let keep = ui.button(texts.tr("shell.unsaved.keep"));
+        if focus {
+            keep.request_focus();
+        }
+        let mut answer = |role, key| button::add(ui, role, !saving, texts.tr(key)).clicked();
+        let discard = answer(ActionRole::Destructive, "shell.unsaved.discard");
+        let save = answer(ActionRole::Primary, "shell.unsaved.save");
+        let by_enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+        if keep.clicked() {
+            Some(Answer::Keep)
+        } else if by_enter {
+            None
+        } else if discard {
+            Some(Answer::Discard)
+        } else {
+            save.then_some(Answer::Save)
+        }
+    })
+    .inner
+}
+
 fn ask(
     ctx: &egui::Context,
     names: &[String],
@@ -161,30 +195,13 @@ fn ask(
     texts: &'static Catalog,
 ) -> Option<Answer> {
     let modal = egui::Modal::new(egui::Id::new("unsaved-changes")).show(ctx, |ui| {
-        ui.strong(texts.tr("shell.unsaved.title"));
+        ui.label(styled(ui, texts.tr("shell.unsaved.title"), SECTION));
         say_what_is_lost(ui, names, texts);
         if saving {
             ui.label(texts.tr("shell.commit.saving"));
         }
-        ui.horizontal(|ui| {
-            let keep = ui.button(texts.tr("shell.unsaved.keep"));
-            if focus {
-                keep.request_focus();
-            }
-            let discard = egui::Button::new(texts.tr("shell.unsaved.discard"));
-            let discard = ui.add_enabled(!saving, discard).clicked();
-            let save = egui::Button::new(texts.tr("shell.unsaved.save"));
-            let save = ui.add_enabled(!saving, save).clicked();
-            let by_enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
-            if keep.clicked() {
-                Some(Answer::Keep)
-            } else if discard && !by_enter {
-                Some(Answer::Discard)
-            } else {
-                save.then_some(Answer::Save)
-            }
-        })
-        .inner
+        ui.add_space(FIELD_GAP);
+        answers(ui, saving, focus, texts)
     });
     let dismissed = modal.should_close().then_some(Answer::Keep);
     modal.inner.or(dismissed)

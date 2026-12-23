@@ -18,6 +18,7 @@ use super::render;
 use crate::features::{Context, Feature};
 use crate::forms::flow::{failed, figure};
 use crate::i18n::Catalog;
+use crate::widgets::button::{self, ActionRole};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form::{self, Field};
 use crate::widgets::metrics::{FIELD_GAP, SECTION_GAP};
@@ -275,7 +276,7 @@ fn dialogs(ui: &mut egui::Ui, open: &mut Open, texts: &'static Catalog) -> Optio
             title: &title,
             consequences: &[removed.as_str()],
             accept: texts.tr("knowledge.delete.accept"),
-            role: crate::widgets::button::ActionRole::Destructive,
+            role: ActionRole::Destructive,
         };
         return dialog::show(ui.ctx(), &dialog, focus, texts).map(Intent::DeleteAnswer);
     }
@@ -288,7 +289,7 @@ fn dialogs(ui: &mut egui::Ui, open: &mut Open, texts: &'static Catalog) -> Optio
         title: texts.tr("knowledge.conflict.app.title"),
         consequences: &[texts.tr("knowledge.conflict.app.consequence")],
         accept: texts.tr("knowledge.conflict.app.accept"),
-        role: crate::widgets::button::ActionRole::Primary,
+        role: ActionRole::Destructive,
     };
     dialog::show(ui.ctx(), &dialog, &mut conflict.focus, texts).map(Intent::KeepAppAnswer)
 }
@@ -344,13 +345,15 @@ fn toolbar(ui: &mut egui::Ui, open: &Open, texts: &'static Catalog) -> Option<In
             intent = Some(Intent::Save);
         }
         if open.is_dirty() {
-            let discard = ui.add_enabled(idle, egui::Button::new(texts.tr("knowledge.discard")));
+            let label = texts.tr("knowledge.discard");
+            let discard = button::add(ui, ActionRole::Destructive, idle, label);
             if discard.clicked() {
                 intent = Some(Intent::Discard);
             }
         }
         if open.id.is_some() {
-            let delete = ui.add_enabled(idle, egui::Button::new(texts.tr("knowledge.delete")));
+            let label = texts.tr("knowledge.delete");
+            let delete = button::add(ui, ActionRole::Destructive, idle, label);
             if delete.clicked() {
                 intent = Some(Intent::Delete);
             }
@@ -543,9 +546,11 @@ fn conflict_actions(
             conflict.can_keep_disk(),
             egui::Button::new(texts.tr("knowledge.conflict.keep_disk")),
         );
-        let app = ui.add_enabled(
+        let app = button::add(
+            ui,
+            ActionRole::Destructive,
             conflict.can_keep_app(),
-            egui::Button::new(texts.tr("knowledge.conflict.keep_app")),
+            texts.tr("knowledge.conflict.keep_app"),
         );
         if conflict.is_resolving() {
             ui.spinner();

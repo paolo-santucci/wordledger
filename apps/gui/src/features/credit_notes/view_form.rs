@@ -11,11 +11,13 @@ use wl_backend_api::{FieldId, InvoiceDetail, InvoiceId};
 
 use super::model::{Editor, Intent, Model};
 use super::view::Page;
+use crate::forms::flow::action_button;
+use crate::i18n::Catalog;
+use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form::{self, Commit, Field};
 use crate::widgets::picker::Picker;
-use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -30,8 +32,10 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
     } else {
         "credit_notes.draft.new_title"
     }));
-    let area = egui::ScrollArea::vertical().id_salt("credit-note-draft");
-    scroll::show(ui, area, |ui| {
+    // The bar reads these; the body owns the editor while it is drawn.
+    let bar = Bar::of(editor);
+    let mut chosen = None;
+    let body = |ui: &mut egui::Ui| {
         form::error_summary(ui, &editor.errors, texts);
         // A stored draft keeps its invoice.
         if editor.note.is_none() {
@@ -70,8 +74,11 @@ pub fn show(ui: &mut egui::Ui, model: &mut Model, page: Page, intents: &mut Vec<
         if editor.note.is_some() {
             ui.weak(texts.tr("credit_notes.notes.kept"));
         }
-        footer(ui, editor, page, intents);
-    });
+        messages(ui, editor, page, intents);
+    };
+    let commit = |ui: &mut egui::Ui| chosen = draft_bar(ui, &bar, texts);
+    form::editor(ui, egui::Id::new("credit-note-draft"), body, commit);
+    intents.extend(chosen);
     picker(ui.ctx(), &mut editor.picker, page, intents);
     discard_dialog(ui.ctx(), editor, page, intents);
 }
@@ -139,7 +146,29 @@ fn credited(ui: &mut egui::Ui, editor: &mut Editor, invoice: &InvoiceDetail, pag
     }
 }
 
-fn footer(ui: &mut egui::Ui, editor: &Editor, page: Page, intents: &mut Vec<Intent>) {
+/// What the bar needs of the editor.
+struct Bar {
+    dirty: bool,
+    pending: bool,
+    /// Nothing is in flight and no change elsewhere is waiting.
+    idle: bool,
+    stored: bool,
+}
+
+impl Bar {
+    fn of(editor: &Editor) -> Self {
+        Self {
+            dirty: editor.is_dirty(),
+            pending: editor.is_pending(),
+            idle: !editor.is_pending() && !editor.stale,
+            stored: editor.note.is_some(),
+        }
+    }
+}
+
+/// The failure, the conflict and the stored mark: they scroll with the fields,
+/// above the fixed commit bar.
+fn messages(ui: &mut egui::Ui, editor: &Editor, page: Page, intents: &mut Vec<Intent>) {
     let texts = page.texts;
     if let Some(failure) = editor.failure {
         page.failed(ui, failure, editor.why.as_ref());
@@ -153,24 +182,27 @@ fn footer(ui: &mut egui::Ui, editor: &Editor, page: Page, intents: &mut Vec<Inte
     } else if editor.note.is_some() && !editor.is_dirty() {
         status::label(ui, Tone::Neutral, texts.tr("credit_notes.draft.stored"));
     }
-    let idle = !editor.is_pending() && !editor.stale;
-    ui.horizontal_wrapped(|ui| {
+}
+
+/// The bar of the draft (C31, AM-13): Review and Discard, then the dirty text,
+/// Save and Cancel rightmost.
+fn draft_bar(ui: &mut egui::Ui, bar: &Bar, texts: &'static Catalog) -> Option<Intent> {
+    ui.separator();
+    ui.horizontal(|ui| {
         let review = egui::Button::new(texts.tr("credit_notes.review"));
-        if ui.add_enabled(idle, review).clicked() {
-            intents.push(Intent::Review);
-        }
-        if editor.note.is_some() {
-            let discard = egui::Button::new(texts.tr("credit_notes.discard"));
-            if ui.add_enabled(idle, discard).clicked() {
-                intents.push(Intent::Discard);
-            }
-        }
-    });
-    match form::commit_bar(ui, editor.is_dirty(), editor.is_pending(), texts) {
-        Some(Commit::Save) => intents.push(Intent::Save),
-        Some(Commit::Cancel) => intents.push(Intent::Close),
-        None => {}
-    }
+        let reviewed = ui.add_enabled(bar.idle, review).clicked();
+        let discard = Some(ActionRole::Destructive);
+        let discarded = bar.stored
+            && action_button(ui, discard, bar.idle, texts.tr("credit_notes.discard")).clicked();
+        let commit =
+            form::commit_bar(ui, bar.dirty, bar.pending, texts).map(|commit| match commit {
+                Commit::Save => Intent::Save,
+                Commit::Cancel => Intent::Close,
+            });
+        let own = reviewed.then_some(Intent::Review);
+        own.or(discarded.then_some(Intent::Discard)).or(commit)
+    })
+    .inner
 }
 
 fn picker(
@@ -195,7 +227,7 @@ fn discard_dialog(ctx: &egui::Context, editor: &mut Editor, page: Page, intents:
         title: texts.tr("credit_notes.discard.title"),
         consequences: &[texts.tr("credit_notes.discard.consequence")],
         accept: texts.tr("credit_notes.discard.confirm"),
-        role: crate::widgets::button::ActionRole::Destructive,
+        role: ActionRole::Destructive,
     };
     if let Some(accept) = dialog::show(ctx, &dialog, focus, texts) {
         intents.push(Intent::DecideDiscard(accept));

@@ -1,32 +1,32 @@
 schema-version: 2
-last-updated: "2026-12-17T22:10:00+00:00"
+last-updated: "2026-12-21T10:30:00+00:00"
 active-plan: null
-last-plan: docs/plans/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-plan.md
+last-plan: docs/plans/archive/sp-20261220-ui-canon-defects-plan.md
 
 short-plan:
   feature: null
   slug: null
   auto: false
-  request-type: null      # bug-fix | feature
-  workflow: null          # quick | canonical
-  parent:                 # null fields when standalone
-    spec: null            # LP-spec path
-    plan: null            # LP-plan path
-    milestone: null       # milestone number
-    frs: null             # comma-separated FR IDs from LP milestone brief
+  request-type: null
+  workflow: null
+  parent:
+    spec: null
+    plan: null
+    milestone: null
+    frs: null
   paths:
     spec: null
     plan: null
     assess-dir: null
   phases:
-    brainstorm: pending   # pending | done | skipped
+    brainstorm: pending
     assess: pending
     triage: pending
     spec: pending
     plan: pending
     build: pending
   approvals:
-    spec: null            # null | approved | "<rejection note>"
+    spec: null
     plan: null
   rejection-note: null
   build-progress:
@@ -76,13 +76,16 @@ recently-completed:
     summary: "M2 and M3 merged to main (PRs 3, 4, 5) with a public README"
 
 in-progress:
-  - title: M6 commit, pull request and CI
-    state: PR 10 merged (218de77) after CI run 50396467700 (013f9bd) passed all 13 jobs. Matrix rows not yet promoted to PASS.
-    touched: [docs/traceability/m6-run-log.md, docs/plans/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-plan.md]
-    next-step: Promotion pass for M6 matrix rows (re-run evidence at a commit, cite the run id).
+  - title: UI canon defects (Plan A) built and verified, uncommitted
+    state: All 22 tasks and 6 waves done; workspace tests 3312 passed 0 failed; plan and spec archived. Changes are in the working tree on fix/ui-canon-defects, nothing committed.
+    touched: [apps/gui, crates/application, crates/backend-api, crates/backend-local, docs/plans/archive/sp-20261220-ui-canon-defects-plan.md]
+    next-step: Commit and open a pull request via infra-ops; then decide on Plan B (layout and compliance).
     blocker: null
 
 next-steps:
+  - "Plan B: layout and canon compliance, Incarico rename, Preferences with theme, issued-invoice actions, shortcuts, single grid."
+  - "Decide whether a search hit on the same module with a dirty draft should show the V43 dialog (TASK-05 observation)."
+  - "CJK in PDFs and previews (render worker) stays a known issue, see README."
   - "Owner: release decision (project licence is AGPL-3.0-or-later; packaging stays not-releasable), native Italian review, UI canon ratification."
   - "Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7."
   - "Decide on the six deferred M5 GUI items: record picker, relocation clean-up listing, per-path plan rows, Reveal action, per-locale template defaults, default revision."

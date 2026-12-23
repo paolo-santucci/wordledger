@@ -3,6 +3,7 @@
 use eframe::egui::{self, accesskit};
 use wl_backend_api::{BackendError, Cursor, FieldReason, Language, Page, WorkflowMode};
 
+use super::button::{self, ActionRole};
 use super::conflict::{self, Difference};
 use super::dialog::{self, Confirmation};
 use super::form::{self, Field};
@@ -158,7 +159,7 @@ fn render(ui: &mut egui::Ui) {
         title: "Archive",
         consequences: &["It stays in history."],
         accept: "Archive",
-        role: crate::widgets::button::ActionRole::Primary,
+        role: ActionRole::Primary,
     };
     dialog::show(ui.ctx(), &confirmation, &mut true, texts);
 }
@@ -249,4 +250,299 @@ fn every_focusable_widget_control_has_a_name_and_a_role() {
         assert_ne!(node.role(), accesskit::Role::Unknown);
     }
     assert!(focusable >= 14, "only {focusable} controls");
+}
+
+/// One frame of a wrapped row of long-labelled buttons on a 900x640 window,
+/// drawn by `button`.
+fn wrapped_row(
+    ctx: &egui::Context,
+    mut button: impl FnMut(&mut egui::Ui, &str) -> egui::Response,
+) -> Vec<(egui::Id, egui::Rect)> {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(900.0, 640.0),
+        )),
+        ..Default::default()
+    };
+    let mut drawn = Vec::new();
+    let _ = ctx.run(input, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            drawn.clear();
+            ui.horizontal_wrapped(|ui| {
+                for index in 0..12 {
+                    let response = button(ui, &format!("Archive the record {index}"));
+                    drawn.push((response.id, response.rect));
+                }
+            });
+        });
+    });
+    drawn
+}
+
+#[test]
+fn a_role_changes_neither_the_id_nor_the_wrapping_of_a_button() {
+    let neutral = wrapped_row(&egui::Context::default(), |ui, text| ui.button(text));
+    assert!(
+        neutral.last().unwrap().1.top() > neutral[0].1.top(),
+        "wraps"
+    );
+    for role in [ActionRole::Primary, ActionRole::Destructive] {
+        let ctx = egui::Context::default();
+        let drawn = wrapped_row(&ctx, |ui, text| button::add(ui, role, true, text));
+        assert_eq!(drawn, neutral, "{role:?}");
+    }
+}
+
+#[test]
+fn the_focus_survives_a_change_of_role() {
+    let ctx = egui::Context::default();
+    let drawn = wrapped_row(&ctx, |ui, text| ui.button(text));
+    let focused = drawn[3].0;
+    ctx.memory_mut(|memory| memory.request_focus(focused));
+    for _ in 0..3 {
+        wrapped_row(&ctx, |ui, text| {
+            button::add(ui, ActionRole::Destructive, true, text)
+        });
+        assert_eq!(ctx.memory(|memory| memory.focused()), Some(focused));
+    }
+}
+
+#[test]
+fn a_focused_role_button_keeps_the_focus_outline() {
+    let ctx = egui::Context::default();
+    let outline = egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(1, 2, 3));
+    ctx.all_styles_mut(|style| style.visuals.widgets.active.bg_stroke = outline);
+    for role in [ActionRole::Primary, ActionRole::Destructive] {
+        let frame = || {
+            let mut id = None;
+            let output = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    id = Some(button::add(ui, role, true, "Discard").id);
+                });
+            });
+            (id.expect("a button"), output.shapes)
+        };
+        let id = frame().0;
+        ctx.memory_mut(|memory| memory.request_focus(id));
+        let shapes = frame().1;
+        let ringed = shapes.iter().any(
+            |clipped| matches!(&clipped.shape, egui::Shape::Rect(rect) if rect.stroke == outline),
+        );
+        assert!(ringed, "{role:?}");
+    }
+}
+
+// --- TASK-11: fixed commit bar frame (C-7), Ctrl+S modal guard (FR-30), radio names (C-8) ---
+
+const BAR: f32 = 56.0;
+/// egui clips a scroll area this far outside its viewport.
+const CLIP_MARGIN: f32 = 3.0;
+
+fn screen(width: f32, height: f32) -> egui::RawInput {
+    egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(width, height),
+        )),
+        ..Default::default()
+    }
+}
+
+struct Framed {
+    page: egui::Rect,
+    bar: egui::Rect,
+    viewport: egui::Rect,
+    order: Vec<&'static str>,
+}
+
+/// Three passes of an editor with a body much taller than the window, the
+/// body scrolled by `scroll` points (negative: towards the end).
+fn editor_frames(width: f32, height: f32, scroll: f32) -> Framed {
+    let ctx = egui::Context::default();
+    let mut seen = Framed {
+        page: egui::Rect::NOTHING,
+        bar: egui::Rect::NOTHING,
+        viewport: egui::Rect::NOTHING,
+        order: Vec::new(),
+    };
+    for _ in 0..3 {
+        seen.order.clear();
+        let _ = ctx.run(screen(width, height), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                seen.page = ui.available_rect_before_wrap();
+                let order = std::cell::RefCell::new(Vec::new());
+                let body = |ui: &mut egui::Ui| {
+                    order.borrow_mut().push("body");
+                    seen.viewport = ui.clip_rect();
+                    for row in 0..80 {
+                        ui.label(format!("row {row}"));
+                    }
+                    ui.scroll_with_delta(egui::vec2(0.0, scroll));
+                };
+                let mut bar_rect = egui::Rect::NOTHING;
+                let bar = |ui: &mut egui::Ui| {
+                    order.borrow_mut().push("bar");
+                    bar_rect = ui.max_rect();
+                };
+                form::editor(ui, egui::Id::new("editor"), body, bar);
+                seen.bar = bar_rect;
+                seen.order = order.into_inner();
+            });
+        });
+    }
+    seen
+}
+
+#[test]
+fn the_editor_bar_is_56_points_inside_the_page_at_any_scroll() {
+    for (width, height) in [(900.0, 640.0), (1440.0, 900.0)] {
+        for scroll in [0.0, -300.0, -100_000.0] {
+            let seen = editor_frames(width, height, scroll);
+            assert_eq!(seen.bar.height(), BAR, "{width}x{height} at {scroll}");
+            assert!(seen.page.contains_rect(seen.bar), "{width}x{height}");
+            assert_eq!(seen.bar.bottom(), seen.page.bottom());
+            assert!(seen.viewport.bottom() <= seen.bar.top() + CLIP_MARGIN + 0.5);
+            assert_eq!(seen.order, ["body", "bar"], "the body is drawn first");
+        }
+    }
+}
+
+#[test]
+fn a_short_window_keeps_a_36_point_body_and_the_bar_inside() {
+    let seen = editor_frames(900.0, 100.0, 0.0);
+    assert!(seen.page.height() < BAR + 36.0, "{:?}", seen.page);
+    assert!(seen.page.contains_rect(seen.bar));
+    assert!(seen.bar.top() >= seen.page.top() + 36.0 - 0.5);
+    let height = seen.viewport.height();
+    assert!(
+        (36.0..=36.0 + 2.0 * CLIP_MARGIN + 0.5).contains(&height),
+        "{height}"
+    );
+}
+
+fn ctrl_s() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::S,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    }
+}
+
+/// One frame with the commit bar. Returns what it asked for and whether the
+/// S key was still unconsumed after it.
+fn bar_frame(
+    ctx: &egui::Context,
+    pressed: bool,
+    saving: bool,
+    dialog_after: bool,
+) -> (Option<form::Commit>, bool) {
+    let mut input = screen(900.0, 640.0);
+    if pressed {
+        input.events.push(ctrl_s());
+    }
+    let (mut asked, mut left) = (None, false);
+    let texts = catalog(Language::En);
+    let _ = ctx.run(input, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            asked = form::commit_bar(ui, true, saving, texts);
+            left = ui.input(|input| input.key_pressed(egui::Key::S));
+        });
+        if dialog_after {
+            let archive = Confirmation {
+                id: "archive",
+                title: "Archive",
+                consequences: &["It stays in history."],
+                accept: "Archive",
+                role: ActionRole::Primary,
+            };
+            dialog::show(ctx, &archive, &mut false, texts);
+        }
+    });
+    (asked, left)
+}
+
+#[test]
+fn ctrl_s_with_no_modal_saves_once() {
+    let ctx = egui::Context::default();
+    bar_frame(&ctx, false, false, false);
+    let (asked, left) = bar_frame(&ctx, true, false, false);
+    assert_eq!(asked, Some(form::Commit::Save));
+    assert!(!left, "the key is consumed");
+    assert_eq!(bar_frame(&ctx, false, false, false).0, None);
+}
+
+#[test]
+fn ctrl_s_while_a_save_is_pending_sends_nothing() {
+    let ctx = egui::Context::default();
+    bar_frame(&ctx, false, true, false);
+    assert_eq!(bar_frame(&ctx, true, true, false).0, None);
+}
+
+#[test]
+fn ctrl_s_behind_a_shell_modal_sends_nothing_even_when_it_opened_this_frame() {
+    let ctx = egui::Context::default();
+    bar_frame(&ctx, false, false, false);
+    form::set_shell_modal(&ctx, true);
+    let (asked, left) = bar_frame(&ctx, true, false, false);
+    assert_eq!(asked, None);
+    assert!(left, "the key stays unconsumed for the modal");
+    form::set_shell_modal(&ctx, false);
+    assert_eq!(
+        bar_frame(&ctx, true, false, false).0,
+        Some(form::Commit::Save)
+    );
+}
+
+#[test]
+fn ctrl_s_behind_a_c51_modal_sends_nothing_and_saves_again_after_it_closes() {
+    let ctx = egui::Context::default();
+    bar_frame(&ctx, false, false, true);
+    bar_frame(&ctx, false, false, true);
+    let (asked, left) = bar_frame(&ctx, true, false, true);
+    assert_eq!(asked, None);
+    assert!(left);
+    // Closed: it is no longer drawn.
+    bar_frame(&ctx, false, false, false);
+    bar_frame(&ctx, false, false, false);
+    assert_eq!(
+        bar_frame(&ctx, true, false, false).0,
+        Some(form::Commit::Save)
+    );
+}
+
+#[test]
+fn radio_names_join_the_option_and_the_group_and_are_distinct() {
+    for language in [Language::En, Language::It] {
+        let texts = catalog(language);
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut update = None;
+        for _ in 0..2 {
+            let output = ctx.run(screen(900.0, 640.0), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for group in ["Kind", "Period"] {
+                        for option in ["One", "Two"] {
+                            form::radio(ui, option == "One", option, group, texts);
+                        }
+                    }
+                });
+            });
+            update = output.platform_output.accesskit_update;
+        }
+        let tree = update.expect("a tree");
+        let mut names: Vec<String> = tree
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == egui::accesskit::Role::RadioButton)
+            .filter_map(|(_, node)| node.label().map(str::to_owned))
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            ["One, Kind", "One, Period", "Two, Kind", "Two, Period"]
+        );
+    }
 }

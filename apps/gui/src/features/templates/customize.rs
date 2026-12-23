@@ -169,7 +169,8 @@ impl Customize {
             return;
         }
         self.previewed = Some(values.clone());
-        preview.request(cx, self.preview_request(Some(values), 0, cx.language));
+        let request = self.preview_request(Some(values), preview.window(), cx.language);
+        preview.request(cx, request);
     }
 
     pub fn preview_request(
@@ -228,9 +229,9 @@ impl Customize {
             |(this, _, cx, intent), ui| **intent = this.fields(ui, cx).or(**intent),
             |(this, preview, cx, _), ui| {
                 if let Some(first) = preview.show(ui, texts) {
-                    let language = cx.language;
-                    let values = this.values(language).ok();
-                    preview.request(cx, this.preview_request(values, first, language));
+                    // Another page of what is previewed, not of what is half typed.
+                    let values = this.previewed.clone();
+                    preview.request(cx, this.preview_request(values, first, cx.language));
                 }
             },
         );
