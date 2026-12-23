@@ -1971,6 +1971,9 @@ impl World {
             Command::Batch(tag, request) => {
                 match request {
                     batch::worker::Request::Today => finance.today(),
+                    // A picker that opens asks for its first page; the mock
+                    // finance backend holds no clients, so the page is empty.
+                    batch::worker::Request::Choices { .. } => {}
                     ref other => panic!("unscripted {other:?}"),
                 }
                 Event::Batch(tag, batch::worker::handle(&finance.mock, request))
