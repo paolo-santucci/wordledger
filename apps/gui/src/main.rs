@@ -62,6 +62,8 @@ fn native_options() -> eframe::NativeOptions {
         wgpu_options,
         viewport: egui::ViewportBuilder::default()
             .with_title("WordLegger")
+            // Matches the .desktop file and icon name so the shell shows the app icon.
+            .with_app_id("io.github.paolosantucci.WordLegger")
             .with_inner_size(egui::vec2(1440.0, 900.0))
             .with_min_inner_size(egui::vec2(900.0, 640.0)),
         ..Default::default()
