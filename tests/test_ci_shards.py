@@ -33,6 +33,7 @@ class Shares(unittest.TestCase):
     def test_core_runs_the_unit_and_doc_tests_and_the_light_targets(self):
         commands = shards.commands("core", TARGETS)
         flat = [" ".join(command) for command in commands]
+        self.assertEqual(flat[0], "cargo build --locked --workspace --bins")
         self.assertTrue(any("--workspace --lib --bins" in line for line in flat))
         self.assertTrue(any("--workspace --doc" in line for line in flat))
         light = flat[-1]
@@ -41,7 +42,8 @@ class Shares(unittest.TestCase):
         self.assertNotIn("mode_matrix", light)
 
     def test_each_heavy_share_runs_only_its_targets(self):
-        (command,) = shards.commands("heavy-a", TARGETS)
+        build, command = shards.commands("heavy-a", TARGETS)
+        self.assertEqual(build[:2], ["cargo", "build"])
         self.assertEqual(command[-4:], ["-p", "wl-backend-local", "--test", "mode_matrix"])
 
 

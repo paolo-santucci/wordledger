@@ -61,17 +61,24 @@ def selection(pairs):
     return args
 
 
+BUILD = ["cargo", "build", "--locked", "--workspace", "--bins"]
+
+
 def commands(share, targets):
+    """The cargo commands of a share. Every share first builds the executables of
+    the workspace: tests start them (the render worker, the command line), and
+    `cargo test --workspace` used to have built them all before any test ran."""
     core, heavy = split(targets)
     if share == "core":
         commands = [
+            BUILD,
             CARGO + ["--workspace", "--lib", "--bins"],
             CARGO + ["--workspace", "--doc"],
         ]
         if core:
             commands.append(CARGO + selection(core))
         return commands
-    return [CARGO + selection(heavy[share])]
+    return [BUILD, CARGO + selection(heavy[share])]
 
 
 def main(argv):
