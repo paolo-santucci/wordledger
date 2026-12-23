@@ -24,10 +24,13 @@ MATRIX = ROOT / "docs/traceability/canon-coverage-matrix.md"
 RATIFIED_05 = ROOT / "docs/canon/ui-design-bible-v0.5-ratified.md"
 
 # SHA-256 of the whole UI-CANON-0.6 file as ratified (the bytes before the
-# amendment heading). It does not depend on git history.
-BODY_SHA256 = "12d5e68592af0354eb94e7be2d3ba2b0839dd0294bd0533fa7bb303bd1f0e999"
+# amendment heading). It does not depend on git history. The owner approved
+# renaming the product from WordLegger to WordLedger inside it on 23 December
+# 2026 (a text substitution only), which is why the digests are not the ones
+# of the 22 December ratification.
+BODY_SHA256 = "b76cb5b2c846a1f93fd4afdd5903b44efe91a3f4100bcab977a0acdc445a6c72"
 # SHA-256 of the frozen ratified 0.5 file.
-RATIFIED_05_SHA256 = "3eb7d2409960c83d126397cdca30395ad7cfb6c0ad2e64f8353e2fa42f5a3eb6"
+RATIFIED_05_SHA256 = "e4470bd73fb041e9eb33f9de04fd0636620ad86c374838b0572e0294de3e3a39"
 
 HEADING_09 = re.compile(
     r"^## 24\. UI-CANON-0\.9 amendment \(owner decisions of 21 December 2026\)$", re.M
