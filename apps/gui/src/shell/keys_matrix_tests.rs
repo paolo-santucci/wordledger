@@ -86,6 +86,15 @@ impl Sent {
         self.total == 0
     }
 
+    fn count(&mut self, command: &Command) {
+        self.total += 1;
+        match command {
+            Command::Clients(_, ClientRequest::Create(_)) => self.client_creates += 1,
+            Command::Clients(_, ClientRequest::Unarchive(..)) => self.client_unarchives += 1,
+            _ => {}
+        }
+    }
+
     fn add(&mut self, other: Sent) {
         self.total += other.total;
         self.client_creates += other.client_creates;
@@ -99,12 +108,7 @@ fn drain(window: &mut Window, answer: bool) -> Sent {
     let mut sent = Sent::default();
     let asked: Vec<Command> = window.commands.try_iter().collect();
     for command in asked {
-        sent.total += 1;
-        match &command {
-            Command::Clients(_, ClientRequest::Create(_)) => sent.client_creates += 1,
-            Command::Clients(_, ClientRequest::Unarchive(..)) => sent.client_unarchives += 1,
-            _ => {}
-        }
+        sent.count(&command);
         if answer && let Some(event) = window.world.answer(command) {
             window.events.send(event).expect("the window listens");
         }
@@ -130,7 +134,11 @@ fn fire(window: &mut Window, key: Key, modifiers: Modifiers) -> Sent {
             break;
         }
     }
-    window.settle();
+    // Settling answers what is still asked, a request that waited for a job
+    // among them: it is counted too (it was not, and the count came out short
+    // on a loaded windows-2022 machine: the form showed "Saving…" and the
+    // create had been answered, unseen, by the settle).
+    window.settle_seen(&mut |command| sent.count(command));
     sent
 }
 

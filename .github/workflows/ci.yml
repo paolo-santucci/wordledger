@@ -2,6 +2,12 @@ name: CI
 
 on:
   pull_request:
+    # labeled: adding the full-ci label starts the full run.
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,29 +23,111 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
+  # Gate: a pull request that changes only prose does not build or test.
+  # Anything a check reads (traceability, canon, specifications, plans, the
+  # recovery manual compiled into the application) still counts as code.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      full: ${{ steps.scope.outputs.full }}
+      native: ${{ steps.scope.outputs.native }}
+    steps:
+      - name: Decide what runs
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+
+          # Every pull request runs the build and the quick tests. The heavy
+          # Windows tests and the packaged-install gates take about two hours:
+          # they run on main, nightly, by hand, and on a pull request that
+          # carries the full-ci label. The Linux heavy tests always run.
+          full=true
+          if [ "$EVENT" = pull_request ]; then
+            case ",$LABELS," in *,full-ci,*) ;; *) full=false ;; esac
+          fi
+
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            count=$(printf '%s\n' "$files" | grep -c . || true)
+            # Prose that no check reads: other docs/*.md, docs/migration,
+            # docs/references, docs/sessions and the root READMEs.
+            prose='^(docs/[^/]+\.md|docs/(migration|references|sessions)/.+|README\.md|CONTAINER\.md|AGENTS\.md)$'
+            spec='^docs/wordledger-product-spec'
+            other=$(printf '%s\n' "$files" | grep -v '^$' | grep -Ev "$prose" || true)
+            specs=$(printf '%s\n' "$files" | grep -E "$spec" || true)
+            if [ "$count" -eq 0 ] || [ "$count" -ge 3000 ] || [ -n "$other" ] || [ -n "$specs" ]; then
+              echo "Code or checked files changed: everything runs."
+              printf '%s\n' "$other" "$specs" | grep . | head -20 || true
+            else
+              echo "Only documents changed ($count files): build and tests are skipped."
+              code=false
+            fi
+          fi
+
+          # The matrix of the native job: the core share on both systems, and
+          # the heavy shares (scripts/ci/test_shards.py) on Linux, and on
+          # Windows when the full run is wanted.
+          native=$(python3 - "$full" <<'PY'
+          import json, sys
+          full = sys.argv[1] == "true"
+          systems = {
+              "ubuntu-24.04": {
+                  "python": "python3",
+                  "sqlite_zip": "sqlite-tools-linux-x64-3550000.zip",
+                  "sqlite_sha3": "e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8",
+                  "typst_asset": "typst-x86_64-unknown-linux-musl.tar.xz",
+                  "typst_dir": "typst-x86_64-unknown-linux-musl",
+                  "typst_sha256": "a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d",
+              },
+              "windows-2022": {
+                  "python": "python",
+                  "sqlite_zip": "sqlite-tools-win-x64-3550000.zip",
+                  "sqlite_sha3": "44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890",
+                  "typst_asset": "typst-x86_64-pc-windows-msvc.zip",
+                  "typst_dir": "typst-x86_64-pc-windows-msvc",
+                  "typst_sha256": "51353994ac83218c3497052e89b2c432c53b9d4439cdc1b361e2ea4798ebfc13",
+              },
+          }
+          legs = []
+          for os_name, tools in systems.items():
+              for group in ("core", "heavy-a", "heavy-b"):
+                  if group == "core" or full or os_name.startswith("ubuntu"):
+                      legs.append({"os": os_name, "group": group, **tools})
+          print(json.dumps({"include": legs}, separators=(",", ":")))
+          PY
+          )
+
+          {
+            echo "code=$code"
+            echo "full=$full"
+            echo "native=$native"
+          } >> "$GITHUB_OUTPUT"
+
   native:
-    name: Native (${{ matrix.os }})
+    name: Native (${{ matrix.os }}${{ matrix.group != 'core' && format(', {0}', matrix.group) || '' }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
-    # The Windows tests alone take about 70 minutes.
+    # The core share takes about 40 minutes on Windows; mode_matrix alone, in
+    # its own leg, about 30 (scripts/ci/test_shards.py).
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            python: python3
-            sqlite_zip: sqlite-tools-linux-x64-3550000.zip
-            sqlite_sha3: e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
-            typst_asset: typst-x86_64-unknown-linux-musl.tar.xz
-            typst_dir: typst-x86_64-unknown-linux-musl
-            typst_sha256: a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d
-          - os: windows-2022
-            python: python
-            sqlite_zip: sqlite-tools-win-x64-3550000.zip
-            sqlite_sha3: 44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890
-            typst_asset: typst-x86_64-pc-windows-msvc.zip
-            typst_dir: typst-x86_64-pc-windows-msvc
-            typst_sha256: 51353994ac83218c3497052e89b2c432c53b9d4439cdc1b361e2ea4798ebfc13
+      matrix: ${{ fromJSON(needs.changes.outputs.native) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,28 +238,33 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Formatting
+        if: matrix.group == 'core'
         run: cargo fmt --all -- --check
 
       - name: Check
+        if: matrix.group == 'core'
         run: cargo check --workspace --all-targets --locked
 
       - name: Clippy
+        if: matrix.group == 'core'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Test
-        run: cargo test --workspace --locked --no-fail-fast
+      - name: Test (${{ matrix.group }})
+        run: ${{ matrix.python }} scripts/ci/test_shards.py ${{ matrix.group }}
 
       - name: MC-01 with the medium fixture
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         run: cargo test -p wl-backend-local --locked --test mc01 -- --ignored
 
       - name: Publish the cross-OS recovery archive
+        if: matrix.group == 'core'
         run: cargo test -p wl-backend-local --locked --test recovery cross_os_publish -- --ignored --exact
         env:
           WL_RECOVERY_EXCHANGE: ${{ runner.temp }}/recovery-exchange
 
       # Synthetic data and a throwaway identity, kept for one day.
       - name: Upload the cross-OS recovery archive
+        if: matrix.group == 'core'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: recovery-${{ matrix.os }}
@@ -180,17 +273,19 @@ jobs:
           if-no-files-found: error
 
       - name: Flatpak source coverage
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         run: python3 tests/test_package_sources.py
 
       - name: Traceability
+        if: matrix.group == 'core'
         run: ${{ matrix.python }} tests/check_traceability.py
 
       - name: Traceability check self-test
+        if: matrix.group == 'core'
         run: ${{ matrix.python }} -m unittest tests/test_check_traceability.py
 
       - name: Translation catalogs
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         run: |
           for catalog in locales/*/LC_MESSAGES/*.po locales/*/LC_MESSAGES/fragments/*.po \
               locales/*.pot locales/fragments/*.pot; do
@@ -198,28 +293,30 @@ jobs:
           done
 
       - name: Architecture boundaries
+        if: matrix.group == 'core'
         run: ${{ matrix.python }} tests/check_architecture.py
 
       - name: Architecture check self-test
+        if: matrix.group == 'core'
         run: ${{ matrix.python }} -m unittest tests/test_check_architecture.py
 
       - name: Linux debug build
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         run: cargo build --workspace --locked
 
       - name: Linux release build
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         run: cargo build --workspace --release --locked
 
       - name: Verify four Linux executables
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         run: |
           for bin in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
             test -x "target/release/$bin"
           done
 
       - name: Upload Linux release binaries
-        if: runner.os == 'Linux'
+        if: matrix.group == 'core' && runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wordledger-linux-release
@@ -232,6 +329,8 @@ jobs:
 
   windows-build:
     name: Windows build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/windows-build.yml
 
   cross-restore:
@@ -325,6 +424,8 @@ jobs:
 
   catalogs:
     name: Translation catalogs
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -369,12 +470,15 @@ jobs:
   # Evidence: PARTIAL (flatpak) until a CI run exists.
   flatpak:
     name: Flatpak
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/flatpak.yml
 
   # Evidence: PARTIAL (windows-installer) until a CI run exists.
   windows-installer:
     name: Windows installer smoke run
-    needs: [native, windows-build]
+    # Needs the installer only, not the test results.
+    needs: windows-build
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -422,10 +526,17 @@ jobs:
 
   # Evidence: PARTIAL (packaged-gates) until a CI run exists.
   packaged-gates:
-    name: Packaged-install gates
-    needs: [native, windows-build]
+    name: Packaged-install gates (${{ matrix.language }})
+    # Needs the installer only, so it runs beside the tests, not after them.
+    # About 45 minutes per language: part of the full run (see `changes`).
+    needs: [changes, windows-build]
+    if: needs.changes.outputs.full == 'true'
     runs-on: windows-2022
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [it, en]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -496,21 +607,23 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: ACCESS/AUTH, CAP/PROP and TPL suites in Italian and English
+      - name: ACCESS/AUTH, CAP/PROP and TPL suites (${{ matrix.language }})
         shell: bash
-        run: scripts/ci/packaged-gates.sh "$RUNNER_TEMP/packaged-gates"
+        run: scripts/ci/packaged-gates.sh "$RUNNER_TEMP/packaged-gates" ${{ matrix.language }}
 
       - name: Upload the suite logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: packaged-gates
+          name: packaged-gates-${{ matrix.language }}
           path: ${{ runner.temp }}/packaged-gates
           if-no-files-found: error
 
   # Evidence: PARTIAL (native-perf) until a CI run exists.
   native-perf:
     name: Native performance (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -565,6 +678,8 @@ jobs:
   # Evidence: PARTIAL (native-a11y) until a CI run exists.
   native-a11y:
     name: Native accessibility (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -619,6 +734,8 @@ jobs:
   # Evidence: PARTIAL (offline) until a CI run exists.
   offline:
     name: Offline session
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
