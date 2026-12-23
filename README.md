@@ -91,6 +91,7 @@ MCP access is off by default and enabled separately from the command line. Enabl
 
 ## Your data
 
+- Data created under the former name, WordLegger, moves to the WordLedger folder the first time WordLedger starts: entry by entry, never replacing anything that already exists there, and removing the old folder only when it is empty. A Flatpak installation under the former application id keeps its data in its own sandbox, which the new application cannot read: bring it over with a backup and a restore.
 - Data stays in a local SQLite database. WordLedger is designed to work offline, without an account or subscription.
 - **The live database is not encrypted.** Encryption applies to backup archives.
 - The access settings for the command line and MCP are not a security boundary against other programs running as your user, which can read and change the files directly.

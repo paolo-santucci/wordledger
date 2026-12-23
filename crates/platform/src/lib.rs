@@ -1,6 +1,7 @@
 mod blob_fs;
 mod desktop;
 mod layout;
+mod legacy;
 mod lock;
 mod managed_fs;
 mod owner_only;
@@ -22,6 +23,8 @@ pub use sources::{RandomIdSource, SystemClock};
 
 #[cfg(test)]
 mod desktop_tests;
+#[cfg(test)]
+mod legacy_tests;
 #[cfg(test)]
 mod managed_fs_tests;
 #[cfg(test)]
@@ -57,9 +60,15 @@ pub fn development_profile_dir(profile: &str) -> Result<PathBuf> {
 }
 
 fn default_data_dir() -> Result<PathBuf> {
-    directories::ProjectDirs::from("io", "WordLedger", "WordLedgerDev")
+    let current = directories::ProjectDirs::from("io", "WordLedger", "WordLedgerDev")
         .map(|p| p.data_local_dir().to_path_buf())
-        .ok_or(BackendError::Storage)
+        .ok_or(BackendError::Storage)?;
+    // The product was called WordLegger until 23 December 2026: its data
+    // follows the new name, once, without replacing anything.
+    if let Some(former) = legacy::former_data_dir() {
+        legacy::adopt(&former, &current);
+    }
+    Ok(current)
 }
 
 #[cfg(test)]
