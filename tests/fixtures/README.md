@@ -11,9 +11,9 @@ Both fixtures are checked by `crates/backend-local/tests/v3_compat.rs` (needs th
 
 How the archive was produced, on Linux with `XDG_DATA_HOME` set to a temporary directory:
 
-1. `wordlegger-diagnostics seed --profile v3gen --size small`, to create a synthetic profile.
+1. `wordledger-diagnostics seed --profile v3gen --size small`, to create a synthetic profile.
 2. In its dataset directory, delete the database, `files/` and the fixture manifest of the seed. Build `business.sqlite` from the three migrations and `v3-rows.sql` with `sqlite3 -bail`, and write the managed file as `files/<first two hex digits>/<sha256>`.
-3. `wordlegger-diagnostics backup --profile v3gen --destination <dir> --plaintext`, then copy the published archive to `archives/v3-plain.zip`.
+3. `wordledger-diagnostics backup --profile v3gen --destination <dir> --plaintext`, then copy the published archive to `archives/v3-plain.zip`.
 
 ## Schema 4 compatibility
 
@@ -24,9 +24,9 @@ Both fixtures stand for data written by M3, before any M4 code existed. Do not r
 
 How the archive was produced, on Linux with `XDG_DATA_HOME` set to a temporary directory:
 
-1. `wordlegger-diagnostics seed --profile v4gen --size small`, to create a synthetic profile.
+1. `wordledger-diagnostics seed --profile v4gen --size small`, to create a synthetic profile.
 2. In its dataset directory, delete the database, `files/` and the fixture manifest of the seed. Create an empty `files/`, and build `business.sqlite` from the four migrations and `v4-rows.sql` with `sqlite3 -bail`.
-3. `wordlegger-diagnostics backup --profile v4gen --destination <dir> --plaintext`, then copy the published archive to `archives/v4-plain.zip`.
+3. `wordledger-diagnostics backup --profile v4gen --destination <dir> --plaintext`, then copy the published archive to `archives/v4-plain.zip`.
 
 ## M5 fixtures
 

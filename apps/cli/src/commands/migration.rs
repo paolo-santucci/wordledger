@@ -148,7 +148,7 @@ mod tests {
     use crate::output::Format;
 
     fn run_on(mock: &MockBackend, arguments: &[&str]) -> Result<String, Failure> {
-        let args = Args::try_parse_from(["wordlegger-cli"].iter().chain(arguments))
+        let args = Args::try_parse_from(["wordledger-cli"].iter().chain(arguments))
             .map_err(|_| Failure::Usage)?;
         let answer = run_command(mock, args.command)?;
         let Answer::Reply(_) = &answer else {

@@ -56,8 +56,8 @@ class Tree:
         self.write("locales/en/LC_MESSAGES/fragments/%s.po" % fragment, HEADER + english)
         self.write("locales/it/LC_MESSAGES/fragments/%s.po" % fragment, HEADER + italian)
         for language in ("en", "it"):
-            self.write("locales/%s/LC_MESSAGES/wordlegger.po" % language, HEADER)
-        self.write("locales/wordlegger.pot", HEADER)
+            self.write("locales/%s/LC_MESSAGES/wordledger.po" % language, HEADER)
+        self.write("locales/wordledger.pot", HEADER)
         if source is not None:
             self.write("apps/gui/src/features/jobs/view.rs", source)
 
@@ -398,12 +398,12 @@ class JobTermTest(unittest.TestCase):
     def test_fr_32_gate_reads_the_shared_catalog(self):
         tree = clean_tree(self, italian=entry(self.CONTEXT, "Jobs", "Lavori"),
                           source='t.tr("jobs.title"); t.tr("shared.job");\n')
-        tree.write("locales/wordlegger.pot", HEADER + entry("shared.job", "Job", ""))
-        tree.write("locales/en/LC_MESSAGES/wordlegger.po", HEADER + entry("shared.job", "Job", "Job"))
-        tree.write("locales/it/LC_MESSAGES/wordlegger.po", HEADER + entry("shared.job", "Job", "Incarico"))
+        tree.write("locales/wordledger.pot", HEADER + entry("shared.job", "Job", ""))
+        tree.write("locales/en/LC_MESSAGES/wordledger.po", HEADER + entry("shared.job", "Job", "Job"))
+        tree.write("locales/it/LC_MESSAGES/wordledger.po", HEADER + entry("shared.job", "Job", "Incarico"))
         self.assertEqual(
             [(f.context, f.path) for f in self.hits(tree)],
-            [("shared.job", "locales/it/LC_MESSAGES/wordlegger.po")],
+            [("shared.job", "locales/it/LC_MESSAGES/wordledger.po")],
         )
 
     def test_fr_32_reintroduced_term_in_the_real_catalogs_exits_non_zero(self):

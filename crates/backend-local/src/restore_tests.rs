@@ -506,7 +506,7 @@ fn manifest(format_version: u32, declared: usize, content: &[u8]) -> Vec<u8> {
         "audit_event",
     ]);
     format!(
-        "{{\"format\":\"wordlegger-archive\",\"format_version\":{format_version},\
+        "{{\"format\":\"wordledger-archive\",\"format_version\":{format_version},\
          \"created_at\":\"2026-12-12T10:00:00.000Z\",\"app_version\":\"0.1.0\",\
          \"schema_version\":3,\"lineage_id\":\"{}\",\"synthetic\":false,\"audit_seq\":\"1\",\
          \"entries\":[{{\"path\":\"{DATABASE}\",\"size\":\"{declared}\",\"sha256\":\"{}\"}}],\

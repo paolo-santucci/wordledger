@@ -2333,7 +2333,7 @@ fn fr_ux_01_no_demo() {
             assert!(found.is_empty(), "{language:?}: {banned} in {found:?}");
         }
         assert!(
-            texts.iter().any(|text| text.contains("WordLegger")),
+            texts.iter().any(|text| text.contains("WordLedger")),
             "{language:?}: the product name is shown"
         );
     }

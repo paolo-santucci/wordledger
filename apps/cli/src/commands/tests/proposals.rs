@@ -195,7 +195,7 @@ impl ProposalBackend for ReadOnly {
 fn fr_prop_01_cli_a_refused_access_exits_3_for_create() {
     let file = input_file(ARCHIVE_CLIENT);
     let path = file.path().to_str().unwrap();
-    let args = Args::try_parse_from(["wordlegger-cli", "proposal", "create", "--input", path]);
+    let args = Args::try_parse_from(["wordledger-cli", "proposal", "create", "--input", path]);
     let Ok(Args {
         command: Command::Proposal { action },
         ..

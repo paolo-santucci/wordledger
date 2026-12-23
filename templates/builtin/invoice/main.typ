@@ -1,4 +1,4 @@
-// WordLegger built-in template. SPDX-License-Identifier: CC0-1.0
+// WordLedger built-in template. SPDX-License-Identifier: CC0-1.0
 // Prints the snapshot's display strings; every figure is computed by the core.
 #let data = json("data.json")
 #let params = json("params.json")

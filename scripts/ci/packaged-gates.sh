@@ -12,8 +12,8 @@ out=${1:?usage: packaged-gates.sh OUTPUT_DIR}
 mkdir -p -- "$out"
 
 access_auth=(-p wl-backend-local --test access_m3 --test access_m4 --test access_offered --test mode_matrix)
-cap_prop=(-p wordlegger-cli --test proposals -p wl-backend-local --test m6_proposals)
-templates=(-p wl-backend-local --test m5_templates -p wordlegger-render-worker --test builtins)
+cap_prop=(-p wordledger-cli --test proposals -p wl-backend-local --test m6_proposals)
+templates=(-p wl-backend-local --test m5_templates -p wordledger-render-worker --test builtins)
 
 status=0
 run_suite() {

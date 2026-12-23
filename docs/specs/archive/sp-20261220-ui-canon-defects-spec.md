@@ -4,7 +4,7 @@
 
 ```yaml
 # metadata
-project: wordlegger
+project: wordledger
 version: 1.0.0
 context-priority: high
 parent_spec: null  # path to LP-spec if this SP derives from a long-plan phase
@@ -28,7 +28,7 @@ milestone: null    # milestone number from LP-plan, if applicable
      If parent_spec is set, ground this section in the parent's §1 and the
      relevant milestone's FRs — do not reinvent context. -->
 
-**Who is affected.** The WordLegger desktop user (a freelance translator working in the GUI), including users of assistive technology and users whose client, contact, job or note data contains Chinese, Japanese or Korean (CJK) text. A re-audit of main 97633ff against the UI canon found nine defects in everyday paths. They occur on every use of the affected path, not intermittently.
+**Who is affected.** The WordLedger desktop user (a freelance translator working in the GUI), including users of assistive technology and users whose client, contact, job or note data contains Chinese, Japanese or Korean (CJK) text. A re-audit of main 97633ff against the UI canon found nine defects in everyday paths. They occur on every use of the affected path, not intermittently.
 
 **What breaks.**
 
@@ -144,14 +144,14 @@ Canon: `docs/canon/ui-design-bible.md` (revision header 0.6, amendments AM-12 to
 | `apps/gui/src/features/documents/{preview.rs, view_preview.rs}` | Existing | 1-based page model, clamp on shrink, last valid page kept with its own label (C36; FR-07, FR-12, FR-13) |
 | `apps/gui/src/features/templates/{preview.rs, customize.rs, editor.rs}` | Existing | 1-based paging over 8-page windows, `Window` updated with `shown`, cache cleared on draft write, current-page window on re-render (C36; FR-09 to FR-13) |
 | `apps/gui/src/widgets/palette.rs` + `apps/gui/assets/fonts/` | Existing | NotoSansCJKsc-Regular appended last to Proportional, medium, semibold and Monospace (canon 2.3; FR-14) |
-| `docs/traceability/licence-inventory.md`, `packaging/flatpak/*.json`, `packaging/windows/wordlegger.iss`, `README.md` | Existing | Inventory row, licence installed by both packages, known issue for PDF/preview CJK (FR-15, FR-16) |
+| `docs/traceability/licence-inventory.md`, `packaging/flatpak/*.json`, `packaging/windows/wordledger.iss`, `README.md` | Existing | Inventory row, licence installed by both packages, known issue for PDF/preview CJK (FR-15, FR-16) |
 | `apps/gui/src/widgets/form.rs` (+ `widgets/scroll.rs`) | Existing | New `form::editor`: scrolling body above a fixed C31 bar, body drawn first (FR-17, FR-18) |
 | `apps/gui/src/features/mod.rs` (`Feature`), `apps/gui/src/app.rs` | Existing | New `Feature::page_layout`; the shell skips its own ScrollArea for a page that scrolls itself |
 | Listed editors (§7.3, group A and group B of shell-forms-bugs.md) | Existing | Draw through `form::editor`; group B rows reordered to AM-13 |
 | `apps/gui/src/features/invoices/view_record.rs` | Existing | `named` replaced by `blocker_labels`: every blocker labelled, settlements by kind, date and leg code (C29; FR-19) |
 | `apps/gui/src/executor/{stale.rs, invalidation.rs}` | Existing | New `written` arms (root set, relocation, recovery), table entries, narrow `drop_cache` arms (FR-20 to FR-24) |
 | `features/settings/{numbering.rs, folders.rs}`, `features/files/mod.rs`, `features/knowledge/model.rs` | Existing | Narrow refresh methods that keep drafts and pending writes (FR-24) |
-| `locales/wordlegger.pot`, `locales/{en,it}/LC_MESSAGES/wordlegger.po`, `fragments/dashboard.*`, `fragments/search.*`, `fragments/shell.*` | Existing | Distinct Home / Dashboard names (C04, AM-12), new search build strings, radio name pattern (FR-02, FR-03, FR-25, FR-26) |
+| `locales/wordledger.pot`, `locales/{en,it}/LC_MESSAGES/wordledger.po`, `fragments/dashboard.*`, `fragments/search.*`, `fragments/shell.*` | Existing | Distinct Home / Dashboard names (C04, AM-12), new search build strings, radio name pattern (FR-02, FR-03, FR-25, FR-26) |
 | `apps/gui/src/features/clients/view_form.rs` (radios) | Existing | C16 radios named "option, group" through one helper (FR-26) |
 | `apps/gui/src/widgets/button.rs`, `widgets/dialog.rs`, `shell/guard.rs` + call sites of BUG-009 | Existing | C12 role at every listed site; role per write in catalog editing; V43 dialog rebuilt on the C51 pattern (FR-27 to FR-29) |
 
@@ -413,7 +413,7 @@ Narrow methods, each documented "drops what was read; keeps what was typed and e
 
 **C-11 Navigation names (catalogs)**: `app.page.home` msgid "Home" (IT "Home"); `dashboard.title` msgid "Dashboard" (IT "Cruscotto"), per OQ-01. Contexts and routes are unchanged; .pot, en and it change together (`tests/check_catalogs.py`).
 
-**C-12 Fonts and licences**: `apps/gui/assets/fonts/NotoSansCJKsc-Regular.otf` and `apps/gui/assets/fonts/NotoSansCJK-OFL.txt` (the licence file of the same release); `palette::fonts()` inserts `"NotoSansCJKsc-Regular"` with `FontData::from_static` and pushes it last in the four families. Flatpak installs the licence to `/app/share/licenses/io.github.paolosantucci.WordLegger/NotoSansCJK-OFL.txt`; the Windows installer adds it under `{app}\licenses\`. The render worker font set and `fonts_sha256` are untouched.
+**C-12 Fonts and licences**: `apps/gui/assets/fonts/NotoSansCJKsc-Regular.otf` and `apps/gui/assets/fonts/NotoSansCJK-OFL.txt` (the licence file of the same release); `palette::fonts()` inserts `"NotoSansCJKsc-Regular"` with `FontData::from_static` and pushes it last in the four families. Flatpak installs the licence to `/app/share/licenses/io.github.paolosantucci.WordLedger/NotoSansCJK-OFL.txt`; the Windows installer adds it under `{app}\licenses\`. The render worker font set and `fonts_sha256` are untouched.
 
 ### 5.2 Data model changes
 

@@ -223,7 +223,7 @@ fn manifest_keys_sums_and_files_digest_follow_the_format() {
     assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{text}");
     assert!(text.ends_with("}\n") && !text.contains('\r'));
     let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-    assert_eq!(json["format"], "wordlegger-archive");
+    assert_eq!(json["format"], "wordledger-archive");
     assert_eq!(json["audit_seq"], "1234");
     assert_eq!(
         json["summary"]["files"]["digest"],
@@ -377,7 +377,7 @@ fn an_invalid_or_newer_manifest_is_rejected() {
             ArchiveRejection::ManifestInvalid,
         ),
         (
-            "wordlegger-archive",
+            "wordledger-archive",
             "other",
             ArchiveRejection::ManifestInvalid,
         ),

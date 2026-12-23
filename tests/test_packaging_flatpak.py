@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 FLATPAK = ROOT / "packaging" / "flatpak"
-APP_ID = "io.github.paolosantucci.WordLegger"
+APP_ID = "io.github.paolosantucci.WordLedger"
 MANIFEST = FLATPAK / f"{APP_ID}.json"
 METAINFO = FLATPAK / f"{APP_ID}.metainfo.xml"
 ICON = FLATPAK / f"{APP_ID}.svg"
@@ -26,8 +26,8 @@ ALLOWED_FINISH_ARGS = [
     "--device=dri",
     "--share=ipc",
 ]
-EXECUTABLES = ("wordlegger", "wordlegger-cli", "wordlegger-mcp", "wordlegger-render-worker")
-DEVELOPMENT_NAME = "WordLegger (development)"
+EXECUTABLES = ("wordledger", "wordledger-cli", "wordledger-mcp", "wordledger-render-worker")
+DEVELOPMENT_NAME = "WordLedger (development)"
 NETWORK_COMMANDS = ("curl", "wget", "git clone", "pip install", "npm install")
 SVG_NAMESPACE = "{http://www.w3.org/2000/svg}"
 
@@ -240,7 +240,7 @@ class FlatpakIconAndDesktopTest(unittest.TestCase):
             if "=" in line
         )
         self.assertEqual(entries["Icon"], APP_ID)
-        self.assertEqual(entries["Exec"], "wordlegger")
+        self.assertEqual(entries["Exec"], "wordledger")
         self.assertNotEqual(entries["Name"], DEVELOPMENT_NAME)
 
 

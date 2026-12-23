@@ -30,7 +30,7 @@ pub use numbers::Locale;
 use crate::attachments::sha256_hex;
 use csv::Sheet;
 
-const FORMAT: &str = "wordlegger-to3000-fixture-manifest";
+const FORMAT: &str = "wordledger-to3000-fixture-manifest";
 const FORMAT_VERSION: u32 = 1;
 const GENERATOR: &str = "to3000.v1";
 

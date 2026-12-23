@@ -79,8 +79,8 @@ const MAX_SHEET_BYTES: u64 = 1 << 20;
 /// Bytes of a file searched for the end of its header line.
 const HEADER_SEARCH_BYTES: usize = 64 * 1024;
 const CSV_EXTENSION: &str = ".csv";
-const RUN_DOMAIN: &str = "wordlegger.migration.run.v1";
-const LINEAGE_DOMAIN: &str = "wordlegger.migration.lineage.v1";
+const RUN_DOMAIN: &str = "wordledger.migration.run.v1";
+const LINEAGE_DOMAIN: &str = "wordledger.migration.lineage.v1";
 const ID_BYTES: usize = 16;
 
 pub(crate) fn inventory(backend: &LocalBackend, src: &MigrationSource) -> Result<Inventory> {

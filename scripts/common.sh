@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared helpers for WordLegger development scripts. Source, do not execute.
+# Shared helpers for WordLedger development scripts. Source, do not execute.
 #
 # The development environment is owned by scripts/setup-dev.sh. Everything
 # except setup-dev.sh expects the generated environment file to exist, so the
@@ -18,7 +18,7 @@ repo_root() {
 }
 
 dev_dir() {
-  printf '%s\n' "${WL_DEV_DIR:-$HOME/.local/share/wordlegger-dev}"
+  printf '%s\n' "${WL_DEV_DIR:-$HOME/.local/share/wordledger-dev}"
 }
 
 dev_env_file() {

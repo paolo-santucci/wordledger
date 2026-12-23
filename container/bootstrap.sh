@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317,SC2329 # hooks are called by the framework
 #
-# container/bootstrap.sh — installed as `wordlegger-bootstrap`. Sets up what
+# container/bootstrap.sh — installed as `wordledger-bootstrap`. Sets up what
 # the image cannot carry (container/common/RULES.md, section 6). The common
 # steps (git identity, GitHub CLI, checkout or --clone on branch
 # bootstrap/walking-skeleton, safe.directory, smoke test, summary) come from
-# container/common/lib/bootstrap.sh; this file adds WordLegger's:
+# container/common/lib/bootstrap.sh; this file adds WordLedger's:
 #
 #   - the Microsoft SDK/CRT licence: the Windows (MSVC) cross toolchain is set
 #     up only after your explicit acceptance; never implicitly
@@ -23,15 +23,15 @@
 # Idempotent: every step checks before it changes anything. It never needs
 # root.
 
-CC_PROJECT=wordlegger
-CC_REPO_URL="${WORDLEGGER_REPO_URL:-https://github.com/paolo-santucci/wordlegger.git}"
+CC_PROJECT=wordledger
+CC_REPO_URL="${WORDLEDGER_REPO_URL:-https://github.com/paolo-santucci/wordledger.git}"
 # The branch the walking skeleton lives on; a clone checks it out.
-CC_REPO_BRANCH="${WORDLEGGER_REPO_BRANCH:-bootstrap/walking-skeleton}"
+CC_REPO_BRANCH="${WORDLEDGER_REPO_BRANCH:-bootstrap/walking-skeleton}"
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {
     [[ -n "$1" && -f "$1/Cargo.toml" && -f "$1/scripts/setup-dev.sh" ]] \
-        && grep -q 'development setup for WordLegger' "$1/scripts/setup-dev.sh"
+        && grep -q 'development setup for WordLedger' "$1/scripts/setup-dev.sh"
 }
 
 # shellcheck source=lib/bootstrap.sh
@@ -39,14 +39,14 @@ cc_is_checkout() {
 
 WL_TARGETS=(--target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc)
 WL_MS_SDK_LICENSE_URL='https://go.microsoft.com/fwlink/?LinkId=2086102'
-WL_DEV_DIR="${WL_DEV_DIR:-$HOME/.local/share/wordlegger-dev}"
+WL_DEV_DIR="${WL_DEV_DIR:-$HOME/.local/share/wordledger-dev}"
 WL_LINUX_ONLY=0
 WL_ACCEPT_SDK=0
 WL_SETUP_MODE=wine
 WL_NEW_ACCEPT=0
 WL_SETUP_OK=0
 
-wordlegger_options() {
+wordledger_options() {
     case "$1" in
         --linux-only)         WL_LINUX_ONLY=1; CC_SHIFT=1 ;;
         --accept-sdk-license) WL_ACCEPT_SDK=1; CC_SHIFT=1 ;;
@@ -56,7 +56,7 @@ wordlegger_options() {
         exit 2
     fi
 }
-wordlegger_usage() {
+wordledger_usage() {
     cat <<USAGE
   --linux-only         native Linux only: no Wine prefix, no Windows toolchain
   --accept-sdk-license accept the Microsoft SDK/CRT terms and set up the
@@ -65,8 +65,8 @@ wordlegger_usage() {
                        $WL_MS_SDK_LICENSE_URL
 USAGE
 }
-CC_OPTION_HANDLERS+=(wordlegger_options)
-CC_USAGE_HANDLERS+=(wordlegger_usage)
+CC_OPTION_HANDLERS+=(wordledger_options)
+CC_USAGE_HANDLERS+=(wordledger_usage)
 
 # Runs a repository script for the selected mode; Wine needs an X display,
 # so a headless session gets a temporary one from xvfb-run.
@@ -78,7 +78,7 @@ with_display() {
     fi
 }
 
-wordlegger_licence_step() {
+wordledger_licence_step() {
     local reply=""
     cc_step "Windows cross toolchain: Microsoft SDK/CRT licence"
     if ((WL_LINUX_ONLY)); then
@@ -102,14 +102,14 @@ wordlegger_licence_step() {
             cc_info "not accepted: Linux and Wine only"
         fi
     else
-        cc_todo "to cross-build for Windows, read $WL_MS_SDK_LICENSE_URL and run 'wordlegger-bootstrap --accept-sdk-license'"
+        cc_todo "to cross-build for Windows, read $WL_MS_SDK_LICENSE_URL and run 'wordledger-bootstrap --accept-sdk-license'"
     fi
     cc_info "set-up mode: $WL_SETUP_MODE"
 }
 
 # The image's seed, then whatever the checkout's Cargo.lock still needs, for
 # both targets.
-wordlegger_crates_step() {
+wordledger_crates_step() {
     cc_step "Crate cache"
     cc_seed_step "crate cache" /opt/cargo-seed "${CARGO_HOME:-$HOME/.cargo}"
     if [[ -z "$CC_REPO_DIR" ]]; then
@@ -124,7 +124,7 @@ wordlegger_crates_step() {
 }
 
 # The repository's environment set-up and health check.
-wordlegger_setup_step() {
+wordledger_setup_step() {
     local out platform setup_args=() doctor_platforms=(linux)
     cc_step "Development environment (scripts/setup-dev.sh, scripts/doctor.sh)"
     if [[ -z "$CC_REPO_DIR" ]]; then
@@ -156,7 +156,7 @@ wordlegger_setup_step() {
 }
 
 # With the licence accepted: the SDK/CRT download and the Windows probes.
-wordlegger_windows_step() {
+wordledger_windows_step() {
     local out
     cc_step "Windows cross toolchain"
     if [[ "$WL_SETUP_MODE" != full ]]; then
@@ -183,7 +183,7 @@ wordlegger_windows_step() {
     fi
 }
 
-wordlegger_reports_step() {
+wordledger_reports_step() {
     cc_step "Reports"
     if ((WL_SETUP_OK == 0)); then
         cc_info "skipped (the environment set-up did not run)"
@@ -195,11 +195,11 @@ wordlegger_reports_step() {
 }
 
 cc_project_steps() {
-    wordlegger_licence_step
-    wordlegger_crates_step
-    wordlegger_setup_step
-    wordlegger_windows_step
-    wordlegger_reports_step
+    wordledger_licence_step
+    wordledger_crates_step
+    wordledger_setup_step
+    wordledger_windows_step
+    wordledger_reports_step
 }
 
 cc_bootstrap_main "$@"

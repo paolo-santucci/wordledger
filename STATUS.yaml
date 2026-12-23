@@ -35,7 +35,7 @@ short-plan:
 
 long-plan:
   feature: >-
-    Implement the WordLegger MVP specified in docs/wordlegger-product-spec-v0.18.md as one
+    Implement the WordLedger MVP specified in docs/wordledger-product-spec-v0.18.md as one
     strategic initiative sequenced by §12 steps 1-7, starting from the accepted Phase 0
     egui/eframe/wgpu walking skeleton rather than rebuilding it. Seven milestones: baseline
     traceability; persistence, exact money/FX primitives, fixtures,
@@ -46,12 +46,12 @@ long-plan:
     owner-gated migration reconciliation and the physical Windows 11 acceptance gate.
     SQLCipher and the isolated local service (Option B) remain the first post-MVP security
     release. Synthetic fixtures only until the owner supplies a sanitized 5D dataset.
-  slug: "wordlegger-mvp"
+  slug: "wordledger-mvp"
   auto: false
   request-type: feature
   paths:
-    spec: "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
-    plan: "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
+    spec: "docs/specs/lp-20261207-wordledger-mvp-spec.md"
+    plan: "docs/plans/lp-20261207-wordledger-mvp-plan.md"
     assess-dir: "docs/specs"
   phases:
     brainstorm: skipped

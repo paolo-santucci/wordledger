@@ -82,7 +82,7 @@ impl Profile {
 
     fn run(&self, args: &[&str]) -> Output {
         Command::new(executable::built_executable(env!(
-            "CARGO_BIN_EXE_wordlegger-cli"
+            "CARGO_BIN_EXE_wordledger-cli"
         )))
         .env(DEVELOPMENT_PROFILE_ENV, &self.name)
         .args(args)

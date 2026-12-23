@@ -739,8 +739,8 @@ pub(super) const FIN_EXCHANGE_RATE: Table = table(
 pub(super) const FIN_INVOICE: Table = table(
     5,
     "fin_invoice",
-    "Fatture emesse con WordLegger e relative bozze",
-    "Invoices issued with WordLegger and their drafts",
+    "Fatture emesse con WordLedger e relative bozze",
+    "Invoices issued with WordLedger and their drafts",
     &[
         column(
             5,
@@ -1187,8 +1187,8 @@ pub(super) const FIN_NUMBERING_SEQUENCE: Table = table(
 pub(super) const FIN_PAYMENT: Table = table(
     5,
     "fin_payment",
-    "Incassi registrati con WordLegger",
-    "Payments recorded with WordLegger",
+    "Incassi registrati con WordLedger",
+    "Payments recorded with WordLedger",
     &[
         column(
             5,

@@ -4,11 +4,11 @@ The programs in `apps/` share one Rust workspace and one lockfile. The GUI, CLI,
 
 | Executable | Responsibility |
 |---|---|
-| `wordlegger` | egui desktop UI: clients and prospects, service catalogue and prices, projects, quotes, jobs, workflow mode and special statuses; invoices, credit notes, payments, refunds, batches, client accounts and financial reports, exchange rates, numbering and base currency; dataset creation and upgrade confirmation, damaged-dataset states, backup setup and status, restore review, external access preferences. M6 adds shared grids with saved views, several open records, proposal review and execution, global search, time tracking, the knowledgebase, calendar and reminders, the dashboard, import and export, the TO3000 migration, language and regional format settings, and help. |
-| `wordlegger-cli` | clap `entity action` commands, JSON, CSV or table result on stdout, structured error line on stderr and nonzero exit on failure. |
-| `wordlegger-mcp` | stdio MCP server. Its tools are generated from the operation registry: the tools listed are the operations the registry exposes to MCP in the interface's current mode (none when disabled). The policy is checked again on every invocation. |
-| `wordlegger-render-worker` | Compiles a fixed Typst smoke template and writes PDF bytes on stdout. Errors go to stderr. |
-| `wordlegger-diagnostics` | Development only, never packaged: `seed`, `check`, `info`, `benchmark`, `backup` and `restore` over synthetic datasets in development profiles. |
+| `wordledger` | egui desktop UI: clients and prospects, service catalogue and prices, projects, quotes, jobs, workflow mode and special statuses; invoices, credit notes, payments, refunds, batches, client accounts and financial reports, exchange rates, numbering and base currency; dataset creation and upgrade confirmation, damaged-dataset states, backup setup and status, restore review, external access preferences. M6 adds shared grids with saved views, several open records, proposal review and execution, global search, time tracking, the knowledgebase, calendar and reminders, the dashboard, import and export, the TO3000 migration, language and regional format settings, and help. |
+| `wordledger-cli` | clap `entity action` commands, JSON, CSV or table result on stdout, structured error line on stderr and nonzero exit on failure. |
+| `wordledger-mcp` | stdio MCP server. Its tools are generated from the operation registry: the tools listed are the operations the registry exposes to MCP in the interface's current mode (none when disabled). The policy is checked again on every invocation. |
+| `wordledger-render-worker` | Compiles a fixed Typst smoke template and writes PDF bytes on stdout. Errors go to stderr. |
+| `wordledger-diagnostics` | Development only, never packaged: `seed`, `check`, `info`, `benchmark`, `backup` and `restore` over synthetic datasets in development profiles. |
 
 ## Crate boundaries
 
@@ -27,15 +27,15 @@ The programs in `apps/` share one Rust workspace and one lockfile. The GUI, CLI,
 
 ### Internal edges
 
-The adapters (`wordlegger`, `wordlegger-cli`, `wordlegger-mcp`, `wordlegger-diagnostics`) depend on exactly `wl-backend-api` and `wl-backend-local`; the GUI (`wordlegger`) also depends on `wl-design-system`, which holds no business logic. M6 added `wl-tabular` and `wl-migration` to the workspace and the edges `wl-persistence` → `wl-tabular`, `wl-migration` → `wl-domain`, `wl-backend-api`, `wl-application`, `wl-tabular`, and `wl-backend-local` → `wl-migration`, `wl-tabular`.
+The adapters (`wordledger`, `wordledger-cli`, `wordledger-mcp`, `wordledger-diagnostics`) depend on exactly `wl-backend-api` and `wl-backend-local`; the GUI (`wordledger`) also depends on `wl-design-system`, which holds no business logic. M6 added `wl-tabular` and `wl-migration` to the workspace and the edges `wl-persistence` → `wl-tabular`, `wl-migration` → `wl-domain`, `wl-backend-api`, `wl-application`, `wl-tabular`, and `wl-backend-local` → `wl-migration`, `wl-tabular`.
 
 | Package | Internal dependencies |
 |---|---|
-| `wordlegger` | `wl-backend-api`, `wl-backend-local`, `wl-design-system` |
-| `wordlegger-cli` | `wl-backend-api`, `wl-backend-local` |
-| `wordlegger-mcp` | `wl-backend-api`, `wl-backend-local` |
-| `wordlegger-diagnostics` | `wl-backend-api`, `wl-backend-local` |
-| `wordlegger-render-worker` | `wl-documents` |
+| `wordledger` | `wl-backend-api`, `wl-backend-local`, `wl-design-system` |
+| `wordledger-cli` | `wl-backend-api`, `wl-backend-local` |
+| `wordledger-mcp` | `wl-backend-api`, `wl-backend-local` |
+| `wordledger-diagnostics` | `wl-backend-api`, `wl-backend-local` |
+| `wordledger-render-worker` | `wl-documents` |
 | `wl-application` | `wl-backend-api`, `wl-domain` |
 | `wl-authorization` | `wl-backend-api`, `wl-domain` |
 | `wl-backend-api` | `wl-domain` |
@@ -54,11 +54,11 @@ The adapters (`wordlegger`, `wordlegger-cli`, `wordlegger-mcp`, `wordlegger-diag
 
 | Package | Third-party dependencies |
 |---|---|
-| `wordlegger` | `eframe`, `wgpu` |
-| `wordlegger-cli` | `clap`, `serde_json` |
-| `wordlegger-mcp` | `anyhow`, `rmcp`, `serde_json`, `tokio` |
-| `wordlegger-diagnostics` | `clap`, `serde_json` |
-| `wordlegger-render-worker` | `libc`, `serde_json`, `typst`, `typst-assets`, `typst-pdf`, `typst-render`, `windows-sys` |
+| `wordledger` | `eframe`, `wgpu` |
+| `wordledger-cli` | `clap`, `serde_json` |
+| `wordledger-mcp` | `anyhow`, `rmcp`, `serde_json`, `tokio` |
+| `wordledger-diagnostics` | `clap`, `serde_json` |
+| `wordledger-render-worker` | `libc`, `serde_json`, `typst`, `typst-assets`, `typst-pdf`, `typst-render`, `windows-sys` |
 | `wl-application` | `pulldown-cmark`, `serde_json` |
 | `wl-authorization` | `rusqlite` |
 | `wl-backend-api` | `serde`, `thiserror` |
@@ -80,14 +80,14 @@ New workspace members and any change to either table fail `python3 tests/check_a
 The check also walks the normal-dependency closure of every member (target platforms: `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`):
 
 - `wl-domain`, `wl-backend-api`, `wl-application` and `wl-fixtures` link no `age`, `clap`, `directories`, `eframe`, `egui`, `libsqlite3-sys`, `rmcp`, `rusqlite`, `tokio`, `typst`, `wgpu`, `winit` or `zip`.
-- `wordlegger`, `wordlegger-cli` and `wordlegger-mcp` link no Typst compiler or WebAssembly engine; only the render worker does. The parser crates `typst-syntax`, `typst-timing` and `typst-utils` are not a compiler.
+- `wordledger`, `wordledger-cli` and `wordledger-mcp` link no Typst compiler or WebAssembly engine; only the render worker does. The parser crates `typst-syntax`, `typst-timing` and `typst-utils` are not a compiler.
 - No network crate in any product closure: `h2`, `hyper`, `native-tls`, `openssl`, `reqwest`, `rustls`, `socket2` and `ureq` are banned everywhere. The render worker has a stricter list of its own (the same crates plus `libsqlite3-sys`, `mio`, `rusqlite` and `tokio`).
-- `tokio` may appear only in the `wordlegger-mcp` closure, for the stdio transport. The check does not walk `tokio`'s own dependencies from that closure (`tokio` lists `socket2` for its unused network support); the offline session test in `tests/test_check_architecture.py` (run under `unshare -n` or `unshare -rn`, and reported as not run where neither is available) is the behavioural guard for that edge. This is the offline rule (FR-20): every M6 workflow completes with no network access, account or vendor service.
+- `tokio` may appear only in the `wordledger-mcp` closure, for the stdio transport. The check does not walk `tokio`'s own dependencies from that closure (`tokio` lists `socket2` for its unused network support); the offline session test in `tests/test_check_architecture.py` (run under `unshare -n` or `unshare -rn`, and reported as not run where neither is available) is the behavioural guard for that edge. This is the offline rule (FR-20): every M6 workflow completes with no network access, account or vendor service.
 - The third-party crates reached by `wl-application`, `wl-tabular` and `wl-migration` that the render worker does not link are listed with their licences in `docs/traceability/licence-inventory.md`, which the check compares with Cargo metadata.
 
 ### Source rules
 
-Also checked on non-test code: no `SystemTime::now` outside `crates/platform/` (so the GUI takes the time from `wl-backend-local`); no `f32` or `f64` in `domain`, `application`, `backend-api`, `fixtures`, `persistence` or `backup`; no `CURRENT_TIMESTAMP` read from SQL outside the default clause of `crates/authorization/`; CLI and MCP sources name none of `GuiBackend`, `PolicyAdmin`, `BusinessSettingsAdmin`, `FinanceSettingsAdmin`, `set_policy`, `save_export` and `UserConfirmed`; no sentence-like string literal in `crates/domain/src/` or `crates/persistence/src/` except under an allowlist entry that carries its reason (the bilingual data dictionary, the default folder names); every registry operation has a conformance sample or a typed exemption with its reason; `wordlegger-diagnostics` is in no package list.
+Also checked on non-test code: no `SystemTime::now` outside `crates/platform/` (so the GUI takes the time from `wl-backend-local`); no `f32` or `f64` in `domain`, `application`, `backend-api`, `fixtures`, `persistence` or `backup`; no `CURRENT_TIMESTAMP` read from SQL outside the default clause of `crates/authorization/`; CLI and MCP sources name none of `GuiBackend`, `PolicyAdmin`, `BusinessSettingsAdmin`, `FinanceSettingsAdmin`, `set_policy`, `save_export` and `UserConfirmed`; no sentence-like string literal in `crates/domain/src/` or `crates/persistence/src/` except under an allowlist entry that carries its reason (the bilingual data dictionary, the default folder names); every registry operation has a conformance sample or a typed exemption with its reason; `wordledger-diagnostics` is in no package list.
 
 `python3 tests/check_architecture.py` does not replace code review of composition and capability checks.
 

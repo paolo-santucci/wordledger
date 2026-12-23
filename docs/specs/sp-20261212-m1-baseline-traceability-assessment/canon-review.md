@@ -1,6 +1,6 @@
 # Canon review: UI canon against product spec v0.18 (M1 baseline traceability)
 
-Date: 2026-12-12. Scope: `docs/canon/` against `docs/wordlegger-product-spec-v0.18.md`, with FR IDs from the LP spec. Static document review; no code or tests run.
+Date: 2026-12-12. Scope: `docs/canon/` against `docs/wordledger-product-spec-v0.18.md`, with FR IDs from the LP spec. Static document review; no code or tests run.
 Paths: `bible` = `docs/canon/ui-design-bible.md`; `views.json` = `docs/canon/mockup/views.json`; `L` = line number.
 
 ## Summary
@@ -67,7 +67,7 @@ Views (`views.json`; each also has a bible §11 entry):
 - V31-V38: Preferences; Business settings; Service catalog; Edit catalog entry; Workflow and folders; Import TO3000; Data protection; External access
 - V39-V45: Find records; Filter jobs; Choose client rate; No matching jobs; Unsaved changes; Overview; Calendar
 - V46-V50 (deferred): CAT analysis; Count files; Custom fields; Custom reports; Custom query
-- V51-V56: Expenses; Prospects; Client account; Choose columns; Welcome to WordLegger; Export records
+- V51-V56: Expenses; Prospects; Client account; Choose columns; Welcome to WordLedger; Export records
 - V57-V62: New client; New contact; New price; New project; New quote; New quote item
 - V63-V70: Review invoice; Review payment; Review credit note; Review refund; Import source; Map import fields; Import result; Restore backup
 - V71-V78: Could not load jobs; Loading jobs; Job changed elsewhere; Convert accepted quote; Change workflow mode; Relocate managed folders; Migration reconciliation; Convert prospect

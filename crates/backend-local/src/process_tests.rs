@@ -624,7 +624,7 @@ impl Publisher for HangingPublisher {
         destination: &Path,
         run: BackupRunId,
     ) -> Result<CopyRecord> {
-        let partial = destination.join(format!(".wordlegger-partial-{}.tmp", run.0));
+        let partial = destination.join(format!(".wordledger-partial-{}.tmp", run.0));
         fs::write(partial, b"half").unwrap();
         println!("\n{ACKNOWLEDGED}publishing");
         std::io::stdout().flush().unwrap();

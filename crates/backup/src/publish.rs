@@ -76,7 +76,7 @@ impl<C: Clock> FolderPublisher<C> {
         if !fs::metadata(destination).map_err(at_destination)?.is_dir() {
             return Err(Fault::Destination(CopyFailure::DestinationMissing));
         }
-        let partial = destination.join(format!(".wordlegger-partial-{}.tmp", run.0));
+        let partial = destination.join(format!(".wordledger-partial-{}.tmp", run.0));
         let target = files::create_new_owner_only(&partial).map_err(at_destination)?;
         let published = destination.join(file_name);
         let placed = self
@@ -230,7 +230,7 @@ pub fn remove_unrecorded_copy(
     Ok(())
 }
 
-/// `wordlegger-<YYYYMMDDTHHMMSSZ>-<run8>.zip[.age]`.
+/// `wordledger-<YYYYMMDDTHHMMSSZ>-<run8>.zip[.age]`.
 fn published_name(created: UtcTimestamp, run: BackupRunId, encrypted: bool) -> String {
     let stamp: String = created
         .to_rfc3339()
@@ -240,7 +240,7 @@ fn published_name(created: UtcTimestamp, run: BackupRunId, encrypted: bool) -> S
         .collect();
     let run = run.0.to_string();
     let suffix = if encrypted { ".age" } else { "" };
-    format!("wordlegger-{stamp}Z-{}.zip{suffix}", &run[..8])
+    format!("wordledger-{stamp}Z-{}.zip{suffix}", &run[..8])
 }
 
 /// Syncs the directory, taking back the new name if that fails.

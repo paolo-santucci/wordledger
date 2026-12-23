@@ -48,7 +48,7 @@ jobs:
       - name: Verify four Windows executables
         shell: pwsh
         run: |
-          foreach ($exe in @('wordlegger','wordlegger-cli','wordlegger-mcp','wordlegger-render-worker')) {
+          foreach ($exe in @('wordledger','wordledger-cli','wordledger-mcp','wordledger-render-worker')) {
             if (-not (Test-Path "target/release/$exe.exe")) { throw "Missing $exe.exe" }
           }
 
@@ -59,12 +59,12 @@ jobs:
           $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           if (-not (Test-Path $iscc)) { throw "Inno Setup missing" }
-          & $iscc "/DAppVersion=$version" packaging/windows/wordlegger.iss
+          & $iscc "/DAppVersion=$version" packaging/windows/wordledger.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wordlegger-windows-installer
+          name: wordledger-windows-installer
           path: dist/*.exe
           if-no-files-found: error

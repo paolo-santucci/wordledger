@@ -25,8 +25,8 @@ Evidence for the M6 phases. Each entry records the command, the git commit, the 
 - `wl-backend-local --lib`: 6 (B1, B2 below)
 - `wl-backend-local --test m5_mc01`: `fr_tpl_17_an_independent_typst_cli_reproduces_the_original` (B5)
 - `wl-backend-local --test recovery`: `a_published_encrypted_archive_recovers_with_the_guide` (B5)
-- `wordlegger` (GUI bin): `messages::tests::every_field_code_has_a_bilingual_name` (B6)
-- `wordlegger-cli` (bin): `commands::tests::a_regeneration_takes_the_archive_format_and_its_key`, `commands::tests::each_document_and_template_read_calls_its_method` (B7)
+- `wordledger` (GUI bin): `messages::tests::every_field_code_has_a_bilingual_name` (B6)
+- `wordledger-cli` (bin): `commands::tests::a_regeneration_takes_the_archive_format_and_its_key`, `commands::tests::each_document_and_template_read_calls_its_method` (B7)
 
 ### Blockers (recorded and escalated, not fixed: outside TASK-29 scope)
 
@@ -58,14 +58,14 @@ Run-log checker used for this section: a scratch script (outside the repository)
 
 ### Supplementary runs (not among the six)
 
-- `cargo test --workspace --locked --no-fail-fast`: exit 101, 2578 passed, 5 failed, 11 ignored across all binaries (3 targets failed). The failures: `fr_tpl_17_an_independent_typst_cli_reproduces_the_original` and `a_published_encrypted_archive_recovers_with_the_guide` (B5, environment: no typst CLI, no age or rage; each is reported twice in the raw count because libtest and cargo both print it); `wordlegger-cli --test finance` `an_empty_list_is_an_object_with_no_rows` (B9). `paging_and_cursor_errors_conform` passed in this run (see B8: it is intermittent). The mode_matrix binary passed (about 11 min).
-- 100k-row grid model test: `cargo test -p wordlegger --locked fr_ux_02_view_a_first_page_of_a_100k_result`, exit 0, 1 passed in 0.05 s (`widgets::grid::view_tests::fr_ux_02_view_a_first_page_of_a_100k_result_draws_the_visible_rows_only`: a first page of a 100000-row result draws the visible rows only). It is a model test of the windowing, not a frame-rate or scroll measurement. Native perf PARTIAL (native-perf job): no frame-rate, sort, UI-thread-block or idle-CPU measurement on a real display was made here.
+- `cargo test --workspace --locked --no-fail-fast`: exit 101, 2578 passed, 5 failed, 11 ignored across all binaries (3 targets failed). The failures: `fr_tpl_17_an_independent_typst_cli_reproduces_the_original` and `a_published_encrypted_archive_recovers_with_the_guide` (B5, environment: no typst CLI, no age or rage; each is reported twice in the raw count because libtest and cargo both print it); `wordledger-cli --test finance` `an_empty_list_is_an_object_with_no_rows` (B9). `paging_and_cursor_errors_conform` passed in this run (see B8: it is intermittent). The mode_matrix binary passed (about 11 min).
+- 100k-row grid model test: `cargo test -p wordledger --locked fr_ux_02_view_a_first_page_of_a_100k_result`, exit 0, 1 passed in 0.05 s (`widgets::grid::view_tests::fr_ux_02_view_a_first_page_of_a_100k_result_draws_the_visible_rows_only`: a first page of a 100000-row result draws the visible rows only). It is a model test of the windowing, not a frame-rate or scroll measurement. Native perf PARTIAL (native-perf job): no frame-rate, sort, UI-thread-block or idle-CPU measurement on a real display was made here.
 
 ### 500-job batch preview row (NFR-01)
 
 500-job batch preview: PASS on native Linux, release build, backend path (`GuiBackend::preview_invoice_batch`).
 
-- Command: `WORDLEGGER_GIT_SHA=f8f29d5 cargo test -p wl-backend-local --release --locked --test nfr01_m6_batch -- --ignored --nocapture`, exit 0, 1 passed.
+- Command: `WORDLEDGER_GIT_SHA=f8f29d5 cargo test -p wl-backend-local --release --locked --test nfr01_m6_batch -- --ignored --nocapture`, exit 0, 1 passed.
 - Measured: 500 jobs to invoice, 20 runs, p95 = 73.28 ms against a 2 s budget; the preview digest matched the oracle (369 drafts, `0x8507b9b585f07ac1`).
 - Commit and environment: the commit above plus the uncommitted tree; the container described above (16 CPUs, load about 2.3, i7-class host, WAL SQLite on the build disk, synthetic 500-client, 10000-job dataset, seed 20261216).
 - Earlier row: the GUI batch preview with 500 job names took 3.70 s (a FAIL recorded in plan section 6). That figure did not reproduce at the backend (TASK-32: nfr01_m4 p95 82 ms) and is not reproduced now. This run measures the backend call, not the GUI path with a real display, so the GUI figure is not re-proven: it stays a PARTIAL for the GUI frame path (native-perf job).
@@ -168,9 +168,9 @@ Unplanned fix tasks after the Phase D exit run; commands re-run by the orchestra
 
 | Fix | Command | Result |
 |---|---|---|
-| FIX-09 (SystemTime in apps/gui time model) | `python3 tests/check_architecture.py`; `cargo test --locked -p wordlegger --bins time` | exit 0; 18 passed |
-| FIX-10 (MCP ancillary arms were UNSUPPORTED) | `cargo test --locked -p wordlegger-mcp` | all passed (15, 7, 5, 18) |
-| FIX-11 / B10 (stale Unsupported expectations; empty CLI pending_w4 module removed) | `cargo test --locked -p wl-backend-local --lib`; `cargo test --locked -p wordlegger-cli` | 238 passed, 1 ignored; CLI all passed |
+| FIX-09 (SystemTime in apps/gui time model) | `python3 tests/check_architecture.py`; `cargo test --locked -p wordledger --bins time` | exit 0; 18 passed |
+| FIX-10 (MCP ancillary arms were UNSUPPORTED) | `cargo test --locked -p wordledger-mcp` | all passed (15, 7, 5, 18) |
+| FIX-11 / B10 (stale Unsupported expectations; empty CLI pending_w4 module removed) | `cargo test --locked -p wl-backend-local --lib`; `cargo test --locked -p wordledger-cli` | 238 passed, 1 ignored; CLI all passed |
 | FIX-12 / B11 (SQL SUM on money in reminders.rs moved to Rust checked totalling) | `cargo test --locked -p wl-persistence` | all passed incl. `no_source_file_sums_in_sql` |
 | all | `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `python3 tests/check_architecture.py` | exit 0 each |
 
@@ -188,7 +188,7 @@ A full `cargo test --workspace --no-fail-fast` re-run is deferred to the final v
 |---|---|---|---|
 | 1 | `cargo fmt --all --check` | exit 0 | PASS, no diff (no `cargo fmt --all` was needed) |
 | 2 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | exit 0 | PASS |
-| 3 | `cargo test --workspace --locked --no-fail-fast` | exit 101 | FAIL: summed libtest result lines 3117 passed, 14 ignored, 5 failed in 454 result lines; 3 distinct failing tests in 3 targets. Environment (B5, unchanged): `wl-backend-local --test m5_mc01` `fr_tpl_17_an_independent_typst_cli_reproduces_the_original` and `--test recovery` `a_published_encrypted_archive_recovers_with_the_guide` (no typst, age or rage here; run in CI). New (B12), re-run alone twice and reproduced: `wordlegger --bin wordlegger` `features::migration::migration_tests::fr_mig_02_gui_signoff` (apps/gui/src/features/migration/migration_tests.rs line 291: after pressing `migration.signoff.accept` the mock backend saw 0 `migration_signoff` calls, expected 1). About 20 min wall clock for the run |
+| 3 | `cargo test --workspace --locked --no-fail-fast` | exit 101 | FAIL: summed libtest result lines 3117 passed, 14 ignored, 5 failed in 454 result lines; 3 distinct failing tests in 3 targets. Environment (B5, unchanged): `wl-backend-local --test m5_mc01` `fr_tpl_17_an_independent_typst_cli_reproduces_the_original` and `--test recovery` `a_published_encrypted_archive_recovers_with_the_guide` (no typst, age or rage here; run in CI). New (B12), re-run alone twice and reproduced: `wordledger --bin wordledger` `features::migration::migration_tests::fr_mig_02_gui_signoff` (apps/gui/src/features/migration/migration_tests.rs line 291: after pressing `migration.signoff.accept` the mock backend saw 0 `migration_signoff` calls, expected 1). About 20 min wall clock for the run |
 | 4 | `python3 tests/check_architecture.py` | exit 0 | PASS: "Production dependency and source boundaries verified for 18 workspace packages" |
 | 5 | `python3 tests/check_traceability.py` | exit 0 | PASS: "Traceability verified: requirements, canon" |
 | 6 | `python3 -m unittest tests/test_check_architecture.py tests/test_check_traceability.py tests/test_package_sources.py` | exit 1 | FAIL: 182 run, 1 failure: `test_build_inputs_are_staged` (B4: 23 untracked inputs that the package sources include, the first being `apps/gui/src/i18n/mod.rs` needing `locales/it/LC_MESSAGES/fragments/proposals.po`) |
@@ -238,7 +238,7 @@ FIX-13 (rust-engineer): B12 was a stale mock fixture in apps/gui (the mock refus
 
 | Command | Result |
 |---|---|
-| `cargo test --locked -p wordlegger --bins migration` | 5 passed, 0 ignored |
+| `cargo test --locked -p wordledger --bins migration` | 5 passed, 0 ignored |
 | `cargo test --locked -p wl-backend-local --test m6_activation --test m6_import --test m6_fin_fx_t06` | all passed, 0 ignored (the accept-through-GUI-backend test now runs: stale digest refused, accept activates, prior dataset retained) |
 | `cargo fmt --all --check`; `python3 tests/check_catalogs.py` | exit 0; findings 0 |
 
@@ -316,12 +316,12 @@ Rows 3 and 6 were the two failures above; B4 and B5 are closed. The CI-only gate
 
 - PASS: Native ubuntu (47 min) and windows (2 h 1 min), Flatpak, native accessibility and performance (both OS), offline, translation catalogs, both cross-OS restores.
 - Flatpak fixes on the way: `librsvg2-common` for `appstreamcli compose`; homepage and bug tracker URLs in the metainfo; `flatpak.sh` validates the tracked metainfo (the staged tree holds only the desktop entry) and no longer tolerates licence findings.
-- FAIL, fixed afterwards: `Packaged-install gates` (Git Bash on the Windows runner has no `unzip`; the Typst archive is now unpacked with `python -m zipfile`); `Windows installer smoke run` (the install step passed; `wordlegger-cli session check` is not a command, exit 2).
+- FAIL, fixed afterwards: `Packaged-install gates` (Git Bash on the Windows runner has no `unzip`; the Typst archive is now unpacked with `python -m zipfile`); `Windows installer smoke run` (the install step passed; `wordledger-cli session check` is not a command, exit 2).
 - The installer check now runs `--version`, then `clients list` and requires the fail-closed answer on a fresh profile (exit 3, ACCESS_DENIED). The CLI cannot create a dataset (only the owner-side GUI can), so the script creates a sentinel directory at the profile path and the later steps check that the uninstaller leaves it alone. That proves the uninstaller keeps a user-data location; it does not prove that the application's own data survives an uninstall. Not run locally (no PowerShell here).
 
 ## CI evidence for the committed M6 tree (run 50396467700, commit 013f9bd)
 
-- Date: 2026-12-19. Branch `claude/m6-ux-interfaces-package`, pull request 10, head `013f9bd` (pull_request run: https://github.com/paolo-santucci/wordlegger/actions/runs/50396467700).
+- Date: 2026-12-19. Branch `claude/m6-ux-interfaces-package`, pull request 10, head `013f9bd` (pull_request run: https://github.com/paolo-santucci/wordledger/actions/runs/50396467700).
 - Result: all 13 jobs passed. Native (ubuntu-24.04) 47 min, Native (windows-2022) 1 h 16, Native accessibility (both OS), Native performance (both OS), Offline session, Translation catalogs, Flatpak build 11 min, Cross-OS restore (both directions), Windows installer smoke run, Packaged-install gates 1 h 18.
 - Earlier runs on the way: 50342852871 (`1779d3d`) failed only the installer smoke run (the expected exit 3 of the fail-closed CLI check leaked out of `pwsh -command`; fixed in `b4693b2`). 50362491871 (`b4693b2`) failed only Packaged-install gates, 13 tests, all `sqlite3 is missing` (the job had no sqlite3; `013f9bd` installs the checksum-pinned official 3.55.0 build).
 - What this proves: the committed tree builds, passes the workspace tests and the packaging, offline, accessibility and performance gates on GitHub-hosted ubuntu-24.04 and windows-2022 runners, the Flatpak builds with a validated metainfo, and the installer installs and keeps the fail-closed CLI answer on a fresh profile.

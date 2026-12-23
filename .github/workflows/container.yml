@@ -5,9 +5,9 @@ name: Container image
 # Build the development image from container/Containerfile, prove it is
 # healthy, and publish it to GitHub Container Registry:
 #
-#   ghcr.io/<owner>/wordlegger:latest        main or bootstrap/walking-skeleton
-#   ghcr.io/<owner>/wordlegger:sha-<short>   every published build
-#   ghcr.io/<owner>/wordlegger:YYYYMMDD      weekly scheduled rebuild
+#   ghcr.io/<owner>/wordledger:latest        main or bootstrap/walking-skeleton
+#   ghcr.io/<owner>/wordledger:sha-<short>   every published build
+#   ghcr.io/<owner>/wordledger:YYYYMMDD      weekly scheduled rebuild
 #
 # Automatic runs happen when the container changes (container/ with the common
 # submodule, .dockerignore, .gitmodules, rust-toolchain.toml or this file) and
@@ -74,7 +74,7 @@ jobs:
       # main and bootstrap/walking-skeleton publish (push, schedule, dispatch).
       # Scheduled runs use the default branch, main.
       PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/bootstrap/walking-skeleton') }}
-      TEST_TAG: wordlegger:test
+      TEST_TAG: wordledger:test
 
     steps:
       - name: Checkout
@@ -102,7 +102,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          name="ghcr.io/${OWNER,,}/wordlegger"
+          name="ghcr.io/${OWNER,,}/wordledger"
           echo "Image: $name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
@@ -120,8 +120,8 @@ jobs:
             type=sha,prefix=sha-
             type=schedule,pattern={{date 'YYYYMMDD'}}
           labels: |
-            org.opencontainers.image.title=wordlegger
-            org.opencontainers.image.description=WordLegger x86-64 development environment (no application sources or Microsoft SDK)
+            org.opencontainers.image.title=wordledger
+            org.opencontainers.image.description=WordLedger x86-64 development environment (no application sources or Microsoft SDK)
 
       # Build once into the local Docker engine so the smoke tests run against
       # the exact image that is pushed afterwards (the push reuses the cache).
@@ -145,7 +145,7 @@ jobs:
       # Level 1: the image alone, without network. No display, GPU or session
       # bus is passed in: those only warn.
       - name: Smoke test (image, offline)
-        run: docker run --rm --network none "$TEST_TAG" wordlegger-smoke-test
+        run: docker run --rm --network none "$TEST_TAG" wordledger-smoke-test
 
       # The bootstrap, the way a developer runs it, with the network and
       # without accepting the Microsoft licence: crate seed, scripts/setup-dev.sh
@@ -161,13 +161,13 @@ jobs:
             echo "::group::bootstrap run $run"
             docker run --rm \
               -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-              -v wordlegger-home:/home/dev \
+              -v wordledger-home:/home/dev \
               "$TEST_TAG" \
-              wordlegger-bootstrap --non-interactive --skip-smoke-test
+              wordledger-bootstrap --non-interactive --skip-smoke-test
             echo "::endgroup::"
           done
-          docker run --rm -v wordlegger-home:/home/dev "$TEST_TAG" bash -euc '
-            dev=$HOME/.local/share/wordlegger-dev
+          docker run --rm -v wordledger-home:/home/dev "$TEST_TAG" bash -euc '
+            dev=$HOME/.local/share/wordledger-dev
             test ! -e "$dev/ms-sdk-license-accepted"
             test -s "$dev/build-versions.txt"
             test -s "$dev/wine-versions.txt"
@@ -180,9 +180,9 @@ jobs:
           docker run --rm --network none \
             -e CARGO_NET_OFFLINE=true \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            -v wordlegger-home:/home/dev \
+            -v wordledger-home:/home/dev \
             "$TEST_TAG" \
-            wordlegger-smoke-test --full
+            wordledger-smoke-test --full
 
       - name: Return checkout ownership to the runner
         if: always()

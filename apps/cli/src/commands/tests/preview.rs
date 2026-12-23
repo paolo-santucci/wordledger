@@ -96,14 +96,14 @@ fn fr_cli_01_preview_to_a_terminal_is_refused_before_anything_is_rendered() {
 #[test]
 fn fr_cli_01_preview_takes_no_path_option() {
     for flag in ["--output", "--out", "--path", "--file", "-o"] {
-        let parsed = Args::try_parse_from(["wordlegger-cli", "document", "preview", ID, flag, "x"]);
+        let parsed = Args::try_parse_from(["wordledger-cli", "document", "preview", ID, flag, "x"]);
         assert!(parsed.is_err(), "{flag}");
     }
 }
 
 #[test]
 fn fr_cli_01_preview_page_zero_is_a_usage_error() {
-    let parsed = Args::try_parse_from(["wordlegger-cli", "document", "preview", ID, "--page", "0"]);
+    let parsed = Args::try_parse_from(["wordledger-cli", "document", "preview", ID, "--page", "0"]);
     assert!(parsed.is_err());
 }
 

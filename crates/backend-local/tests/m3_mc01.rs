@@ -2,7 +2,7 @@
 //! through the real command line binary, in each workflow mode, and both refuse
 //! a forbidden creation in the same words. Synthetic data only.
 //!
-//! Build the binary first: `cargo build -p wordlegger-cli --locked`.
+//! Build the binary first: `cargo build -p wordledger-cli --locked`.
 
 #[path = "support/profile.rs"]
 mod profile;
@@ -335,7 +335,7 @@ fn job_through_the_gui(profile: &Profile, records: &Records, project: Option<Pro
 }
 
 fn cli(args: &[&str]) -> Output {
-    let binary = format!("wordlegger-cli{}", std::env::consts::EXE_SUFFIX);
+    let binary = format!("wordledger-cli{}", std::env::consts::EXE_SUFFIX);
     // The profile is selected by the environment this test process carries.
     Command::new(executable::built_executable(&binary))
         .args(args)

@@ -4,7 +4,7 @@
 
 ```yaml
 # metadata
-project: wordlegger
+project: wordledger
 version: 1.0.0
 context-priority: high
 parent_spec: null  # path to LP-spec if this SP derives from a long-plan phase
@@ -28,7 +28,7 @@ milestone: null    # milestone number from LP-plan, if applicable
      If parent_spec is set, ground this section in the parent's §1 and the
      relevant milestone's FRs — do not reinvent context. -->
 
-**Who is affected.** The WordLegger desktop user (a freelance translator working in the GUI), in Italian and in English, at the minimum window of 900x640 and at 1440x900. Plan A (PR 18, commit 22e3d4e) fixed nine defects in everyday paths. A static assessment of this branch against UI design bible 0.6 plus amendments 0.7 and 0.8 (both binding) and the mockups in docs/canon/mockups found the remaining gaps below. They occur on every use of the affected view, not intermittently. Where the bible and a mockup disagree, the bible wins; where a mockup shows data the backend does not give, the view shows nothing for it.
+**Who is affected.** The WordLedger desktop user (a freelance translator working in the GUI), in Italian and in English, at the minimum window of 900x640 and at 1440x900. Plan A (PR 18, commit 22e3d4e) fixed nine defects in everyday paths. A static assessment of this branch against UI design bible 0.6 plus amendments 0.7 and 0.8 (both binding) and the mockups in docs/canon/mockups found the remaining gaps below. They occur on every use of the affected view, not intermittently. Where the bible and a mockup disagree, the bible wins; where a mockup shows data the backend does not give, the view shows nothing for it.
 
 **What is wrong or missing.**
 
@@ -147,7 +147,7 @@ Priority key — **Must**: blocks acceptance. **Should**: included if it does no
 | NFR-12 | Localization | Italian and English are equivalent and the glossary is applied. | 0 missing or placeholder-mismatched entries from tests/check_catalogs.py; 0 Italian entries or non-catalog Italian texts for Job using Incarico or Commessa; 0 changes to msgid, msgctxt, CLI or MCP identifiers |
 | NFR-13 | Architecture | Adapter boundaries and exact arithmetic are preserved. | 0 violations from tests/check_architecture.py; 0 SQL or financial formulas in GUI code; 0 f32 or f64 amounts; 0 new OperationIds, sort keys or backend contract types |
 | NFR-14 | Data integrity | Issued documents are never altered. | Byte-identical content of 100% of issued fixtures after the rename and template text changes |
-| NFR-15 | Verification | Results are reported, not assumed. | cargo fmt --check, cargo clippy -p wordlegger -p wl-design-system --all-targets --locked, cargo test -p wordlegger -p wl-design-system --locked (baseline 759 passed, 0 failed), tests/check_catalogs.py, tests/check_architecture.py and tests/test_canon_amendment.py all run with 0 failures; the report names which sweep was run and which was not |
+| NFR-15 | Verification | Results are reported, not assumed. | cargo fmt --check, cargo clippy -p wordledger -p wl-design-system --all-targets --locked, cargo test -p wordledger -p wl-design-system --locked (baseline 759 passed, 0 failed), tests/check_catalogs.py, tests/check_architecture.py and tests/test_canon_amendment.py all run with 0 failures; the report names which sweep was run and which was not |
 
 ---
 
@@ -634,7 +634,7 @@ pub fn bounds_json(window: &Window) -> String;   // sorted and stable; written w
 
 Route completeness: every `Route::ALL` variant has a `Scene` or an `ALLOWLIST` line, else the test fails and names the route (FR-51, NFR-05). Matrix: SCENES × SIZES × {It, En} at scale 1.0, plus Min at scale 2.0 (OQ-14).
 
-Sweep: `scripts/ui-sweep.sh [--out DIR]` checks for `xvfb-run`, a Vulkan software driver (Lavapipe ICD) and a writable output directory, and stops with exit 2 naming what is missing, before claiming any capture (FR-52). It builds `wordlegger` with `--features ui-sweep`, points the profile at a scratch directory seeded with the synthetic fixture, and runs the binary at 900x640 and 1440x900 for It/En × Light/Dark. Under the feature, `WL_SWEEP_PLAN=<file>` makes the app walk the plan's scenes (same `Scene` names), request `ViewportCommand::Screenshot` after settle and write `<route>-<scene>-<size>-<lang>-<theme>.png` with an in-house stored-deflate PNG encoder (std only, no new dependency), plus `index.md` listing every file and every failed capture. Without the feature the code is not compiled and the variable means nothing.
+Sweep: `scripts/ui-sweep.sh [--out DIR]` checks for `xvfb-run`, a Vulkan software driver (Lavapipe ICD) and a writable output directory, and stops with exit 2 naming what is missing, before claiming any capture (FR-52). It builds `wordledger` with `--features ui-sweep`, points the profile at a scratch directory seeded with the synthetic fixture, and runs the binary at 900x640 and 1440x900 for It/En × Light/Dark. Under the feature, `WL_SWEEP_PLAN=<file>` makes the app walk the plan's scenes (same `Scene` names), request `ViewportCommand::Screenshot` after settle and write `<route>-<scene>-<size>-<lang>-<theme>.png` with an in-house stored-deflate PNG encoder (std only, no new dependency), plus `index.md` listing every file and every failed capture. Without the feature the code is not compiled and the variable means nothing.
 
 ### 5.2 Data model changes
 
@@ -680,7 +680,7 @@ The breaking changes are internal to the GUI crate, except `PreferenceAdmin`: ad
 #### 5.2.3 Catalogs, Italian text and canon (FR-27 to FR-32)
 
 ```
-locales/it/LC_MESSAGES/wordlegger.po and fragments/*.po (msgstr only)
+locales/it/LC_MESSAGES/wordledger.po and fragments/*.po (msgstr only)
 ~ Incarico/Incarichi/Commessa/Commesse (any case) -> Lavoro/Lavori, with article and adjective agreement
   (la commessa -> il lavoro, nuova commessa -> nuovo lavoro)
 ~ sentences where both senses meet are rewritten, e.g. "La modalità di lavoro non consente incarichi
@@ -964,7 +964,7 @@ Section 6.2 Spec Impact is omitted: the repository has no `docs/canon/spec/`, so
 - [ ] `layout_tests` bounds JSON — a run at both sizes writes one file per route and size under `WL_LAYOUT_DIR`; a second run is byte-identical; changing a widget width in a scene changes exactly that route's file (FR-53).
 - [ ] `scripts/ui-sweep.sh` (environment error) — with `xvfb-run` removed from PATH, then with no Lavapipe ICD, then with an unwritable `--out`: each run exits 2 naming the missing item and writes no PNG and no `index.md` claim (FR-52, EC-47).
 - [ ] `scripts/ui-sweep.sh` (success, run where the tools exist) — builds with `--features ui-sweep`, captures 900x640 and 1440x900 for It and En, Light and Dark, writes PNG files named `<route>-<scene>-<size>-<lang>-<theme>.png` and an `index.md` listing every file and every failed capture; the report states which images were reviewed by eye against `docs/canon/mockups` and which sweep was not run (FR-52, NFR-15); the release build without the feature has no `WL_SWEEP_PLAN` string in the binary.
-- [ ] Verification gate (NFR-15) — `cargo fmt --check`, `cargo clippy -p wordlegger -p wl-design-system --all-targets --locked`, `cargo test -p wordlegger -p wl-design-system --locked` (baseline 759 passed, 0 failed, 2 ignored; passed count only grows by the new tests), `python3 tests/check_catalogs.py`, `python3 tests/check_architecture.py` and `python3 tests/test_canon_amendment.py`: all 0 failures; the report records each command and result and never claims a command that was not run.
+- [ ] Verification gate (NFR-15) — `cargo fmt --check`, `cargo clippy -p wordledger -p wl-design-system --all-targets --locked`, `cargo test -p wordledger -p wl-design-system --locked` (baseline 759 passed, 0 failed, 2 ignored; passed count only grows by the new tests), `python3 tests/check_catalogs.py`, `python3 tests/check_architecture.py` and `python3 tests/test_canon_amendment.py`: all 0 failures; the report records each command and result and never claims a command that was not run.
 
 ### 7.3 Acceptance tests
 

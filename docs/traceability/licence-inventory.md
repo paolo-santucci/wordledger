@@ -1,6 +1,6 @@
 # Licence inventory (NFR-M5-10)
 
-Every third-party crate the render worker links, every font the compiler is given and every bundled asset, with the licence it declares. Checked by `python3 tests/check_architecture.py`: the crate table must equal the normal-dependency closure of `wordlegger-render-worker` in `cargo metadata --locked` (both supported targets), with the licence Cargo declares. A crate added, removed or relicensed fails the check until this file is regenerated.
+Every third-party crate the render worker links, every font the compiler is given and every bundled asset, with the licence it declares. Checked by `python3 tests/check_architecture.py`: the crate table must equal the normal-dependency closure of `wordledger-render-worker` in `cargo metadata --locked` (both supported targets), with the licence Cargo declares. A crate added, removed or relicensed fails the check until this file is regenerated.
 
 - Scope: the whole worker closure, including crates already locked for M1 to M4 (for example serde). The two workspace members in it (`wl-documents`, the worker) are AGPL-3.0-or-later like the rest of the repository and are not listed.
 - Licences are the SPDX-style expressions the crates declare. No review of their compatibility with the AGPL-3.0-or-later distribution was done here; none of the declared expressions names a GPL-family or proprietary licence (figures below). Legal review stays with the owner.

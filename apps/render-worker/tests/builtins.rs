@@ -319,7 +319,7 @@ impl Builtin {
             limits: WorkerLimits::default(),
         };
         let blobs: Vec<_> = files.into_iter().map(|(_, _, blob)| blob).collect();
-        let binary = executable::built_executable(env!("CARGO_BIN_EXE_wordlegger-render-worker"));
+        let binary = executable::built_executable(env!("CARGO_BIN_EXE_wordledger-render-worker"));
         let output = RenderClient::new(binary)
             .render(&request, &blobs, &|| false)
             .expect("the worker must answer");

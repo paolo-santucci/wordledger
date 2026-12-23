@@ -21,7 +21,7 @@ All candidates except the last are SIL OFL 1.1. Regular weight only is enough: C
 
 - Do not use the variable `NotoSans*[wght].ttf` files: epaint parses with `ab_glyph`, and the default instance of a variable CJK font can be Thin (unverified for egui 0.33.3; a static Regular avoids the question).
 - Han unification: an SC-first face draws Japanese text with Chinese glyph shapes. Acceptable for legibility; record the choice.
-- Size impact: the existing fonts in `apps/gui/assets/fonts` total about 1.25 MB; `target/release/wordlegger` on this machine is 36 MB (dated Dec 14, possibly stale). `include_bytes!` of a 16 MB face adds about 16 MB (+45%) to the binary, less in the installer (lzma2) and Flatpak, and permanently to git history (current pack 24.65 MiB). No size budget was found by a text search of `docs/specs`, `docs/*.md` and `docs/traceability`.
+- Size impact: the existing fonts in `apps/gui/assets/fonts` total about 1.25 MB; `target/release/wordledger` on this machine is 36 MB (dated Dec 14, possibly stale). `include_bytes!` of a 16 MB face adds about 16 MB (+45%) to the binary, less in the installer (lzma2) and Flatpak, and permanently to git history (current pack 24.65 MiB). No size budget was found by a text search of `docs/specs`, `docs/*.md` and `docs/traceability`.
 - Subsetting to cut size is not recommended (it recreates tofu for rare name characters) and `fontTools` is not installed. If subsetting, check the OFL Reserved Font Name terms first (unverified for Noto CJK).
 
 ## Obtaining the file offline: not possible
@@ -36,13 +36,13 @@ All candidates except the last are SIL OFL 1.1. Regular weight only is enough: C
 - Add `apps/gui/assets/fonts/<face>` and its licence text; insert with `FontData::from_static`.
 - Push it **last** in Proportional, medium, semibold and Monospace, after egui's fallbacks, so Latin, symbol and emoji rendering is unchanged.
 - The file must be git-tracked: `scripts/package.sh` stages `git ls-files apps/*`, and `tests/test_package_sources.py` fails on an `include_bytes!` target that is not staged. Do not use Git LFS (the Flatpak stage and checkout would get pointer files; inference).
-- Runtime system-font loading is the alternative. It needs a font-discovery crate (`ALLOWED_EXTERNAL["wordlegger"]` is `{"eframe","wgpu"}`) or hand-written path probing, is not deterministic, and the Flatpak runtime has no CJK font. Not recommended.
+- Runtime system-font loading is the alternative. It needs a font-discovery crate (`ALLOWED_EXTERNAL["wordledger"]` is `{"eframe","wgpu"}`) or hand-written path probing, is not deterministic, and the Flatpak runtime has no CJK font. Not recommended.
 
 ## Inventory and packaging obligations
 
 - Add a row to "## Fonts bundled in the desktop app" in `docs/traceability/licence-inventory.md` (font, version, files, OFL-1.1, exact source URL/release) and ship the licence text next to the file.
 - Do not add it under "## Fonts": that section states the set the render worker gives the compiler.
-- Flatpak (`packaging/flatpak/*.json`) installs no licence files to `/app/share/licenses`, and `wordlegger.iss` `[Files]` lists only the four executables. OFL 1.1 condition 2 requires the notice and licence with each redistributed copy; machine-readable font metadata inside a binary can satisfy it (Inter carries name IDs 0, 13, 14). Verify the new face does too, or install the licence files in both packages.
+- Flatpak (`packaging/flatpak/*.json`) installs no licence files to `/app/share/licenses`, and `wordledger.iss` `[Files]` lists only the four executables. OFL 1.1 condition 2 requires the notice and licence with each redistributed copy; machine-readable font metadata inside a binary can satisfy it (Inter carries name IDs 0, 13, 14). Verify the new face does too, or install the licence files in both packages.
 
 ## Related latent bugs
 
@@ -72,7 +72,7 @@ All candidates except the last are SIL OFL 1.1. Regular weight only is enough: C
 
 **Root cause:** `palette.rs` `fonts()` bundles no face with CJK coverage, and egui does not fall back to system fonts (confirmed).
 
-**Affected files:** `apps/gui/src/widgets/palette.rs` (and its tests); new font and licence in `apps/gui/assets/fonts/`; `docs/traceability/licence-inventory.md`; possibly `packaging/flatpak/io.github.paolosantucci.WordLegger.json` and `packaging/windows/wordlegger.iss` for licence files.
+**Affected files:** `apps/gui/src/widgets/palette.rs` (and its tests); new font and licence in `apps/gui/assets/fonts/`; `docs/traceability/licence-inventory.md`; possibly `packaging/flatpak/io.github.paolosantucci.WordLedger.json` and `packaging/windows/wordledger.iss` for licence files.
 
 **Related latent bugs:** F-1 PDF/preview CJK loss (owner decision, AD-09); F-2 RTL and complex scripts; F-3 uninventoried egui fonts; F-4 licence texts not distributed.
 

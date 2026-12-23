@@ -84,10 +84,10 @@ class CliAndMcp(unittest.TestCase):
     def test_comparison_notices_one_changed_byte(self):
         with tempfile.TemporaryDirectory() as scratch:
             first, second = Path(scratch, "a"), Path(scratch, "b")
-            first.write_bytes(b"usage: wordlegger-cli\n")
-            second.write_bytes(b"usage: wordlegger-cli\n")
+            first.write_bytes(b"usage: wordledger-cli\n")
+            second.write_bytes(b"usage: wordledger-cli\n")
             self.assertTrue(identical(first, second))
-            second.write_bytes(b"usage: wordlegger-cli \n")
+            second.write_bytes(b"usage: wordledger-cli \n")
             self.assertFalse(identical(first, second))
 
     def test_cli_help_and_mcp_schema_are_byte_identical_to_22e3d4e(self):
@@ -169,7 +169,7 @@ class Boundaries(unittest.TestCase):
 class Documents(unittest.TestCase):
     def test_the_issued_job_confirmation_is_reprinted_byte_for_byte(self):
         run = cargo(
-            "test", "--locked", "-p", "wordlegger-render-worker", "--test", "builtins",
+            "test", "--locked", "-p", "wordledger-render-worker", "--test", "builtins",
             "--", "nfr_14", "fr_29", "fr_31",
         )
         self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])

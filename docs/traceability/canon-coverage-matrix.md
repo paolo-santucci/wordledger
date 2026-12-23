@@ -1,6 +1,6 @@
 # Canon coverage matrix (MC-02)
 
-Date: 2026-12-12. Canon: `docs/canon/ui-design-bible.md`, `UI-CANON-0.6-20261212`, ratified by the product owner on 2026-12-12. The previous revision is kept as `docs/canon/ui-design-bible-v0.5-ratified.md`. Compared against `docs/wordlegger-product-spec-v0.18.md`.
+Date: 2026-12-12. Canon: `docs/canon/ui-design-bible.md`, `UI-CANON-0.6-20261212`, ratified by the product owner on 2026-12-12. The previous revision is kept as `docs/canon/ui-design-bible-v0.5-ratified.md`. Compared against `docs/wordledger-product-spec-v0.18.md`.
 
 - Result: 81 COVERED, 14 PARTIAL, 3 PROPOSED, 33 NO-UI. TASK-111 (M6, FR-58) appended UI-CANON-0.7 as section 22 of the bible, **awaiting ratification** and not normative until the owner ratifies it (OQ-03, an open blocker). It resolves OQ-16 for FILE-01 and TPL-03 (AM-03, AM-04) and OQ-28 for TPL-12/TPL-13 (AM-01, AM-02), so those three rows are PROPOSED, not COVERED. The OQ-16 rows TPL-06 and TPL-18 are not resolved by it and stay PARTIAL. It also records the components and states of the M6 views (AM-05 to AM-11). Sections 1 to 21 are unchanged; their `bible Lnnn` references stay valid.
 - Static document comparison. No application, mockup renderer or accessibility check was run. Judged from each cited view's rule, field table and component contract; images were not inspected.

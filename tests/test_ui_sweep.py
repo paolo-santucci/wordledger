@@ -71,7 +71,7 @@ class SweepScriptTest(unittest.TestCase):
 
     def test_the_encoder_adds_no_dependency(self):
         lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
-        gui = next(p for p in lock["package"] if p["name"] == "wordlegger")
+        gui = next(p for p in lock["package"] if p["name"] == "wordledger")
         names = {dep.split(" ")[0] for dep in gui.get("dependencies", [])}
         self.assertEqual(names & PNG_CRATES, set())
         manifest = tomllib.loads((ROOT / "apps/gui/Cargo.toml").read_text())

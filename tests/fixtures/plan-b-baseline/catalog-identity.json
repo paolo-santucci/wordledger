@@ -746,7 +746,7 @@
    ]
   },
   "action.back": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Back",
    "msgid_plural": null,
    "msgstr": [
@@ -754,7 +754,7 @@
    ]
   },
   "action.cancel_and_close": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Cancel and close",
    "msgid_plural": null,
    "msgstr": [
@@ -762,7 +762,7 @@
    ]
   },
   "action.choose_destination": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Choose backup destination",
    "msgid_plural": null,
    "msgstr": [
@@ -770,15 +770,15 @@
    ]
   },
   "action.close": {
-   "set": "wordlegger",
-   "msgid": "Close WordLegger",
+   "set": "wordledger",
+   "msgid": "Close WordLedger",
    "msgid_plural": null,
    "msgstr": [
-    "Close WordLegger"
+    "Close WordLedger"
    ]
   },
   "action.copy_aside": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copy aside",
    "msgid_plural": null,
    "msgstr": [
@@ -786,7 +786,7 @@
    ]
   },
   "action.copy_diagnostics": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copy diagnostics",
    "msgid_plural": null,
    "msgstr": [
@@ -794,7 +794,7 @@
    ]
   },
   "action.create_dataset": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Create dataset",
    "msgid_plural": null,
    "msgstr": [
@@ -802,7 +802,7 @@
    ]
   },
   "action.restore_backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Restore a backup",
    "msgid_plural": null,
    "msgstr": [
@@ -810,7 +810,7 @@
    ]
   },
   "action.retry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Retry",
    "msgid_plural": null,
    "msgstr": [
@@ -818,7 +818,7 @@
    ]
   },
   "action.retry_backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Retry backup",
    "msgid_plural": null,
    "msgstr": [
@@ -826,7 +826,7 @@
    ]
   },
   "action.retry_upgrade": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Retry upgrade",
    "msgid_plural": null,
    "msgstr": [
@@ -834,7 +834,7 @@
    ]
   },
   "action.show_recovery": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Show manual recovery",
    "msgid_plural": null,
    "msgstr": [
@@ -842,7 +842,7 @@
    ]
   },
   "action.upgrade": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Back up and upgrade",
    "msgid_plural": null,
    "msgstr": [
@@ -850,7 +850,7 @@
    ]
   },
   "app.language.english": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "English",
    "msgid_plural": null,
    "msgstr": [
@@ -858,7 +858,7 @@
    ]
   },
   "app.language.italian": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Italiano",
    "msgid_plural": null,
    "msgstr": [
@@ -866,7 +866,7 @@
    ]
   },
   "app.page.home": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Home",
    "msgid_plural": null,
    "msgstr": [
@@ -874,7 +874,7 @@
    ]
   },
   "app.page.protection": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Data protection",
    "msgid_plural": null,
    "msgstr": [
@@ -882,7 +882,7 @@
    ]
   },
   "archive.decryption_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The identity file does not open this backup.",
    "msgid_plural": null,
    "msgstr": [
@@ -890,7 +890,7 @@
    ]
   },
   "archive.duplicate_entry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup contains the same entry twice.",
    "msgid_plural": null,
    "msgstr": [
@@ -898,7 +898,7 @@
    ]
   },
   "archive.forbidden_content": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup contains settings or keys that a backup must not hold.",
    "msgid_plural": null,
    "msgstr": [
@@ -906,15 +906,15 @@
    ]
   },
   "archive.foreign_dataset": {
-   "set": "wordlegger",
-   "msgid": "The database in the backup does not belong to WordLegger.",
+   "set": "wordledger",
+   "msgid": "The database in the backup does not belong to WordLedger.",
    "msgid_plural": null,
    "msgstr": [
-    "The database in the backup does not belong to WordLegger."
+    "The database in the backup does not belong to WordLedger."
    ]
   },
   "archive.hash_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A file does not match its recorded hash.",
    "msgid_plural": null,
    "msgstr": [
@@ -922,7 +922,7 @@
    ]
   },
   "archive.identity_unreadable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The identity file is missing or cannot be read.",
    "msgid_plural": null,
    "msgstr": [
@@ -930,7 +930,7 @@
    ]
   },
   "archive.integrity_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The database in the backup failed its integrity checks.",
    "msgid_plural": null,
    "msgstr": [
@@ -938,7 +938,7 @@
    ]
   },
   "archive.link_entry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup contains a link or a special file.",
    "msgid_plural": null,
    "msgstr": [
@@ -946,7 +946,7 @@
    ]
   },
   "archive.manifest_invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The manifest of the backup is not valid.",
    "msgid_plural": null,
    "msgstr": [
@@ -954,7 +954,7 @@
    ]
   },
   "archive.manifest_missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup has no manifest.",
    "msgid_plural": null,
    "msgstr": [
@@ -962,7 +962,7 @@
    ]
   },
   "archive.missing_entry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A file listed in the manifest is missing.",
    "msgid_plural": null,
    "msgstr": [
@@ -970,15 +970,15 @@
    ]
   },
   "archive.not_an_archive": {
-   "set": "wordlegger",
-   "msgid": "This file is not a WordLegger backup.",
+   "set": "wordledger",
+   "msgid": "This file is not a WordLedger backup.",
    "msgid_plural": null,
    "msgstr": [
-    "This file is not a WordLegger backup."
+    "This file is not a WordLedger backup."
    ]
   },
   "archive.oversize": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup is larger than allowed or than it declares.",
    "msgid_plural": null,
    "msgstr": [
@@ -986,7 +986,7 @@
    ]
   },
   "archive.reconciliation_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The data does not match the counts and totals of the manifest.",
    "msgid_plural": null,
    "msgstr": [
@@ -994,15 +994,15 @@
    ]
   },
   "archive.schema_too_new": {
-   "set": "wordlegger",
-   "msgid": "This backup was saved by a newer version of WordLegger and cannot be restored by this version.",
+   "set": "wordledger",
+   "msgid": "This backup was saved by a newer version of WordLedger and cannot be restored by this version.",
    "msgid_plural": null,
    "msgstr": [
-    "This backup was saved by a newer version of WordLegger and cannot be restored by this version."
+    "This backup was saved by a newer version of WordLedger and cannot be restored by this version."
    ]
   },
   "archive.truncated": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup is incomplete or damaged.",
    "msgid_plural": null,
    "msgstr": [
@@ -1010,7 +1010,7 @@
    ]
   },
   "archive.unlisted_entry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup contains a file that its manifest does not list.",
    "msgid_plural": null,
    "msgstr": [
@@ -1018,7 +1018,7 @@
    ]
   },
   "archive.unsafe_path": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup contains a file path that is not allowed.",
    "msgid_plural": null,
    "msgstr": [
@@ -1026,7 +1026,7 @@
    ]
   },
   "archive.unsupported_format_version": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The format of this backup is not supported by this version.",
    "msgid_plural": null,
    "msgstr": [
@@ -1034,7 +1034,7 @@
    ]
   },
   "backup.action.cancel": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Cancel backup",
    "msgid_plural": null,
    "msgstr": [
@@ -1042,7 +1042,7 @@
    ]
   },
   "backup.action.configure": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Configure destination",
    "msgid_plural": null,
    "msgstr": [
@@ -1050,7 +1050,7 @@
    ]
   },
   "backup.action.create_identity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Create identity file",
    "msgid_plural": null,
    "msgstr": [
@@ -1058,7 +1058,7 @@
    ]
   },
   "backup.action.encryption_off": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Turn encryption off…",
    "msgid_plural": null,
    "msgstr": [
@@ -1066,7 +1066,7 @@
    ]
   },
   "backup.action.later": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Set up later",
    "msgid_plural": null,
    "msgstr": [
@@ -1074,7 +1074,7 @@
    ]
   },
   "backup.action.remove": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Remove destination",
    "msgid_plural": null,
    "msgstr": [
@@ -1082,7 +1082,7 @@
    ]
   },
   "backup.action.run": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Back up now",
    "msgid_plural": null,
    "msgstr": [
@@ -1090,7 +1090,7 @@
    ]
   },
   "backup.action.use_public_key": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Use this public key",
    "msgid_plural": null,
    "msgstr": [
@@ -1098,7 +1098,7 @@
    ]
   },
   "backup.banner.open": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Open data protection",
    "msgid_plural": null,
    "msgstr": [
@@ -1106,7 +1106,7 @@
    ]
   },
   "backup.banner.unavailable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup status cannot be read",
    "msgid_plural": null,
    "msgstr": [
@@ -1114,7 +1114,7 @@
    ]
   },
   "backup.blocked.destination": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "To back up, first configure a destination",
    "msgid_plural": null,
    "msgstr": [
@@ -1122,7 +1122,7 @@
    ]
   },
   "backup.blocked.encryption": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "To back up, first choose an encryption option",
    "msgid_plural": null,
    "msgstr": [
@@ -1130,7 +1130,7 @@
    ]
   },
   "backup.copy.failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Failed: {reason}",
    "msgid_plural": null,
    "msgstr": [
@@ -1138,7 +1138,7 @@
    ]
   },
   "backup.copy.pending": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Local verification: pending",
    "msgid_plural": null,
    "msgstr": [
@@ -1146,7 +1146,7 @@
    ]
   },
   "backup.copy.verified": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Locally verified",
    "msgid_plural": null,
    "msgstr": [
@@ -1154,7 +1154,7 @@
    ]
   },
   "backup.copy_failure.destination_missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "the destination folder is not available",
    "msgid_plural": null,
    "msgstr": [
@@ -1162,7 +1162,7 @@
    ]
   },
   "backup.copy_failure.disk_full": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "the disk is full",
    "msgid_plural": null,
    "msgstr": [
@@ -1170,7 +1170,7 @@
    ]
   },
   "backup.copy_failure.interrupted": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "the backup was interrupted",
    "msgid_plural": null,
    "msgstr": [
@@ -1178,7 +1178,7 @@
    ]
   },
   "backup.copy_failure.io": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "the folder could not be read or written",
    "msgid_plural": null,
    "msgstr": [
@@ -1186,7 +1186,7 @@
    ]
   },
   "backup.copy_failure.name_collision": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "a file with the same name already exists",
    "msgid_plural": null,
    "msgstr": [
@@ -1194,7 +1194,7 @@
    ]
   },
   "backup.copy_failure.permission_denied": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "permission was denied",
    "msgid_plural": null,
    "msgstr": [
@@ -1202,7 +1202,7 @@
    ]
   },
   "backup.copy_failure.verification_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "the copy read back differs",
    "msgid_plural": null,
    "msgstr": [
@@ -1210,7 +1210,7 @@
    ]
   },
   "backup.database.plain": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "SQLite, not encrypted",
    "msgid_plural": null,
    "msgstr": [
@@ -1218,7 +1218,7 @@
    ]
   },
   "backup.destination.folder": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Folder (full path)",
    "msgid_plural": null,
    "msgstr": [
@@ -1226,7 +1226,7 @@
    ]
   },
   "backup.destination.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Add a destination",
    "msgid_plural": null,
    "msgstr": [
@@ -1234,7 +1234,7 @@
    ]
   },
   "backup.destination.last_verified": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Last verified here: {time}",
    "msgid_plural": null,
    "msgstr": [
@@ -1242,7 +1242,7 @@
    ]
   },
   "backup.destination.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Destination name",
    "msgid_plural": null,
    "msgstr": [
@@ -1250,7 +1250,7 @@
    ]
   },
   "backup.destination.separate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This folder is not on the storage that holds my data.",
    "msgid_plural": null,
    "msgstr": [
@@ -1258,7 +1258,7 @@
    ]
   },
   "backup.destinations.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Destinations",
    "msgid_plural": null,
    "msgstr": [
@@ -1266,7 +1266,7 @@
    ]
   },
   "backup.destinations.none": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No destination configured",
    "msgid_plural": null,
    "msgstr": [
@@ -1274,7 +1274,7 @@
    ]
   },
   "backup.encryption.custody": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Keep the identity file away from your backups. Without it, encrypted backups cannot be recovered.",
    "msgid_plural": null,
    "msgstr": [
@@ -1282,7 +1282,7 @@
    ]
   },
   "backup.encryption.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Archive encryption and recovery identity",
    "msgid_plural": null,
    "msgstr": [
@@ -1290,7 +1290,7 @@
    ]
   },
   "backup.encryption.off": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Off: archives are not encrypted",
    "msgid_plural": null,
    "msgstr": [
@@ -1298,7 +1298,7 @@
    ]
   },
   "backup.encryption.on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Enabled",
    "msgid_plural": null,
    "msgstr": [
@@ -1306,7 +1306,7 @@
    ]
   },
   "backup.encryption.unset": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not chosen yet",
    "msgid_plural": null,
    "msgstr": [
@@ -1314,7 +1314,7 @@
    ]
   },
   "backup.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Data protection",
    "msgid_plural": null,
    "msgstr": [
@@ -1322,7 +1322,7 @@
    ]
   },
   "backup.health.deferred": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backup setup was postponed. No verified backup",
    "msgid_plural": null,
    "msgstr": [
@@ -1330,7 +1330,7 @@
    ]
   },
   "backup.health.failing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The latest backup failed, wholly or in part",
    "msgid_plural": null,
    "msgstr": [
@@ -1338,7 +1338,7 @@
    ]
   },
   "backup.health.healthy": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backups are up to date",
    "msgid_plural": null,
    "msgstr": [
@@ -1346,7 +1346,7 @@
    ]
   },
   "backup.health.never_verified": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A destination has no verified backup",
    "msgid_plural": null,
    "msgstr": [
@@ -1354,7 +1354,7 @@
    ]
   },
   "backup.health.not_configured": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backups are not set up. No verified backup",
    "msgid_plural": null,
    "msgstr": [
@@ -1362,7 +1362,7 @@
    ]
   },
   "backup.health.stale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No verified backup for 48 hours or more",
    "msgid_plural": null,
    "msgstr": [
@@ -1370,7 +1370,7 @@
    ]
   },
   "backup.identity.configured": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Configured",
    "msgid_plural": null,
    "msgstr": [
@@ -1378,7 +1378,7 @@
    ]
   },
   "backup.identity.created": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Created",
    "msgid_plural": null,
    "msgstr": [
@@ -1386,7 +1386,7 @@
    ]
   },
   "backup.identity.location": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "New identity file (full path)",
    "msgid_plural": null,
    "msgstr": [
@@ -1394,7 +1394,7 @@
    ]
   },
   "backup.identity.not_configured": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not configured",
    "msgid_plural": null,
    "msgstr": [
@@ -1402,7 +1402,7 @@
    ]
   },
   "backup.identity.stored": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "I have stored the identity file separately.",
    "msgid_plural": null,
    "msgstr": [
@@ -1410,7 +1410,7 @@
    ]
   },
   "backup.kind.external": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "External drive",
    "msgid_plural": null,
    "msgstr": [
@@ -1418,7 +1418,7 @@
    ]
   },
   "backup.kind.local": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Local folder",
    "msgid_plural": null,
    "msgstr": [
@@ -1426,7 +1426,7 @@
    ]
   },
   "backup.kind.synced": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Synced folder",
    "msgid_plural": null,
    "msgstr": [
@@ -1434,7 +1434,7 @@
    ]
   },
   "backup.loading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reading the backup status…",
    "msgid_plural": null,
    "msgstr": [
@@ -1442,7 +1442,7 @@
    ]
   },
   "backup.method.new_identity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Create a new identity file",
    "msgid_plural": null,
    "msgstr": [
@@ -1450,7 +1450,7 @@
    ]
   },
   "backup.method.public_key": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Use an existing public key",
    "msgid_plural": null,
    "msgstr": [
@@ -1458,7 +1458,7 @@
    ]
   },
   "backup.missed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "{n} run missed",
    "msgid_plural": "{n} runs missed",
    "msgstr": [
@@ -1467,7 +1467,7 @@
    ]
   },
   "backup.never": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Never",
    "msgid_plural": null,
    "msgstr": [
@@ -1475,7 +1475,7 @@
    ]
   },
   "backup.not_encrypted": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not encrypted",
    "msgid_plural": null,
    "msgstr": [
@@ -1483,7 +1483,7 @@
    ]
   },
   "backup.not_scheduled": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not scheduled",
    "msgid_plural": null,
    "msgstr": [
@@ -1491,7 +1491,7 @@
    ]
   },
   "backup.outcome.failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup failed in every destination",
    "msgid_plural": null,
    "msgstr": [
@@ -1499,7 +1499,7 @@
    ]
   },
   "backup.outcome.partial": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backup verified in some destinations only",
    "msgid_plural": null,
    "msgstr": [
@@ -1507,7 +1507,7 @@
    ]
   },
   "backup.outcome.succeeded": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backup written and verified locally",
    "msgid_plural": null,
    "msgstr": [
@@ -1515,7 +1515,7 @@
    ]
   },
   "backup.plaintext.accept": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Write unencrypted backups",
    "msgid_plural": null,
    "msgstr": [
@@ -1523,7 +1523,7 @@
    ]
   },
   "backup.plaintext.keep": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Keep encryption",
    "msgid_plural": null,
    "msgstr": [
@@ -1531,7 +1531,7 @@
    ]
   },
   "backup.plaintext.title": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Turn encryption off?",
    "msgid_plural": null,
    "msgstr": [
@@ -1539,7 +1539,7 @@
    ]
   },
   "backup.plaintext.warning": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backup archives will be readable by anyone who can open the destination folders.",
    "msgid_plural": null,
    "msgstr": [
@@ -1547,7 +1547,7 @@
    ]
   },
   "backup.public_key.invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This is not a valid public key.",
    "msgid_plural": null,
    "msgstr": [
@@ -1555,7 +1555,7 @@
    ]
   },
   "backup.public_key.label": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Public key",
    "msgid_plural": null,
    "msgstr": [
@@ -1563,7 +1563,7 @@
    ]
   },
   "backup.remote.not_applicable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Remote copy: not applicable",
    "msgid_plural": null,
    "msgstr": [
@@ -1571,7 +1571,7 @@
    ]
   },
   "backup.remote.unknown": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Remote copy: unknown",
    "msgid_plural": null,
    "msgstr": [
@@ -1579,7 +1579,7 @@
    ]
   },
   "backup.retention": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "{daily} daily · {weekly} weekly · {monthly} monthly",
    "msgid_plural": null,
    "msgstr": [
@@ -1587,7 +1587,7 @@
    ]
   },
   "backup.row.database": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Database format",
    "msgid_plural": null,
    "msgstr": [
@@ -1595,7 +1595,7 @@
    ]
   },
   "backup.row.encryption": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Archive encryption",
    "msgid_plural": null,
    "msgstr": [
@@ -1603,7 +1603,7 @@
    ]
   },
   "backup.row.identity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Recovery identity",
    "msgid_plural": null,
    "msgstr": [
@@ -1611,7 +1611,7 @@
    ]
   },
   "backup.row.last_verified": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Last verified backup",
    "msgid_plural": null,
    "msgstr": [
@@ -1619,7 +1619,7 @@
    ]
   },
   "backup.row.missed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Missed backups",
    "msgid_plural": null,
    "msgstr": [
@@ -1627,7 +1627,7 @@
    ]
   },
   "backup.row.next_due": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Next backup",
    "msgid_plural": null,
    "msgstr": [
@@ -1635,7 +1635,7 @@
    ]
   },
   "backup.row.retention": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Retention",
    "msgid_plural": null,
    "msgstr": [
@@ -1643,7 +1643,7 @@
    ]
   },
   "backup.row.schedule": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Schedule",
    "msgid_plural": null,
    "msgstr": [
@@ -1651,7 +1651,7 @@
    ]
   },
   "backup.row.stale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Stale warning",
    "msgid_plural": null,
    "msgstr": [
@@ -1659,7 +1659,7 @@
    ]
   },
   "backup.run.identity_missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No backup was written because the recovery identity is missing.",
    "msgid_plural": null,
    "msgstr": [
@@ -1667,7 +1667,7 @@
    ]
   },
   "backup.schedule.every": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Every {n} hour",
    "msgid_plural": "Every {n} hours",
    "msgstr": [
@@ -1676,7 +1676,7 @@
    ]
   },
   "backup.setup.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Set up backups",
    "msgid_plural": null,
    "msgstr": [
@@ -1684,7 +1684,7 @@
    ]
   },
   "backup.stage.destination": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "{stage}: {name}",
    "msgid_plural": null,
    "msgstr": [
@@ -1692,7 +1692,7 @@
    ]
   },
   "backup.stale_after": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "After 48 hours",
    "msgid_plural": null,
    "msgstr": [
@@ -3975,15 +3975,15 @@
    ]
   },
   "damage.foreign": {
-   "set": "wordlegger",
-   "msgid": "Not a WordLegger database",
+   "set": "wordledger",
+   "msgid": "Not a WordLedger database",
    "msgid_plural": null,
    "msgstr": [
-    "Not a WordLegger database"
+    "Not a WordLedger database"
    ]
   },
   "damage.integrity_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The integrity check failed",
    "msgid_plural": null,
    "msgstr": [
@@ -3991,7 +3991,7 @@
    ]
   },
   "damage.missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The database file is missing",
    "msgid_plural": null,
    "msgstr": [
@@ -3999,7 +3999,7 @@
    ]
   },
   "damage.not_sqlite": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The file is not an SQLite database",
    "msgid_plural": null,
    "msgstr": [
@@ -4007,7 +4007,7 @@
    ]
   },
   "damage.not_wal": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The database does not use the expected journal mode",
    "msgid_plural": null,
    "msgstr": [
@@ -4015,7 +4015,7 @@
    ]
   },
   "damage.registry_damaged": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The profile registry is damaged",
    "msgid_plural": null,
    "msgstr": [
@@ -4023,7 +4023,7 @@
    ]
   },
   "damage.truncated": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The database file is empty or truncated",
    "msgid_plural": null,
    "msgstr": [
@@ -5263,7 +5263,7 @@
    ]
   },
   "failure.access_denied": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Operation not allowed by the current policy",
    "msgid_plural": null,
    "msgstr": [
@@ -5271,7 +5271,7 @@
    ]
   },
   "failure.archive_rejected": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The backup archive failed verification",
    "msgid_plural": null,
    "msgstr": [
@@ -5279,7 +5279,7 @@
    ]
   },
   "failure.arithmetic_overflow": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The calculation exceeds the supported range",
    "msgid_plural": null,
    "msgstr": [
@@ -5287,7 +5287,7 @@
    ]
   },
   "failure.backend_unavailable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Local service unavailable",
    "msgid_plural": null,
    "msgstr": [
@@ -5295,7 +5295,7 @@
    ]
   },
   "failure.blob_integrity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A stored file is missing or damaged",
    "msgid_plural": null,
    "msgstr": [
@@ -5303,7 +5303,7 @@
    ]
   },
   "failure.business_root_not_set": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Choose the business folder first.",
    "msgid_plural": null,
    "msgstr": [
@@ -5311,7 +5311,7 @@
    ]
   },
   "failure.business_root_unavailable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The business folder cannot be reached.",
    "msgid_plural": null,
    "msgstr": [
@@ -5319,7 +5319,7 @@
    ]
   },
   "failure.busy": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The data is in use by another operation. Try again",
    "msgid_plural": null,
    "msgstr": [
@@ -5327,7 +5327,7 @@
    ]
   },
   "failure.cancelled": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Operation cancelled",
    "msgid_plural": null,
    "msgstr": [
@@ -5335,7 +5335,7 @@
    ]
   },
   "failure.confirmation_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Explicit confirmation is required",
    "msgid_plural": null,
    "msgstr": [
@@ -5343,7 +5343,7 @@
    ]
   },
   "failure.conflict": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Revision conflict: data changed",
    "msgid_plural": null,
    "msgstr": [
@@ -5351,7 +5351,7 @@
    ]
   },
   "failure.currency_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The currencies do not match",
    "msgid_plural": null,
    "msgstr": [
@@ -5359,7 +5359,7 @@
    ]
   },
   "failure.cursor_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The list changed since this page was loaded; it starts again from the first page.",
    "msgid_plural": null,
    "msgstr": [
@@ -5367,7 +5367,7 @@
    ]
   },
   "failure.dataset_damaged": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The dataset is damaged or incomplete",
    "msgid_plural": null,
    "msgstr": [
@@ -5375,15 +5375,15 @@
    ]
   },
   "failure.dataset_foreign": {
-   "set": "wordlegger",
-   "msgid": "The file is not a WordLegger dataset",
+   "set": "wordledger",
+   "msgid": "The file is not a WordLedger dataset",
    "msgid_plural": null,
    "msgstr": [
-    "The file is not a WordLegger dataset"
+    "The file is not a WordLedger dataset"
    ]
   },
   "failure.dataset_not_empty": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The dataset already contains records",
    "msgid_plural": null,
    "msgstr": [
@@ -5391,7 +5391,7 @@
    ]
   },
   "failure.dataset_not_initialized": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The dataset has not been created yet",
    "msgid_plural": null,
    "msgstr": [
@@ -5399,7 +5399,7 @@
    ]
   },
   "failure.destination_rejected": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This destination cannot be used",
    "msgid_plural": null,
    "msgstr": [
@@ -5407,7 +5407,7 @@
    ]
   },
   "failure.disk_full": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The disk is full",
    "msgid_plural": null,
    "msgstr": [
@@ -5415,7 +5415,7 @@
    ]
   },
   "failure.document_language_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Choose the language of the document.",
    "msgid_plural": null,
    "msgstr": [
@@ -5423,7 +5423,7 @@
    ]
   },
   "failure.draft_conflict": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The draft changed both here and on disk.",
    "msgid_plural": null,
    "msgstr": [
@@ -5431,7 +5431,7 @@
    ]
   },
   "failure.facts_missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The data printed on this document has not been recorded.",
    "msgid_plural": null,
    "msgstr": [
@@ -5439,7 +5439,7 @@
    ]
   },
   "failure.file_missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The file is missing.",
    "msgid_plural": null,
    "msgstr": [
@@ -5447,7 +5447,7 @@
    ]
   },
   "failure.file_protected": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This file is protected and cannot be changed.",
    "msgid_plural": null,
    "msgstr": [
@@ -5455,7 +5455,7 @@
    ]
   },
   "failure.fs_operation_pending": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A file operation is waiting to be recovered.",
    "msgid_plural": null,
    "msgstr": [
@@ -5463,7 +5463,7 @@
    ]
   },
   "failure.idempotency_key_reused": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This request key was already used for different data",
    "msgid_plural": null,
    "msgstr": [
@@ -5471,7 +5471,7 @@
    ]
   },
   "failure.identity_location_rejected": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This location cannot be used for the identity file",
    "msgid_plural": null,
    "msgstr": [
@@ -5479,7 +5479,7 @@
    ]
   },
   "failure.import_encoding_unsupported": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The file encoding is not supported. Use UTF-8, UTF-16 with a byte order mark, or Windows-1252.",
    "msgid_plural": null,
    "msgstr": [
@@ -5487,7 +5487,7 @@
    ]
   },
   "failure.import_mapping_invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The field mapping is not valid: a column or field is unknown, or two columns fill the same field.",
    "msgid_plural": null,
    "msgstr": [
@@ -5495,7 +5495,7 @@
    ]
   },
   "failure.import_too_large": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The package is too large to import.",
    "msgid_plural": null,
    "msgstr": [
@@ -5503,7 +5503,7 @@
    ]
   },
   "failure.import_unsafe_entry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The package holds an entry that is not allowed.",
    "msgid_plural": null,
    "msgstr": [
@@ -5511,7 +5511,7 @@
    ]
   },
   "failure.invalid_request": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The request is not valid",
    "msgid_plural": null,
    "msgstr": [
@@ -5519,7 +5519,7 @@
    ]
   },
   "failure.invalid_value": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Invalid value",
    "msgid_plural": null,
    "msgstr": [
@@ -5527,7 +5527,7 @@
    ]
   },
   "failure.issuer_incomplete": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Complete the business identity before issuing.",
    "msgid_plural": null,
    "msgstr": [
@@ -5535,15 +5535,15 @@
    ]
   },
   "failure.kb_external_edit": {
-   "set": "wordlegger",
-   "msgid": "The article file was changed outside WordLegger. Choose which version to keep.",
+   "set": "wordledger",
+   "msgid": "The article file was changed outside WordLedger. Choose which version to keep.",
    "msgid_plural": null,
    "msgstr": [
-    "The article file was changed outside WordLegger. Choose which version to keep."
+    "The article file was changed outside WordLedger. Choose which version to keep."
    ]
   },
   "failure.kb_title_taken": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Another article at this level already has this title.",
    "msgid_plural": null,
    "msgstr": [
@@ -5551,7 +5551,7 @@
    ]
   },
   "failure.migration_report_stale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The report is out of date. Review the latest reconciliation report before signing off.",
    "msgid_plural": null,
    "msgstr": [
@@ -5559,7 +5559,7 @@
    ]
   },
   "failure.migration_signoff_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The migrated dataset cannot be activated until its reconciliation report is accepted.",
    "msgid_plural": null,
    "msgstr": [
@@ -5567,7 +5567,7 @@
    ]
   },
   "failure.migration_source_changed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A source file changed after the inventory. Nothing was staged; read the files again.",
    "msgid_plural": null,
    "msgstr": [
@@ -5575,7 +5575,7 @@
    ]
   },
   "failure.needs_review": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This value needs review and is read-only",
    "msgid_plural": null,
    "msgstr": [
@@ -5583,7 +5583,7 @@
    ]
   },
   "failure.not_found": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The record was not found",
    "msgid_plural": null,
    "msgstr": [
@@ -5591,7 +5591,7 @@
    ]
   },
   "failure.number_race": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document number kept changing. Try again.",
    "msgid_plural": null,
    "msgstr": [
@@ -5599,7 +5599,7 @@
    ]
   },
   "failure.original_exists": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This record already has its original document.",
    "msgid_plural": null,
    "msgstr": [
@@ -5607,7 +5607,7 @@
    ]
   },
   "failure.path_case_collision": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Another name differs only in letter case.",
    "msgid_plural": null,
    "msgstr": [
@@ -5615,7 +5615,7 @@
    ]
   },
   "failure.path_link_escape": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The path leads out of the folder through a link.",
    "msgid_plural": null,
    "msgstr": [
@@ -5623,7 +5623,7 @@
    ]
   },
   "failure.path_outside_root": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The path is outside the business folder.",
    "msgid_plural": null,
    "msgstr": [
@@ -5631,7 +5631,7 @@
    ]
   },
   "failure.path_too_long": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The path is too long.",
    "msgid_plural": null,
    "msgstr": [
@@ -5639,7 +5639,7 @@
    ]
   },
   "failure.path_unsafe": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The name is not safe on every system.",
    "msgid_plural": null,
    "msgstr": [
@@ -5647,7 +5647,7 @@
    ]
   },
   "failure.pdf_validation_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The PDF did not pass the PDF/A validation.",
    "msgid_plural": null,
    "msgstr": [
@@ -5655,7 +5655,7 @@
    ]
   },
   "failure.permanent_delete_not_confirmed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The trash is not available: confirm the permanent deletion.",
    "msgid_plural": null,
    "msgstr": [
@@ -5663,7 +5663,7 @@
    ]
   },
   "failure.permission_denied": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Insufficient permissions to access the files",
    "msgid_plural": null,
    "msgstr": [
@@ -5671,7 +5671,7 @@
    ]
   },
   "failure.plan_stale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The data changed after the preview. Review it again.",
    "msgid_plural": null,
    "msgstr": [
@@ -5679,7 +5679,7 @@
    ]
   },
   "failure.pre_operation_backup_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The safety backup failed: the operation was not performed",
    "msgid_plural": null,
    "msgstr": [
@@ -5687,7 +5687,7 @@
    ]
   },
   "failure.recipient_invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The encryption recipient is missing or invalid",
    "msgid_plural": null,
    "msgstr": [
@@ -5695,7 +5695,7 @@
    ]
   },
   "failure.render_denied": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The template asked for something that is not allowed.",
    "msgid_plural": null,
    "msgstr": [
@@ -5703,7 +5703,7 @@
    ]
   },
   "failure.render_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document could not be produced.",
    "msgid_plural": null,
    "msgstr": [
@@ -5711,7 +5711,7 @@
    ]
   },
   "failure.render_limit": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document exceeds a size or time limit.",
    "msgid_plural": null,
    "msgstr": [
@@ -5719,7 +5719,7 @@
    ]
   },
   "failure.rule_violation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A business rule does not allow this",
    "msgid_plural": null,
    "msgstr": [
@@ -5727,7 +5727,7 @@
    ]
   },
   "failure.schema_checksum_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The dataset structure does not match the expected one",
    "msgid_plural": null,
    "msgstr": [
@@ -5735,15 +5735,15 @@
    ]
   },
   "failure.schema_too_new": {
-   "set": "wordlegger",
-   "msgid": "The dataset was created by a newer version of WordLegger",
+   "set": "wordledger",
+   "msgid": "The dataset was created by a newer version of WordLedger",
    "msgid_plural": null,
    "msgstr": [
-    "The dataset was created by a newer version of WordLegger"
+    "The dataset was created by a newer version of WordLedger"
    ]
   },
   "failure.schema_upgrade_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The dataset must be upgraded",
    "msgid_plural": null,
    "msgstr": [
@@ -5751,7 +5751,7 @@
    ]
   },
   "failure.search_index_rebuilding": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The search index is being rebuilt. Try again in a moment.",
    "msgid_plural": null,
    "msgstr": [
@@ -5759,7 +5759,7 @@
    ]
   },
   "failure.search_query_invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The search text must have 1 to 256 characters and at most 16 words.",
    "msgid_plural": null,
    "msgstr": [
@@ -5767,7 +5767,7 @@
    ]
   },
   "failure.stdout_is_terminal": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A binary file cannot be written to a terminal.",
    "msgid_plural": null,
    "msgstr": [
@@ -5775,7 +5775,7 @@
    ]
   },
   "failure.storage": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Local storage unavailable",
    "msgid_plural": null,
    "msgstr": [
@@ -5783,7 +5783,7 @@
    ]
   },
   "failure.synthetic_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This operation is allowed only on synthetic data",
    "msgid_plural": null,
    "msgstr": [
@@ -5791,7 +5791,7 @@
    ]
   },
   "failure.template_builtin": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A built-in template cannot be changed.",
    "msgid_plural": null,
    "msgstr": [
@@ -5799,7 +5799,7 @@
    ]
   },
   "failure.template_default_missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No default template is set for this document.",
    "msgid_plural": null,
    "msgstr": [
@@ -5807,7 +5807,7 @@
    ]
   },
   "failure.template_immutable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A published template version cannot be changed.",
    "msgid_plural": null,
    "msgstr": [
@@ -5815,7 +5815,7 @@
    ]
   },
   "failure.template_incompatible": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This template cannot be used for this document.",
    "msgid_plural": null,
    "msgstr": [
@@ -5823,7 +5823,7 @@
    ]
   },
   "failure.template_invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The template did not pass the checks.",
    "msgid_plural": null,
    "msgstr": [
@@ -5831,7 +5831,7 @@
    ]
   },
   "failure.timer_active": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A timer is already active. Stop it before starting another.",
    "msgid_plural": null,
    "msgstr": [
@@ -5839,7 +5839,7 @@
    ]
   },
   "failure.timer_not_active": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No timer is available for this action.",
    "msgid_plural": null,
    "msgstr": [
@@ -5847,7 +5847,7 @@
    ]
   },
   "failure.timer_recovery_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The timer was interrupted. Choose how to recover it first.",
    "msgid_plural": null,
    "msgstr": [
@@ -5855,7 +5855,7 @@
    ]
   },
   "failure.unit_not_time": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Time can only be added to an item measured in hours or minutes.",
    "msgid_plural": null,
    "msgstr": [
@@ -5863,7 +5863,7 @@
    ]
   },
   "failure.unknown_currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Unknown currency",
    "msgid_plural": null,
    "msgstr": [
@@ -5871,7 +5871,7 @@
    ]
   },
   "failure.unsupported": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This feature is not supported",
    "msgid_plural": null,
    "msgstr": [
@@ -5879,7 +5879,7 @@
    ]
   },
   "failure.validation_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A field is not valid",
    "msgid_plural": null,
    "msgstr": [
@@ -5887,7 +5887,7 @@
    ]
   },
   "failure.validation_unavailable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The PDF/A validation is not available.",
    "msgid_plural": null,
    "msgstr": [
@@ -5895,7 +5895,7 @@
    ]
   },
   "failure.view_definition_invalid": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This view cannot be saved: its definition is not valid.",
    "msgid_plural": null,
    "msgstr": [
@@ -5903,7 +5903,7 @@
    ]
   },
   "failure.view_name_taken": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Another view already has this name.",
    "msgid_plural": null,
    "msgstr": [
@@ -5911,7 +5911,7 @@
    ]
   },
   "field.adjustment.amount": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Amount",
    "msgid_plural": null,
    "msgstr": [
@@ -5919,7 +5919,7 @@
    ]
   },
   "field.adjustment.effective_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Effective date",
    "msgid_plural": null,
    "msgstr": [
@@ -5927,7 +5927,7 @@
    ]
   },
   "field.adjustment.invoice": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Invoice",
    "msgid_plural": null,
    "msgstr": [
@@ -5935,7 +5935,7 @@
    ]
   },
   "field.adjustment.kind": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Adjustment type",
    "msgid_plural": null,
    "msgstr": [
@@ -5943,7 +5943,7 @@
    ]
   },
   "field.adjustment.reason": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reason",
    "msgid_plural": null,
    "msgstr": [
@@ -5951,7 +5951,7 @@
    ]
   },
   "field.allocation.cash_amount": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Amount in payment currency",
    "msgid_plural": null,
    "msgstr": [
@@ -5959,7 +5959,7 @@
    ]
   },
   "field.allocation.document": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Document",
    "msgid_plural": null,
    "msgstr": [
@@ -5967,7 +5967,7 @@
    ]
   },
   "field.allocation.document_amount": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Document amount",
    "msgid_plural": null,
    "msgstr": [
@@ -5975,7 +5975,7 @@
    ]
   },
   "field.allocation.effective_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Allocation date",
    "msgid_plural": null,
    "msgstr": [
@@ -5983,7 +5983,7 @@
    ]
   },
   "field.batch.components": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Adjustments, expenses and taxes",
    "msgid_plural": null,
    "msgstr": [
@@ -5991,7 +5991,7 @@
    ]
   },
   "field.batch.items": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Items",
    "msgid_plural": null,
    "msgstr": [
@@ -5999,7 +5999,7 @@
    ]
   },
   "field.batch.selection": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Selection",
    "msgid_plural": null,
    "msgstr": [
@@ -6007,7 +6007,7 @@
    ]
   },
   "field.cash.allocations": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Allocations",
    "msgid_plural": null,
    "msgstr": [
@@ -6015,7 +6015,7 @@
    ]
   },
   "field.cash.amounts": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Amount",
    "msgid_plural": null,
    "msgstr": [
@@ -6023,7 +6023,7 @@
    ]
   },
   "field.cash.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6031,7 +6031,7 @@
    ]
   },
   "field.cash.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6039,7 +6039,7 @@
    ]
   },
   "field.cash.date": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Date",
    "msgid_plural": null,
    "msgstr": [
@@ -6047,7 +6047,7 @@
    ]
   },
   "field.cash.fee": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Bank fee",
    "msgid_plural": null,
    "msgstr": [
@@ -6055,7 +6055,7 @@
    ]
   },
   "field.cash.method": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Method",
    "msgid_plural": null,
    "msgstr": [
@@ -6063,7 +6063,7 @@
    ]
   },
   "field.cash.notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6071,7 +6071,7 @@
    ]
   },
   "field.cash.rate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Exchange rate",
    "msgid_plural": null,
    "msgstr": [
@@ -6079,7 +6079,7 @@
    ]
   },
   "field.cash.reference": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reference",
    "msgid_plural": null,
    "msgstr": [
@@ -6087,7 +6087,7 @@
    ]
   },
   "field.client.address": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Address",
    "msgid_plural": null,
    "msgstr": [
@@ -6095,7 +6095,7 @@
    ]
   },
   "field.client.application_info": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Application details",
    "msgid_plural": null,
    "msgstr": [
@@ -6103,7 +6103,7 @@
    ]
   },
   "field.client.categories": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Categories",
    "msgid_plural": null,
    "msgstr": [
@@ -6111,7 +6111,7 @@
    ]
   },
   "field.client.company": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Company",
    "msgid_plural": null,
    "msgstr": [
@@ -6119,7 +6119,7 @@
    ]
   },
   "field.client.country": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Country",
    "msgid_plural": null,
    "msgstr": [
@@ -6127,7 +6127,7 @@
    ]
   },
   "field.client.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6135,7 +6135,7 @@
    ]
   },
   "field.client.emails": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Email addresses",
    "msgid_plural": null,
    "msgstr": [
@@ -6143,7 +6143,7 @@
    ]
   },
   "field.client.invoice_period": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Invoicing period",
    "msgid_plural": null,
    "msgstr": [
@@ -6151,7 +6151,7 @@
    ]
   },
   "field.client.invoice_threshold": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Invoicing threshold",
    "msgid_plural": null,
    "msgstr": [
@@ -6159,7 +6159,7 @@
    ]
   },
   "field.client.kind": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Type",
    "msgid_plural": null,
    "msgstr": [
@@ -6167,7 +6167,7 @@
    ]
   },
   "field.client.locale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client language",
    "msgid_plural": null,
    "msgstr": [
@@ -6175,7 +6175,7 @@
    ]
   },
   "field.client.minimum_fee": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Minimum fee",
    "msgid_plural": null,
    "msgstr": [
@@ -6183,7 +6183,7 @@
    ]
   },
   "field.client.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -6191,7 +6191,7 @@
    ]
   },
   "field.client.notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6199,7 +6199,7 @@
    ]
   },
   "field.client.payment_terms": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Payment terms",
    "msgid_plural": null,
    "msgstr": [
@@ -6207,7 +6207,7 @@
    ]
   },
   "field.client.phones": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Telephone numbers",
    "msgid_plural": null,
    "msgstr": [
@@ -6215,7 +6215,7 @@
    ]
   },
   "field.client.pm_contact": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Project manager contact",
    "msgid_plural": null,
    "msgstr": [
@@ -6223,7 +6223,7 @@
    ]
   },
   "field.client.salutation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Salutation",
    "msgid_plural": null,
    "msgstr": [
@@ -6231,7 +6231,7 @@
    ]
   },
   "field.client.tax_code": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Tax code",
    "msgid_plural": null,
    "msgstr": [
@@ -6239,7 +6239,7 @@
    ]
   },
   "field.client.vat_id": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "VAT number",
    "msgid_plural": null,
    "msgstr": [
@@ -6247,7 +6247,7 @@
    ]
   },
   "field.client.website": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Website",
    "msgid_plural": null,
    "msgstr": [
@@ -6255,7 +6255,7 @@
    ]
   },
   "field.contact.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6263,7 +6263,7 @@
    ]
   },
   "field.contact.emails": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Email addresses",
    "msgid_plural": null,
    "msgstr": [
@@ -6271,7 +6271,7 @@
    ]
   },
   "field.contact.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -6279,7 +6279,7 @@
    ]
   },
   "field.contact.notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6287,7 +6287,7 @@
    ]
   },
   "field.contact.phones": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Telephone numbers",
    "msgid_plural": null,
    "msgstr": [
@@ -6295,7 +6295,7 @@
    ]
   },
   "field.contact.role": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Role",
    "msgid_plural": null,
    "msgstr": [
@@ -6303,7 +6303,7 @@
    ]
   },
   "field.contact.salutation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Salutation",
    "msgid_plural": null,
    "msgstr": [
@@ -6311,7 +6311,7 @@
    ]
   },
   "field.credit_note.invoice": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Invoice",
    "msgid_plural": null,
    "msgstr": [
@@ -6319,7 +6319,7 @@
    ]
   },
   "field.credit_note.issue_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Issue date",
    "msgid_plural": null,
    "msgstr": [
@@ -6327,7 +6327,7 @@
    ]
   },
   "field.credit_note.lines": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Lines",
    "msgid_plural": null,
    "msgstr": [
@@ -6335,7 +6335,7 @@
    ]
   },
   "field.credit_note.notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6343,7 +6343,7 @@
    ]
   },
   "field.credit_note.scope": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "What to credit",
    "msgid_plural": null,
    "msgstr": [
@@ -6351,7 +6351,7 @@
    ]
   },
   "field.document.format": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Document format",
    "msgid_plural": null,
    "msgstr": [
@@ -6359,7 +6359,7 @@
    ]
   },
   "field.document.language": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Document language",
    "msgid_plural": null,
    "msgstr": [
@@ -6367,7 +6367,7 @@
    ]
   },
   "field.document.template": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Template",
    "msgid_plural": null,
    "msgstr": [
@@ -6375,7 +6375,7 @@
    ]
   },
   "field.document.void_reason": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reason for voiding",
    "msgid_plural": null,
    "msgstr": [
@@ -6383,7 +6383,7 @@
    ]
   },
   "field.document.voided_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Void date",
    "msgid_plural": null,
    "msgstr": [
@@ -6391,7 +6391,7 @@
    ]
   },
   "field.history.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6399,7 +6399,7 @@
    ]
   },
   "field.history.done": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Done",
    "msgid_plural": null,
    "msgstr": [
@@ -6407,7 +6407,7 @@
    ]
   },
   "field.history.due_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Due date",
    "msgid_plural": null,
    "msgstr": [
@@ -6415,7 +6415,7 @@
    ]
   },
   "field.history.kind": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Type",
    "msgid_plural": null,
    "msgstr": [
@@ -6423,7 +6423,7 @@
    ]
   },
   "field.history.occurred_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Date",
    "msgid_plural": null,
    "msgstr": [
@@ -6431,7 +6431,7 @@
    ]
   },
   "field.history.text": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Text",
    "msgid_plural": null,
    "msgstr": [
@@ -6439,7 +6439,7 @@
    ]
   },
   "field.import.locale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Number and date format",
    "msgid_plural": null,
    "msgstr": [
@@ -6447,7 +6447,7 @@
    ]
   },
   "field.import.mapping": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Field mapping",
    "msgid_plural": null,
    "msgstr": [
@@ -6455,7 +6455,7 @@
    ]
   },
   "field.import.scenario": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Import type",
    "msgid_plural": null,
    "msgstr": [
@@ -6463,7 +6463,7 @@
    ]
   },
   "field.invoice.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6471,7 +6471,7 @@
    ]
   },
   "field.invoice.components": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Adjustments, expenses and taxes",
    "msgid_plural": null,
    "msgstr": [
@@ -6479,7 +6479,7 @@
    ]
   },
   "field.invoice.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6487,7 +6487,7 @@
    ]
   },
   "field.invoice.due_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Due date",
    "msgid_plural": null,
    "msgstr": [
@@ -6495,7 +6495,7 @@
    ]
   },
   "field.invoice.issue_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Issue date",
    "msgid_plural": null,
    "msgstr": [
@@ -6503,7 +6503,7 @@
    ]
   },
   "field.invoice.jobs": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Jobs",
    "msgid_plural": null,
    "msgstr": [
@@ -6511,7 +6511,7 @@
    ]
   },
   "field.invoice.notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6519,7 +6519,7 @@
    ]
   },
   "field.invoice.rate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Exchange rate",
    "msgid_plural": null,
    "msgstr": [
@@ -6527,7 +6527,7 @@
    ]
   },
   "field.job.assigned_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Assigned",
    "msgid_plural": null,
    "msgstr": [
@@ -6535,7 +6535,7 @@
    ]
   },
   "field.job.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6543,7 +6543,7 @@
    ]
   },
   "field.job.client_reference": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client reference",
    "msgid_plural": null,
    "msgstr": [
@@ -6551,7 +6551,7 @@
    ]
   },
   "field.job.completed_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Completion",
    "msgid_plural": null,
    "msgstr": [
@@ -6559,7 +6559,7 @@
    ]
   },
   "field.job.contact": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Contact",
    "msgid_plural": null,
    "msgstr": [
@@ -6567,7 +6567,7 @@
    ]
   },
   "field.job.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6575,7 +6575,7 @@
    ]
   },
   "field.job.deadline_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Deadline",
    "msgid_plural": null,
    "msgstr": [
@@ -6583,7 +6583,7 @@
    ]
   },
   "field.job.instructions": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Instructions",
    "msgid_plural": null,
    "msgstr": [
@@ -6591,7 +6591,7 @@
    ]
   },
   "field.job.membership": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Project membership",
    "msgid_plural": null,
    "msgstr": [
@@ -6599,7 +6599,7 @@
    ]
   },
   "field.job.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -6607,7 +6607,7 @@
    ]
   },
   "field.job.po_number": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Purchase order number",
    "msgid_plural": null,
    "msgstr": [
@@ -6615,7 +6615,7 @@
    ]
   },
   "field.job.pricing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Pricing",
    "msgid_plural": null,
    "msgstr": [
@@ -6623,7 +6623,7 @@
    ]
   },
   "field.job.project": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Project",
    "msgid_plural": null,
    "msgstr": [
@@ -6631,7 +6631,7 @@
    ]
   },
   "field.job.service": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Service",
    "msgid_plural": null,
    "msgstr": [
@@ -6639,7 +6639,7 @@
    ]
   },
   "field.job.service_group": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Service group",
    "msgid_plural": null,
    "msgstr": [
@@ -6647,7 +6647,7 @@
    ]
   },
   "field.job.special_statuses": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Special statuses",
    "msgid_plural": null,
    "msgstr": [
@@ -6655,7 +6655,7 @@
    ]
   },
   "field.job.work_notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Work notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6663,7 +6663,7 @@
    ]
   },
   "field.kb.body": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Text",
    "msgid_plural": null,
    "msgstr": [
@@ -6671,7 +6671,7 @@
    ]
   },
   "field.kb.parent": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Parent article",
    "msgid_plural": null,
    "msgstr": [
@@ -6679,7 +6679,7 @@
    ]
   },
   "field.kb.title": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Title",
    "msgid_plural": null,
    "msgstr": [
@@ -6687,7 +6687,7 @@
    ]
   },
   "field.price.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6695,7 +6695,7 @@
    ]
   },
   "field.price.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6703,7 +6703,7 @@
    ]
   },
   "field.price.service": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Service",
    "msgid_plural": null,
    "msgstr": [
@@ -6711,7 +6711,7 @@
    ]
   },
   "field.price.sources": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Prices to copy",
    "msgid_plural": null,
    "msgstr": [
@@ -6719,7 +6719,7 @@
    ]
   },
   "field.price.unit": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Unit",
    "msgid_plural": null,
    "msgstr": [
@@ -6727,7 +6727,7 @@
    ]
   },
   "field.price.unit_price": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Unit price",
    "msgid_plural": null,
    "msgstr": [
@@ -6735,7 +6735,7 @@
    ]
   },
   "field.project.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6743,7 +6743,7 @@
    ]
   },
   "field.project.completed_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Completion",
    "msgid_plural": null,
    "msgstr": [
@@ -6751,7 +6751,7 @@
    ]
   },
   "field.project.deadline_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Deadline",
    "msgid_plural": null,
    "msgstr": [
@@ -6759,7 +6759,7 @@
    ]
   },
   "field.project.description": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Description",
    "msgid_plural": null,
    "msgstr": [
@@ -6767,7 +6767,7 @@
    ]
   },
   "field.project.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -6775,7 +6775,7 @@
    ]
   },
   "field.project.special_statuses": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Special statuses",
    "msgid_plural": null,
    "msgstr": [
@@ -6783,7 +6783,7 @@
    ]
   },
   "field.project.start_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Start",
    "msgid_plural": null,
    "msgstr": [
@@ -6815,7 +6815,7 @@
    ]
   },
   "field.quote.answered_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Answered on",
    "msgid_plural": null,
    "msgstr": [
@@ -6823,7 +6823,7 @@
    ]
   },
   "field.quote.client": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Client",
    "msgid_plural": null,
    "msgstr": [
@@ -6831,7 +6831,7 @@
    ]
   },
   "field.quote.contact": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Contact",
    "msgid_plural": null,
    "msgstr": [
@@ -6839,7 +6839,7 @@
    ]
   },
   "field.quote.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6847,7 +6847,7 @@
    ]
   },
   "field.quote.decision": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Decision",
    "msgid_plural": null,
    "msgstr": [
@@ -6855,7 +6855,7 @@
    ]
   },
   "field.quote.items": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Items",
    "msgid_plural": null,
    "msgstr": [
@@ -6863,7 +6863,7 @@
    ]
   },
   "field.quote.notes": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Notes",
    "msgid_plural": null,
    "msgstr": [
@@ -6871,7 +6871,7 @@
    ]
   },
   "field.quote.requested_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Requested on",
    "msgid_plural": null,
    "msgstr": [
@@ -6879,7 +6879,7 @@
    ]
   },
   "field.quote.status": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Status",
    "msgid_plural": null,
    "msgstr": [
@@ -6887,7 +6887,7 @@
    ]
   },
   "field.quote.target": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Conversion target",
    "msgid_plural": null,
    "msgstr": [
@@ -6895,7 +6895,7 @@
    ]
   },
   "field.quote.title": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Title",
    "msgid_plural": null,
    "msgstr": [
@@ -6903,7 +6903,7 @@
    ]
   },
   "field.rate.currency": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Currency",
    "msgid_plural": null,
    "msgstr": [
@@ -6911,7 +6911,7 @@
    ]
   },
   "field.rate.note": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Note",
    "msgid_plural": null,
    "msgstr": [
@@ -6919,7 +6919,7 @@
    ]
   },
   "field.rate.rate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Exchange rate",
    "msgid_plural": null,
    "msgstr": [
@@ -6927,7 +6927,7 @@
    ]
   },
   "field.rate.rate_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Rate date",
    "msgid_plural": null,
    "msgstr": [
@@ -6935,7 +6935,7 @@
    ]
   },
   "field.ratio.from": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Source unit",
    "msgid_plural": null,
    "msgstr": [
@@ -6943,7 +6943,7 @@
    ]
   },
   "field.ratio.ratio": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Ratio",
    "msgid_plural": null,
    "msgstr": [
@@ -6951,7 +6951,7 @@
    ]
   },
   "field.ratio.to": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Target unit",
    "msgid_plural": null,
    "msgstr": [
@@ -6959,7 +6959,7 @@
    ]
   },
   "field.regenerate.format": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Document format",
    "msgid_plural": null,
    "msgstr": [
@@ -6967,7 +6967,7 @@
    ]
   },
   "field.regenerate.language": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Document language",
    "msgid_plural": null,
    "msgstr": [
@@ -6975,7 +6975,7 @@
    ]
   },
   "field.regenerate.template": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Template",
    "msgid_plural": null,
    "msgstr": [
@@ -6983,7 +6983,7 @@
    ]
   },
   "field.reminder.due_at": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Due date and time",
    "msgid_plural": null,
    "msgstr": [
@@ -6991,7 +6991,7 @@
    ]
   },
   "field.reminder.note": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Note",
    "msgid_plural": null,
    "msgstr": [
@@ -6999,7 +6999,7 @@
    ]
   },
   "field.reminder.subject": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Related record",
    "msgid_plural": null,
    "msgstr": [
@@ -7007,7 +7007,7 @@
    ]
   },
   "field.reversal.effective_on": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reversal date",
    "msgid_plural": null,
    "msgstr": [
@@ -7015,7 +7015,7 @@
    ]
   },
   "field.reversal.reason": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reason for reversal",
    "msgid_plural": null,
    "msgstr": [
@@ -7023,7 +7023,7 @@
    ]
   },
   "field.service.group": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Group",
    "msgid_plural": null,
    "msgstr": [
@@ -7031,7 +7031,7 @@
    ]
   },
   "field.service.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -7039,7 +7039,7 @@
    ]
   },
   "field.service.service_type": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Service type",
    "msgid_plural": null,
    "msgstr": [
@@ -7047,7 +7047,7 @@
    ]
   },
   "field.service.source_language": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Source language",
    "msgid_plural": null,
    "msgstr": [
@@ -7055,7 +7055,7 @@
    ]
   },
   "field.service.target_language": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Target language",
    "msgid_plural": null,
    "msgstr": [
@@ -7063,7 +7063,7 @@
    ]
   },
   "field.service_group.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -7071,7 +7071,7 @@
    ]
   },
   "field.service_group.parent": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Parent group",
    "msgid_plural": null,
    "msgstr": [
@@ -7079,7 +7079,7 @@
    ]
   },
   "field.special_status.applies_to": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Applies to",
    "msgid_plural": null,
    "msgstr": [
@@ -7087,7 +7087,7 @@
    ]
   },
   "field.special_status.colour": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Colour",
    "msgid_plural": null,
    "msgstr": [
@@ -7095,7 +7095,7 @@
    ]
   },
   "field.special_status.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -7103,7 +7103,7 @@
    ]
   },
   "field.summary.to": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "End date",
    "msgid_plural": null,
    "msgstr": [
@@ -7111,7 +7111,7 @@
    ]
   },
   "field.time.reason": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reason for the correction",
    "msgid_plural": null,
    "msgstr": [
@@ -7119,7 +7119,7 @@
    ]
   },
   "field.time.seconds": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Duration in seconds",
    "msgid_plural": null,
    "msgstr": [
@@ -7127,7 +7127,7 @@
    ]
   },
   "field.timer.job": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Job",
    "msgid_plural": null,
    "msgstr": [
@@ -7135,7 +7135,7 @@
    ]
   },
   "field.unit.kind": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Type",
    "msgid_plural": null,
    "msgstr": [
@@ -7143,7 +7143,7 @@
    ]
   },
   "field.unit.name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Name",
    "msgid_plural": null,
    "msgstr": [
@@ -7151,7 +7151,7 @@
    ]
   },
   "field.workflow.mode": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Operating mode",
    "msgid_plural": null,
    "msgstr": [
@@ -7159,7 +7159,7 @@
    ]
   },
   "field_reason.date_order": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The date is earlier than the one it must follow.",
    "msgid_plural": null,
    "msgstr": [
@@ -7167,7 +7167,7 @@
    ]
   },
   "field_reason.duplicate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The same value is present more than once.",
    "msgid_plural": null,
    "msgstr": [
@@ -7175,7 +7175,7 @@
    ]
   },
   "field_reason.excess_scale": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The value has too many decimal places.",
    "msgid_plural": null,
    "msgstr": [
@@ -7183,7 +7183,7 @@
    ]
   },
   "field_reason.malformed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The value is not written in the expected form.",
    "msgid_plural": null,
    "msgstr": [
@@ -7191,7 +7191,7 @@
    ]
   },
   "field_reason.negative": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The value cannot be negative.",
    "msgid_plural": null,
    "msgstr": [
@@ -7199,7 +7199,7 @@
    ]
   },
   "field_reason.not_positive": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The value must be greater than zero.",
    "msgid_plural": null,
    "msgstr": [
@@ -7207,7 +7207,7 @@
    ]
   },
   "field_reason.out_of_range": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The value is outside the allowed range.",
    "msgid_plural": null,
    "msgstr": [
@@ -7215,7 +7215,7 @@
    ]
   },
   "field_reason.percent_not_allowed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A percentage cannot be used here: enter a fixed amount.",
    "msgid_plural": null,
    "msgstr": [
@@ -7223,7 +7223,7 @@
    ]
   },
   "field_reason.required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A value is required.",
    "msgid_plural": null,
    "msgstr": [
@@ -7231,7 +7231,7 @@
    ]
   },
   "field_reason.too_long": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The text is too long.",
    "msgid_plural": null,
    "msgstr": [
@@ -7239,7 +7239,7 @@
    ]
   },
   "field_reason.unknown_code": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The value is not one of the known choices.",
    "msgid_plural": null,
    "msgstr": [
@@ -10821,7 +10821,7 @@
    ]
   },
   "job.cancel": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Cancel",
    "msgid_plural": null,
    "msgstr": [
@@ -11438,10 +11438,10 @@
   },
   "knowledge.conflict.title": {
    "set": "knowledge",
-   "msgid": "Edited outside WordLegger",
+   "msgid": "Edited outside WordLedger",
    "msgid_plural": null,
    "msgstr": [
-    "Edited outside WordLegger"
+    "Edited outside WordLedger"
    ]
   },
   "knowledge.delete": {
@@ -11597,7 +11597,7 @@
    ]
   },
   "main.adapter": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Graphics adapter: {name} ({backend})",
    "msgid_plural": null,
    "msgstr": [
@@ -12297,7 +12297,7 @@
    ]
   },
   "notice.policy_conflict": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Configuration changed in another session. Mode refreshed; try again.",
    "msgid_plural": null,
    "msgstr": [
@@ -12305,7 +12305,7 @@
    ]
   },
   "notice.saved": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Preferences saved",
    "msgid_plural": null,
    "msgstr": [
@@ -12313,7 +12313,7 @@
    ]
   },
   "path.already_exists": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A file already exists there; it is never overwritten",
    "msgid_plural": null,
    "msgstr": [
@@ -12321,7 +12321,7 @@
    ]
   },
   "path.contains_profile": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "It contains the data folder",
    "msgid_plural": null,
    "msgstr": [
@@ -12329,7 +12329,7 @@
    ]
   },
   "path.duplicate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This destination is already configured",
    "msgid_plural": null,
    "msgstr": [
@@ -12337,7 +12337,7 @@
    ]
   },
   "path.inside_destination": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Choose a location outside backup destinations and the Business folder.",
    "msgid_plural": null,
    "msgstr": [
@@ -12345,7 +12345,7 @@
    ]
   },
   "path.inside_profile": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "It is inside the data folder",
    "msgid_plural": null,
    "msgstr": [
@@ -12353,7 +12353,7 @@
    ]
   },
   "path.missing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The folder does not exist",
    "msgid_plural": null,
    "msgstr": [
@@ -12361,7 +12361,7 @@
    ]
   },
   "path.not_a_directory": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This is not a folder",
    "msgid_plural": null,
    "msgstr": [
@@ -12369,7 +12369,7 @@
    ]
   },
   "path.not_absolute": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Enter a full path",
    "msgid_plural": null,
    "msgstr": [
@@ -12377,7 +12377,7 @@
    ]
   },
   "path.not_writable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The folder cannot be written to",
    "msgid_plural": null,
    "msgstr": [
@@ -13161,7 +13161,7 @@
    ]
   },
   "policy.confirm.accept": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Confirm",
    "msgid_plural": null,
    "msgstr": [
@@ -13169,7 +13169,7 @@
    ]
   },
   "policy.confirm.cancel": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Cancel",
    "msgid_plural": null,
    "msgstr": [
@@ -13177,7 +13177,7 @@
    ]
   },
   "policy.confirm.change": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "{interface}: from {from} to {to}",
    "msgid_plural": null,
    "msgstr": [
@@ -13185,7 +13185,7 @@
    ]
   },
   "policy.confirm.title": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Confirm permission increase?",
    "msgid_plural": null,
    "msgstr": [
@@ -13193,7 +13193,7 @@
    ]
   },
   "policy.consequence.disabled": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No external access allowed.",
    "msgid_plural": null,
    "msgstr": [
@@ -13201,7 +13201,7 @@
    ]
   },
   "policy.consequence.read_only": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Read-only: no data changes.",
    "msgid_plural": null,
    "msgstr": [
@@ -13209,7 +13209,7 @@
    ]
   },
   "policy.consequence.read_write": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reading and writing allowed.",
    "msgid_plural": null,
    "msgstr": [
@@ -13217,7 +13217,7 @@
    ]
   },
   "policy.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "External access",
    "msgid_plural": null,
    "msgstr": [
@@ -13225,7 +13225,7 @@
    ]
   },
   "policy.limitation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The GUI policy does not protect files from other programs running as the same user.",
    "msgid_plural": null,
    "msgstr": [
@@ -13233,7 +13233,7 @@
    ]
   },
   "policy.mode.disabled": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Disabled",
    "msgid_plural": null,
    "msgstr": [
@@ -13241,7 +13241,7 @@
    ]
   },
   "policy.mode.read_only": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Read-only",
    "msgid_plural": null,
    "msgstr": [
@@ -13249,7 +13249,7 @@
    ]
   },
   "policy.mode.read_write": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Read & write",
    "msgid_plural": null,
    "msgstr": [
@@ -13257,7 +13257,7 @@
    ]
   },
   "policy.retry": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Retry configuration",
    "msgid_plural": null,
    "msgstr": [
@@ -13265,7 +13265,7 @@
    ]
   },
   "policy.saving": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Saving: {mode}",
    "msgid_plural": null,
    "msgstr": [
@@ -13273,7 +13273,7 @@
    ]
   },
   "policy.unavailable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Policy unavailable",
    "msgid_plural": null,
    "msgstr": [
@@ -16402,7 +16402,7 @@
    ]
   },
   "request.confirmation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The confirmation options are not valid.",
    "msgid_plural": null,
    "msgstr": [
@@ -16410,7 +16410,7 @@
    ]
   },
   "request.cursor": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The page position is not valid.",
    "msgid_plural": null,
    "msgstr": [
@@ -16418,7 +16418,7 @@
    ]
   },
   "request.date_range": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The date range is not valid: it must not run backwards and may cover at most 366 days.",
    "msgid_plural": null,
    "msgstr": [
@@ -16426,7 +16426,7 @@
    ]
   },
   "request.idempotency_key": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The request key is not valid.",
    "msgid_plural": null,
    "msgstr": [
@@ -16434,7 +16434,7 @@
    ]
   },
   "request.page_size": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The page size must be between 1 and 500.",
    "msgid_plural": null,
    "msgstr": [
@@ -16442,7 +16442,7 @@
    ]
   },
   "request.plan_token": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The confirmation code is not valid.",
    "msgid_plural": null,
    "msgstr": [
@@ -16450,7 +16450,7 @@
    ]
   },
   "restore.action.activate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activate replacement",
    "msgid_plural": null,
    "msgstr": [
@@ -16458,7 +16458,7 @@
    ]
   },
   "restore.action.continue": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Continue",
    "msgid_plural": null,
    "msgstr": [
@@ -16466,7 +16466,7 @@
    ]
   },
   "restore.action.verify": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Verify archive",
    "msgid_plural": null,
    "msgstr": [
@@ -16474,7 +16474,7 @@
    ]
   },
   "restore.archive": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backup archive (full path)",
    "msgid_plural": null,
    "msgstr": [
@@ -16482,7 +16482,7 @@
    ]
   },
   "restore.backup.archive": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A verified backup archive",
    "msgid_plural": null,
    "msgstr": [
@@ -16490,7 +16490,7 @@
    ]
   },
   "restore.backup.none": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "None",
    "msgid_plural": null,
    "msgstr": [
@@ -16498,7 +16498,7 @@
    ]
   },
   "restore.backup.snapshot": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A verified copy in the profile",
    "msgid_plural": null,
    "msgstr": [
@@ -16506,7 +16506,7 @@
    ]
   },
   "restore.counts": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Clients: {client}; jobs: {job}; invoices: {invoice}; invoice lines: {line}; payments: {payment}; allocations: {allocation}; documents: {file}; audit entries: {audit}",
    "msgid_plural": null,
    "msgstr": [
@@ -16514,7 +16514,7 @@
    ]
   },
   "restore.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Restore backup",
    "msgid_plural": null,
    "msgstr": [
@@ -16522,7 +16522,7 @@
    ]
   },
   "restore.identity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Identity file (full path)",
    "msgid_plural": null,
    "msgstr": [
@@ -16530,7 +16530,7 @@
    ]
   },
   "restore.identity.hint": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Needed only for an encrypted backup. The file is read once and its contents are never shown.",
    "msgid_plural": null,
    "msgstr": [
@@ -16538,7 +16538,7 @@
    ]
   },
   "restore.operation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Restore existing business",
    "msgid_plural": null,
    "msgstr": [
@@ -16546,7 +16546,7 @@
    ]
   },
   "restore.previous.kept": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The current dataset is kept",
    "msgid_plural": null,
    "msgstr": [
@@ -16554,7 +16554,7 @@
    ]
   },
   "restore.previous.none": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "None: there is no current dataset",
    "msgid_plural": null,
    "msgstr": [
@@ -16562,7 +16562,7 @@
    ]
   },
   "restore.protection.none": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "None: the archive is not encrypted",
    "msgid_plural": null,
    "msgstr": [
@@ -16570,7 +16570,7 @@
    ]
   },
   "restore.protection.recipient": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Encrypted to an age public key",
    "msgid_plural": null,
    "msgstr": [
@@ -16578,7 +16578,7 @@
    ]
   },
   "restore.row.activation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activation status",
    "msgid_plural": null,
    "msgstr": [
@@ -16586,7 +16586,7 @@
    ]
   },
   "restore.row.archive": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Archive",
    "msgid_plural": null,
    "msgstr": [
@@ -16594,7 +16594,7 @@
    ]
   },
   "restore.row.backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Backup made before the restore",
    "msgid_plural": null,
    "msgstr": [
@@ -16602,7 +16602,7 @@
    ]
   },
   "restore.row.decryption": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Decryption",
    "msgid_plural": null,
    "msgstr": [
@@ -16610,7 +16610,7 @@
    ]
   },
   "restore.row.integrity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Integrity",
    "msgid_plural": null,
    "msgstr": [
@@ -16618,7 +16618,7 @@
    ]
   },
   "restore.row.manifest": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Manifest",
    "msgid_plural": null,
    "msgstr": [
@@ -16626,7 +16626,7 @@
    ]
   },
   "restore.row.previous": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Retained previous copy",
    "msgid_plural": null,
    "msgstr": [
@@ -16634,7 +16634,7 @@
    ]
   },
   "restore.row.protection": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Protection",
    "msgid_plural": null,
    "msgstr": [
@@ -16642,7 +16642,7 @@
    ]
   },
   "restore.row.reconciliation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Data reconciliation",
    "msgid_plural": null,
    "msgstr": [
@@ -16650,7 +16650,7 @@
    ]
   },
   "restore.row.records": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Records in the backup",
    "msgid_plural": null,
    "msgstr": [
@@ -16658,7 +16658,7 @@
    ]
   },
   "restore.row.schema": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Schema compatibility",
    "msgid_plural": null,
    "msgstr": [
@@ -16666,7 +16666,7 @@
    ]
   },
   "restore.row.target": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Restore target",
    "msgid_plural": null,
    "msgstr": [
@@ -16674,7 +16674,7 @@
    ]
   },
   "restore.row.unknown": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Unrecognised values",
    "msgid_plural": null,
    "msgstr": [
@@ -16682,7 +16682,7 @@
    ]
   },
   "restore.row.verification": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Verification",
    "msgid_plural": null,
    "msgstr": [
@@ -16690,7 +16690,7 @@
    ]
   },
   "restore.schema.passed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Passed · version {version}",
    "msgid_plural": null,
    "msgstr": [
@@ -16698,7 +16698,7 @@
    ]
   },
   "restore.stage.activating": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activating the restored data",
    "msgid_plural": null,
    "msgstr": [
@@ -16706,7 +16706,7 @@
    ]
   },
   "restore.status.activated": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activated",
    "msgid_plural": null,
    "msgstr": [
@@ -16714,7 +16714,7 @@
    ]
   },
   "restore.status.failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Failed",
    "msgid_plural": null,
    "msgstr": [
@@ -16722,7 +16722,7 @@
    ]
   },
   "restore.status.not_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not required",
    "msgid_plural": null,
    "msgstr": [
@@ -16730,7 +16730,7 @@
    ]
   },
   "restore.status.not_run": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not run",
    "msgid_plural": null,
    "msgstr": [
@@ -16738,7 +16738,7 @@
    ]
   },
   "restore.status.passed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Passed",
    "msgid_plural": null,
    "msgstr": [
@@ -16746,7 +16746,7 @@
    ]
   },
   "restore.step.activate": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activate",
    "msgid_plural": null,
    "msgstr": [
@@ -16754,7 +16754,7 @@
    ]
   },
   "restore.step.choose": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Choose archive",
    "msgid_plural": null,
    "msgstr": [
@@ -16762,7 +16762,7 @@
    ]
   },
   "restore.step.review": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Review",
    "msgid_plural": null,
    "msgstr": [
@@ -16770,7 +16770,7 @@
    ]
   },
   "restore.step.secret": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Recovery secret",
    "msgid_plural": null,
    "msgstr": [
@@ -16778,7 +16778,7 @@
    ]
   },
   "restore.step.verify": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Verify",
    "msgid_plural": null,
    "msgstr": [
@@ -16786,7 +16786,7 @@
    ]
   },
   "restore.target": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Current business, staged first",
    "msgid_plural": null,
    "msgstr": [
@@ -16794,7 +16794,7 @@
    ]
   },
   "restore.unknown_values": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "{n} value is kept as it is",
    "msgid_plural": "{n} values are kept as they are",
    "msgstr": [
@@ -16803,7 +16803,7 @@
    ]
   },
   "restore.warning.writes_lost": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Changes saved after this backup was made will be lost.",
    "msgid_plural": null,
    "msgstr": [
@@ -16811,7 +16811,7 @@
    ]
   },
   "rule.active_allocations": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reverse the allocations first.",
    "msgid_plural": null,
    "msgstr": [
@@ -16819,7 +16819,7 @@
    ]
   },
   "rule.allocation_before_posting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The allocation date cannot be before the movement or the document.",
    "msgid_plural": null,
    "msgstr": [
@@ -16827,7 +16827,7 @@
    ]
   },
   "rule.already_reversed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This entry has already been reversed.",
    "msgid_plural": null,
    "msgstr": [
@@ -16835,7 +16835,7 @@
    ]
   },
   "rule.amounts_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Enter both the document amount and the amount in the payment currency.",
    "msgid_plural": null,
    "msgstr": [
@@ -16843,7 +16843,7 @@
    ]
   },
   "rule.archived_reference": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "An archived record cannot be used in new work.",
    "msgid_plural": null,
    "msgstr": [
@@ -16851,7 +16851,7 @@
    ]
   },
   "rule.base_currency_locked": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The base currency cannot change once documents or payments exist.",
    "msgid_plural": null,
    "msgstr": [
@@ -16859,7 +16859,7 @@
    ]
   },
   "rule.batch_empty": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The selection has no item to process.",
    "msgid_plural": null,
    "msgstr": [
@@ -16867,7 +16867,7 @@
    ]
   },
   "rule.batch_too_large": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A batch can hold at most 500 items.",
    "msgid_plural": null,
    "msgstr": [
@@ -16875,7 +16875,7 @@
    ]
   },
   "rule.client_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The linked record belongs to another client.",
    "msgid_plural": null,
    "msgstr": [
@@ -16883,7 +16883,7 @@
    ]
   },
   "rule.credit_depends_on_payment": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A credit note depends on this payment: reversing it would leave more refundable credit than cash received.",
    "msgid_plural": null,
    "msgstr": [
@@ -16891,7 +16891,7 @@
    ]
   },
   "rule.credit_exceeds_invoice": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The credit is larger than what is left of the invoice.",
    "msgid_plural": null,
    "msgstr": [
@@ -16899,7 +16899,7 @@
    ]
   },
   "rule.credit_exceeds_refundable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The credit is larger than what can be refunded.",
    "msgid_plural": null,
    "msgstr": [
@@ -16907,7 +16907,7 @@
    ]
   },
   "rule.credit_line_exceeded": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The credit is larger than what is left of the invoice line.",
    "msgid_plural": null,
    "msgstr": [
@@ -16915,7 +16915,7 @@
    ]
   },
   "rule.credit_nothing_left": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Nothing is left to credit on this invoice.",
    "msgid_plural": null,
    "msgstr": [
@@ -16923,7 +16923,7 @@
    ]
   },
   "rule.credit_void_order": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Void the later credit notes of this invoice first.",
    "msgid_plural": null,
    "msgstr": [
@@ -16931,7 +16931,7 @@
    ]
   },
   "rule.document_not_issued": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document has not been issued.",
    "msgid_plural": null,
    "msgstr": [
@@ -16939,7 +16939,7 @@
    ]
   },
   "rule.document_void": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document is void.",
    "msgid_plural": null,
    "msgstr": [
@@ -16947,7 +16947,7 @@
    ]
   },
   "rule.draft_empty": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document has no line.",
    "msgid_plural": null,
    "msgstr": [
@@ -16955,7 +16955,7 @@
    ]
   },
   "rule.due_before_issue": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The due date cannot be before the issue date.",
    "msgid_plural": null,
    "msgstr": [
@@ -16963,7 +16963,7 @@
    ]
   },
   "rule.duplicate_active_price": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "An active price already exists for this combination.",
    "msgid_plural": null,
    "msgstr": [
@@ -16971,7 +16971,7 @@
    ]
   },
   "rule.duplicate_active_ratio": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "An active conversion ratio already exists for these units.",
    "msgid_plural": null,
    "msgstr": [
@@ -16979,7 +16979,7 @@
    ]
   },
   "rule.duplicate_name": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This name is already in use.",
    "msgid_plural": null,
    "msgstr": [
@@ -16987,7 +16987,7 @@
    ]
   },
   "rule.financial_restatement_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "When the currency changes, enter the minimum fee and the invoicing threshold again or clear them.",
    "msgid_plural": null,
    "msgstr": [
@@ -16995,7 +16995,7 @@
    ]
   },
   "rule.hierarchy_cycle": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A group cannot be placed inside itself.",
    "msgid_plural": null,
    "msgstr": [
@@ -17003,7 +17003,7 @@
    ]
   },
   "rule.invalid_transition": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This status change is not allowed.",
    "msgid_plural": null,
    "msgstr": [
@@ -17011,7 +17011,7 @@
    ]
   },
   "rule.job_already_billed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The job is already on another invoice or draft.",
    "msgid_plural": null,
    "msgstr": [
@@ -17019,7 +17019,7 @@
    ]
   },
   "rule.job_billed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The job is billed, so its price, client, currency, project and status cannot change.",
    "msgid_plural": null,
    "msgstr": [
@@ -17027,7 +17027,7 @@
    ]
   },
   "rule.job_has_no_amount": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The job has no amount to bill.",
    "msgid_plural": null,
    "msgstr": [
@@ -17035,7 +17035,7 @@
    ]
   },
   "rule.job_legacy_billed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The job is already on an invoice from an earlier version.",
    "msgid_plural": null,
    "msgstr": [
@@ -17043,7 +17043,7 @@
    ]
   },
   "rule.job_not_completed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The job is not completed, so it cannot be billed yet.",
    "msgid_plural": null,
    "msgstr": [
@@ -17051,7 +17051,7 @@
    ]
   },
   "rule.legacy_read_only": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Records from an earlier version are read-only.",
    "msgid_plural": null,
    "msgstr": [
@@ -17059,7 +17059,7 @@
    ]
   },
   "rule.mode_forbids_detach": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The operating mode does not allow removing a job from its project.",
    "msgid_plural": null,
    "msgstr": [
@@ -17067,7 +17067,7 @@
    ]
   },
   "rule.mode_forbids_project": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The operating mode does not allow projects.",
    "msgid_plural": null,
    "msgstr": [
@@ -17075,7 +17075,7 @@
    ]
   },
   "rule.mode_forbids_project_job": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The operating mode does not allow jobs within a project.",
    "msgid_plural": null,
    "msgstr": [
@@ -17083,7 +17083,7 @@
    ]
   },
   "rule.mode_requires_project": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The operating mode requires every job to belong to a project.",
    "msgid_plural": null,
    "msgstr": [
@@ -17091,7 +17091,7 @@
    ]
   },
   "rule.negative_net": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Discounts and adjustments cannot bring the net amount below zero.",
    "msgid_plural": null,
    "msgstr": [
@@ -17099,7 +17099,7 @@
    ]
   },
   "rule.negative_tax_basis": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The amount subject to tax cannot be below zero.",
    "msgid_plural": null,
    "msgstr": [
@@ -17107,7 +17107,7 @@
    ]
   },
   "rule.net_only_not_allowed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "With only the net amount known, a fee cannot be entered and each refund allocation needs a confirmed amount.",
    "msgid_plural": null,
    "msgstr": [
@@ -17115,7 +17115,7 @@
    ]
   },
   "rule.next_value_used": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The next value has already been used in this period.",
    "msgid_plural": null,
    "msgstr": [
@@ -17123,7 +17123,7 @@
    ]
   },
   "rule.no_price": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No price applies to this service, unit and currency.",
    "msgid_plural": null,
    "msgstr": [
@@ -17131,7 +17131,7 @@
    ]
   },
   "rule.not_a_draft": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Only a draft can be changed, discarded or issued.",
    "msgid_plural": null,
    "msgstr": [
@@ -17139,7 +17139,7 @@
    ]
   },
   "rule.not_a_prospect": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This record is already a client.",
    "msgid_plural": null,
    "msgstr": [
@@ -17147,7 +17147,7 @@
    ]
   },
   "rule.not_voided": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Only a void invoice can be corrected.",
    "msgid_plural": null,
    "msgstr": [
@@ -17155,7 +17155,7 @@
    ]
   },
   "rule.number_collision": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The next number is already used. Set a different next value or format.",
    "msgid_plural": null,
    "msgstr": [
@@ -17163,7 +17163,7 @@
    ]
   },
   "rule.numbering_not_configured": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "No numbering is active for this kind of document.",
    "msgid_plural": null,
    "msgstr": [
@@ -17171,7 +17171,7 @@
    ]
   },
   "rule.over_allocated_cash": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The allocation is larger than the unallocated amount of the payment or refund.",
    "msgid_plural": null,
    "msgstr": [
@@ -17179,7 +17179,7 @@
    ]
   },
   "rule.over_allocated_document": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The allocation is larger than what is open on the document.",
    "msgid_plural": null,
    "msgstr": [
@@ -17187,7 +17187,7 @@
    ]
   },
   "rule.primary_channel_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Choose exactly one primary contact detail.",
    "msgid_plural": null,
    "msgstr": [
@@ -17195,7 +17195,7 @@
    ]
   },
   "rule.prospect_not_allowed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Convert the prospect into a client first.",
    "msgid_plural": null,
    "msgstr": [
@@ -17203,7 +17203,7 @@
    ]
   },
   "rule.quote_already_converted": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The quote has already been converted.",
    "msgid_plural": null,
    "msgstr": [
@@ -17211,7 +17211,7 @@
    ]
   },
   "rule.quote_empty": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The quote has no items.",
    "msgid_plural": null,
    "msgstr": [
@@ -17219,7 +17219,7 @@
    ]
   },
   "rule.quote_not_accepted": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Only an accepted quote can be converted.",
    "msgid_plural": null,
    "msgstr": [
@@ -17227,7 +17227,7 @@
    ]
   },
   "rule.quote_not_editable": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The quote can no longer be edited.",
    "msgid_plural": null,
    "msgstr": [
@@ -17235,7 +17235,7 @@
    ]
   },
   "rule.rate_not_allowed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "An exchange rate cannot be given for the base currency.",
    "msgid_plural": null,
    "msgstr": [
@@ -17243,7 +17243,7 @@
    ]
   },
   "rule.rate_required": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A document in a foreign currency needs an exchange rate.",
    "msgid_plural": null,
    "msgstr": [
@@ -17251,7 +17251,7 @@
    ]
   },
   "rule.record_cancelled": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The record is cancelled and cannot be changed.",
    "msgid_plural": null,
    "msgstr": [
@@ -17259,7 +17259,7 @@
    ]
   },
   "rule.refund_exceeds_credit": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The refund is larger than the credit still to be refunded.",
    "msgid_plural": null,
    "msgstr": [
@@ -17267,7 +17267,7 @@
    ]
   },
   "rule.reversal_before_posting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The reversal date cannot be before the entry it reverses.",
    "msgid_plural": null,
    "msgstr": [
@@ -17275,7 +17275,7 @@
    ]
   },
   "rule.same_currency_amounts_differ": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "In a single currency the two amounts must be equal.",
    "msgid_plural": null,
    "msgstr": [
@@ -17283,7 +17283,7 @@
    ]
   },
   "rule.sequence_format": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The number format is not valid for this reset period.",
    "msgid_plural": null,
    "msgstr": [
@@ -17291,7 +17291,7 @@
    ]
   },
   "rule.sequence_overlap": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This numbering would produce the same numbers as another one.",
    "msgid_plural": null,
    "msgstr": [
@@ -17299,7 +17299,7 @@
    ]
   },
   "rule.total_not_positive": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The document total must be greater than zero.",
    "msgid_plural": null,
    "msgstr": [
@@ -17307,7 +17307,7 @@
    ]
   },
   "rule.unit_mismatch": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The conversion ratio does not lead to the chosen unit.",
    "msgid_plural": null,
    "msgstr": [
@@ -17315,7 +17315,7 @@
    ]
   },
   "rule.void_blocked": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reverse the linked payments, credit notes, refunds or adjustments before voiding the document.",
    "msgid_plural": null,
    "msgstr": [
@@ -19044,7 +19044,7 @@
    ]
   },
   "stage.activating": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activating the upgraded database",
    "msgid_plural": null,
    "msgstr": [
@@ -19052,7 +19052,7 @@
    ]
   },
   "stage.checking_integrity": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Checking the copy",
    "msgid_plural": null,
    "msgstr": [
@@ -19060,7 +19060,7 @@
    ]
   },
   "stage.copying_aside": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copying the damaged files",
    "msgid_plural": null,
    "msgstr": [
@@ -19068,7 +19068,7 @@
    ]
   },
   "stage.decrypting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Decrypting the archive",
    "msgid_plural": null,
    "msgstr": [
@@ -19076,7 +19076,7 @@
    ]
   },
   "stage.encrypting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Encrypting the archive",
    "msgid_plural": null,
    "msgstr": [
@@ -19084,7 +19084,7 @@
    ]
   },
   "stage.exporting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Exporting the records",
    "msgid_plural": null,
    "msgstr": [
@@ -19092,7 +19092,7 @@
    ]
   },
   "stage.extracting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Extracting the archive",
    "msgid_plural": null,
    "msgstr": [
@@ -19100,7 +19100,7 @@
    ]
   },
   "stage.migrating": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Applying the upgrade",
    "msgid_plural": null,
    "msgstr": [
@@ -19108,7 +19108,7 @@
    ]
   },
   "stage.packaging": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Building the archive",
    "msgid_plural": null,
    "msgstr": [
@@ -19116,7 +19116,7 @@
    ]
   },
   "stage.pre_operation_backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Preparing the backup",
    "msgid_plural": null,
    "msgstr": [
@@ -19124,7 +19124,7 @@
    ]
   },
   "stage.pruning": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Removing old copies",
    "msgid_plural": null,
    "msgstr": [
@@ -19132,7 +19132,7 @@
    ]
   },
   "stage.publishing": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Writing to the destination",
    "msgid_plural": null,
    "msgstr": [
@@ -19140,7 +19140,7 @@
    ]
   },
   "stage.snapshotting": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copying the database",
    "msgid_plural": null,
    "msgstr": [
@@ -19148,7 +19148,7 @@
    ]
   },
   "stage.verifying_archive": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Verifying the archive",
    "msgid_plural": null,
    "msgstr": [
@@ -19156,7 +19156,7 @@
    ]
   },
   "stage.verifying_copy": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Verifying the local copy",
    "msgid_plural": null,
    "msgstr": [
@@ -19164,7 +19164,7 @@
    ]
   },
   "stage.verifying_staged": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Verifying the restored data",
    "msgid_plural": null,
    "msgstr": [
@@ -19172,7 +19172,7 @@
    ]
   },
   "stage.waiting_for_lock": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Waiting for other operations",
    "msgid_plural": null,
    "msgstr": [
@@ -19180,7 +19180,7 @@
    ]
   },
   "startup.backing_up.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Creating and verifying the backup…",
    "msgid_plural": null,
    "msgstr": [
@@ -19188,7 +19188,7 @@
    ]
   },
   "startup.blocked_backup.activation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Activation",
    "msgid_plural": null,
    "msgstr": [
@@ -19196,7 +19196,7 @@
    ]
   },
   "startup.blocked_backup.backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Pre-operation backup",
    "msgid_plural": null,
    "msgstr": [
@@ -19204,7 +19204,7 @@
    ]
   },
   "startup.blocked_backup.blocked": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Blocked",
    "msgid_plural": null,
    "msgstr": [
@@ -19212,7 +19212,7 @@
    ]
   },
   "startup.blocked_backup.dataset": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Active dataset",
    "msgid_plural": null,
    "msgstr": [
@@ -19220,7 +19220,7 @@
    ]
   },
   "startup.blocked_backup.failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Failed: {reason}",
    "msgid_plural": null,
    "msgstr": [
@@ -19228,7 +19228,7 @@
    ]
   },
   "startup.blocked_backup.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Pre-operation backup blocked",
    "msgid_plural": null,
    "msgstr": [
@@ -19236,7 +19236,7 @@
    ]
   },
   "startup.blocked_backup.not_confirmed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not confirmed",
    "msgid_plural": null,
    "msgstr": [
@@ -19244,7 +19244,7 @@
    ]
   },
   "startup.blocked_backup.operation": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Requested operation",
    "msgid_plural": null,
    "msgstr": [
@@ -19252,7 +19252,7 @@
    ]
   },
   "startup.blocked_backup.present": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Present",
    "msgid_plural": null,
    "msgstr": [
@@ -19260,7 +19260,7 @@
    ]
   },
   "startup.blocked_backup.schema_upgrade": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Schema upgrade",
    "msgid_plural": null,
    "msgstr": [
@@ -19268,7 +19268,7 @@
    ]
   },
   "startup.blocked_backup.source": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Existing dataset and source",
    "msgid_plural": null,
    "msgstr": [
@@ -19276,7 +19276,7 @@
    ]
   },
   "startup.blocked_backup.unchanged": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Unchanged",
    "msgid_plural": null,
    "msgstr": [
@@ -19284,7 +19284,7 @@
    ]
   },
   "startup.checking.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Starting…",
    "msgid_plural": null,
    "msgstr": [
@@ -19292,7 +19292,7 @@
    ]
   },
   "startup.copy.size": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Files: {files}; bytes: {bytes}",
    "msgid_plural": null,
    "msgstr": [
@@ -19300,7 +19300,7 @@
    ]
   },
   "startup.copying_aside.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copying the damaged database aside",
    "msgid_plural": null,
    "msgstr": [
@@ -19308,15 +19308,15 @@
    ]
   },
   "startup.copying_aside.wait": {
-   "set": "wordlegger",
-   "msgid": "The copy is being made. Wait for it to finish before closing WordLegger.",
+   "set": "wordledger",
+   "msgid": "The copy is being made. Wait for it to finish before closing WordLedger.",
    "msgid_plural": null,
    "msgstr": [
-    "The copy is being made. Wait for it to finish before closing WordLegger."
+    "The copy is being made. Wait for it to finish before closing WordLedger."
    ]
   },
   "startup.create.confirm_damaged": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The damaged database is kept and a new, empty dataset becomes the active one. Records in the damaged database will not be in it.",
    "msgid_plural": null,
    "msgstr": [
@@ -19324,7 +19324,7 @@
    ]
   },
   "startup.create.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Create a new dataset",
    "msgid_plural": null,
    "msgstr": [
@@ -19332,7 +19332,7 @@
    ]
   },
   "startup.create.not_created": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not created yet",
    "msgid_plural": null,
    "msgstr": [
@@ -19340,7 +19340,7 @@
    ]
   },
   "startup.create.note": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "This profile has no dataset yet. Nothing is created until you confirm.",
    "msgid_plural": null,
    "msgstr": [
@@ -19348,7 +19348,7 @@
    ]
   },
   "startup.create.row.dataset": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Dataset",
    "msgid_plural": null,
    "msgstr": [
@@ -19356,7 +19356,7 @@
    ]
   },
   "startup.creating.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Creating the dataset…",
    "msgid_plural": null,
    "msgstr": [
@@ -19364,15 +19364,15 @@
    ]
   },
   "startup.creating.wait": {
-   "set": "wordlegger",
-   "msgid": "The dataset is being created. Wait for it to finish before closing WordLegger.",
+   "set": "wordledger",
+   "msgid": "The dataset is being created. Wait for it to finish before closing WordLedger.",
    "msgid_plural": null,
    "msgstr": [
-    "The dataset is being created. Wait for it to finish before closing WordLegger."
+    "The dataset is being created. Wait for it to finish before closing WordLedger."
    ]
   },
   "startup.damaged.create_needs_copy": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "A new dataset can be created only after Copy aside has succeeded.",
    "msgid_plural": null,
    "msgstr": [
@@ -19380,39 +19380,39 @@
    ]
   },
   "startup.damaged.note": {
-   "set": "wordlegger",
-   "msgid": "The database failed its integrity checks. WordLegger will not write to it. Restore a verified backup.",
+   "set": "wordledger",
+   "msgid": "The database failed its integrity checks. WordLedger will not write to it. Restore a verified backup.",
    "msgid_plural": null,
    "msgstr": [
-    "The database failed its integrity checks. WordLegger will not write to it. Restore a verified backup."
+    "The database failed its integrity checks. WordLedger will not write to it. Restore a verified backup."
    ]
   },
   "startup.inaccessible.note": {
-   "set": "wordlegger",
-   "msgid": "WordLegger cannot access the database. Check permissions, free disk space and other programs using it, then retry.",
+   "set": "wordledger",
+   "msgid": "WordLedger cannot access the database. Check permissions, free disk space and other programs using it, then retry.",
    "msgid_plural": null,
    "msgstr": [
-    "WordLegger cannot access the database. Check permissions, free disk space and other programs using it, then retry."
+    "WordLedger cannot access the database. Check permissions, free disk space and other programs using it, then retry."
    ]
   },
   "startup.newer.heading": {
-   "set": "wordlegger",
-   "msgid": "This database needs a newer WordLegger",
+   "set": "wordledger",
+   "msgid": "This database needs a newer WordLedger",
    "msgid_plural": null,
    "msgstr": [
-    "This database needs a newer WordLegger"
+    "This database needs a newer WordLedger"
    ]
   },
   "startup.newer.note": {
-   "set": "wordlegger",
-   "msgid": "A newer version of WordLegger saved this data. This version will not change it. Install a newer version to open it.",
+   "set": "wordledger",
+   "msgid": "A newer version of WordLedger saved this data. This version will not change it. Install a newer version to open it.",
    "msgid_plural": null,
    "msgstr": [
-    "A newer version of WordLegger saved this data. This version will not change it. Install a newer version to open it."
+    "A newer version of WordLedger saved this data. This version will not change it. Install a newer version to open it."
    ]
   },
   "startup.not_available": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Not available",
    "msgid_plural": null,
    "msgstr": [
@@ -19420,7 +19420,7 @@
    ]
   },
   "startup.registry.note": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The profile registry is damaged, so nothing can be restored or created in this profile. Copy the files aside and follow the manual recovery.",
    "msgid_plural": null,
    "msgstr": [
@@ -19428,7 +19428,7 @@
    ]
   },
   "startup.row.app_version": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "App version",
    "msgid_plural": null,
    "msgstr": [
@@ -19436,7 +19436,7 @@
    ]
   },
   "startup.row.copy": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copied",
    "msgid_plural": null,
    "msgstr": [
@@ -19444,7 +19444,7 @@
    ]
   },
   "startup.row.copy_location": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Copy of the damaged files",
    "msgid_plural": null,
    "msgstr": [
@@ -19452,7 +19452,7 @@
    ]
   },
   "startup.row.failed_stage": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Failed stage",
    "msgid_plural": null,
    "msgstr": [
@@ -19460,7 +19460,7 @@
    ]
   },
   "startup.row.last_verified_backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Last verified backup",
    "msgid_plural": null,
    "msgstr": [
@@ -19468,7 +19468,7 @@
    ]
   },
   "startup.row.pre_upgrade_backup": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Pre-upgrade backup",
    "msgid_plural": null,
    "msgstr": [
@@ -19476,7 +19476,7 @@
    ]
   },
   "startup.row.reason": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Reason",
    "msgid_plural": null,
    "msgstr": [
@@ -19484,7 +19484,7 @@
    ]
   },
   "startup.row.recovery_failed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Last operation",
    "msgid_plural": null,
    "msgstr": [
@@ -19492,7 +19492,7 @@
    ]
   },
   "startup.row.schema": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Database schema version",
    "msgid_plural": null,
    "msgstr": [
@@ -19500,7 +19500,7 @@
    ]
   },
   "startup.row.supported_schema": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Highest supported schema version",
    "msgid_plural": null,
    "msgstr": [
@@ -19508,7 +19508,7 @@
    ]
   },
   "startup.unopenable.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Database cannot be opened",
    "msgid_plural": null,
    "msgstr": [
@@ -19516,7 +19516,7 @@
    ]
   },
   "startup.upgrade_failed.confirmed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The upgrade failed. Your data has not been changed.",
    "msgid_plural": null,
    "msgstr": [
@@ -19524,7 +19524,7 @@
    ]
   },
   "startup.upgrade_failed.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Upgrade failed",
    "msgid_plural": null,
    "msgstr": [
@@ -19532,7 +19532,7 @@
    ]
   },
   "startup.upgrade_failed.unconfirmed": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "The upgrade failed and the database state could not be confirmed. Restore the verified backup.",
    "msgid_plural": null,
    "msgstr": [
@@ -19540,7 +19540,7 @@
    ]
   },
   "startup.upgrade_required.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Database upgrade required",
    "msgid_plural": null,
    "msgstr": [
@@ -19548,15 +19548,15 @@
    ]
   },
   "startup.upgrade_required.note": {
-   "set": "wordlegger",
-   "msgid": "WordLegger will first create and verify a backup. After the upgrade, earlier versions cannot use this database.",
+   "set": "wordledger",
+   "msgid": "WordLedger will first create and verify a backup. After the upgrade, earlier versions cannot use this database.",
    "msgid_plural": null,
    "msgstr": [
-    "WordLegger will first create and verify a backup. After the upgrade, earlier versions cannot use this database."
+    "WordLedger will first create and verify a backup. After the upgrade, earlier versions cannot use this database."
    ]
   },
   "startup.upgrading.heading": {
-   "set": "wordlegger",
+   "set": "wordledger",
    "msgid": "Upgrading the database…",
    "msgid_plural": null,
    "msgstr": [
@@ -19564,11 +19564,11 @@
    ]
   },
   "startup.upgrading.wait": {
-   "set": "wordlegger",
-   "msgid": "The upgrade is being applied. Wait for it to finish before closing WordLegger.",
+   "set": "wordledger",
+   "msgid": "The upgrade is being applied. Wait for it to finish before closing WordLedger.",
    "msgid_plural": null,
    "msgstr": [
-    "The upgrade is being applied. Wait for it to finish before closing WordLegger."
+    "The upgrade is being applied. Wait for it to finish before closing WordLedger."
    ]
   },
   "templates.action.import": {

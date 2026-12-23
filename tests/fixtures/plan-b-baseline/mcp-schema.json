@@ -5201,7 +5201,7 @@
       "name": "kb_get"
     },
     {
-      "description": "Create an article, or change one: send id and expected_revision together to change it. A change made to the file outside WordLegger is never overwritten: the save fails with KB_EXTERNAL_EDIT.",
+      "description": "Create an article, or change one: send id and expected_revision together to change it. A change made to the file outside WordLedger is never overwritten: the save fails with KB_EXTERNAL_EDIT.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

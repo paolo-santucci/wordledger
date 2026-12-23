@@ -1,5 +1,5 @@
 {
-  "format": "wordlegger-to3000-fixture-manifest",
+  "format": "wordledger-to3000-fixture-manifest",
   "format_version": 1,
   "generator": "to3000.v1",
   "files": [

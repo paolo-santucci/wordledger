@@ -7,7 +7,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLER = ROOT / "packaging" / "windows" / "wordlegger.iss"
+INSTALLER = ROOT / "packaging" / "windows" / "wordledger.iss"
 CARGO_CONFIG = ROOT / ".cargo" / "config.toml"
 WINDOWS_TARGET = "x86_64-pc-windows-msvc"
 RELEASE_MARKER = "{#ReleaseStatus}"
@@ -88,7 +88,7 @@ class WindowsInstallerTests(unittest.TestCase):
     def test_fr_build_02_iss_rejects_data_removal(self):
         seeded = (
             INSTALLER.read_text(encoding="utf-8")
-            + '\n[UninstallDelete]\nType: filesandordirs; Name: "{userappdata}\\WordLegger"\n'
+            + '\n[UninstallDelete]\nType: filesandordirs; Name: "{userappdata}\\WordLedger"\n'
         )
         self.assertTrue(
             any("data directory" in problem for problem in installer_problems(seeded))

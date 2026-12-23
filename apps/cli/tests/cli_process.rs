@@ -18,7 +18,7 @@ use bad_dataset::{BadDataset, data_files};
 
 fn cli() -> Command {
     Command::new(executable::built_executable(env!(
-        "CARGO_BIN_EXE_wordlegger-cli"
+        "CARGO_BIN_EXE_wordledger-cli"
     )))
 }
 
@@ -82,7 +82,7 @@ fn assert_record(output: Output, value: i64, revision: i64) {
 #[test]
 fn actual_cli_supports_help_and_version_without_a_database() {
     let profile = Profile::new();
-    let version = concat!("wordlegger-cli ", env!("CARGO_PKG_VERSION"));
+    let version = concat!("wordledger-cli ", env!("CARGO_PKG_VERSION"));
     for (argument, expected) in [("--help", "Usage:"), ("--version", version)] {
         let output = cli()
             .env(DEVELOPMENT_PROFILE_ENV, "../invalid-profile")
@@ -99,7 +99,7 @@ fn actual_cli_supports_help_and_version_without_a_database() {
 
 #[test]
 fn locates_cli_when_cargo_embeds_an_unusable_host_path() {
-    let cargo_path = env!("CARGO_BIN_EXE_wordlegger-cli");
+    let cargo_path = env!("CARGO_BIN_EXE_wordledger-cli");
     let name = std::path::Path::new(cargo_path).file_name().unwrap();
     let unavailable = tempfile::tempdir().unwrap().path().join(name);
     let from_host_path = executable::built_executable(unavailable.to_str().unwrap());

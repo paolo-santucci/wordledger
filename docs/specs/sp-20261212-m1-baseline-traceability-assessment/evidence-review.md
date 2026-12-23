@@ -24,14 +24,14 @@ Fix (later milestone, not M1): declare a repository trait in application or doma
 `tests/check_architecture.py:45-52` compares only workspace-internal edges and four SQLite package names. Demonstrated today: with `eframe`, `rmcp`, `tokio` and `directories` injected into `wl-domain` metadata (in memory, no file changed), it printed "boundaries verified for 15 workspace packages". "CI fails on a dependency-direction violation" is therefore unproven for third-party crates.
 Fix: add an external-dependency allowlist, e.g. `EXTERNAL = {"wl-domain": {"serde"}, ...}` for domain, application and backend-api, rejecting any other non-dev dependency, plus a negative test feeding bad metadata. Today `wl-domain` declares only `serde`.
 
-**C3. FR-BUILD-02 is not met.** `packaging/windows/wordlegger.iss:18-22` ships four executables and no Visual C++ runtime, although `docs/PHASE-0-VALIDATION.md:62` shows all import `VCRUNTIME140.dll`. A search of `packaging`, `.cargo`, `.github`, `scripts` and `Cargo.toml` found no `vcredist` or `crt-static`. Phase 0 accepted this as a limitation; acceptance is not coverage.
+**C3. FR-BUILD-02 is not met.** `packaging/windows/wordledger.iss:18-22` ships four executables and no Visual C++ runtime, although `docs/PHASE-0-VALIDATION.md:62` shows all import `VCRUNTIME140.dll`. A search of `packaging`, `.cargo`, `.github`, `scripts` and `Cargo.toml` found no `vcredist` or `crt-static`. Phase 0 accepted this as a limitation; acceptance is not coverage.
 Fix: bundle `vc_redist.x64.exe` with a `[Run]` step that keeps the no-admin rule (that redistributable normally elevates), or app-local DLLs, or `-C target-feature=+crt-static` for the MSVC target; then test on a machine without the runtime.
 
 ### Important
 
 **I1. Local Phase 0 evidence has no commit.** `docs/PHASE-0-VALIDATION.md:49-68`: the only commits named are `9c91562` (bootstrap, lines 21) and `e9e781f` (CI, line 66). Linux, Wine, MSVC, Flatpak and manual rows cannot be tied to a revision. Fix: in the matrix write `commit: unrecorded` and do not count them as PASS unless CI or a rerun backs them.
 
-**I2. A documented CI job does not exist.** `docs/PHASE-0-VALIDATION.md:66` and `STATUS.yaml` next-steps cite an optional cargo-xwin job gated on `WORDLEGGER_MSVC_SDK_LICENSE_ACCEPTED`. `ci.yml` has only `native`, at HEAD and `e9e781f`; `git log -S` over `.github` finds no such string. Fix: correct both statements; MSVC cross-build (v0.18 BUILD-01) has local evidence only.
+**I2. A documented CI job does not exist.** `docs/PHASE-0-VALIDATION.md:66` and `STATUS.yaml` next-steps cite an optional cargo-xwin job gated on `WORDLEDGER_MSVC_SDK_LICENSE_ACCEPTED`. `ci.yml` has only `native`, at HEAD and `e9e781f`; `git log -S` over `.github` finds no such string. Fix: correct both statements; MSVC cross-build (v0.18 BUILD-01) has local evidence only.
 
 **I3. CI never runs on push.** `.github/workflows/ci.yml:3-5` triggers on `pull_request` and `workflow_dispatch`, so `docs/PHASE-0-VALIDATION.md:74` ("whenever the branch is pushed") is wrong. HEAD has no `CI` run of its own; `dd84d51` (identical tree, empty `git diff`) does. Fix: add `push: {branches: [main, bootstrap/walking-skeleton]}`.
 
@@ -79,7 +79,7 @@ Hosted results read with `gh run view`/`list`: `47718996855` (`e9e781f`) success
 | Requirement | Actually proven (command, result) | Not proven |
 |---|---|---|
 | FR-BUILD-01 | Hosted `cargo build --workspace --release --locked` on Linux and Windows: success at `e9e781f`, `b352bb3`, `dd84d51`. All four apps use `version.workspace = true` (checked today). | No test asserts matching versions; only CLI `--version` was observed. |
-| FR-BUILD-02 | CI `ISCC ... wordlegger.iss` succeeds; `PrivilegesRequired=lowest`; per-user install, run, uninstall under Wine (hosted installer) and by owner on Windows 11 (manual). | Runtime bundling (C3). No upgrade. No test that business data survives uninstall. Windows 11 commit and checksum unrecorded. |
+| FR-BUILD-02 | CI `ISCC ... wordledger.iss` succeeds; `PrivilegesRequired=lowest`; per-user install, run, uninstall under Wine (hosted installer) and by owner on Windows 11 (manual). | Runtime bundling (C3). No upgrade. No test that business data survives uninstall. Windows 11 commit and checksum unrecorded. |
 | FR-BUILD-03 | `./scripts/package.sh flatpak`, `flatpak build-bundle`, isolated install: pass, narrow permissions (local). | Revision, so "matching revision"; portal integration; CI reproduction; update path. |
 | FR-TEST-03 | Commands and counts for some gates; `STATUS.yaml` lists areas. | No requirement-to-test mapping. Flatpak, installer and GUI rows are partly prose without exact commands. |
 | FR-ARCH-03 | `python3 tests/check_architecture.py`: internal edges equal the allowlist; SQLite direct dependencies confined to two crates. | C1, C2; transitive dependencies; negative test. |

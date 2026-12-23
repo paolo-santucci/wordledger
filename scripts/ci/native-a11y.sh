@@ -11,7 +11,7 @@ label=${2:?usage: native-a11y.sh OUTPUT_DIR LABEL}
 mkdir -p -- "$out/$label"
 
 WL_A11Y_DIR="$out/$label" \
-  cargo test -p wordlegger --locked --bins a11y_dump_m6::mc_02_a11y_dump_all_views -- --ignored --exact --nocapture \
+  cargo test -p wordledger --locked --bins a11y_dump_m6::mc_02_a11y_dump_all_views -- --ignored --exact --nocapture \
   2>&1 | tee "$out/a11y-$label.log"
 # Git Bash on Windows hands over a path with backslashes, which a glob misreads.
 check=$(cygpath -u "$out" 2>/dev/null || printf '%s' "$out")

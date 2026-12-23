@@ -119,7 +119,7 @@ impl<S: Shell> Desktop<S> {
 
 /// The title of every reminder notification: the wording around a reminder is the
 /// owner's note, which is the only text of it that is not ours to translate.
-const NOTIFICATION_TITLE: &str = "WordLegger";
+const NOTIFICATION_TITLE: &str = "WordLedger";
 
 impl<S: Shell> ReminderNotifier for Desktop<S> {
     fn notify(&self, reminder: &StoredReminder) -> Result<NotifyOutcome> {

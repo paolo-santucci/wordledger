@@ -337,7 +337,7 @@ fn open_dialog() -> Result<Option<PathBuf>> {
 
 fn folder_dialog() -> Result<Option<PathBuf>> {
     in_apartment(|| {
-        let title = terminated("WordLegger");
+        let title = terminated("WordLedger");
         let mut display = [0_u16; MAX_PATH];
         let request = BROWSEINFOW {
             pszDisplayName: display.as_mut_ptr(),

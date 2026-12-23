@@ -36,7 +36,7 @@ use crate::{SqliteBusinessStore, SqliteBusinessTx, error::sql, sha256_hex};
 
 /// The longest source number kept, in bytes.
 const MAX_NUMBER_BYTES: usize = 64;
-const NUMBER_ID_DOMAIN: &str = "wordlegger.migration.number.v1";
+const NUMBER_ID_DOMAIN: &str = "wordledger.migration.number.v1";
 
 /// Where an opaque payload's bytes are kept: the content store of the dataset
 /// being staged. The composition implements it with its own content writer.

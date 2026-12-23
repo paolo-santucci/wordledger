@@ -13,12 +13,12 @@ import check_release_marker as checker  # noqa: E402
 
 NOT_RELEASABLE = "not-releasable: licence decision open\n"
 DECIDED = "licence: MIT recorded 2026-12-30\n"
-ISS = "AppName=WordLegger ({#ReleaseStatus})\nOutputBaseFilename=WordLegger-{#ReleaseStatus}-1\n"
+ISS = "AppName=WordLedger ({#ReleaseStatus})\nOutputBaseFilename=WordLedger-{#ReleaseStatus}-1\n"
 METAINFO = (
     '<component><id>x</id><custom>'
     '<value key="release-status">not-releasable</value></custom></component>\n'
 )
-DEV_ISS = "AppName=WordLegger (development)\n"
+DEV_ISS = "AppName=WordLedger (development)\n"
 
 
 class ReleaseMarkerTest(unittest.TestCase):
@@ -27,7 +27,7 @@ class ReleaseMarkerTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.write("packaging/RELEASE-STATUS", NOT_RELEASABLE)
-        self.write("packaging/windows/wordlegger.iss", ISS)
+        self.write("packaging/windows/wordledger.iss", ISS)
         self.write("packaging/flatpak/app.metainfo.xml", METAINFO)
 
     def write(self, relative, text):
@@ -42,9 +42,9 @@ class ReleaseMarkerTest(unittest.TestCase):
         self.assertEqual(self.problems(), [])
 
     def test_literal_development_name_without_marker_names_the_file(self):
-        self.write("packaging/windows/wordlegger.iss", DEV_ISS)
+        self.write("packaging/windows/wordledger.iss", DEV_ISS)
         found = self.problems()
-        self.assertTrue(any("wordlegger.iss" in line for line in found), found)
+        self.assertTrue(any("wordledger.iss" in line for line in found), found)
 
     def test_missing_marker_in_metainfo_names_the_file(self):
         self.write("packaging/flatpak/app.metainfo.xml", "<component/>\n")
@@ -69,7 +69,7 @@ class ReleaseMarkerTest(unittest.TestCase):
 
     def test_recorded_decision_allows_absent_marker(self):
         self.write("packaging/RELEASE-STATUS", DECIDED)
-        self.write("packaging/windows/wordlegger.iss", "AppName=WordLegger\n")
+        self.write("packaging/windows/wordledger.iss", "AppName=WordLedger\n")
         self.write("packaging/flatpak/app.metainfo.xml", "<component/>\n")
         self.assertEqual(self.problems(), [])
 

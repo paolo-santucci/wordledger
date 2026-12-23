@@ -559,7 +559,7 @@ impl App {
             // C01–C04: the shell frame carries the product name and language.
             return self.show_ready(ui);
         }
-        ui.heading("WordLegger");
+        ui.heading("WordLedger");
         self.show_language(ui);
         ui.separator();
         if !matches!(self.overlay, Overlay::None) {
@@ -929,7 +929,7 @@ fn spawn_worker(ctx: &egui::Context, startup: &mut Startup) -> Worker {
     let jobs = Dispatch::new(repaint_hook(ctx), Arc::clone(&slot));
     let ctx = ctx.clone();
     let spawned = thread::Builder::new()
-        .name("wordlegger-gui-backend".to_owned())
+        .name("wordledger-gui-backend".to_owned())
         .spawn(move || run_worker(ctx, generation, command_rx, event_tx, &served, &slot));
     if spawned.is_err() {
         startup.unavailable(Failure::BackendUnavailable);

@@ -167,7 +167,7 @@ fn contains(outer: &Path, inner: &Path, folds_case: bool) -> bool {
 }
 
 fn probe_folder(folder: &Path) -> io::Result<bool> {
-    let name = format!(".wordlegger-probe-{}.tmp", RandomIdSource.next_id());
+    let name = format!(".wordledger-probe-{}.tmp", RandomIdSource.next_id());
     let probe = folder.join(&name);
     OpenOptions::new()
         .write(true)

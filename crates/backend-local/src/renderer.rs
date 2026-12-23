@@ -21,7 +21,7 @@ use wl_domain::IdSource;
 use wl_persistence::sha256_hex;
 use wl_platform::RandomIdSource;
 
-const WORKER: &str = "wordlegger-render-worker";
+const WORKER: &str = "wordledger-render-worker";
 
 /// The worker shipped next to this executable.
 pub(crate) fn installed_worker() -> PathBuf {

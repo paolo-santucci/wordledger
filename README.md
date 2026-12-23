@@ -1,8 +1,8 @@
-# WordLegger
+# WordLedger
 
 A local-first business management application for freelance translators, written in Rust. It runs as a desktop app, a command line tool and an MCP server, and keeps your data on your own computer.
 
-> **WordLegger is in early development and not ready for real business data.** There is no release to download, important features are missing, and the data format can still change. Use synthetic data only.
+> **WordLedger is in early development and not ready for real business data.** There is no release to download, important features are missing, and the data format can still change. Use synthetic data only.
 
 ## What works today
 
@@ -22,15 +22,15 @@ A local-first business management application for freelance translators, written
 ## Not yet available
 
 - Expenses and currency settlements
-- Evidence that issued PDFs conform to PDF/A-2u: the validator integration runs a veraPDF that you install and configure yourself (nothing is bundled), and it has not been run against WordLegger's own output yet. Without it only an explicitly chosen ordinary PDF can be issued
+- Evidence that issued PDFs conform to PDF/A-2u: the validator integration runs a veraPDF that you install and configure yourself (nothing is bundled), and it has not been run against WordLedger's own output yet. Without it only an explicitly chosen ordinary PDF can be issued
 - Evidence for the file and document features on Windows, in a Flatpak and on a real display
 - Import from Translation Office 3000
 - MCP tools for business records
 - Signed, released installers or a Flatpak download
 
-The [milestone plan](docs/plans/lp-20261207-wordlegger-mvp-plan.md) sets out the order of the remaining work, and the [product specification](docs/wordlegger-product-spec-v0.18.md) describes the intended first release.
+The [milestone plan](docs/plans/lp-20261207-wordledger-mvp-plan.md) sets out the order of the remaining work, and the [product specification](docs/wordledger-product-spec-v0.18.md) describes the intended first release.
 
-WordLegger is not an accounting or tax compliance product. Italian electronic invoicing (FatturaPA, SDI) and statutory accounting are outside its scope. It is an independent project, not affiliated with or endorsed by the makers of Translation Office 3000.
+WordLedger is not an accounting or tax compliance product. Italian electronic invoicing (FatturaPA, SDI) and statutory accounting are outside its scope. It is an independent project, not affiliated with or endorsed by the makers of Translation Office 3000.
 
 ## Known issues
 
@@ -41,17 +41,17 @@ WordLegger is not an accounting or tax compliance product. Italian electronic in
 You need an x86-64 Linux machine. The development container has everything installed.
 
 ```bash
-git clone --recurse-submodules https://github.com/paolo-santucci/wordlegger.git
-cd wordlegger
+git clone --recurse-submodules https://github.com/paolo-santucci/wordledger.git
+cd wordledger
 podman run -it --rm --init --userns=keep-id:uid=1000,gid=1000 \
-    -v "$PWD":/workspace:Z -v wordlegger-home:/home/dev \
-    ghcr.io/paolo-santucci/wordlegger:latest
+    -v "$PWD":/workspace:Z -v wordledger-home:/home/dev \
+    ghcr.io/paolo-santucci/wordledger:latest
 ```
 
 Inside the container:
 
 ```bash
-wordlegger-bootstrap          # one-time setup
+wordledger-bootstrap          # one-time setup
 ./scripts/build.sh linux
 ./scripts/test.sh linux
 ```
@@ -60,14 +60,14 @@ The [container guide](CONTAINER.md) covers Docker, [airtight-box](https://github
 
 Without the container, on Ubuntu, run `./scripts/setup-dev.sh --linux-only` and then `./scripts/doctor.sh linux`. `rust-toolchain.toml` pins the Rust version and `Cargo.lock` pins the dependencies. The tests also need `age` (or `rage`), `sqlite3`, `unzip`, poppler (`pdftotext`, `pdffonts`) and the Typst CLI 0.14.2 (a test tool only: it recompiles an exported document bundle and is never shipped). A test whose tool is missing fails; setting `WL_ALLOW_MISSING_AGE=1`, `WL_ALLOW_MISSING_TYPST=1` or `WL_ALLOW_MISSING_POPPLER=1` lets a local run go on, reports the check as not verified and is refused in CI.
 
-Windows cross-builds need the Microsoft SDK and CRT. Read the [Microsoft terms](https://go.microsoft.com/fwlink/?LinkId=2086102) first; only if you accept them, run `wordlegger-bootstrap --accept-sdk-license`.
+Windows cross-builds need the Microsoft SDK and CRT. Read the [Microsoft terms](https://go.microsoft.com/fwlink/?LinkId=2086102) first; only if you accept them, run `wordledger-bootstrap --accept-sdk-license`.
 
 ### Try it
 
 Use a development profile, so that test data stays separate:
 
 ```bash
-export WORDLEGGER_DEV_PROFILE=demo
+export WORDLEDGER_DEV_PROFILE=demo
 ./scripts/run.sh linux gui
 ```
 
@@ -78,7 +78,7 @@ Confirm the creation of the dataset in the app. No interface creates one by itse
 Command line access is off until you enable it in the desktop app, as read-only or read-write. Use the same profile in the second terminal.
 
 ```bash
-export WORDLEGGER_DEV_PROFILE=demo
+export WORDLEDGER_DEV_PROFILE=demo
 ./scripts/run.sh linux cli --help
 ./scripts/run.sh linux cli --format table clients list
 ```
@@ -91,10 +91,10 @@ MCP access is off by default and enabled separately from the command line. Enabl
 
 ## Your data
 
-- Data stays in a local SQLite database. WordLegger is designed to work offline, without an account or subscription.
+- Data stays in a local SQLite database. WordLedger is designed to work offline, without an account or subscription.
 - **The live database is not encrypted.** Encryption applies to backup archives.
 - The access settings for the command line and MCP are not a security boundary against other programs running as your user, which can read and change the files directly.
-- You can recover a backup without WordLegger, using standard tools: see the recovery guide in [English](docs/recovery/recovery.en.md) or [Italian](docs/recovery/recovery.it.md).
+- You can recover a backup without WordLedger, using standard tools: see the recovery guide in [English](docs/recovery/recovery.en.md) or [Italian](docs/recovery/recovery.it.md).
 - Keep your age identity file safe. Without it an encrypted backup cannot be opened by anyone.
 
 ## Project layout
@@ -110,7 +110,7 @@ MCP access is off by default and enabled separately from the command line. Enabl
 
 ## Contributing
 
-The project is at an early stage and its scope is set by the specification. Please open an [issue](https://github.com/paolo-santucci/wordlegger/issues) to discuss a change before writing a pull request. [AGENTS.md](AGENTS.md) holds the development rules, including: use synthetic data only, keep Italian and English interface text equivalent, and record only test results you actually ran.
+The project is at an early stage and its scope is set by the specification. Please open an [issue](https://github.com/paolo-santucci/wordledger/issues) to discuss a change before writing a pull request. [AGENTS.md](AGENTS.md) holds the development rules, including: use synthetic data only, keep Italian and English interface text equivalent, and record only test results you actually ran.
 
 Do not put personal data, client data, keys or tokens in issues or pull requests. To report a security problem, open an issue asking for a private contact, without describing the problem.
 
@@ -118,4 +118,4 @@ Do not put personal data, client data, keys or tokens in issues or pull requests
 
 Copyright (C) 2026 Paolo Santucci
 
-WordLegger is free software, licensed under the GNU Affero General Public License, version 3 or (at your option) any later version ([AGPL-3.0-or-later](LICENSE)). It comes with no warranty. Third-party dependencies and bundled fonts keep their own licenses.
+WordLedger is free software, licensed under the GNU Affero General Public License, version 3 or (at your option) any later version ([AGPL-3.0-or-later](LICENSE)). It comes with no warranty. Third-party dependencies and bundled fonts keep their own licenses.

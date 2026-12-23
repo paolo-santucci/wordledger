@@ -7,12 +7,12 @@ This bootstrap is not the final product specification. Resolve uncertain require
 ## Development container
 
 
-The development environment is the image `ghcr.io/paolo-santucci/wordlegger`
+The development environment is the image `ghcr.io/paolo-santucci/wordledger`
 (`container/`, guide `CONTAINER.md`), built by the rules in
 `container/common/RULES.md`. When you work inside it:
 
-- Run `wordlegger-bootstrap` once per container (idempotent; it never needs
-  root) and `wordlegger-smoke-test` when the environment seems broken. Use
+- Run `wordledger-bootstrap` once per container (idempotent; it never needs
+  root) and `wordledger-smoke-test` when the environment seems broken. Use
   `--project` to include the checkout, `--full` for what CI runs.
 - There is **no sudo**. Never try to obtain root, add packages at run time or
   disable SELinux; if a package or tool is missing, change

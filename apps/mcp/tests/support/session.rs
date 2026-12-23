@@ -1,5 +1,5 @@
 //! Shared harness of the MCP process tests: a profile, a session over the real
-//! `wordlegger-mcp` executable, and the helpers that read its replies.
+//! `wordledger-mcp` executable, and the helpers that read its replies.
 //!
 //! These launch the executable, speak newline-delimited JSON-RPC over its
 //! stdin/stdout, and use a dedicated development profile so the tests never
@@ -94,14 +94,14 @@ impl Session {
 
     pub fn start(profile: Profile) -> Self {
         let mut child = Command::new(executable::built_executable(env!(
-            "CARGO_BIN_EXE_wordlegger-mcp"
+            "CARGO_BIN_EXE_wordledger-mcp"
         )))
         .env(DEVELOPMENT_PROFILE_ENV, &profile.name)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("launch wordlegger-mcp");
+        .expect("launch wordledger-mcp");
 
         let stdin = child.stdin.take().expect("child stdin");
         let stdout = child.stdout.take().expect("child stdout");
@@ -149,7 +149,7 @@ impl Session {
             json!({
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": { "name": "wordlegger-phase0-test", "version": "0.0.0" }
+                "clientInfo": { "name": "wordledger-phase0-test", "version": "0.0.0" }
             }),
         );
         assert!(
@@ -301,14 +301,14 @@ impl Drop for Session {
 
 pub fn expect_startup_rejection(profile: Profile) {
     let mut child = Command::new(executable::built_executable(env!(
-        "CARGO_BIN_EXE_wordlegger-mcp"
+        "CARGO_BIN_EXE_wordledger-mcp"
     )))
     .env(DEVELOPMENT_PROFILE_ENV, &profile.name)
     .stdin(Stdio::null())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
     .spawn()
-    .expect("launch wordlegger-mcp");
+    .expect("launch wordledger-mcp");
 
     let deadline = Duration::from_secs(10);
     let mut waited = Duration::ZERO;

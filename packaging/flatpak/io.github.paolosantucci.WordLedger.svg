@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>WordLedger</title>
+  <desc>A blue dictionary with an orange calculator, designed as the WordLedger application icon.</desc>
+  <!-- Dictionary: cover, paper block and binding -->
+  <rect x="14" y="12" width="78" height="104" rx="8" fill="#1a5fb4"/>
+  <path d="M22 100H92V108A8 8 0 0 1 84 116H22A8 8 0 0 1 14 108A8 8 0 0 1 22 100Z" fill="#1a5fb4"/>
+  <path d="M24 102H86V110H24A4 4 0 0 1 24 102Z" fill="#deddda"/>
+  <path d="M24 104H86V108H24A2 2 0 0 1 24 104Z" fill="#f6f5f4"/>
+  <path d="M14 20A8 8 0 0 1 22 12H84A8 8 0 0 1 92 20V100H22A8 8 0 0 0 14 108Z" fill="#3584e4"/>
+  <path d="M14 20A8 8 0 0 1 22 12H28V100H22A8 8 0 0 0 14 108Z" fill="#1c71d8"/>
+  <!-- Letter A: outlined as paths, no external font dependency -->
+  <path transform="translate(-4 0)" fill="#ffffff" fill-rule="evenodd" d="M36 62L49 30H57L70 62H62L59 54H47L44 62ZM49 48H57L53 37Z"/>
+  <rect x="36" y="70" width="30" height="4" rx="2" fill="#99c1f1"/>
+  <rect x="36" y="78" width="20" height="4" rx="2" fill="#99c1f1"/>
+  <!-- Calculator: darker bottom profile, flat top -->
+  <rect x="68" y="44" width="46" height="72" rx="8" fill="#c64600"/>
+  <rect x="68" y="40" width="46" height="72" rx="8" fill="#e66100"/>
+  <rect x="74" y="48" width="34" height="18" rx="4" fill="#241f31"/>
+  <!-- Display: simple, recognizable numeral -->
+  <path d="M96 53H102V61H96Z" fill="none" stroke="#f6f5f4" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Keypad: large geometry legible at small sizes -->
+  <g fill="#f6f5f4">
+    <rect x="74" y="72" width="9" height="8" rx="2"/>
+    <rect x="86" y="72" width="9" height="8" rx="2"/>
+    <rect x="74" y="84" width="9" height="8" rx="2"/>
+    <rect x="86" y="84" width="9" height="8" rx="2"/>
+    <rect x="74" y="96" width="21" height="8" rx="2"/>
+  </g>
+  <rect x="98" y="72" width="10" height="32" rx="2" fill="#ffbe6f"/>
+  <path d="M101 86H105M101 90H105" stroke="#8f3600" stroke-width="2" stroke-linecap="round"/>
+</svg>

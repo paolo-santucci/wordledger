@@ -314,7 +314,7 @@ fn run(byte: u8) -> BackupRunId {
 }
 
 fn partial_of(directory: &Path, run: BackupRunId) -> PathBuf {
-    directory.join(format!(".wordlegger-partial-{}.tmp", run.0))
+    directory.join(format!(".wordledger-partial-{}.tmp", run.0))
 }
 
 #[test]
@@ -325,7 +325,7 @@ fn only_the_partial_copy_of_the_given_run_is_removed() {
         partial_of(&fixture.folder, run(2)),
         fixture
             .folder
-            .join("wordlegger-20260304T050607Z-01010101.zip.age"),
+            .join("wordledger-20260304T050607Z-01010101.zip.age"),
         fixture.folder.join("notes.tmp"),
     ];
     for file in kept.iter().chain([&interrupted]) {

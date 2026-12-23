@@ -100,7 +100,7 @@ fn total_differs() -> Discrepancy {
 fn activation() -> ActivationReport {
     ActivationReport {
         activated_at: UtcTimestamp::from_unix_millis(1_800_000_000_000).expect("a time"),
-        retained_previous: Some("wordlegger-before-import".to_owned()),
+        retained_previous: Some("wordledger-before-import".to_owned()),
         pre_operation: None,
     }
 }
@@ -302,7 +302,7 @@ fn accept_sends_the_displayed_hash_once(language: Language) {
     );
     let prior = desk.catalog().tr_args(
         "migration.done.previous",
-        &[("name", "wordlegger-before-import")],
+        &[("name", "wordledger-before-import")],
     );
     assert!(
         frame.shows(&prior),

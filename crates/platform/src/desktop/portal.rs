@@ -24,7 +24,7 @@ use crate::{RandomIdSource, owner_only::storage_error};
 
 const SERVICE: &str = "org.freedesktop.portal.Desktop";
 const OBJECT: &str = "/org/freedesktop/portal/desktop";
-const TITLE: &str = "WordLegger";
+const TITLE: &str = "WordLedger";
 /// The names of a bus error that mean there is no portal to ask.
 const ABSENT: [&str; 5] = [
     "org.freedesktop.DBus.Error.ServiceUnknown",
@@ -78,7 +78,7 @@ where
         .ok_or(Failure::PortalMissing)?
         .trim_start_matches(':')
         .replace('.', "_");
-    let token = format!("wordlegger_{}", RandomIdSource.next_id()).replace('-', "_");
+    let token = format!("wordledger_{}", RandomIdSource.next_id()).replace('-', "_");
     let handle = format!("{OBJECT}/request/{sender}/{token}");
     let pending = Proxy::new(
         connection,

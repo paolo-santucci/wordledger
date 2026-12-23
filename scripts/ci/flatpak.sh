@@ -6,7 +6,7 @@ set -Eeuo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
 out=${1:?usage: flatpak.sh OUTPUT_DIR}
-app_id=io.github.paolosantucci.WordLegger
+app_id=io.github.paolosantucci.WordLedger
 mkdir -p -- "$out"
 
 # Network is used here only to fetch the crates; the build below is offline.
@@ -14,8 +14,8 @@ cargo vendor --locked vendor >"$out/vendor.log" 2>&1
 
 scripts/package.sh flatpak 2>&1 | tee "$out/flatpak-build.log"
 
-flatpak build-bundle .flatpak-repo "$out/wordlegger.flatpak" "$app_id" 2>&1 | tee -a "$out/flatpak-build.log"
-test -s "$out/wordlegger.flatpak"
+flatpak build-bundle .flatpak-repo "$out/wordledger.flatpak" "$app_id" 2>&1 | tee -a "$out/flatpak-build.log"
+test -s "$out/wordledger.flatpak"
 
 # The manifest takes the metainfo from packaging/flatpak (second source), not from
 # the staged tree, so validate the tracked file.

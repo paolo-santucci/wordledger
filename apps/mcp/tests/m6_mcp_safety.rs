@@ -2,7 +2,7 @@
 //! operation classes and path-free results (FR-03, FR-04, FR-06, FR-07;
 //! NFR-M6-04).
 //!
-//! The tests drive the real `wordlegger-mcp` executable over stdio. Fixtures
+//! The tests drive the real `wordledger-mcp` executable over stdio. Fixtures
 //! are synthetic and the expected values are written by hand.
 
 use serde_json::{Value, json};

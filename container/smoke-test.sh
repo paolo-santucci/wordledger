@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2317,SC2329 # hooks and helpers are called by the framework
 #
-# container/smoke-test.sh — installed as `wordlegger-smoke-test`. The common
+# container/smoke-test.sh — installed as `wordledger-smoke-test`. The common
 # checks (user, environment, git, gh, git-filter-repo, vim, ripgrep and just
 # exercised, host integration, the checkout) come from
-# container/common/lib/smoke.sh; this file adds WordLegger's. Levels, each
+# container/common/lib/smoke.sh; this file adds WordLedger's. Levels, each
 # one including the previous:
 #
 #   (default)   image: the pinned Rust toolchain with rustfmt, Clippy,
@@ -14,7 +14,7 @@
 #               build dependencies, Lavapipe
 #               (a CPU Vulkan device), Wine, the Flatpak runtimes, Xvfb, D-Bus,
 #               the crate cache seed, the per-user environment if
-#               wordlegger-bootstrap has written it (a warning if not). No
+#               wordledger-bootstrap has written it (a warning if not). No
 #               repository, no network.
 #   --project   also the checkout: its toolchain is installed, Cargo.lock is
 #               committed and resolves offline for both targets,
@@ -27,14 +27,14 @@
 #
 # Exit status: 0 when every check passed (warnings allowed), 1 otherwise.
 
-CC_PROJECT=wordlegger
+CC_PROJECT=wordledger
 CC_ENV_VARS=(RUSTUP_HOME WL_PREBUILT_DEV)
 CC_EXTRA_TOOLS=(curl jq shellcheck python3 sqlite3 unzip age age-keygen typst cargo rustc cargo-xwin clang clang-cl lld cmake ninja pkg-config gdb wine vulkaninfo qpdf pdfinfo flatpak flatpak-builder xvfb-run dbus-run-session bash)
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {
     [[ -n "$1" && -f "$1/Cargo.toml" && -f "$1/scripts/setup-dev.sh" ]] \
-        && grep -q 'development setup for WordLegger' "$1/scripts/setup-dev.sh"
+        && grep -q 'development setup for WordLedger' "$1/scripts/setup-dev.sh"
 }
 
 # shellcheck source=lib/smoke.sh
@@ -42,7 +42,7 @@ cc_is_checkout() {
 # shellcheck source=stacks/rust/smoke.sh
 . "$CC_ROOT/stacks/rust/smoke.sh"
 
-WL_DEV_DIR="${WL_DEV_DIR:-$HOME/.local/share/wordlegger-dev}"
+WL_DEV_DIR="${WL_DEV_DIR:-$HOME/.local/share/wordledger-dev}"
 WL_XWIN_VERSION=0.23.1
 WL_TYPST_VERSION=0.14.2
 
@@ -118,7 +118,7 @@ cc_smoke_image() {
     # shellcheck disable=SC2016 # expanded by the inner shell, on purpose
     cc_check "a private session D-Bus starts (dbus-run-session)" dbus-run-session -- sh -c 'test -n "$DBUS_SESSION_BUS_ADDRESS"'
 
-    # Written by wordlegger-bootstrap (scripts/setup-dev.sh): a warning for
+    # Written by wordledger-bootstrap (scripts/setup-dev.sh): a warning for
     # the image alone, required from --project on.
     cc_section "Per-user environment"
     if [[ -r "$WL_DEV_DIR/env.sh" ]]; then
@@ -129,25 +129,25 @@ cc_smoke_image() {
             if [[ -n "$prefix" && -f "$prefix/system.reg" ]]; then
                 cc_ok "Wine prefix initialised ($prefix)"
             else
-                cc_bad "Wine prefix" "env.sh names a Wine prefix that does not exist (${prefix:-?}): run 'wordlegger-bootstrap'"
+                cc_bad "Wine prefix" "env.sh names a Wine prefix that does not exist (${prefix:-?}): run 'wordledger-bootstrap'"
             fi
         else
             cc_ok "Linux-only environment (no Wine prefix configured)"
         fi
     else
-        cc_missing "environment" "no $WL_DEV_DIR/env.sh yet: run 'wordlegger-bootstrap'"
+        cc_missing "environment" "no $WL_DEV_DIR/env.sh yet: run 'wordledger-bootstrap'"
     fi
     if [[ -r "$WL_DEV_DIR/ms-sdk-license-accepted" ]]; then
         cc_ok "Microsoft SDK/CRT licence accepted (Windows cross-builds enabled)"
     else
-        cc_warn "Microsoft SDK/CRT licence not accepted: Windows cross-builds are off ('wordlegger-bootstrap --accept-sdk-license')"
+        cc_warn "Microsoft SDK/CRT licence not accepted: Windows cross-builds are off ('wordledger-bootstrap --accept-sdk-license')"
     fi
 }
 
 # --project and --full, run inside the checkout.
 cc_smoke_project() {
     local bin
-    cc_section "WordLegger checkout"
+    cc_section "WordLedger checkout"
     cc_rust_project_smoke --locked --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc
     if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
         cc_ok "Cargo.lock is committed"
@@ -167,7 +167,7 @@ cc_smoke_project() {
         cc_check "cargo clippy -D warnings" cargo clippy --workspace --all-targets --locked -- -D warnings
         cc_check "cargo test --workspace --locked" cargo test --workspace --locked
         cc_check "cargo build --workspace --release --locked" cargo build --workspace --release --locked
-        for bin in wordlegger wordlegger-cli wordlegger-mcp wordlegger-render-worker; do
+        for bin in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
             cc_check "release executable built: $bin" test -x "target/release/$bin"
         done
         if [[ -r "$WL_DEV_DIR/ms-sdk-license-accepted" ]]; then

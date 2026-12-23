@@ -146,7 +146,7 @@ class MetadataRules(unittest.TestCase):
 class AdapterClosureRules(unittest.TestCase):
     """GUI, CLI and MCP link no Typst compiler or WebAssembly engine (FR-12)."""
 
-    ADAPTERS = ("wordlegger", "wordlegger-cli", "wordlegger-mcp")
+    ADAPTERS = ("wordledger", "wordledger-cli", "wordledger-mcp")
 
     def test_adapters_cover_every_graphical_and_external_executable(self):
         self.assertEqual(set(architecture.COMPILER_FREE_CRATES), set(self.ADAPTERS))
@@ -169,7 +169,7 @@ class AdapterClosureRules(unittest.TestCase):
         metadata = document()
         add_resolved(metadata, "wl-backend-local", "typst")
         errors = architecture.check_metadata(metadata)
-        self.assertTrue(any(error.startswith("wordlegger: ") and "typst" in error for error in errors))
+        self.assertTrue(any(error.startswith("wordledger: ") and "typst" in error for error in errors))
 
     def test_parser_crates_are_not_a_compiler(self):
         for crate in ("typst-syntax", "typst-timing", "typst-utils"):
@@ -187,7 +187,7 @@ class AdapterClosureRules(unittest.TestCase):
     def test_the_worker_may_link_the_compiler(self):
         metadata = document()
         for crate in ("typst", "typst-render", "wasmi"):
-            add_resolved(metadata, "wordlegger-render-worker", crate)
+            add_resolved(metadata, "wordledger-render-worker", crate)
         self.assertEqual(architecture.check_metadata(metadata), [])
 
 
@@ -202,20 +202,20 @@ class WorkerClosureRules(unittest.TestCase):
                 add_resolved(metadata, "wl-documents", crate)
                 errors = architecture.check_metadata(metadata)
                 self.assertTrue(
-                    any(error.startswith("wordlegger-render-worker: banned transitive dependency "
+                    any(error.startswith("wordledger-render-worker: banned transitive dependency "
                                          + crate) for error in errors),
                     errors,
                 )
 
     def test_a_workspace_persistence_edge_from_the_worker_fails(self):
         metadata = document()
-        add_direct(metadata, "wordlegger-render-worker", "wl-persistence")
+        add_direct(metadata, "wordledger-render-worker", "wl-persistence")
         errors = architecture.check_metadata(metadata)
-        self.assertTrue(any("wordlegger-render-worker: unexpected internal edges" in e for e in errors))
+        self.assertTrue(any("wordledger-render-worker: unexpected internal edges" in e for e in errors))
 
     def test_a_dev_dependency_of_the_worker_is_exempt(self):
         metadata = document()
-        add_resolved(metadata, "wordlegger-render-worker", "tokio", "dev")
+        add_resolved(metadata, "wordledger-render-worker", "tokio", "dev")
         self.assertEqual(architecture.check_metadata(metadata), [])
 
 
@@ -245,10 +245,10 @@ FIXTURE_ROWS = tuple(
 def inventoried_document():
     metadata = document()
     for name, version, licence in FIXTURE_ROWS:
-        add_resolved(metadata, "wordlegger-render-worker", name)
+        add_resolved(metadata, "wordledger-render-worker", name)
         next(entry for entry in metadata["packages"] if entry["name"] == name).update(
             version=version, license=licence)
-    add_resolved(metadata, "wordlegger-render-worker", "typst")
+    add_resolved(metadata, "wordledger-render-worker", "typst")
     package = next(entry for entry in metadata["packages"] if entry["name"] == "typst")
     package.update(version="0.14.2", license="Apache-2.0", source="registry+x")
     return metadata
@@ -453,7 +453,7 @@ class SourceRules(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         for package_list in architecture.PACKAGE_LISTS:
-            self.write(package_list, "wordlegger wordlegger-cli\n")
+            self.write(package_list, "wordledger wordledger-cli\n")
 
     def write(self, relative, text):
         path = self.root / relative
@@ -637,9 +637,9 @@ class SourceRules(unittest.TestCase):
     def test_diagnostics_in_a_package_list_fails(self):
         for package_list in architecture.PACKAGE_LISTS:
             with self.subTest(package_list=package_list):
-                self.write(package_list, "wordlegger-diagnostics\n")
-                self.assert_single_error(package_list, "wordlegger-diagnostics")
-                self.write(package_list, "wordlegger\n")
+                self.write(package_list, "wordledger-diagnostics\n")
+                self.assert_single_error(package_list, "wordledger-diagnostics")
+                self.write(package_list, "wordledger\n")
 
     def test_missing_package_list_fails(self):
         (self.root / architecture.PACKAGE_LISTS[0]).unlink()
@@ -691,19 +691,19 @@ class FrArch05DependencyRules(unittest.TestCase):
                     errors,
                 )
                 self.assertTrue(
-                    any(e.startswith("wordlegger-cli: banned transitive dependency tokio") for e in errors),
+                    any(e.startswith("wordledger-cli: banned transitive dependency tokio") for e in errors),
                     errors,
                 )
-                self.assertFalse(any(e.startswith("wordlegger-mcp:") for e in errors), errors)
+                self.assertFalse(any(e.startswith("wordledger-mcp:") for e in errors), errors)
 
     def test_fr_arch_05_tokio_in_the_mcp_closure_alone_passes(self):
         metadata = document()
-        add_direct(metadata, "wordlegger-mcp", "tokio")
-        add_resolved(metadata, "wordlegger-mcp", "tokio")
+        add_direct(metadata, "wordledger-mcp", "tokio")
+        add_resolved(metadata, "wordledger-mcp", "tokio")
         self.assertEqual(self.errors(metadata), [])
 
     def test_fr_arch_05_a_third_internal_crate_in_an_adapter_fails(self):
-        for adapter in ("wordlegger", "wordlegger-cli", "wordlegger-mcp", "wordlegger-diagnostics"):
+        for adapter in ("wordledger", "wordledger-cli", "wordledger-mcp", "wordledger-diagnostics"):
             for crate in ("wl-tabular", "wl-migration", "wl-persistence"):
                 with self.subTest(adapter=adapter, crate=crate):
                     metadata = document()
@@ -732,18 +732,18 @@ class FrArch05DependencyRules(unittest.TestCase):
 
     def test_fr_arch_05_tokio_own_dependencies_are_not_walked_from_the_mcp_closure(self):
         metadata = document()
-        add_direct(metadata, "wordlegger-mcp", "tokio")
-        add_resolved(metadata, "wordlegger-mcp", "tokio")
+        add_direct(metadata, "wordledger-mcp", "tokio")
+        add_resolved(metadata, "wordledger-mcp", "tokio")
         add_resolved(metadata, "tokio", "socket2")
         errors = self.errors(metadata)
-        self.assertFalse(any(e.startswith("wordlegger-mcp:") for e in errors), errors)
+        self.assertFalse(any(e.startswith("wordledger-mcp:") for e in errors), errors)
 
     def test_fr_arch_05_a_network_crate_beside_tokio_in_the_mcp_closure_fails(self):
         metadata = document()
-        add_resolved(metadata, "wordlegger-mcp", "tokio")
-        add_resolved(metadata, "wordlegger-mcp", "hyper")
+        add_resolved(metadata, "wordledger-mcp", "tokio")
+        add_resolved(metadata, "wordledger-mcp", "hyper")
         errors = self.errors(metadata)
-        self.assertTrue(any(e.startswith("wordlegger-mcp: banned transitive dependency hyper") for e in errors), errors)
+        self.assertTrue(any(e.startswith("wordledger-mcp: banned transitive dependency hyper") for e in errors), errors)
 
     def test_fr_arch_05_tabular_may_use_only_csv_zip_and_quick_xml(self):
         for crate in ("csv", "zip", "quick-xml"):

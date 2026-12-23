@@ -13,13 +13,13 @@ Evidence for the final acceptance of Plan B (UI canon compliance, TASK-41). Ever
 |---|---|---|---|
 | 1 | `cargo fmt --all --check` | 0 | PASS: no diff |
 | 2 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | 0 | PASS: no warnings |
-| 3 | `cargo test --workspace --locked --features wl-backend-api/mock` | 0 | PASS: 3881 passed, 0 failed, 17 ignored, summed over 477 result lines (every package, including wl-backend-api with the mock feature, wl-persistence, wl-backend-local, wl-documents and render-worker). The GUI binary `wordlegger`: 1456 passed, 0 failed, 2 ignored |
-| 4 | `cargo test -p wordlegger -p wl-design-system --locked` (NFR-15 gate) | 0 | PASS: 1470 passed, 0 failed, 2 ignored (baseline 759 passed, 0 failed, 2 ignored on 22e3d4e: the passed count grew and the ignored count is unchanged) |
+| 3 | `cargo test --workspace --locked --features wl-backend-api/mock` | 0 | PASS: 3881 passed, 0 failed, 17 ignored, summed over 477 result lines (every package, including wl-backend-api with the mock feature, wl-persistence, wl-backend-local, wl-documents and render-worker). The GUI binary `wordledger`: 1456 passed, 0 failed, 2 ignored |
+| 4 | `cargo test -p wordledger -p wl-design-system --locked` (NFR-15 gate) | 0 | PASS: 1470 passed, 0 failed, 2 ignored (baseline 759 passed, 0 failed, 2 ignored on 22e3d4e: the passed count grew and the ignored count is unchanged) |
 | 5 | `python3 tests/check_architecture.py` | 0 | PASS: "Production dependency and source boundaries verified for 18 workspace packages" |
 | 6 | `python3 tests/check_catalogs.py` | 0 | PASS: 87 files, 2824 contexts, 22 plural, 2756 used in code, 3 dynamic prefixes, 45 identical it/en (flagged for review), findings 0 |
 | 7 | `python3 tests/test_canon_amendment.py` | 0 | PASS: 15 tests, OK |
 | 8 | `python3 -m unittest discover -s tests` (real index) | 1 | FAIL, expected: 360 run, 1 failure, `test_package_sources.PackageSourcesTest.test_build_inputs_are_staged` ("apps/gui/src/features/templates/templates_tests/lists.rs needs apps/gui/src/features/templates/lists.rs"). The file exists but is untracked, so the check reads it as not staged |
-| 9 | same command with `GIT_INDEX_FILE` set to a scratch copy of the index where `git add -A` staged every new file except `.agents-*`, `.claude`, `.obsidian`, `.opencode`, `docs/.drafts`, `docs/references`, `docs/sessions` and `wordlegger.svg` | 0 | PASS: 360 run, OK. The real index was not touched |
+| 9 | same command with `GIT_INDEX_FILE` set to a scratch copy of the index where `git add -A` staged every new file except `.agents-*`, `.claude`, `.obsidian`, `.opencode`, `docs/.drafts`, `docs/references`, `docs/sessions` and `wordledger.svg` | 0 | PASS: 360 run, OK. The real index was not touched |
 
 Notes:
 

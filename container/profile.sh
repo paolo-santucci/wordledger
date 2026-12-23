@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 #
-# container/profile.sh — installed as /etc/profile.d/10-wordlegger.sh and
+# container/profile.sh — installed as /etc/profile.d/10-wordledger.sh and
 # sourced from /etc/bash.bashrc.
 #
 # The image sets these variables with ENV, but not every way of entering a
@@ -39,7 +39,7 @@ esac
 export PATH
 
 # The per-user environment that scripts/setup-dev.sh writes
-# (~/.local/share/wordlegger-dev/env.sh: Wine prefix, Lavapipe, cargo-xwin)
+# (~/.local/share/wordledger-dev/env.sh: Wine prefix, Lavapipe, cargo-xwin)
 # is NOT sourced here: it forces software Vulkan, which suits Wine but not a
 # native GUI with a real GPU. The repository scripts load it themselves;
 # source it by hand when you need it in a shell.

@@ -9,17 +9,17 @@ cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 out=${1:?usage: offline.sh OUTPUT_DIR}
 mkdir -p -- "$out"
 trace="$out/strace-network.log"
-cli=$PWD/target/release/wordlegger-cli
+cli=$PWD/target/release/wordledger-cli
 test -x "$cli"
 
 profile=$(mktemp -d)
 trap 'rm -rf -- "$profile"' EXIT
 export XDG_DATA_HOME=$profile/data XDG_CONFIG_HOME=$profile/config XDG_CACHE_HOME=$profile/cache
-export WORDLEGGER_DEV_PROFILE=ci-offline
+export WORDLEDGER_DEV_PROFILE=ci-offline
 export WL_OFFLINE_CLI=$cli
 
 # A fresh profile denies the CLI: create its dataset and allow reads first.
-cargo test -p wordlegger-cli --locked --test offline_setup -- \
+cargo test -p wordledger-cli --locked --test offline_setup -- \
   --ignored --exact prepare_offline_profile
 
 # strace follows every child (-f); only the network calls are recorded. The

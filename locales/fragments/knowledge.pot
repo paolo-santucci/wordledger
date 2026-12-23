@@ -1,7 +1,7 @@
-# Messages of the knowledge fragment of WordLegger.
+# Messages of the knowledge fragment of WordLedger.
 msgid ""
 msgstr ""
-"Project-Id-Version: WordLegger\n"
+"Project-Id-Version: WordLedger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-16 00:00+0000\n"
 "PO-Revision-Date: 2026-12-16 00:00+0000\n"
@@ -118,7 +118,7 @@ msgid "Delete article"
 msgstr ""
 
 msgctxt "knowledge.conflict.title"
-msgid "Edited outside WordLegger"
+msgid "Edited outside WordLedger"
 msgstr ""
 
 msgctxt "knowledge.conflict.article"

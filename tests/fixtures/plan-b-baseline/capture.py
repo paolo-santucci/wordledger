@@ -62,7 +62,7 @@ def help_tree(binary, environment, path=()):
         [str(binary), *path, "--help"],
         env=environment, check=True, capture_output=True, text=True,
     ).stdout
-    command = " ".join(["wordlegger-cli", *path, "--help"])
+    command = " ".join(["wordledger-cli", *path, "--help"])
     tree = "$ %s\n%s\n" % (command, text)
     return tree + "".join(
         help_tree(binary, environment, (*path, name)) for name in subcommands(text)
@@ -92,11 +92,11 @@ def capture(source, out, target_dir):
             NO_COLOR="1",
         )
         for command in (
-            ["build", "--locked", "-p", "wordlegger-cli"],
-            ["test", "--locked", "-p", "wordlegger-mcp", "--test", HELPER.stem],
+            ["build", "--locked", "-p", "wordledger-cli"],
+            ["test", "--locked", "-p", "wordledger-mcp", "--test", HELPER.stem],
         ):
             subprocess.run(["cargo", *command], cwd=tree, env=environment, check=True)
-        binary = Path(environment["CARGO_TARGET_DIR"]) / "debug" / "wordlegger-cli"
+        binary = Path(environment["CARGO_TARGET_DIR"]) / "debug" / "wordledger-cli"
         out.mkdir(parents=True, exist_ok=True)
         (out / "catalog-identity.json").write_text(catalog_identity(source), encoding="utf-8")
         (out / "cli-help.txt").write_text(help_tree(binary, environment), encoding="utf-8")
