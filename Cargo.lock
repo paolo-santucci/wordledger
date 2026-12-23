@@ -7401,7 +7401,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordlegger"
+name = "wordledger"
 version = "0.1.0"
 dependencies = [
  "eframe",
@@ -7412,7 +7412,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordlegger-cli"
+name = "wordledger-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -7424,7 +7424,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordlegger-diagnostics"
+name = "wordledger-diagnostics"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -7434,7 +7434,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordlegger-mcp"
+name = "wordledger-mcp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -7448,7 +7448,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordlegger-render-worker"
+name = "wordledger-render-worker"
 version = "0.1.0"
 dependencies = [
  "libc",

@@ -43,7 +43,7 @@ fi
 build_linux() {
   say "Building Linux ($profile)..."
   cargo build "${flags[@]}"
-  say "Linux binaries: target/$profile/{wordlegger,wordlegger-cli,wordlegger-mcp,wordlegger-render-worker}"
+  say "Linux binaries: target/$profile/{wordledger,wordledger-cli,wordledger-mcp,wordledger-render-worker}"
 }
 
 build_windows() {

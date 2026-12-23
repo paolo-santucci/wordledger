@@ -9,7 +9,10 @@ use wl_domain::{DatasetSummary, RecordId, UtcTimestamp};
 use crate::files::rejected;
 use crate::layout;
 
-const FORMAT: &str = "wordlegger-archive";
+const FORMAT: &str = "wordledger-archive";
+/// The identifier archives carried before the application was renamed; they
+/// stay readable, so a backup made earlier can still be restored.
+const LEGACY_FORMAT: &str = "wordlegger-archive";
 const FORMAT_VERSION: u32 = 1;
 const EMPTY: &str = "empty";
 const EXCLUDED: [&str; 3] = ["access.sqlite", "profile.sqlite", "identity"];
@@ -104,7 +107,7 @@ pub(crate) fn encode(manifest: &ArchiveManifest, entries: &[ManifestEntry]) -> R
 pub(crate) fn decode(bytes: &[u8]) -> Result<ArchiveManifest> {
     let invalid = || rejected(ArchiveRejection::ManifestInvalid);
     let header: Header = serde_json::from_slice(bytes).map_err(|_| invalid())?;
-    if header.format != FORMAT {
+    if header.format != FORMAT && header.format != LEGACY_FORMAT {
         return Err(invalid());
     }
     if header.format_version != FORMAT_VERSION {

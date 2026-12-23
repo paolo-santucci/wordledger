@@ -1359,9 +1359,9 @@ fn without(source: &str, context: &str) -> String {
 
 #[test]
 fn home_and_dashboard_still_differ_without_their_italian_entries() {
-    let shared_it = include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po");
+    let shared_it = include_str!("../../../../locales/it/LC_MESSAGES/wordledger.po");
     let dashboard_it = include_str!("../../../../locales/it/LC_MESSAGES/fragments/dashboard.po");
-    let shared_en = include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po");
+    let shared_en = include_str!("../../../../locales/en/LC_MESSAGES/wordledger.po");
     let dashboard_en = include_str!("../../../../locales/en/LC_MESSAGES/fragments/dashboard.po");
     let italian = [
         without(shared_it, "app.page.home"),

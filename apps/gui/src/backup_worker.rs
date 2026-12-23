@@ -86,7 +86,7 @@ impl<B: BackupAdmin + Sync> Jobs<'_, '_, B> {
         }
         let (backend, emit, running) = (self.backend, self.emit, self.running);
         let spawned = thread::Builder::new()
-            .name("wordlegger-gui-backup".to_owned())
+            .name("wordledger-gui-backup".to_owned())
             .spawn_scoped(self.scope, move || {
                 run_backup(backend, emit, running, trigger);
             });

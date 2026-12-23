@@ -2,7 +2,7 @@
 //! `apps/mcp/tests/` of a throwaway copy of the sources and runs it there; it is
 //! never compiled from this directory.
 //!
-//! It asks the real `wordlegger-mcp` executable for `tools/list` in each mode
+//! It asks the real `wordledger-mcp` executable for `tools/list` in each mode
 //! that offers tools, and writes the replies to `WL_MCP_DUMP`.
 
 use serde_json::{Map, Value, json};

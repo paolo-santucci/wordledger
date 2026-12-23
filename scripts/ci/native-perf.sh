@@ -10,6 +10,6 @@ label=${2:?usage: native-perf.sh OUTPUT_DIR LABEL}
 mkdir -p -- "$out"
 
 WL_PERF_ENFORCE=1 WL_PERF_JSON="$out/perf-$label.json" \
-  cargo test -p wordlegger --release --locked --bins perf_m6::mc_02_perf_100k_native -- --ignored --exact --nocapture \
+  cargo test -p wordledger --release --locked --bins perf_m6::mc_02_perf_100k_native -- --ignored --exact --nocapture \
   2>&1 | tee "$out/perf-$label.log"
 test -s "$out/perf-$label.json"

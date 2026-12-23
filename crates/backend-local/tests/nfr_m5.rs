@@ -186,7 +186,7 @@ fn nfr_m5_08_the_same_inputs_print_the_same_document() {
 fn release_worker() -> PathBuf {
     let status = Command::new(env!("CARGO"))
         .args(["build", "--quiet", "--locked", "--release"])
-        .args(["-p", "wordlegger-render-worker"])
+        .args(["-p", "wordledger-render-worker"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .status()
         .unwrap();
@@ -194,7 +194,7 @@ fn release_worker() -> PathBuf {
     let test = env::current_exe().unwrap();
     let directory = test.ancestors().find(|path| path.ends_with("release"));
     let worker = directory.expect("a release test executable").join(format!(
-        "wordlegger-render-worker{}",
+        "wordledger-render-worker{}",
         env::consts::EXE_SUFFIX
     ));
     assert!(fs::metadata(&worker).is_ok(), "{}", worker.display());

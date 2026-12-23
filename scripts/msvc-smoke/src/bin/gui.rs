@@ -5,7 +5,7 @@ struct Probe { adapter: String, confirmed: Arc<AtomicBool> }
 impl eframe::App for Probe {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading("WordLegger / Wine rendering test");
+            ui.heading("WordLedger / Wine rendering test");
             ui.label(&self.adapter);
             ui.separator();
             ui.label("Check that this text and button are rendered correctly.");
@@ -25,13 +25,13 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default().with_inner_size([600.0, 220.0]),
         ..Default::default()
     };
-    eframe::run_native("WordLegger rendering smoke test", opts, Box::new(move |cc| {
+    eframe::run_native("WordLedger rendering smoke test", opts, Box::new(move |cc| {
         let info = cc.wgpu_render_state.as_ref().expect("wgpu required").adapter.get_info();
         assert_eq!(info.backend, wgpu::Backend::Vulkan);
         assert_eq!(info.device_type, wgpu::DeviceType::Cpu, "CPU Vulkan adapter required: {info:?}");
         Ok(Box::new(Probe { adapter: format!("{} | {:?} | {:?}", info.name, info.backend, info.device_type), confirmed: flag }))
     }))?;
-    if confirmed.load(Ordering::SeqCst) { println!("WORDLEGGER_WGPU_CPU_OK"); }
+    if confirmed.load(Ordering::SeqCst) { println!("WORDLEDGER_WGPU_CPU_OK"); }
     else { std::process::exit(2); }
     Ok(())
 }

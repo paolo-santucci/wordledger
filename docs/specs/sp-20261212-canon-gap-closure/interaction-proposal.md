@@ -1,6 +1,6 @@
 # Interaction proposal: seven UI canon gaps
 
-Target: `docs/canon/ui-design-bible.md` (UI-CANON-0.5). Authority: `docs/wordlegger-product-spec-v0.18.md`.
+Target: `docs/canon/ui-design-bible.md` (UI-CANON-0.5). Authority: `docs/wordledger-product-spec-v0.18.md`.
 Status: proposal for ui-designer, not canon. Desk analysis only; no user research, so user goals below are design assumptions.
 
 ## 0. Verification and shared conventions
@@ -32,26 +32,26 @@ Conventions for all gaps:
 
 | State | Content | Actions (first = safe default) |
 |---|---|---|
-| Upgrade required | Explanation, forward-only warning | Close WordLegger / Back up and upgrade |
+| Upgrade required | Explanation, forward-only warning | Close WordLedger / Back up and upgrade |
 | Backing up, upgrading | Named stage, indeterminate progress (C70) | None after the commit boundary; closing is explained |
 | Pre-upgrade backup failed | Hand off to V126 | See V126 amendment |
-| Newer schema | No business data rendered | Close WordLegger / Copy diagnostics |
-| Upgrade failed, rollback confirmed | Data unchanged, backup location | Close WordLegger / Retry upgrade / Copy diagnostics |
-| Upgrade failed, state not confirmed | No "unchanged" claim; writes refused | Close WordLegger / Restore a backup (V70) / Copy diagnostics |
+| Newer schema | No business data rendered | Close WordLedger / Copy diagnostics |
+| Upgrade failed, rollback confirmed | Data unchanged, backup location | Close WordLedger / Retry upgrade / Copy diagnostics |
+| Upgrade failed, state not confirmed | No "unchanged" claim; writes refused | Close WordLedger / Restore a backup (V70) / Copy diagnostics |
 
 Fields, all read-only: database schema version; highest version this app supports; app version; failed stage; sanitized reason; pre-upgrade backup (location, verification time, or "Not available"). No editable fields.
 
 | Key | English | Italiano |
 |---|---|---|
-| Newer title | This database needs a newer WordLegger | Questo database richiede una versione più recente di WordLegger |
-| Newer body | A newer version of WordLegger saved this data. This version will not change it. Install a newer version to open it. | Questi dati sono stati salvati da una versione più recente di WordLegger. Questa versione non li modificherà. Installa una versione più recente per aprirli. |
+| Newer title | This database needs a newer WordLedger | Questo database richiede una versione più recente di WordLedger |
+| Newer body | A newer version of WordLedger saved this data. This version will not change it. Install a newer version to open it. | Questi dati sono stati salvati da una versione più recente di WordLedger. Questa versione non li modificherà. Installa una versione più recente per aprirli. |
 | Upgrade title | Database upgrade required | È necessario aggiornare il database |
-| Upgrade body | WordLegger will first create and verify a backup. After the upgrade, earlier versions cannot use this database. | WordLegger creerà e verificherà prima un backup. Dopo l'aggiornamento, le versioni precedenti non potranno usare questo database. |
+| Upgrade body | WordLedger will first create and verify a backup. After the upgrade, earlier versions cannot use this database. | WordLedger creerà e verificherà prima un backup. Dopo l'aggiornamento, le versioni precedenti non potranno usare questo database. |
 | Failed, unchanged | The upgrade failed. Your data has not been changed. | Aggiornamento non riuscito. I tuoi dati non sono stati modificati. |
 | Failed, unconfirmed | The upgrade failed and the database state could not be confirmed. Restore the verified backup. | Aggiornamento non riuscito e non è stato possibile verificare lo stato del database. Ripristina il backup verificato. |
-| Actions | Close WordLegger / Back up and upgrade / Retry upgrade | Chiudi WordLegger / Esegui backup e aggiorna / Riprova l'aggiornamento |
+| Actions | Close WordLedger / Back up and upgrade / Retry upgrade | Chiudi WordLedger / Esegui backup e aggiorna / Riprova l'aggiornamento |
 
-**Amend V126.** For the upgrade operation, Cancel reads "Close WordLegger". Add "Choose backup destination" (to V124/V85) for users who deferred onboarding; without it BAK-12 leaves no way forward.
+**Amend V126.** For the upgrade operation, Cancel reads "Close WordLedger". Add "Choose backup destination" (to V124/V85) for users who deferred onboarding; without it BAK-12 leaves no way forward.
 **Amend V70.** A backup with a newer schema fails verification with the newer-schema message; Activate stays unavailable. **Amend C74** to include these error classes. CLI and MCP refusal is backend behavior, outside the bible.
 
 ## 2. MIG-03: needs-review legacy values
@@ -204,14 +204,14 @@ Actions: stage 1 Cancel (default) / Verify archive; final stage Cancel (default)
 
 ## 7. MCP-04: provider disclosure (amend V38, V87, C57)
 
-**Clause.** "No automatic transfer to model providers by WordLegger; the external MCP client may transmit authorized tool results to its provider, which must be disclosed to the user."
+**Clause.** "No automatic transfer to model providers by WordLedger; the external MCP client may transmit authorized tool results to its provider, which must be disclosed to the user."
 **User and goal.** A translator bound to client confidentiality deciding whether to let an assistant read business data.
 **Flow and fields.** V38 MCP group: a read-only helper text below the radio group, visible in every mode including Disabled, so it precedes the choice; it is the group's accessible description. V87: the same sentence for each MCP increase. Add a V87 variant for Disabled to Read-only (current title covers only read and write). No disclosure on the CLI group, no acknowledgement checkbox, and nothing to edit.
 Actions: Cancel (default, initial focus) / Confirm access; Esc cancels. States: unchanged §7.1 pending, failed and policy-unavailable (V88). Restricting access needs no dialog.
 
 | Key | English | Italiano |
 |---|---|---|
-| Disclosure | WordLegger sends nothing to AI providers itself. Your MCP client may send the results it is authorized to read to its provider. | WordLegger non invia nulla ai fornitori di IA. Il tuo client MCP può inviare al proprio fornitore i risultati che è autorizzato a leggere. |
+| Disclosure | WordLedger sends nothing to AI providers itself. Your MCP client may send the results it is authorized to read to its provider. | WordLedger non invia nulla ai fornitori di IA. Il tuo client MCP può inviare al proprio fornitore i risultati che è autorizzato a leggere. |
 | Read-only title | Allow MCP read-only access? | Consentire a MCP l'accesso in sola lettura? |
 | Read-only body | Allows structured reads and simulations only. No exports, backups or changes; CLI unchanged. | Consente solo letture strutturate e simulazioni. Nessuna esportazione, backup o modifica; CLI invariata. |
 

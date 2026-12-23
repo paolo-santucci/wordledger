@@ -7,7 +7,7 @@
 **Status**: archived
 **Archived-date**: 2026-12-12
 **Estimated effort**: ≤2h total (content-heavy: ~250 requirement rows, ≥116 coverage rows)
-**Origin**: LP milestone 1, `docs/plans/lp-20261207-wordlegger-mvp-plan.md` §6 (MC-01, MC-02, MC-03); assessment `docs/specs/sp-20261212-m1-baseline-traceability-assessment/` (`consolidated-inputs.md`, `canon-review.md`, `evidence-review.md`)
+**Origin**: LP milestone 1, `docs/plans/lp-20261207-wordledger-mvp-plan.md` §6 (MC-01, MC-02, MC-03); assessment `docs/specs/sp-20261212-m1-baseline-traceability-assessment/` (`consolidated-inputs.md`, `canon-review.md`, `evidence-review.md`)
 
 ---
 
@@ -41,9 +41,9 @@ Summary of what it fixes (the file is authoritative; quote it, do not paraphrase
 
 ```python
 # Inputs (read only)
-LP_SPEC      = "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
-LP_PLAN      = "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
-PRODUCT_SPEC = "docs/wordlegger-product-spec-v0.18.md"
+LP_SPEC      = "docs/specs/lp-20261207-wordledger-mvp-spec.md"
+LP_PLAN      = "docs/plans/lp-20261207-wordledger-mvp-plan.md"
+PRODUCT_SPEC = "docs/wordledger-product-spec-v0.18.md"
 CANON_VIEWS  = "docs/canon/mockup/views.json"          # 99 views, list of {"id": "V01", "title": ...}
 
 # Outputs
@@ -113,7 +113,7 @@ Finding-ID convention (avoids the C1/C1 collision between the two reviews): cano
 | Task | Owns (create/modify) | Reads (no modify) |
 |------|---------------------|-------------------|
 | T-01 | `tests/check_traceability.py`, `tests/test_check_traceability.py` | `tests/traceability_contract.py`, LP spec, LP plan, v0.18 spec, `docs/canon/mockup/views.json` |
-| T-02 | `docs/traceability/requirement-test-matrix.md` | contract, checker, LP spec/plan, v0.18 spec, `evidence-review.md`, `consolidated-inputs.md`, `docs/PHASE-0-VALIDATION.md`, `packaging/windows/wordlegger.iss`, `.github/workflows/ci.yml`, all `*.rs` test sources |
+| T-02 | `docs/traceability/requirement-test-matrix.md` | contract, checker, LP spec/plan, v0.18 spec, `evidence-review.md`, `consolidated-inputs.md`, `docs/PHASE-0-VALIDATION.md`, `packaging/windows/wordledger.iss`, `.github/workflows/ci.yml`, all `*.rs` test sources |
 | T-03 | `docs/traceability/canon-coverage-matrix.md` | contract, checker, LP spec, v0.18 spec, `canon-review.md`, `docs/canon/ui-design-bible.md`, `docs/canon/mockup/*.json`, `docs/canon/mockup/mockup-gallery.md` |
 | T-04 | `docs/traceability/README.md`; the `FR-TEST-03` row of `docs/traceability/requirement-test-matrix.md` (after T-02 has finished) | everything above |
 
@@ -127,7 +127,7 @@ T-02 and T-03 are the only parallel pair; they share no owned file. `tests/trace
 
 **Agent**: test-writer-fixer
 **Owns**: `tests/check_traceability.py`, `tests/test_check_traceability.py`
-**Reads**: `tests/traceability_contract.py`, `docs/specs/lp-20261207-wordlegger-mvp-spec.md`, `docs/plans/lp-20261207-wordlegger-mvp-plan.md`, `docs/wordlegger-product-spec-v0.18.md`, `docs/canon/mockup/views.json`, `tests/check_architecture.py` (style only)
+**Reads**: `tests/traceability_contract.py`, `docs/specs/lp-20261207-wordledger-mvp-spec.md`, `docs/plans/lp-20261207-wordledger-mvp-plan.md`, `docs/wordledger-product-spec-v0.18.md`, `docs/canon/mockup/views.json`, `tests/check_architecture.py` (style only)
 **Contract refs**: every constant in §3.1; `RequirementRow`, `CoverageRow`, `UnmappedView`; the checker public API
 **Tech context**: Python 3.12 stdlib CLI + `unittest` (no pytest available); markdown pipe-table parsing; mirrors `tests/check_architecture.py` (runs `cargo` via `subprocess` with an argument list, prints errors, exits non-zero)
 
@@ -195,7 +195,7 @@ T-02 and T-03 are the only parallel pair; they share no owned file. `tests/trace
 
 **Then implement**:
 Write the file with: a short preamble (date, HEAD, dirty-file note, legend pointing at the contract), a `## Phase 0 evidence (MC-03)` section restating the five rows with the full commands and outputs, and the `## Matrix` table of 250 rows ordered LP FR, NFR, then v0.18 acceptance IDs in spec order. Milestones for FR/NFR come from the LP briefs (NFR-04 is in none: pick one, note it, and list it for the owner); milestones for acceptance IDs come from the LP spec §6 phase-gate table. Existing tests are cited as `rust:<name>` from the real `--list` output and give at most `PARTIAL` unless they fully prove the requirement at a recorded commit; everything else is `PLANNED` with a `planned:` ref naming what must be proven.
-MC-03 rows must be re-observed, not copied: rerun `cargo test --workspace --locked`, `python3 tests/check_architecture.py`, and read hosted run `48725709156` (`dd84d51`) with `gh run view`. Target statuses from the assessment: FR-BUILD-01 `PASS` (downgrade to `PARTIAL` if the hosted run cannot be read now), FR-BUILD-02 `FAIL` (EV-C3, no VC++ runtime in `wordlegger.iss`), FR-BUILD-03 `PARTIAL` (local only, `commit: unrecorded`), FR-TEST-03 `FAIL` (matrix not merged), FR-ARCH-03 `FAIL` (EV-C1 allowlisted `wl-application -> wl-persistence`; EV-C2 no third-party check), each with its closing milestone. NFR-05, NFR-07, NFR-11 are `PARTIAL` or `PLANNED`. FIN-T09B is `legacy-evidence`; SVC-T01..09 and SEC-T01..06 are `post-MVP`.
+MC-03 rows must be re-observed, not copied: rerun `cargo test --workspace --locked`, `python3 tests/check_architecture.py`, and read hosted run `48725709156` (`dd84d51`) with `gh run view`. Target statuses from the assessment: FR-BUILD-01 `PASS` (downgrade to `PARTIAL` if the hosted run cannot be read now), FR-BUILD-02 `FAIL` (EV-C3, no VC++ runtime in `wordledger.iss`), FR-BUILD-03 `PARTIAL` (local only, `commit: unrecorded`), FR-TEST-03 `FAIL` (matrix not merged), FR-ARCH-03 `FAIL` (EV-C1 allowlisted `wl-application -> wl-persistence`; EV-C2 no third-party check), each with its closing milestone. NFR-05, NFR-07, NFR-11 are `PARTIAL` or `PLANNED`. FIN-T09B is `legacy-evidence`; SVC-T01..09 and SEC-T01..06 are `post-MVP`.
 
 **Done when**:
 - [x] Failing test exists (checker run before the file existed exited 1)

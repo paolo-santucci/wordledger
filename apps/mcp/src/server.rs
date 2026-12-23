@@ -39,7 +39,7 @@ fn success(value: Value) -> CallToolResult {
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
-            "Business tools for the WordLegger owner. Authorization is evaluated on every call; \
+            "Business tools for the WordLedger owner. Authorization is evaluated on every call; \
              changes that move money or destroy data are prepared as proposals for the owner.",
         )
     }

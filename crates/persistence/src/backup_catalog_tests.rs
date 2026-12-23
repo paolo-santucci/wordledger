@@ -40,7 +40,7 @@ fn copy(run: u8, state: CopyState) -> CopyRecord {
     let verified = state == CopyState::LocallyVerified;
     CopyRecord {
         run: BackupRunId(id(run)),
-        file_name: format!("wordlegger-20261212T100000Z-{run:08}.zip.age"),
+        file_name: format!("wordledger-20261212T100000Z-{run:08}.zip.age"),
         state,
         bytes: verified.then_some(42),
         sha256: verified.then(|| "a".repeat(64)),

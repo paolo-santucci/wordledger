@@ -10,21 +10,21 @@ use crate::generate as generate_pinned;
 
 const PINNED_SEED: u64 = 20_261_212;
 /// SHA-256 of `manifest.json`: changing the generator means changing this.
-const MANIFEST_SHA256: &str = "b99a95ac63253044e5cc87bda801368f17e82e820fe0db804ff2610e0e6241e5";
+const MANIFEST_SHA256: &str = "584f078093821f8c0ce04ff465415950920477852423247ac3cf4dd667d57e4f";
 /// The three pinned manifests of the existing generator, as they stood before
 /// this module was added.
 const PINNED_MANIFESTS: [(FixtureSize, &str); 3] = [
     (
         FixtureSize::Small,
-        "557a42ffb3359073fb6774c9e33ba9c731eeb8ea4e94f07b2f4f8d9bda296eb8",
+        "fa8bc960f4db492e8334b67805c039923534f03175913d23d59050251c72aeec",
     ),
     (
         FixtureSize::Medium,
-        "a1373e040a1ff84cf2b8f740d012df1deb2a29d6d2a9f845bf9fbb0c5d976fb4",
+        "7c716ae70c841cb17d22ba567d04aba9819a458d356f1d1ed4ad436996ea5e98",
     ),
     (
         FixtureSize::Large,
-        "bf38917741ff6070e2bb4d913bde37de95f277c35373186157f5a3c36dd59c7f",
+        "b21a71f87abd8fb018e254f1e46f2c2ac72ac47cffa483aa970425e2d5c0bb26",
     ),
 ];
 

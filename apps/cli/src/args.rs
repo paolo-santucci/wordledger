@@ -23,7 +23,7 @@ use crate::output::Format;
 const MAX_INPUT_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Parser)]
-#[command(name = "wordlegger-cli", version, about = "WordLegger command line")]
+#[command(name = "wordledger-cli", version, about = "WordLedger command line")]
 pub struct Args {
     /// Form of the answer on stdout.
     /// Without it, JSON; `document preview` then writes the pages instead.
@@ -453,7 +453,7 @@ mod tests {
     const ID: &str = "000000000000000000000000000000aa";
 
     fn parses(arguments: &[&str]) -> bool {
-        Args::try_parse_from(["wordlegger-cli"].iter().chain(arguments)).is_ok()
+        Args::try_parse_from(["wordledger-cli"].iter().chain(arguments)).is_ok()
     }
 
     fn load(text: &[u8]) -> Result<NewClient, Failure> {

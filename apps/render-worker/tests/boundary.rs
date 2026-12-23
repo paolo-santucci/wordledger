@@ -30,7 +30,7 @@ fn slot() -> MutexGuard<'static, ()> {
 }
 
 fn worker_binary() -> std::path::PathBuf {
-    executable::built_executable(env!("CARGO_BIN_EXE_wordlegger-render-worker"))
+    executable::built_executable(env!("CARGO_BIN_EXE_wordledger-render-worker"))
 }
 
 struct Job {
@@ -391,7 +391,7 @@ fn fr_tpl_02_bad_frames_are_rejected_without_output() {
 fn fr_tpl_02_client_rejects_invalid_requests_before_spawning() {
     let mut job = Job::new("ok", Operation::Check);
     job.request.protocol = 1;
-    let client = RenderClient::new("/definitely/missing/wordlegger-render-worker");
+    let client = RenderClient::new("/definitely/missing/wordledger-render-worker");
     assert!(matches!(
         client.render(&job.request, &job.blobs, &|| false),
         Err(ClientError::Request(_))

@@ -1,5 +1,5 @@
 //! Records what a benchmark report must say about the build: the toolchain
-//! channel of the repository and the commit given in `WORDLEGGER_GIT_SHA`.
+//! channel of the repository and the commit given in `WORDLEDGER_GIT_SHA`.
 
 use std::{env, fs};
 
@@ -9,16 +9,16 @@ const UNKNOWN: &str = "unknown";
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed={TOOLCHAIN_FILE}");
-    println!("cargo::rerun-if-env-changed=WORDLEGGER_GIT_SHA");
+    println!("cargo::rerun-if-env-changed=WORDLEDGER_GIT_SHA");
 
     let toolchain = fs::read_to_string(TOOLCHAIN_FILE).ok();
     let channel = toolchain.as_deref().and_then(channel).unwrap_or(UNKNOWN);
-    println!("cargo::rustc-env=WORDLEGGER_BUILD_TOOLCHAIN={channel}");
+    println!("cargo::rustc-env=WORDLEDGER_BUILD_TOOLCHAIN={channel}");
 
-    let git_sha = env::var("WORDLEGGER_GIT_SHA").ok();
+    let git_sha = env::var("WORDLEDGER_GIT_SHA").ok();
     let git_sha = git_sha.as_deref().filter(|sha| is_one_word(sha));
     let git_sha = git_sha.unwrap_or(UNKNOWN);
-    println!("cargo::rustc-env=WORDLEGGER_BUILD_GIT_SHA={git_sha}");
+    println!("cargo::rustc-env=WORDLEDGER_BUILD_GIT_SHA={git_sha}");
 }
 
 /// The value of the `channel = "..."` line.

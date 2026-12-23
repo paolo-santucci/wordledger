@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only health check for the WordLegger development environment.
+# Read-only health check for the WordLedger development environment.
 # Exits non-zero when a required check fails; never modifies the environment.
 set -uo pipefail
 # shellcheck disable=SC1091
@@ -135,7 +135,7 @@ check_windows() {
   else
     fail "Lavapipe CPU Vulkan probe failed"
   fi
-  if command -v "${CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER:-wordlegger-wine}" >/dev/null 2>&1; then
+  if command -v "${CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER:-wordledger-wine}" >/dev/null 2>&1; then
     pass "Windows test runner found"
   else
     fail "Windows test runner missing"

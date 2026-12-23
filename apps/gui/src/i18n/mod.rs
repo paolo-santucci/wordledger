@@ -27,8 +27,8 @@ macro_rules! fragments {
 
 fragments! {
     shared: (
-        include_str!("../../../../locales/it/LC_MESSAGES/wordlegger.po"),
-        include_str!("../../../../locales/en/LC_MESSAGES/wordlegger.po"),
+        include_str!("../../../../locales/it/LC_MESSAGES/wordledger.po"),
+        include_str!("../../../../locales/en/LC_MESSAGES/wordledger.po"),
     ),
     "shell" => (
         include_str!("../../../../locales/it/LC_MESSAGES/fragments/shell.po"),
@@ -536,7 +536,7 @@ mod tests {
             &mut used,
         );
         assert!(used.len() > 50, "the source scan found only {used:?}");
-        let mut templates = vec![template("wordlegger.pot")];
+        let mut templates = vec![template("wordledger.pot")];
         templates.extend(
             FRAGMENTS
                 .iter()

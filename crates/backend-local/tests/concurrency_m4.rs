@@ -53,7 +53,7 @@ fn cli_binary() -> &'static Path {
         lock.lock().unwrap();
         let mut build = Command::new(env!("CARGO"));
         build
-            .args(["build", "--locked", "-p", "wordlegger-cli", "--target-dir"])
+            .args(["build", "--locked", "-p", "wordledger-cli", "--target-dir"])
             .arg(profile.parent().unwrap());
         if profile.ends_with("release") {
             build.arg("--release");
@@ -63,7 +63,7 @@ fn cli_binary() -> &'static Path {
         let next = name("m4-cli-next");
         let linked = name("m4-cli");
         let _ = fs::remove_file(&next);
-        fs::hard_link(name("wordlegger-cli"), &next).unwrap();
+        fs::hard_link(name("wordledger-cli"), &next).unwrap();
         fs::rename(next, &linked).unwrap();
         linked
     })

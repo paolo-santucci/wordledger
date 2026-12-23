@@ -30,7 +30,7 @@ const ICON_SIZE: f32 = 16.0;
 const LABEL_INSET: f32 = ICON_INSET + ICON_SIZE + 4.0;
 /// The brand tile of the sidebar (mockups: a 28pt accent square).
 const TILE: f32 = 28.0;
-const PRODUCT: &str = "WordLegger";
+const PRODUCT: &str = "WordLedger";
 /// The icon size of the rail's menu button.
 const ROW_ICON: f32 = 20.0;
 /// The sidebar's side padding.

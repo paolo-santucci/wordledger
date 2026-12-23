@@ -5,7 +5,7 @@ packaging/RELEASE-STATUS holds "not-releasable: <reason>" until the owner record
 a licence decision as "licence: <id> recorded YYYY-MM-DD". While no decision is
 recorded, the Inno Setup script must carry the {#ReleaseStatus} placeholder and
 the AppStream metainfo a release-status value of not-releasable, and no packaging
-input may name the product "WordLegger (development)" without a marker.
+input may name the product "WordLedger (development)" without a marker.
 Passing without a decision is intended: the artefacts stay marked.
 """
 
@@ -19,7 +19,7 @@ MARKER = "not-releasable"
 INSTALLER_PLACEHOLDER = "{#ReleaseStatus}"
 METAINFO_VALUE = re.compile(r'<value\s+key="release-status"\s*>(?P<value>[^<]*)</value>')
 DECISION = re.compile(r"^licence:\s+\S+\s+recorded\s+\d{4}-\d{2}-\d{2}\s*$", re.MULTILINE)
-UNMARKED_NAME = "WordLegger (development)"
+UNMARKED_NAME = "WordLedger (development)"
 
 
 def has_decision(status):

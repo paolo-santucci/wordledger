@@ -1,4 +1,4 @@
-//! Shared contract between WordLegger and the internal document render worker.
+//! Shared contract between WordLedger and the internal document render worker.
 //!
 //! The worker is a separate executable that answers one request per process.
 //! This crate owns both sides of the pipe: the versioned, bounded headers

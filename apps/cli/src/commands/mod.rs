@@ -382,7 +382,7 @@ mod tests {
     const ID: &str = "000000000000000000000000000000aa";
 
     fn parse_and_run<'a>(mock: &'a MockBackend, arguments: &[&str]) -> Result<Answer<'a>, Failure> {
-        let args = Args::try_parse_from(["wordlegger-cli"].iter().chain(arguments))
+        let args = Args::try_parse_from(["wordledger-cli"].iter().chain(arguments))
             .map_err(|_| Failure::Usage)?;
         run(mock, args.command)
     }

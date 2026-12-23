@@ -200,7 +200,7 @@ impl Drop for Profile {
 
 pub fn run(profile: &str, args: &[&str]) -> Output {
     Command::new(executable::built_executable(env!(
-        "CARGO_BIN_EXE_wordlegger-cli"
+        "CARGO_BIN_EXE_wordledger-cli"
     )))
     .env(DEVELOPMENT_PROFILE_ENV, profile)
     .args(args)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Independent development probes, adapted from wordlegger-dev-setup-v2.sh.
+# Independent development probes, adapted from wordledger-dev-setup-v2.sh.
 set -Eeuo pipefail
 # shellcheck source=scripts/common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
@@ -91,9 +91,9 @@ run_probe() {
   local exe=$1 expected=$2 output status=0 err
   [[ -f $exe ]] || die "Smoke executable missing: $exe. Run scripts/dev-smoke.sh build."
   [[ -n ${WINEPREFIX:-} && -f $WINEPREFIX/system.reg ]] || die "Wine prefix missing; run bootstrap."
-  require_cmd wordlegger-wine
+  require_cmd wordledger-wine
   err=$(mktemp)
-  output=$(wordlegger-wine "$exe" 2>"$err") || status=$?
+  output=$(wordledger-wine "$exe" 2>"$err") || status=$?
   if [[ $status != 0 || -s $err ]]; then
     cat "$err" >&2
     rm -f -- "$err"
@@ -119,12 +119,12 @@ case $1 in
     report
     ;;
   smoke)
-    run_probe "$CONSOLE" WORDLEGGER_MSVC_SQLITE_OK
+    run_probe "$CONSOLE" WORDLEDGER_MSVC_SQLITE_OK
     ;;
   gui-smoke)
     [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]] || die "Use a graphical container session."
     say "Verify the rendered window and click Confirm rendering and close."
-    run_probe "$GUI" WORDLEGGER_WGPU_CPU_OK
+    run_probe "$GUI" WORDLEDGER_WGPU_CPU_OK
     ;;
   report) report ;;
 esac

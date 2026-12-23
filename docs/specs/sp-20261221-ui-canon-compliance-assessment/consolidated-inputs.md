@@ -132,10 +132,10 @@ Branch ui/plan-b-canon-compliance (stacked on PR 18, HEAD 22e3d4e). Static revie
 5. Screenshot sweep: no capture harness exists in the repo; the Plan A sweep used a private Xvfb with lavapipe on a scratchpad copy of the source (audit-egui section 1). The container (`container/Containerfile`, `scripts/doctor.sh`) mentions both, but I did not verify that they are installed. Spec it as a script (`scripts/ui-sweep.sh`, not CI-blocking) that runs the real binary under Xvfb at the two sizes, EN and IT, light and dark, and writes PNGs plus an index; compare by eye against `docs/canon/mockups` (V01 to V138). Headless egui tests prove geometry; they do not prove contrast, glyph coverage or the look of the selected row, so both are needed and the report must say which was run.
 
 **Test coverage baseline**
-- 918 `#[test]` functions in `apps/gui/src` (counted by grep, not run). Audit-egui ran `cargo test -p wordlegger -p wl-design-system --locked` on 97633ff: 759 passed, 0 failed, 2 ignored; the current branch has not been run by this review.
+- 918 `#[test]` functions in `apps/gui/src` (counted by grep, not run). Audit-egui ran `cargo test -p wordledger -p wl-design-system --locked` on 97633ff: 759 passed, 0 failed, 2 ignored; the current branch has not been run by this review.
 - Layout-specific tests: editor frame (`widgets_tests.rs:335-440`), wrapped buttons at 900x640 (`:255`), navigation at narrow widths (`shell_tests.rs:510-653`), grid at 900x600 (`grid/view_tests.rs:160,782`), M3/M4 acceptance at 900x640 for about 60 views. No test at 1440x900 except `perf_m6.rs`; none for dashboard, calendar, time, knowledge, files, templates, search, transfer, migration, protection, startup.
 - Missing and needed before sign-off: C1 width test; dashboard wrap test at both sizes; vertical-budget test (I2); route-completeness test; Italian truncation test for rail labels (audit-egui item 14: "Estratti conto cli...").
-- Verification the author must report (verification-workflow): `cargo fmt --check`, `cargo clippy -p wordlegger -p wl-design-system --all-targets --locked`, `cargo test -p wordlegger -p wl-design-system --locked`, and the sweep script; do not claim a sweep that was not run (AGENTS.md).
+- Verification the author must report (verification-workflow): `cargo fmt --check`, `cargo clippy -p wordledger -p wl-design-system --all-targets --locked`, `cargo test -p wordledger -p wl-design-system --locked`, and the sweep script; do not claim a sweep that was not run (AGENTS.md).
 
 **Verdict: REQUEST CHANGES to the plan's test strategy** (C2 must be in scope), APPROVE WITH NOTES for the layout architecture.
 
@@ -179,7 +179,7 @@ Branch ui/plan-b-canon-compliance (stacked on PR 18, HEAD 22e3d4e). Static revie
 **Test coverage baseline**
 - Covered: language persistence and refusal, region independence, time-zone read-only, fresh default Italian (preferences_tests.rs: fr_i18n_01_*, fr_i18n_03_*; worker.rs tests for SetLanguage/SetFormatRegion at ~1460-1480; i18n::tests catalog equivalence, placeholders, registered fragments; tests/test_check_catalogs.py for the gate).
 - Missing: theme model/storage/command tests (new); application of ThemePreference at start and on change; Preferences at 900x640 and 1440x900 (no headless layout test exists for settings groups; preferences_tests uses an 900x1200 frame only); a term gate for "Lavoro"; a test that "Stato del lavoro" and similar compounds are the agreed ones; persistence round trip of theme with unknown stored value; mock backend parity.
-- Verification not run: no lint, type-check or tests were executed in this review (static only); request test-writer-fixer or the author to run cargo test -p wordlegger, python3 tests/check_catalogs.py and the Python gate tests after the change.
+- Verification not run: no lint, type-check or tests were executed in this review (static only); request test-writer-fixer or the author to run cargo test -p wordledger, python3 tests/check_catalogs.py and the Python gate tests after the change.
 
 
 ## shell-shortcuts-review.md
@@ -190,7 +190,7 @@ Branch ui/plan-b-canon-compliance (stacked on PR 18, HEAD 22e3d4e). Static revie
 - `apps/gui/src/shell/mod.rs` (navigation(), header(), leave/arrive), `shell/search_box.rs` (jumped), `shell/navigation.rs` (Esc), new `shell/keys.rs`.
 - `apps/gui/src/app.rs` (show_ready, show_body, show_status, show_language, preference), `main_view.rs` (Home/policies), `widgets/form.rs` (commit_bar, modal_open), `widgets/metrics.rs`.
 - `apps/gui/src/help/view.rs` (SHORTCUTS), `help/mod.rs` (F1), `features/mod.rs` (Feature trait), every list module's New intent, `features/search/mod.rs:13` (CANON GAP note to resolve).
-- Catalogs: `apps/gui/locales/it/LC_MESSAGES/wordlegger.po` and `fragments/`, `wordlegger.pot` (shortcut texts, header action labels).
+- Catalogs: `apps/gui/locales/it/LC_MESSAGES/wordledger.po` and `fragments/`, `wordledger.pot` (shortcut texts, header action labels).
 
 **Patterns to follow**
 - Typed intents (`Leave`, `Commit`, `DialogAction`); views only draw and report. Shortcut = typed intent into the same path as the button.

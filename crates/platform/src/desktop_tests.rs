@@ -210,7 +210,7 @@ fn fr_other_05_notify_hands_the_note_to_the_shell() {
         *notices.lock().unwrap(),
         [(
             RecordId::from_bytes([7; 16]).to_string(),
-            "WordLegger".to_owned(),
+            "WordLedger".to_owned(),
             "Call the client".to_owned()
         )]
     );

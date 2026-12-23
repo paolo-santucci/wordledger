@@ -1,4 +1,4 @@
-# egui technical verification of the WordLegger GUI (main @ 97633ff = origin/main as given)
+# egui technical verification of the WordLedger GUI (main @ 97633ff = origin/main as given)
 
 Date: 2026-12-20. Canon: docs/canon/ui-design-bible.md (UI-CANON-0.8; its sections 22-23 are still marked PROPOSED, ratification OQ-03 open). No repository source was edited; cargo wrote to target/ only.
 
@@ -8,7 +8,7 @@ Paths: code paths are relative to /home/wordlegger-dev/wordlegger/ ; screenshot 
 
 ## 1. Captures
 - /tmp/claude-1000/s/957874704021/scratchpad/audit2/screens/ (585 PNG), index /tmp/claude-1000/s/957874704021/scratchpad/audit2/screens/INDEX.md, marker /tmp/claude-1000/s/957874704021/scratchpad/audit2/screens/DONE.
-- dark = unmodified target/debug/wordlegger; light = scratchpad copy (/tmp/claude-1000/s/957874704021/scratchpad/audit2/srccopy) with only set_theme(Light) added. Private Xvfb, lavapipe, throwaway HOME, synthetic diagnostics seed (size small).
+- dark = unmodified target/debug/wordledger; light = scratchpad copy (/tmp/claude-1000/s/957874704021/scratchpad/audit2/srccopy) with only set_theme(Light) added. Private Xvfb, lavapipe, throwaway HOME, synthetic diagnostics seed (size small).
 - Not captured: listed at the end of INDEX.md. The IT variants of some modal and compact views are missing.
 - Images were checked in contact sheets; not every one of the 585 was inspected.
 - A side-by-side pixel comparison with docs/canon/mockups/ is not part of this report.
@@ -85,12 +85,12 @@ Paths: code paths are relative to /home/wordlegger-dev/wordlegger/ ; screenshot 
 ## 6. Commands and results (on 97633ff, unpatched tree)
 | Command | Result |
 |---|---|
-| cargo build -p wordlegger -p wordlegger-render-worker --locked | success |
-| cargo build -p wordlegger-diagnostics --locked | success |
-| cargo test -p wordlegger -p wl-design-system --locked | GUI: 759 passed, 0 failed, 2 ignored; other targets 1 passed; design-system 3 passed |
-| WL_A11Y_DIR=... cargo test -p wordlegger --locked mc_02_a11y_dump -- --include-ignored | 3 passed |
-| cargo clippy -p wordlegger -p wl-design-system --all-targets --locked | finished; output tail showed no warnings |
-| cargo fmt --check -p wordlegger -p wl-design-system | exit 0 |
+| cargo build -p wordledger -p wordledger-render-worker --locked | success |
+| cargo build -p wordledger-diagnostics --locked | success |
+| cargo test -p wordledger -p wl-design-system --locked | GUI: 759 passed, 0 failed, 2 ignored; other targets 1 passed; design-system 3 passed |
+| WL_A11Y_DIR=... cargo test -p wordledger --locked mc_02_a11y_dump -- --include-ignored | 3 passed |
+| cargo clippy -p wordledger -p wl-design-system --all-targets --locked | finished; output tail showed no warnings |
+| cargo fmt --check -p wordledger -p wl-design-system | exit 0 |
 No wasm target was built. Processes I started (app instances, Xvfb :93 :94 :95) are stopped.
 
 ## 7. Not verified

@@ -7,8 +7,8 @@ the later tree is compared with.
 | File | Content |
 |---|---|
 | `catalog-identity.json` | every msgctxt of the shared catalog and the fragments, with its set, msgid, msgid_plural and English msgstr; `base_commit` |
-| `cli-help.txt` | `--help` of `wordlegger-cli` and of every subcommand, depth first (`help` omitted) |
-| `mcp-schema.json` | the `tools/list` reply of `wordlegger-mcp` in the read-only and read-write modes, keys sorted |
+| `cli-help.txt` | `--help` of `wordledger-cli` and of every subcommand, depth first (`help` omitted) |
+| `mcp-schema.json` | the `tools/list` reply of `wordledger-mcp` in the read-only and read-write modes, keys sorted |
 | `capture.py` | writes the three files from a source tree |
 | `dump_mcp_tools.rs` | helper `capture.py` compiles in a temporary copy of the sources |
 

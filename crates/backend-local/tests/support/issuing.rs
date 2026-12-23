@@ -38,7 +38,7 @@ pub fn build_worker() {
                 "--quiet",
                 "--locked",
                 "-p",
-                "wordlegger-render-worker",
+                "wordledger-render-worker",
             ])
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .status();

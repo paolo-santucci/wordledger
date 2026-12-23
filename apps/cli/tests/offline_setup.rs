@@ -7,7 +7,7 @@ use wl_backend_local::GuiBackend;
 #[test]
 #[ignore = "offline job: run by scripts/ci/offline.sh against its temporary profile"]
 fn prepare_offline_profile() {
-    let name = std::env::var("WORDLEGGER_DEV_PROFILE").expect("WORDLEGGER_DEV_PROFILE");
+    let name = std::env::var("WORDLEDGER_DEV_PROFILE").expect("WORDLEDGER_DEV_PROFILE");
     assert_eq!(name, "ci-offline", "refusing to change any other profile");
     let gui = GuiBackend::open_profile(&name).unwrap();
     gui.create_dataset(UserConfirmed::by_owner()).unwrap();

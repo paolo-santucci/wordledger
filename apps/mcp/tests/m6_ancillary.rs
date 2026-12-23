@@ -2,7 +2,7 @@
 //! forbidden classes and the shape of results (FR-01, FR-03, FR-06, FR-07;
 //! NFR-M6-04).
 //!
-//! The tests drive the real `wordlegger-mcp` executable over stdio. Which tools
+//! The tests drive the real `wordledger-mcp` executable over stdio. Which tools
 //! are offered in a mode is read from the operation registry, never from a hand
 //! list, and the plan's named tools are checked against the registry too.
 //! Fixtures are synthetic.

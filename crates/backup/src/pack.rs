@@ -14,8 +14,8 @@ use zip::{CompressionMethod, DateTime, System, ZipArchive, ZipWriter};
 use crate::files::{self, PLAIN_NAME, SEALED_NAME, io_error, rejected};
 use crate::{layout, manifest};
 
-const README_TEXT: &str = "WordLegger archive. Recovery without WordLegger: see docs/recovery/recovery.en.md.\n\
-Archivio WordLegger. Recupero senza WordLegger: vedi docs/recovery/recovery.it.md.\n";
+const README_TEXT: &str = "WordLedger archive. Recovery without WordLedger: see docs/recovery/recovery.en.md.\n\
+Archivio WordLedger. Recupero senza WordLedger: vedi docs/recovery/recovery.it.md.\n";
 /// Above this an entry is written with ZIP64 sizes, leaving room for Deflate
 /// to expand incompressible data.
 const ZIP64_FROM: u64 = 0xF000_0000;

@@ -21,10 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Inputs (read, never modified by the checker)
 # --------------------------------------------------------------------------
 
-LP_SPEC = ROOT / "docs/specs/lp-20261207-wordlegger-mvp-spec.md"
-LP_PLAN = ROOT / "docs/plans/lp-20261207-wordlegger-mvp-plan.md"
-PRODUCT_SPEC = ROOT / "docs/wordlegger-product-spec-v0.18.md"
-M6_SPEC = ROOT / "docs/specs/archive/sp-20261216-wordlegger-m6-ux-interfaces-package-spec.md"
+LP_SPEC = ROOT / "docs/specs/lp-20261207-wordledger-mvp-spec.md"
+LP_PLAN = ROOT / "docs/plans/lp-20261207-wordledger-mvp-plan.md"
+PRODUCT_SPEC = ROOT / "docs/wordledger-product-spec-v0.18.md"
+M6_SPEC = ROOT / "docs/specs/archive/sp-20261216-wordledger-m6-ux-interfaces-package-spec.md"
 CI_WORKFLOW = ".github/workflows/ci.yml"
 CANON_BIBLE = ROOT / "docs/canon/ui-design-bible.md"
 # The view inventory is the first ```json block under this heading of CANON_BIBLE:

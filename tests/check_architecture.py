@@ -9,11 +9,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_INTERNAL = {
-    "wordlegger": {"wl-backend-api", "wl-backend-local", "wl-design-system"},
-    "wordlegger-cli": {"wl-backend-api", "wl-backend-local"},
-    "wordlegger-mcp": {"wl-backend-api", "wl-backend-local"},
-    "wordlegger-diagnostics": {"wl-backend-api", "wl-backend-local"},
-    "wordlegger-render-worker": {"wl-documents"},
+    "wordledger": {"wl-backend-api", "wl-backend-local", "wl-design-system"},
+    "wordledger-cli": {"wl-backend-api", "wl-backend-local"},
+    "wordledger-mcp": {"wl-backend-api", "wl-backend-local"},
+    "wordledger-diagnostics": {"wl-backend-api", "wl-backend-local"},
+    "wordledger-render-worker": {"wl-documents"},
     "wl-application": {"wl-backend-api", "wl-domain"},
     "wl-authorization": {"wl-backend-api", "wl-domain"},
     "wl-backend-api": {"wl-domain"},
@@ -40,11 +40,11 @@ SQLITE_DEPENDENCIES = {"rusqlite", "libsqlite3-sys", "sqlx", "sqlite"}
 
 
 ALLOWED_EXTERNAL = {
-    "wordlegger": {"eframe", "wgpu"},
-    "wordlegger-cli": {"clap", "serde_json"},
-    "wordlegger-diagnostics": {"clap", "serde_json"},
-    "wordlegger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
-    "wordlegger-render-worker": {
+    "wordledger": {"eframe", "wgpu"},
+    "wordledger-cli": {"clap", "serde_json"},
+    "wordledger-diagnostics": {"clap", "serde_json"},
+    "wordledger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
+    "wordledger-render-worker": {
         "libc", "serde_json", "typst", "typst-assets", "typst-pdf", "typst-render", "windows-sys",
     },
     "wl-application": {"pulldown-cmark", "serde_json"},
@@ -67,13 +67,13 @@ BANNED_IN_PURE_CLOSURES = {
 }
 # FR-12: the GUI, the CLI and MCP render nothing themselves. Their closures hold
 # no Typst compiler crate and no WebAssembly engine; only the render worker does.
-COMPILER_FREE_CRATES = ("wordlegger", "wordlegger-cli", "wordlegger-mcp")
+COMPILER_FREE_CRATES = ("wordledger", "wordledger-cli", "wordledger-mcp")
 # The parser (template highlighting, manifests) and its two helpers are not a
 # compiler: they cannot evaluate, lay out or export a document.
 TYPST_PARSER_CRATES = {"typst-syntax", "typst-timing", "typst-utils"}
 COMPILER_CRATE = re.compile(r"^(?:typst(?:-[a-z0-9-]+)?|wasmi(?:[-_][a-z0-9_-]+)?)$")
 # AD-09, NFR-M5-05: the render worker has no persistence and no network edge.
-WORKER_CRATE = "wordlegger-render-worker"
+WORKER_CRATE = "wordledger-render-worker"
 BANNED_IN_WORKER_CLOSURE = {
     "h2", "hyper", "libsqlite3-sys", "mio", "native-tls", "openssl", "reqwest",
     "rusqlite", "rustls", "socket2", "tokio", "ureq",
@@ -83,7 +83,7 @@ BANNED_IN_WORKER_CLOSURE = {
 NETWORK_CRATES = {
     "h2", "hyper", "native-tls", "openssl", "reqwest", "rustls", "socket2", "ureq",
 }
-MCP_CRATE = "wordlegger-mcp"
+MCP_CRATE = "wordledger-mcp"
 # tokio lists socket2 as a dependency of its own (its `net` support). The MCP server uses
 # the stdio transport only, so tokio's own dependencies are not walked from the MCP closure;
 # the offline session test (unshare -n) is the behavioural guard for that edge.
@@ -116,10 +116,10 @@ CLOCK_OWNER = "crates/platform/"
 DATABASE_CLOCK_DDL_OWNER = "crates/authorization/"
 PACKAGE_LISTS = (
     "scripts/package.sh",
-    "packaging/flatpak/io.github.paolosantucci.WordLegger.json",
-    "packaging/windows/wordlegger.iss",
+    "packaging/flatpak/io.github.paolosantucci.WordLedger.json",
+    "packaging/windows/wordledger.iss",
 )
-UNPACKAGED = "wordlegger-diagnostics"
+UNPACKAGED = "wordledger-diagnostics"
 
 # AD-35: the graphical interface owns user-facing text, so these crates carry none.
 SENTENCE_FREE_CRATES = ("crates/domain/src/", "crates/persistence/src/")

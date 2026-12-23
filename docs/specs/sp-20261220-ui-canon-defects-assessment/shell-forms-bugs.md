@@ -22,7 +22,7 @@ Fix design notes (hypothesized, prove with a headless test):
 ## BUG-007 [MEDIUM] Two navigation entries are both "Overview" / "Panoramica"
 Status: confirmed.
 - shell/routes.rs:99 Home => "app.page.home"; :117 Dashboard => "dashboard.title".
-- locales: app.page.home (wordlegger.po:456) and dashboard.title (fragments/dashboard.po:16) have equal msgid and msgstr in en and it.
+- locales: app.page.home (wordledger.po:456) and dashboard.title (fragments/dashboard.po:16) have equal msgid and msgstr in en and it.
 - Trigger: any page. Two nav buttons with one accessible name; the header heading (shell/mod.rs:121) is also the same on both pages.
 - AM-12 names them Home and Dashboard (bible L13079). Change one or both msgid/msgstr in .pot, en and it together (tests/check_catalogs.py).
 - Open point: the glossary (bible section 13) has "Overview = Panoramica" and the V44 mockup titles the dashboard "Overview". The Italian words for Home and Dashboard need an owner decision.
@@ -93,7 +93,7 @@ Root cause
 - 9: no rule routes destructive actions through widgets/button.rs; dialog role chosen per call site, catalog editing hard-codes Primary; guard.rs builds its own dialog. Confirmed.
 Affected files
 - 4: app.rs, widgets/form.rs, widgets/scroll.rs, group A and group B view files listed under BUG-004.
-- 7: locales/{wordlegger.pot,en,it} shared catalog and dashboard fragment; shell/routes.rs only if contexts change.
+- 7: locales/{wordledger.pot,en,it} shared catalog and dashboard fragment; shell/routes.rs only if contexts change.
 - 8: features/clients/view_form.rs.
 - 9: table and dialog list under BUG-009; widgets/button.rs; shell/guard.rs.
 Related latent bugs

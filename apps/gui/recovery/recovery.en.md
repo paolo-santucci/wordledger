@@ -1,14 +1,14 @@
-# Recovering WordLegger data without WordLegger
+# Recovering WordLedger data without WordLedger
 
 This guide reads a backup archive, or a damaged dataset, with standard tools only: `age` or `rage`, `unzip` and the `sqlite3` command-line shell.
 
-A backup is one file, `wordlegger-<date>-<run>.zip.age` (encrypted) or `.zip` (not encrypted). It contains:
+A backup is one file, `wordledger-<date>-<run>.zip.age` (encrypted) or `.zip` (not encrypted). It contains:
 
 | Path | Content |
 |---|---|
 | `database/business.sqlite` | the database |
 | `export/json/`, `export/csv/` | every table as text; where CSV cannot tell an empty value from a missing one, JSON is authoritative |
-| `files/` | the managed documents, named by their SHA-256 (the folder is the first two characters of the hash); `export/csv/file.csv` maps each one to its original name. From schema 6 it also holds issued PDFs, renditions, template files and bundles. From schema 7 it also holds the preserved TO3000 source values of a migration, as blobs: `export/csv/mig_payload.csv` lists each one, and its `blob_sha256` is the name of the file in `files/`. The search index is not in the archive: WordLegger rebuilds it from the data. To find the original PDF of an issued document, look in `export/csv/doc_rendition.csv` for the row with the record and `role` `original`: its `pdf_sha256` is the name of the file in `files/` |
+| `files/` | the managed documents, named by their SHA-256 (the folder is the first two characters of the hash); `export/csv/file.csv` maps each one to its original name. From schema 6 it also holds issued PDFs, renditions, template files and bundles. From schema 7 it also holds the preserved TO3000 source values of a migration, as blobs: `export/csv/mig_payload.csv` lists each one, and its `blob_sha256` is the name of the file in `files/`. The search index is not in the archive: WordLedger rebuilds it from the data. To find the original PDF of an issued document, look in `export/csv/doc_rendition.csv` for the row with the record and `role` `original`: its `pdf_sha256` is the name of the file in `files/` |
 | `schema/` | the SQL schema and a data dictionary |
 | `manifest.json`, `SHA256SUMS` | counts, totals and the hash of every entry |
 | `README-RECOVERY.txt`, `settings/profile-settings.json` | a pointer to this guide; the language, encryption and schedule settings, for reference only (they are not restored) |
@@ -22,7 +22,7 @@ Before you start:
 
 ## Windows
 
-The profile folder is `%LOCALAPPDATA%\WordLegger\WordLeggerDev\data`; a named development profile is in its `profiles\dev-NAME` subfolder. Use PowerShell.
+The profile folder is `%LOCALAPPDATA%\WordLedger\WordLedgerDev\data`; a named development profile is in its `profiles\dev-NAME` subfolder. Use PowerShell.
 
 ### 1. Check the tools
 
@@ -114,12 +114,12 @@ The counts must equal `summary.counts` in `manifest.json` and the sums must equa
 
 ### 5. Recover a damaged database
 
-Use this when WordLegger reports that the database cannot be opened and no backup can be restored. Close WordLegger and every program that uses it (the command line and MCP interfaces too). Recovery works on a copy: the original files stay as they are.
+Use this when WordLedger reports that the database cannot be opened and no backup can be restored. Close WordLedger and every program that uses it (the command line and MCP interfaces too). Recovery works on a copy: the original files stay as they are.
 
-If you have already used *Copy aside* in WordLegger, the copy is in a subfolder of the `quarantine` folder of the profile, named by date; its `copy.json` lists each file with its hash, or as missing. Copy the subfolder that holds `business.sqlite` into a new folder named `recovery-work`, go into it and continue with the extraction commands below. Otherwise copy the whole profile folder into a new folder:
+If you have already used *Copy aside* in WordLedger, the copy is in a subfolder of the `quarantine` folder of the profile, named by date; its `copy.json` lists each file with its hash, or as missing. Copy the subfolder that holds `business.sqlite` into a new folder named `recovery-work`, go into it and continue with the extraction commands below. Otherwise copy the whole profile folder into a new folder:
 
 ```powershell
-Copy-Item -Recurse "$env:LOCALAPPDATA\WordLegger\WordLeggerDev\data" recovery-work
+Copy-Item -Recurse "$env:LOCALAPPDATA\WordLedger\WordLedgerDev\data" recovery-work
 Get-ChildItem -Recurse recovery-work -Filter business.sqlite
 ```
 
@@ -143,17 +143,17 @@ sqlite3 recovered.sqlite "PRAGMA integrity_check;" ".tables"
 
 ### 6. Set a damaged profile registry aside
 
-When WordLegger reports a damaged profile registry (`profile.sqlite`), it cannot create or restore anything in that profile. Do not delete or move `profile.sqlite` alone. Close WordLegger and rename the whole profile folder; nothing is deleted:
+When WordLedger reports a damaged profile registry (`profile.sqlite`), it cannot create or restore anything in that profile. Do not delete or move `profile.sqlite` alone. Close WordLedger and rename the whole profile folder; nothing is deleted:
 
 ```powershell
-Rename-Item "$env:LOCALAPPDATA\WordLegger\WordLeggerDev\data" data.damaged
+Rename-Item "$env:LOCALAPPDATA\WordLedger\WordLedgerDev\data" data.damaged
 ```
 
-Start WordLegger again: it finds an empty profile. Then restore your latest backup with *Restore a backup*, or recover the data with step 5 from the renamed folder. Backup destinations, the recipient, the schedule, the language and the external access policy must be set again.
+Start WordLedger again: it finds an empty profile. Then restore your latest backup with *Restore a backup*, or recover the data with step 5 from the renamed folder. Backup destinations, the recipient, the schedule, the language and the external access policy must be set again.
 
 ## Linux
 
-The profile folder is `~/.local/share/wordleggerdev` (under `$XDG_DATA_HOME` when set); a named development profile is in its `profiles/dev-NAME` subfolder. For the Flatpak it is `~/.var/app/io.github.paolosantucci.WordLegger/data/wordleggerdev`: use that path in the commands.
+The profile folder is `~/.local/share/wordledgerdev` (under `$XDG_DATA_HOME` when set); a named development profile is in its `profiles/dev-NAME` subfolder. For the Flatpak it is `~/.var/app/io.github.paolosantucci.WordLedger/data/wordledgerdev`: use that path in the commands.
 
 ### 1. Check the tools
 
@@ -244,12 +244,12 @@ The counts must equal `summary.counts` in `manifest.json` and the sums must equa
 
 ### 5. Recover a damaged database
 
-Use this when WordLegger reports that the database cannot be opened and no backup can be restored. Close WordLegger and every program that uses it (the command line and MCP interfaces too). Recovery works on a copy: the original files stay as they are.
+Use this when WordLedger reports that the database cannot be opened and no backup can be restored. Close WordLedger and every program that uses it (the command line and MCP interfaces too). Recovery works on a copy: the original files stay as they are.
 
-If you have already used *Copy aside* in WordLegger, the copy is in a subfolder of the `quarantine` folder of the profile, named by date; its `copy.json` lists each file with its hash, or as missing. Copy the subfolder that holds `business.sqlite` into a new folder named `recovery-work`, go into it and continue with the extraction commands below. Otherwise copy the whole profile folder into a new folder:
+If you have already used *Copy aside* in WordLedger, the copy is in a subfolder of the `quarantine` folder of the profile, named by date; its `copy.json` lists each file with its hash, or as missing. Copy the subfolder that holds `business.sqlite` into a new folder named `recovery-work`, go into it and continue with the extraction commands below. Otherwise copy the whole profile folder into a new folder:
 
 ```sh
-cp -a "${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev" recovery-work
+cp -a "${XDG_DATA_HOME:-$HOME/.local/share}/wordledgerdev" recovery-work
 find recovery-work -name business.sqlite
 ```
 
@@ -273,10 +273,10 @@ sqlite3 recovered.sqlite "PRAGMA integrity_check;" ".tables"
 
 ### 6. Set a damaged profile registry aside
 
-When WordLegger reports a damaged profile registry (`profile.sqlite`), it cannot create or restore anything in that profile. Do not delete or move `profile.sqlite` alone. Close WordLegger and rename the whole profile folder; nothing is deleted:
+When WordLedger reports a damaged profile registry (`profile.sqlite`), it cannot create or restore anything in that profile. Do not delete or move `profile.sqlite` alone. Close WordLedger and rename the whole profile folder; nothing is deleted:
 
 ```sh
-mv "${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev" "${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev.damaged"
+mv "${XDG_DATA_HOME:-$HOME/.local/share}/wordledgerdev" "${XDG_DATA_HOME:-$HOME/.local/share}/wordledgerdev.damaged"
 ```
 
-Start WordLegger again: it finds an empty profile. Then restore your latest backup with *Restore a backup*, or recover the data with step 5 from the renamed folder. Backup destinations, the recipient, the schedule, the language and the external access policy must be set again.
+Start WordLedger again: it finds an empty profile. Then restore your latest backup with *Restore a backup*, or recover the data with step 5 from the renamed folder. Backup destinations, the recipient, the schedule, the language and the external access policy must be set again.

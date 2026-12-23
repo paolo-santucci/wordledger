@@ -82,7 +82,7 @@ impl FinanceSettingsAdmin for GuiBackend {
 fn publish(destination: &Path, content: &[u8]) -> io::Result<()> {
     let folder = destination.parent().ok_or(io::ErrorKind::NotFound)?;
     let partial = folder.join(format!(
-        ".wordlegger-export-{}.tmp",
+        ".wordledger-export-{}.tmp",
         RandomIdSource.next_id()
     ));
     let written = write_new(&partial, content).and_then(|()| fs::rename(&partial, destination));

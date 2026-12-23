@@ -355,7 +355,7 @@ fn readme(input: &BundleInput) -> String {
         ""
     };
     format!(
-        "WordLegger source bundle\n\
+        "WordLedger source bundle\n\
          \n\
          Compiler: {}\n\
          \n\

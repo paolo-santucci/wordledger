@@ -1,6 +1,6 @@
 # Development container
 
-One image has every tool that may be redistributed to develop WordLegger on
+One image has every tool that may be redistributed to develop WordLedger on
 Linux and cross-build it for Windows: the pinned Rust toolchain with the MSVC
 target and cargo-xwin, LLVM/Clang, the GUI build dependencies, Wine with
 Lavapipe (CPU Vulkan) to run the Windows binaries, flatpak-builder with the
@@ -10,11 +10,11 @@ that cargo-xwin needs cannot ship in an image: its terms must be accepted by
 each developer, so the bootstrap downloads it into your home, and only after
 your explicit acceptance.
 
-The image is published as **`ghcr.io/paolo-santucci/wordlegger`** (private,
+The image is published as **`ghcr.io/paolo-santucci/wordledger`** (private,
 like the repository), built from
 [`container/Containerfile`](container/Containerfile) following the
 [common container rules](container/common/RULES.md). It contains development
-tools only: no WordLegger executables, no application sources, no SDK/CRT, no
+tools only: no WordLedger executables, no application sources, no SDK/CRT, no
 tokens or personal documents. Use only synthetic data; Wine is not a security
 sandbox.
 
@@ -46,19 +46,19 @@ sandbox.
 | Windows runtime | Wine64 with `fonts-wine`, Lavapipe (`mesa-vulkan-drivers`) and `vulkan-tools` |
 | Packaging | `flatpak`, `flatpak-builder` and, system-wide, `org.freedesktop.Platform//25.08`, `org.freedesktop.Sdk//25.08`, `org.freedesktop.Sdk.Extension.rust-stable//25.08`; `elfutils`, `gettext` |
 | Diagnostics | Xvfb, D-Bus, `x11-utils`, `wayland-info`, Poppler, qpdf, SQLite tools, GDB |
-| Recovery | `age` and `age-keygen`, with `sqlite3` (the official build in `/opt/sqlite`, checksum-verified, which has the `sqlite_dbpage` table `.recover` needs) and `unzip`: the standard tools that recover a backup without WordLegger |
+| Recovery | `age` and `age-keygen`, with `sqlite3` (the official build in `/opt/sqlite`, checksum-verified, which has the `sqlite_dbpage` table `.recover` needs) and `unzip`: the standard tools that recover a backup without WordLedger |
 | Test tools | Typst CLI 0.14.2 in `/opt/typst` (official release, checksum-verified; recompiles an exported document bundle, never shipped) and PyYAML (`python3-yaml`) |
 | Tools | `git`, `git-filter-repo`, `gh` (from GitHub's apt repository), `vim`, `ripgrep` (`rg`), `just`, `shellcheck`, `jq`, `curl`, `openssh-client`, `bash-completion` |
 | Seed | A crate cache for `Cargo.lock`, Linux and Windows targets (`/opt/cargo-seed`); the bootstrap copies it into `~/.cargo`, so builds and tests work offline |
 | User | `dev`, uid/gid 1000, **no sudo** |
-| Helpers | `wordlegger-bootstrap`, `wordlegger-smoke-test` |
+| Helpers | `wordledger-bootstrap`, `wordledger-smoke-test` |
 
 `WL_PREBUILT_DEV=1` is set in the image: `scripts/setup-dev.sh` then verifies
 the preinstalled packages and toolchain instead of installing anything, and
-never calls sudo. `/etc/profile.d/10-wordlegger.sh`, read by login shells and
+never calls sudo. `/etc/profile.d/10-wordledger.sh`, read by login shells and
 by interactive bash, restores `RUSTUP_HOME`, `WL_PREBUILT_DEV` and `PATH` for
 shells that do not inherit the image environment. It does **not** source the
-per-user `~/.local/share/wordlegger-dev/env.sh`, which forces software Vulkan
+per-user `~/.local/share/wordledger-dev/env.sh`, which forces software Vulkan
 for Wine: the repository scripts load it themselves, and you can `source` it
 when you need it in a shell.
 
@@ -72,7 +72,7 @@ file:
 read -rsp 'GHCR read token: ' GHCR_TOKEN; echo
 printf '%s' "$GHCR_TOKEN" | podman login ghcr.io -u YOUR_GITHUB_LOGIN --password-stdin
 unset GHCR_TOKEN
-podman pull ghcr.io/paolo-santucci/wordlegger:latest
+podman pull ghcr.io/paolo-santucci/wordledger:latest
 ```
 
 Tags: `latest` (the last build of `main` or `bootstrap/walking-skeleton`),
@@ -86,34 +86,34 @@ for an exact image use the digest. To build the image yourself, see
 [airtight-box](https://github.com/paolo-santucci/airtight-box) runs the image
 as a persistent rootless Podman container with its own home, no access to
 your real home, and SELinux enforcing. It is the recommended way to let coding
-agents work on WordLegger.
+agents work on WordLedger.
 
 ```bash
-airtight-box wordlegger --image ghcr.io/paolo-santucci/wordlegger:latest \
+airtight-box wordledger --image ghcr.io/paolo-santucci/wordledger:latest \
     --home-mode shared --gpu auto --gui wayland \
     --pids 4096 --memory 12g
 
-airtight-box --enter wordlegger
+airtight-box --enter wordledger
 gh auth login && gh auth setup-git      # the repository is private
-wordlegger-bootstrap --clone            # clones bootstrap/walking-skeleton into ~/wordlegger
-cd ~/wordlegger
+wordledger-bootstrap --clone            # clones bootstrap/walking-skeleton into ~/wordledger
+cd ~/wordledger
 ./scripts/test.sh linux
 ```
 
 - **Home:** `/home/wordlegger` inside the container,
-  `~/airtight-home/wordlegger` on the host. With `--home-mode shared` you can
+  `~/airtight-home/wordledger` on the host. With `--home-mode shared` you can
   open the checkout from the host as your own files. The crate cache, the
   Wine prefix and, once accepted, the SDK/CRT cache live there and survive a
   new container. The image's `dev` account is renamed after the box
-  (`wordlegger`), like its home.
+  (`wordledger`), like its home.
 - **GUI:** `--gui wayland` lets the desktop app open on your desktop. It needs
   the airtight-box SELinux domain, installed once (see the airtight-box
   README). Without it, use `--gui none`: tests and Wine run headless.
 - **Root:** there is no sudo. Run administrative commands from the host with
-  `airtight-box --root-run wordlegger COMMAND` (create the box with
+  `airtight-box --root-run wordledger COMMAND` (create the box with
   `--packages` if you need `apt-get`).
 - **Updating the image:** pull the new image, remove the container and create
-  it again with the same command. The home is kept; run `wordlegger-bootstrap`
+  it again with the same command. The home is kept; run `wordledger-bootstrap`
   again, it only changes what is missing.
 
 ## Use it with Podman
@@ -121,17 +121,17 @@ cd ~/wordlegger
 Rootless Podman, with your checkout on the host mounted into the container:
 
 ```bash
-git clone --branch bootstrap/walking-skeleton https://github.com/paolo-santucci/wordlegger.git
-cd wordlegger
-podman run -d --name wordlegger --init \
+git clone --branch bootstrap/walking-skeleton https://github.com/paolo-santucci/wordledger.git
+cd wordledger
+podman run -d --name wordledger --init \
     --userns=keep-id:uid=1000,gid=1000 \
     -v "$PWD":/workspace:Z \
-    -v wordlegger-home:/home/dev \
+    -v wordledger-home:/home/dev \
     --memory 12g --pids-limit 4096 \
-    ghcr.io/paolo-santucci/wordlegger:latest sleep infinity
+    ghcr.io/paolo-santucci/wordledger:latest sleep infinity
 
-podman exec -it wordlegger bash -l
-wordlegger-bootstrap
+podman exec -it wordledger bash -l
+wordledger-bootstrap
 ```
 
 What each option does:
@@ -140,7 +140,7 @@ What each option does:
 | --- | --- |
 | `--userns=keep-id:uid=1000,gid=1000` | Maps your host user onto `dev`, whatever your host uid, so the checkout is writable and new files belong to you |
 | `-v "$PWD":/workspace:Z` | The checkout. `:Z` gives it a private SELinux label for this container, so SELinux stays on. Use `:z` instead only if you deliberately share the checkout between containers; never relabel your whole home and do not disable SELinux |
-| `-v wordlegger-home:/home/dev` | A named volume for the home: crate cache, Wine prefix, SDK/CRT cache and licence record, git configuration and GitHub login survive a new container |
+| `-v wordledger-home:/home/dev` | A named volume for the home: crate cache, Wine prefix, SDK/CRT cache and licence record, git configuration and GitHub login survive a new container |
 | `--init` | Reaps the Wine and wineserver processes |
 | `--memory`, `--pids-limit` | The GUI crates and Wine need room; the pids limit counts threads |
 
@@ -150,11 +150,11 @@ shell instead of a long-running container:
 
 ```bash
 podman run -it --rm --init --userns=keep-id:uid=1000,gid=1000 \
-    -v "$PWD":/workspace:Z -v wordlegger-home:/home/dev \
-    ghcr.io/paolo-santucci/wordlegger:latest
+    -v "$PWD":/workspace:Z -v wordledger-home:/home/dev \
+    ghcr.io/paolo-santucci/wordledger:latest
 ```
 
-Root commands: `podman exec --user root wordlegger apt-get install -y
+Root commands: `podman exec --user root wordledger apt-get install -y
 PACKAGE`. Changes made this way stay in that container only, and
 `scripts/setup-dev.sh` in prebuilt mode reports missing packages instead of
 installing them: add lasting packages to the Containerfile.
@@ -164,8 +164,8 @@ installing them: add lasting packages to the Containerfile.
 The image works with Docker Engine or Docker Desktop (Linux containers):
 
 ```bash
-docker run -it --rm --init -v "$PWD":/workspace -v wordlegger-home:/home/dev \
-    ghcr.io/paolo-santucci/wordlegger:latest
+docker run -it --rm --init -v "$PWD":/workspace -v wordledger-home:/home/dev \
+    ghcr.io/paolo-santucci/wordledger:latest
 ```
 
 The development user is uid 1000: the checkout must be writable by uid 1000
@@ -174,7 +174,7 @@ The development user is uid 1000: the checkout must be writable by uid 1000
 
 ## Bootstrap
 
-`wordlegger-bootstrap` sets up what an image cannot carry, because it is
+`wordledger-bootstrap` sets up what an image cannot carry, because it is
 personal, needs your consent or belongs to one checkout. It never needs root
 and every step checks before it changes anything, so you can run it again at
 any time, for example after the checkout changes.
@@ -183,26 +183,26 @@ any time, for example after the checkout changes.
 | --- | --- |
 | git identity | Asks for `user.name` and `user.email` if they are missing; sets `init.defaultBranch=main` and `core.editor=vim` only when unset |
 | GitHub CLI | Uses `GH_TOKEN`/`GITHUB_TOKEN` if set, otherwise runs `gh auth login` and `gh auth setup-git` (needed to clone the private repository) |
-| Checkout | Finds the checkout (current directory, `/workspace`, `~/wordlegger`) or clones `bootstrap/walking-skeleton` with `--clone[=DIR]` |
+| Checkout | Finds the checkout (current directory, `/workspace`, `~/wordledger`) or clones `bootstrap/walking-skeleton` with `--clone[=DIR]` |
 | safe.directory | Marks the checkout safe only if git refuses it (owned by another uid) |
 | Microsoft licence | Chooses the set-up mode: **linux** (`--linux-only`), **wine** (default: Wine prefix and Lavapipe, no Microsoft download) or **full** (Windows cross toolchain). Full needs your acceptance: recorded earlier, given with `--accept-sdk-license`, or answered `y` at the prompt in a terminal. It is never implied |
 | Crate cache | Copies the image's seed into `~/.cargo`, then `cargo fetch --locked` for both targets if the checkout added crates |
-| Environment | Runs `scripts/setup-dev.sh` in the chosen mode (under `xvfb-run` when Wine needs a display and there is none): writes `~/.local/share/wordlegger-dev/env.sh`, initialises the Wine prefix and checks the Wine runner contract; then `scripts/doctor.sh linux` (and `windows` unless `--linux-only`) |
+| Environment | Runs `scripts/setup-dev.sh` in the chosen mode (under `xvfb-run` when Wine needs a display and there is none): writes `~/.local/share/wordledger-dev/env.sh`, initialises the Wine prefix and checks the Wine runner contract; then `scripts/doctor.sh linux` (and `windows` unless `--linux-only`) |
 | Windows toolchain | Full mode only: `cargo xwin cache xwin` downloads the SDK/CRT into your development directory, then `scripts/dev-smoke.sh build` and `smoke` cross-build the probes and run the SQLite one under Wine |
 | Reports | `scripts/dev-smoke.sh report` |
-| Smoke test | Runs `wordlegger-smoke-test` at the level you choose |
+| Smoke test | Runs `wordledger-smoke-test` at the level you choose |
 
 ```text
-wordlegger-bootstrap [options]
+wordledger-bootstrap [options]
   --non-interactive    never prompt; steps that need input are reported instead
   --interactive        prompt even when stdin does not look like a terminal
   --repo DIR           the checkout
-  --clone[=DIR]        clone the repository into DIR (default ~/wordlegger),
+  --clone[=DIR]        clone the repository into DIR (default ~/wordledger),
                        branch bootstrap/walking-skeleton
   --linux-only         native Linux only: no Wine prefix, no Windows toolchain
   --accept-sdk-license accept the Microsoft SDK/CRT terms and set up the
                        Windows (MSVC) cross toolchain
-  --skip-project-setup skip WordLegger's steps (licence, crates, the
+  --skip-project-setup skip WordLedger's steps (licence, crates, the
                        repository set-up scripts, reports)
   --skip-smoke-test    do not run the smoke test at the end
   --smoke-level LEVEL  image | project | full  (default: image)
@@ -210,13 +210,13 @@ wordlegger-bootstrap [options]
 
 `scripts/setup-dev.sh` overrides still apply (`WL_DEV_DIR`, `WL_WINEPREFIX`,
 `XWIN_SDK_VERSION`, `XWIN_CRT_VERSION`, `WL_LAVAPIPE_ICD`, `WINEDEBUG`).
-`WORDLEGGER_REPO_URL` and `WORDLEGGER_REPO_BRANCH` override the clone source.
+`WORDLEDGER_REPO_URL` and `WORDLEDGER_REPO_BRANCH` override the clone source.
 The script ends with a summary of what is still to do by hand and exits with
 status 1 if anything failed.
 
 ## Smoke tests
 
-`wordlegger-smoke-test` checks that the environment is healthy. It runs every
+`wordledger-smoke-test` checks that the environment is healthy. It runs every
 check and reports all problems at once; warnings do not fail the run.
 
 | Level | Checks |
@@ -226,9 +226,9 @@ check and reports all problems at once; warnings do not fail the run.
 | `--full` | Also what the native Linux CI job runs: `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, the release build and its four executables. With the Microsoft licence accepted, also `scripts/doctor.sh windows` and `scripts/build.sh windows` |
 
 ```bash
-wordlegger-smoke-test              # the image, offline
-wordlegger-smoke-test --project    # plus doctor, fmt, architecture, cargo check
-wordlegger-smoke-test --full       # plus Clippy, tests, release (and Windows)
+wordledger-smoke-test              # the image, offline
+wordledger-smoke-test --project    # plus doctor, fmt, architecture, cargo check
+wordledger-smoke-test --full       # plus Clippy, tests, release (and Windows)
 ```
 
 ## Linux development
@@ -253,7 +253,7 @@ the [Microsoft SDK/CRT terms](https://go.microsoft.com/fwlink/?LinkId=2086102).
 Only after **your own explicit acceptance**, run inside the container:
 
 ```bash
-wordlegger-bootstrap --accept-sdk-license
+wordledger-bootstrap --accept-sdk-license
 ./scripts/doctor.sh windows
 ./scripts/build.sh windows
 ./scripts/test.sh windows
@@ -261,8 +261,8 @@ wordlegger-bootstrap --accept-sdk-license
 ```
 
 The bootstrap passes the acceptance to `scripts/setup-dev.sh`, which records
-it in `~/.local/share/wordlegger-dev/ms-sdk-license-accepted`; the SDK/CRT
-cache goes to `~/.local/share/wordlegger-dev/xwin-cache`. Both are in your
+it in `~/.local/share/wordledger-dev/ms-sdk-license-accepted`; the SDK/CRT
+cache goes to `~/.local/share/wordledger-dev/xwin-cache`. Both are in your
 home, so a new container with the same home does not ask again. This needs
 network access and disk space. The SDK/CRT is never uploaded to GHCR: do not
 copy the cache into an image or a CI artifact. Native Windows 11 validation
@@ -283,9 +283,9 @@ xvfb-run -a ./scripts/dev-smoke.sh smoke       # SQLite probe under Wine
 ./scripts/dev-smoke.sh report                  # versions and hashes, no licence needed
 ```
 
-The SQLite probe must print `WORDLEGGER_MSVC_SQLITE_OK` with exit code zero;
+The SQLite probe must print `WORDLEDGER_MSVC_SQLITE_OK` with exit code zero;
 the GUI probe needs a click on **Confirm rendering and close** and must print
-`WORDLEGGER_WGPU_CPU_OK`. Reports go to `~/.local/share/wordlegger-dev/`
+`WORDLEDGER_WGPU_CPU_OK`. Reports go to `~/.local/share/wordledger-dev/`
 (`build-versions.txt`, `wine-versions.txt`, `vulkaninfo.txt`).
 
 ## GUI and packaging
@@ -293,7 +293,7 @@ the GUI probe needs a click on **Confirm rendering and close** and must print
 Headless GUI run (stop with Ctrl+C):
 
 ```bash
-export WORDLEGGER_DEV_PROFILE=container-demo
+export WORDLEDGER_DEV_PROFILE=container-demo
 xvfb-run -a ./scripts/run.sh linux gui
 ```
 
@@ -321,11 +321,11 @@ BuildKit (`docker buildx`) or Buildah/Podman:
 
 ```bash
 git submodule update --init
-podman build -f container/Containerfile -t wordlegger .
+podman build -f container/Containerfile -t wordledger .
 ```
 
-Then use `localhost/wordlegger` instead of
-`ghcr.io/paolo-santucci/wordlegger:latest` in the commands above. Build
+Then use `localhost/wordledger` instead of
+`ghcr.io/paolo-santucci/wordledger:latest` in the commands above. Build
 arguments:
 
 | Argument | Default |
@@ -389,13 +389,13 @@ starts once the file reaches `main`.
 | --- | --- |
 | `denied` / `unauthorized` pulling the image | Log in to `ghcr.io` with a `read:packages` token (see [Get the image](#get-the-image)) |
 | `Permission denied` on `/workspace` | Rootless Podman: use `--userns=keep-id:uid=1000,gid=1000` and mount with `:Z` |
-| `git` refuses the checkout (`dubious ownership`) | Run `wordlegger-bootstrap` (marks it safe) |
-| `could not clone` | The repository is private: `gh auth login && gh auth setup-git`, then `wordlegger-bootstrap --clone` |
+| `git` refuses the checkout (`dubious ownership`) | Run `wordledger-bootstrap` (marks it safe) |
+| `could not clone` | The repository is private: `gh auth login && gh auth setup-git`, then `wordledger-bootstrap --clone` |
 | `Prebuilt image lacks ...` from `setup-dev.sh` | The image is older than the checkout's requirements: pull or rebuild it |
 | `the checkout pins Rust X, which the image does not have` | Pull a newer image (prebuilt mode does not install toolchains) |
-| `Microsoft SDK/CRT licence not accepted` | Read the terms, then `wordlegger-bootstrap --accept-sdk-license` |
+| `Microsoft SDK/CRT licence not accepted` | Read the terms, then `wordledger-bootstrap --accept-sdk-license` |
 | Wine prefix initialisation fails headless | Run the bootstrap (it uses `xvfb-run`), or `xvfb-run -a ./scripts/setup-dev.sh --wine-only` |
-| `Wayland display reachable` fails | airtight-box: `airtight-box --gui-status wordlegger`; after a new login, `airtight-box --restart wordlegger` |
+| `Wayland display reachable` fails | airtight-box: `airtight-box --gui-status wordledger`; after a new login, `airtight-box --restart wordledger` |
 | `this shell lacked RUSTUP_HOME ...` | You entered without the image environment; open a login shell (`bash -l`) |
 | `podman build` fails on `container/common/...` | The submodule is not checked out: `git submodule update --init` |
 
@@ -407,10 +407,10 @@ included as the `container/common` submodule: the common packages (now with
 `just`), the user, the profile installation, the bootstrap and smoke-test
 frameworks and the Rust stack are shared by every project.
 
-- `--skip-project-setup` now skips all of WordLegger's steps, the licence
+- `--skip-project-setup` now skips all of WordLedger's steps, the licence
   step included (it used to skip only the crates and the set-up scripts).
 - The image records its Rust toolchain in `/opt/rustup/cc-toolchain` (it was
-  `/opt/rustup/wordlegger-toolchain`).
+  `/opt/rustup/wordledger-toolchain`).
 - The bootstrap no longer reports the display, the GPU and the session bus:
   the smoke test does, as warnings.
 - The `USERNAME`, `USER_UID` and `USER_GID` build arguments are gone: the
@@ -422,19 +422,19 @@ The VS Code dev container configuration (`.devcontainer/`,
 `docs/DEV-CONTAINER.md`, `.github/workflows/devcontainer.yml`) was replaced by
 this setup:
 
-- The image is now `ghcr.io/paolo-santucci/wordlegger`;
-  `wordlegger-devcontainer` is no longer updated.
+- The image is now `ghcr.io/paolo-santucci/wordledger`;
+  `wordledger-devcontainer` is no longer updated.
 - The user is `dev` instead of `ubuntu` and has **no** passwordless sudo
   (`scripts/setup-dev.sh` never needed it in prebuilt mode). The checkout is
   mounted at `/workspace`.
 - Rust and cargo-xwin live in `/opt` instead of `/home/ubuntu`, so they
   survive a home volume; the crate cache moved from the image's `CARGO_HOME`
   to a seed the bootstrap copies into `~/.cargo`.
-- `bash .devcontainer/bootstrap.sh` became `wordlegger-bootstrap`, installed
+- `bash .devcontainer/bootstrap.sh` became `wordledger-bootstrap`, installed
   in the image, with the same three modes (`--linux-only`, default Wine,
   `--accept-sdk-license`); in a terminal it now also offers the licence
   instead of silently staying in Wine mode.
-- `wordlegger-smoke-test` replaces the inline checks of the old workflow and
+- `wordledger-smoke-test` replaces the inline checks of the old workflow and
   adds the Linux CI gates, run offline in CI.
 - `gh` comes from GitHub's apt repository.
 - The default command is a login shell instead of `sleep infinity`.

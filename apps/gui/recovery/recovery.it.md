@@ -1,8 +1,8 @@
-# Recuperare i dati di WordLegger senza WordLegger
+# Recuperare i dati di WordLedger senza WordLedger
 
 Questa guida legge un archivio di backup, o un archivio dati danneggiato, usando solo strumenti standard: `age` o `rage`, `unzip` e la riga di comando `sqlite3`.
 
-Un backup è un solo file, `wordlegger-<data>-<esecuzione>.zip.age` (cifrato) o `.zip` (non cifrato). Contiene:
+Un backup è un solo file, `wordledger-<data>-<esecuzione>.zip.age` (cifrato) o `.zip` (non cifrato). Contiene:
 
 | Percorso | Contenuto |
 |---|---|
@@ -22,7 +22,7 @@ Prima di iniziare:
 
 ## Windows
 
-La cartella del profilo è `%LOCALAPPDATA%\WordLegger\WordLeggerDev\data`; un profilo di sviluppo con nome è nella sua sottocartella `profiles\dev-NOME`. Usa PowerShell.
+La cartella del profilo è `%LOCALAPPDATA%\WordLedger\WordLedgerDev\data`; un profilo di sviluppo con nome è nella sua sottocartella `profiles\dev-NOME`. Usa PowerShell.
 
 ### 1. Controllare gli strumenti
 
@@ -114,12 +114,12 @@ I conteggi devono essere uguali a `summary.counts` in `manifest.json` e le somme
 
 ### 5. Recuperare un database danneggiato
 
-Usa questa procedura quando WordLegger segnala che non può aprire il database e non ci sono backup ripristinabili. Chiudi WordLegger e tutti i programmi che lo usano (anche le interfacce a riga di comando e MCP). Il recupero lavora su una copia: i file originali restano come sono.
+Usa questa procedura quando WordLedger segnala che non può aprire il database e non ci sono backup ripristinabili. Chiudi WordLedger e tutti i programmi che lo usano (anche le interfacce a riga di comando e MCP). Il recupero lavora su una copia: i file originali restano come sono.
 
-Se hai già usato *Copia da parte* in WordLegger, la copia è in una sottocartella della cartella `quarantine` del profilo, con la data nel nome; il suo file `copy.json` elenca ogni file con il suo hash, oppure come mancante. Copia la sottocartella che contiene `business.sqlite` in una cartella nuova di nome `recovery-work`, entraci e continua con i comandi di estrazione qui sotto. Altrimenti copia tutta la cartella del profilo in una cartella nuova:
+Se hai già usato *Copia da parte* in WordLedger, la copia è in una sottocartella della cartella `quarantine` del profilo, con la data nel nome; il suo file `copy.json` elenca ogni file con il suo hash, oppure come mancante. Copia la sottocartella che contiene `business.sqlite` in una cartella nuova di nome `recovery-work`, entraci e continua con i comandi di estrazione qui sotto. Altrimenti copia tutta la cartella del profilo in una cartella nuova:
 
 ```powershell
-Copy-Item -Recurse "$env:LOCALAPPDATA\WordLegger\WordLeggerDev\data" recovery-work
+Copy-Item -Recurse "$env:LOCALAPPDATA\WordLedger\WordLedgerDev\data" recovery-work
 Get-ChildItem -Recurse recovery-work -Filter business.sqlite
 ```
 
@@ -143,17 +143,17 @@ sqlite3 recovered.sqlite "PRAGMA integrity_check;" ".tables"
 
 ### 6. Mettere da parte un registro del profilo danneggiato
 
-Quando WordLegger segnala che il registro del profilo (`profile.sqlite`) è danneggiato, in quel profilo non può creare né ripristinare nulla. Non cancellare e non spostare il solo `profile.sqlite`. Chiudi WordLegger e rinomina tutta la cartella del profilo; non viene cancellato nulla:
+Quando WordLedger segnala che il registro del profilo (`profile.sqlite`) è danneggiato, in quel profilo non può creare né ripristinare nulla. Non cancellare e non spostare il solo `profile.sqlite`. Chiudi WordLedger e rinomina tutta la cartella del profilo; non viene cancellato nulla:
 
 ```powershell
-Rename-Item "$env:LOCALAPPDATA\WordLegger\WordLeggerDev\data" data.damaged
+Rename-Item "$env:LOCALAPPDATA\WordLedger\WordLedgerDev\data" data.damaged
 ```
 
-Riavvia WordLegger: trova un profilo vuoto. Poi ripristina il backup più recente con *Ripristina un backup*, oppure recupera i dati con il passo 5 dalla cartella rinominata. Destinazioni di backup, destinatario, pianificazione, lingua e policy di accesso esterno vanno impostati di nuovo.
+Riavvia WordLedger: trova un profilo vuoto. Poi ripristina il backup più recente con *Ripristina un backup*, oppure recupera i dati con il passo 5 dalla cartella rinominata. Destinazioni di backup, destinatario, pianificazione, lingua e policy di accesso esterno vanno impostati di nuovo.
 
 ## Linux
 
-La cartella del profilo è `~/.local/share/wordleggerdev` (sotto `$XDG_DATA_HOME` se impostata); un profilo di sviluppo con nome è nella sua sottocartella `profiles/dev-NOME`. Per il Flatpak è `~/.var/app/io.github.paolosantucci.WordLegger/data/wordleggerdev`: usa quel percorso nei comandi.
+La cartella del profilo è `~/.local/share/wordledgerdev` (sotto `$XDG_DATA_HOME` se impostata); un profilo di sviluppo con nome è nella sua sottocartella `profiles/dev-NOME`. Per il Flatpak è `~/.var/app/io.github.paolosantucci.WordLedger/data/wordledgerdev`: usa quel percorso nei comandi.
 
 ### 1. Controllare gli strumenti
 
@@ -245,12 +245,12 @@ I conteggi devono essere uguali a `summary.counts` in `manifest.json` e le somme
 
 ### 5. Recuperare un database danneggiato
 
-Usa questa procedura quando WordLegger segnala che non può aprire il database e non ci sono backup ripristinabili. Chiudi WordLegger e tutti i programmi che lo usano (anche le interfacce a riga di comando e MCP). Il recupero lavora su una copia: i file originali restano come sono.
+Usa questa procedura quando WordLedger segnala che non può aprire il database e non ci sono backup ripristinabili. Chiudi WordLedger e tutti i programmi che lo usano (anche le interfacce a riga di comando e MCP). Il recupero lavora su una copia: i file originali restano come sono.
 
-Se hai già usato *Copia da parte* in WordLegger, la copia è in una sottocartella della cartella `quarantine` del profilo, con la data nel nome; il suo file `copy.json` elenca ogni file con il suo hash, oppure come mancante. Copia la sottocartella che contiene `business.sqlite` in una cartella nuova di nome `recovery-work`, entraci e continua con i comandi di estrazione qui sotto. Altrimenti copia tutta la cartella del profilo in una cartella nuova:
+Se hai già usato *Copia da parte* in WordLedger, la copia è in una sottocartella della cartella `quarantine` del profilo, con la data nel nome; il suo file `copy.json` elenca ogni file con il suo hash, oppure come mancante. Copia la sottocartella che contiene `business.sqlite` in una cartella nuova di nome `recovery-work`, entraci e continua con i comandi di estrazione qui sotto. Altrimenti copia tutta la cartella del profilo in una cartella nuova:
 
 ```sh
-cp -a "${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev" recovery-work
+cp -a "${XDG_DATA_HOME:-$HOME/.local/share}/wordledgerdev" recovery-work
 find recovery-work -name business.sqlite
 ```
 
@@ -274,10 +274,10 @@ sqlite3 recovered.sqlite "PRAGMA integrity_check;" ".tables"
 
 ### 6. Mettere da parte un registro del profilo danneggiato
 
-Quando WordLegger segnala che il registro del profilo (`profile.sqlite`) è danneggiato, in quel profilo non può creare né ripristinare nulla. Non cancellare e non spostare il solo `profile.sqlite`. Chiudi WordLegger e rinomina tutta la cartella del profilo; non viene cancellato nulla:
+Quando WordLedger segnala che il registro del profilo (`profile.sqlite`) è danneggiato, in quel profilo non può creare né ripristinare nulla. Non cancellare e non spostare il solo `profile.sqlite`. Chiudi WordLedger e rinomina tutta la cartella del profilo; non viene cancellato nulla:
 
 ```sh
-mv "${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev" "${XDG_DATA_HOME:-$HOME/.local/share}/wordleggerdev.damaged"
+mv "${XDG_DATA_HOME:-$HOME/.local/share}/wordledgerdev" "${XDG_DATA_HOME:-$HOME/.local/share}/wordledgerdev.damaged"
 ```
 
-Riavvia WordLegger: trova un profilo vuoto. Poi ripristina il backup più recente con *Ripristina un backup*, oppure recupera i dati con il passo 5 dalla cartella rinominata. Destinazioni di backup, destinatario, pianificazione, lingua e policy di accesso esterno vanno impostati di nuovo.
+Riavvia WordLedger: trova un profilo vuoto. Poi ripristina il backup più recente con *Ripristina un backup*, oppure recupera i dati con il passo 5 dalla cartella rinominata. Destinazioni di backup, destinatario, pianificazione, lingua e policy di accesso esterno vanno impostati di nuovo.

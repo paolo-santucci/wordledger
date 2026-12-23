@@ -1,12 +1,12 @@
 //! Embeds the application icon in the Windows executable.
 //!
 //! Writes a minimal compiled resource file (`.res`) from
-//! `packaging/windows/wordlegger.ico` and hands it to the linker, so the build
+//! `packaging/windows/wordledger.ico` and hands it to the linker, so the build
 //! needs no resource compiler and no extra crate. Other targets do nothing.
 
 use std::{env, fs, path::PathBuf};
 
-const ICON: &str = "../../packaging/windows/wordlegger.ico";
+const ICON: &str = "../../packaging/windows/wordledger.ico";
 const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
 /// MOVEABLE | PURE | DISCARDABLE, the flags resource compilers give icons.
@@ -18,9 +18,9 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    let ico = fs::read(ICON).expect("read wordlegger.ico");
-    let res = icon_resources(&ico).expect("wordlegger.ico is not a valid icon file");
-    let path = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("wordlegger-icon.res");
+    let ico = fs::read(ICON).expect("read wordledger.ico");
+    let res = icon_resources(&ico).expect("wordledger.ico is not a valid icon file");
+    let path = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("wordledger-icon.res");
     fs::write(&path, res).expect("write icon resource");
     println!("cargo:rustc-link-arg-bins={}", path.display());
 }

@@ -28,7 +28,7 @@ impl DataHome {
     }
 
     fn profile(&self) -> PathBuf {
-        self.0.join("wordleggerdev/profiles/dev-diag")
+        self.0.join("wordledgerdev/profiles/dev-diag")
     }
 
     fn is_empty(&self) -> bool {
@@ -36,7 +36,7 @@ impl DataHome {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_wordlegger-diagnostics"))
+        Command::new(env!("CARGO_BIN_EXE_wordledger-diagnostics"))
             .args(args)
             .env("XDG_DATA_HOME", &self.0)
             .output()
@@ -161,7 +161,7 @@ fn benchmark_output_describes_the_run_and_the_build() {
     let report: serde_json::Value = serde_json::from_str(&line).unwrap();
     let text = |key: &str| report[key].as_str().expect(key).to_owned();
     assert_eq!(text("seed"), "20261212");
-    let git_sha = option_env!("WORDLEGGER_GIT_SHA").unwrap_or("unknown");
+    let git_sha = option_env!("WORDLEDGER_GIT_SHA").unwrap_or("unknown");
     assert_eq!(text("git_sha"), git_sha);
     assert_eq!(text("toolchain"), "1.100.0");
     let profile = if cfg!(debug_assertions) {
@@ -183,7 +183,7 @@ fn benchmark_output_describes_the_run_and_the_build() {
         assert!(line.starts_with(&head), "{line}");
     }
     // The throwaway profile, archives and identity are gone.
-    let left = fs::read_dir(home.0.join("wordleggerdev/profiles")).unwrap();
+    let left = fs::read_dir(home.0.join("wordledgerdev/profiles")).unwrap();
     let left: Vec<_> = left.map(|entry| entry.unwrap().file_name()).collect();
     assert_eq!(left, ["dev-diag"]);
 }
@@ -208,7 +208,7 @@ fn backup_and_restore_report_names_and_counts_but_no_paths() {
     let unconfirmed = home.run(&restore);
     assert_eq!(unconfirmed.status.code(), Some(2));
     assert!(unconfirmed.stdout.is_empty());
-    assert!(!home.0.join("wordleggerdev/profiles/dev-second").exists());
+    assert!(!home.0.join("wordledgerdev/profiles/dev-second").exists());
 
     let mut confirmed = restore.to_vec();
     confirmed.push("--confirm");

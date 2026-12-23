@@ -1,6 +1,6 @@
 # Bootstrap scope
 
-This bootstrap establishes the service-ready shape of WordLegger. The GUI, CLI and MCP adapters submit typed requests, with policy and persistence wired by the embedded backend. A future protected local service will authenticate caller identities at an IPC boundary.
+This bootstrap establishes the service-ready shape of WordLedger. The GUI, CLI and MCP adapters submit typed requests, with policy and persistence wired by the embedded backend. A future protected local service will authenticate caller identities at an IPC boundary.
 
 The demonstration uses development-only synthetic data. Application-level access policy governs the supported interfaces. Processes running under the same OS identity may still access the database files directly.
 

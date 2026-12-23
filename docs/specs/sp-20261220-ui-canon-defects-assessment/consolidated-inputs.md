@@ -55,7 +55,7 @@ Root cause
 - 9: no rule routes destructive actions through widgets/button.rs; dialog role chosen per call site, catalog editing hard-codes Primary; guard.rs builds its own dialog. Confirmed.
 Affected files
 - 4: app.rs, widgets/form.rs, widgets/scroll.rs, group A and group B view files listed under BUG-004.
-- 7: locales/{wordlegger.pot,en,it} shared catalog and dashboard fragment; shell/routes.rs only if contexts change.
+- 7: locales/{wordledger.pot,en,it} shared catalog and dashboard fragment; shell/routes.rs only if contexts change.
 - 8: features/clients/view_form.rs.
 - 9: table and dialog list under BUG-009; widgets/button.rs; shell/guard.rs.
 Related latent bugs
@@ -93,7 +93,7 @@ Constraints
 
 **Root cause:** `palette.rs` `fonts()` bundles no face with CJK coverage, and egui does not fall back to system fonts (confirmed).
 
-**Affected files:** `apps/gui/src/widgets/palette.rs` (and its tests); new font and licence in `apps/gui/assets/fonts/`; `docs/traceability/licence-inventory.md`; possibly `packaging/flatpak/io.github.paolosantucci.WordLegger.json` and `packaging/windows/wordlegger.iss` for licence files.
+**Affected files:** `apps/gui/src/widgets/palette.rs` (and its tests); new font and licence in `apps/gui/assets/fonts/`; `docs/traceability/licence-inventory.md`; possibly `packaging/flatpak/io.github.paolosantucci.WordLedger.json` and `packaging/windows/wordledger.iss` for licence files.
 
 **Related latent bugs:** F-1 PDF/preview CJK loss (owner decision, AD-09); F-2 RTL and complex scripts; F-3 uninventoried egui fonts; F-4 licence texts not distributed.
 

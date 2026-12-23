@@ -4,7 +4,7 @@
 
 ```yaml
 # metadata
-project: wordlegger
+project: wordledger
 version: 1.0.0
 context-priority: high
 parent_plan: null
@@ -21,7 +21,7 @@ parent_milestone: null
 
 ## 1. Context
 
-Plan B makes the existing views and the shell of WordLegger compliant with `docs/canon/ui-design-bible.md` (0.6 plus the binding amendments 0.7 and 0.8, and amendment 0.9 written here) and `docs/canon/mockups`, on branch `ui/plan-b-canon-compliance` stacked on PR 18 (commit 22e3d4e); Plan A behaviour (commit bar, destructive roles, modal guard for Ctrl+S, search index, preview pages) must not regress. The bible wins over mockups and views show only data the backend already gives. The plan implements the 54 FRs and 15 NFRs of the spec in eight waves: Wave 1 clears the tech debt every later task needs (selected-row state, the query-free `GridCore`, the shortcut registry, the shared 900x640 / 1440x900 layout harness, the theme backend, canon amendment 0.9, baselines from 22e3d4e, the template wording); Wave 2 builds the core grid view, hand-off and hooks and the Italian "Lavoro" catalogs; Wave 3 migrates 21 legacy grid call sites in parallel with their Ctrl+N / Ctrl+F hooks and adds the Preferences page; Waves 4 and 5 add the invoice actions, the shell frame and the layout fixes and delete the legacy grid; Waves 6 and 7 are acceptance, and Wave 8 updates the in-app help (advisory). Contracts (spec section 5) are defined before their consumers. Parallel tasks in a wave have no file overlap, and in every wave at most one task edits `locales/` (the catalog owner); the Lavoro rename and amendment 0.9 are separate tasks from the layout tasks. FRs that need almost no new code: FR-20 (Ctrl+Shift+F already exists, TASK-03 moves it onto the registry), FR-38 and FR-45 (behaviour kept, guarded by tests). Section 6.2 Spec Impact does not exist in the spec (no `docs/canon/spec/`).
+Plan B makes the existing views and the shell of WordLedger compliant with `docs/canon/ui-design-bible.md` (0.6 plus the binding amendments 0.7 and 0.8, and amendment 0.9 written here) and `docs/canon/mockups`, on branch `ui/plan-b-canon-compliance` stacked on PR 18 (commit 22e3d4e); Plan A behaviour (commit bar, destructive roles, modal guard for Ctrl+S, search index, preview pages) must not regress. The bible wins over mockups and views show only data the backend already gives. The plan implements the 54 FRs and 15 NFRs of the spec in eight waves: Wave 1 clears the tech debt every later task needs (selected-row state, the query-free `GridCore`, the shortcut registry, the shared 900x640 / 1440x900 layout harness, the theme backend, canon amendment 0.9, baselines from 22e3d4e, the template wording); Wave 2 builds the core grid view, hand-off and hooks and the Italian "Lavoro" catalogs; Wave 3 migrates 21 legacy grid call sites in parallel with their Ctrl+N / Ctrl+F hooks and adds the Preferences page; Waves 4 and 5 add the invoice actions, the shell frame and the layout fixes and delete the legacy grid; Waves 6 and 7 are acceptance, and Wave 8 updates the in-app help (advisory). Contracts (spec section 5) are defined before their consumers. Parallel tasks in a wave have no file overlap, and in every wave at most one task edits `locales/` (the catalog owner); the Lavoro rename and amendment 0.9 are separate tasks from the layout tasks. FRs that need almost no new code: FR-20 (Ctrl+Shift+F already exists, TASK-03 moves it onto the registry), FR-38 and FR-45 (behaviour kept, guarded by tests). Section 6.2 Spec Impact does not exist in the spec (no `docs/canon/spec/`).
 
 > ⚠️ Spec gaps (non-blocking; resolved here as assumptions, each repeated in the task that applies it): OQ-05 and OQ-29, the DTO key of numbering, settings list, template versions and legacy templates is confirmed by the migrating task and recorded in section 6; a list without a stable key becomes read-only (`SelectionMode::None`), never a positional key. OQ-28, the term gate matches the five forms Incarico/Incarichi/Commessa/Commesse (word-bounded, case-insensitive) and not "incaricato" or "commesso". OQ-30, the audit exempts exactly grid cells and titles that declare truncation and drawer labels with full accessible text. OQ-31, the 16 ms figure of NFR-06 is measured and reported, the tests gate only the deterministic part. OQ-32, the sweep exits 2 when `xvfb-run` or Lavapipe is missing and the final report says so. OQ-33, modal kinds are enumerated from one source behind `form::modal_open`. OQ-35, the issued job-confirmation fixture is generated from 22e3d4e before the template text changes (TASK-07). OQ-36, baselines come from a worktree of 22e3d4e (TASK-08). OQ-38, tall-canvas tests are listed by the harness and converted by the feature tasks. OQ-21, the `ThemeMode` admin type is accepted as the spec states. OQ-06 and OQ-24 stand as written.
 
@@ -330,7 +330,7 @@ Fix the nearly invisible selected row before any list migrates. In `view.rs` rep
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Existing `fr_ux_02_view_*` selection tests that assert the 0.4 fill are updated, not deleted
 - [x] Marker, check and 2pt focus outline are >= 3:1 against the adjacent fill in both themes (NFR-01), asserted by a test
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: C40 row, C41 selection, C15 check box, AM-05 states, AM-14 status marks, section 2.2 state precedence.
@@ -365,8 +365,8 @@ Contract first (spec 5.1.1.a): add `GridCore<I>`, `SelectionMode {None, Single, 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
-- [x] `model.rs`, `view.rs` and `legacy.rs` are untouched; `cargo build -p wordlegger` stays green
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] `model.rs`, `view.rs` and `legacy.rs` are untouched; `cargo build -p wordledger` stays green
 
 ---
 
@@ -398,7 +398,7 @@ Contract first (spec 5.1.2): create `shell/keys.rs` with `Shortcut` (11 variants
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Existing `acceptance_m6_tests.rs` Ctrl+S-behind-modal cases and `shell_tests.rs` Alt+Left/Ctrl+W/Tab cases stay green
 - [x] `python3 tests/check_catalogs.py` reports 0 findings for the new contexts (equal placeholders, it, en and pot)
 - [x] Only `help` catalog files are edited under `locales/`
@@ -433,7 +433,7 @@ Build the infrastructure of spec 5.1.6 under `cfg(test)`: `Size {Min 900x640, Wi
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Every existing test that used the fixed `WIDTH`/`HEIGHT` constants still passes through the new `Window::open`
 - [x] No production code is changed other than the `#[cfg(test)] mod layout_tests;` declaration in `main.rs`
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: bible 3.1 width bands, 900x640 minimum window, C31 commit bar 56pt.
@@ -467,9 +467,9 @@ Contract first (spec 5.1.5, 5.2.1, OQ-21 confirmed by the owner's approval of th
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `python3 tests/check_architecture.py` reports 0 violations; 0 new OperationIds in the backend-api registry
-- [x] `cargo test -p wl-backend-api --features mock -p wl-persistence -p wl-backend-local --locked` and `cargo test -p wordlegger --locked` pass
+- [x] `cargo test -p wl-backend-api --features mock -p wl-persistence -p wl-backend-local --locked` and `cargo test -p wordledger --locked` pass
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: no visual change in this task; theme application is in TASK-28.
 
 ---
@@ -497,7 +497,7 @@ tests/test_canon_amendment.py: (a) requires the "## 24." heading and the ids AM-
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `python3 tests/test_canon_amendment.py` passes
 - [x] No UI code is changed (canon text and its test only)
 
@@ -529,7 +529,7 @@ Before changing any text, generate a synthetic fixture of an issued job confirma
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `cargo test -p wl-documents -p render-worker --locked` passes (tests that need typst or age are reported as not run if the tool is absent, never claimed)
 - [x] `git diff` shows no change outside the files in scope
 
@@ -558,7 +558,7 @@ tests/test_check_catalogs.py: (a) the real catalogs pass the identity rule; (b) 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] The snapshot files were produced from commit 22e3d4e (record the command and the worktree commit in the README), not from the working tree
 - [x] `python3 tests/check_catalogs.py` and `python3 -m unittest tests.test_check_catalogs` pass
 
@@ -591,7 +591,7 @@ tests/test_check_catalogs.py: (a) the real catalogs pass the identity rule; (b) 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `GridQuery`, `ListQuery` and `crates/backend-api/src/query.rs` are unchanged
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: C38 to C42, AM-05, AM-06 saved views.
 
@@ -625,7 +625,7 @@ Fill `core_view.rs` (spec 5.1.1.b): `CoreSpec`, `CoreAction<I> {Selected, Open, 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `GridModel` is not edited here (TASK-09)
 - [x] Selection state, hover and focus use the paint function of TASK-01; no second implementation of the selected row
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: C38 to C42, C39 header, C40 rows, C71 header keys, AM-05 states, bible 3.1 width limits, 4.4 keyboard.
@@ -659,7 +659,7 @@ Contract first (spec 5.1.3). In `features/mod.rs` add the defaulted hooks `can_s
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Existing `shell_tests.rs`, `credit_notes_tests.rs`, `invoices_tests.rs` and `refunds_tests.rs` hand-off cases pass after the rewrite
 - [x] `Shell::leave` stays the only way to change route
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: V43 unsaved changes, C56 help, bible 4.4, AM-15.
@@ -674,12 +674,12 @@ Contract first (spec 5.1.3). In `features/mod.rs` add the defaulted hooks `can_s
 **Parallel**: yes
 **Depends on**: TASK-06, TASK-08, TASK-03
 **Spec refs**: FR-27, FR-28, FR-29, FR-31, FR-32, NFR-12
-**Files in scope**: `locales/it/LC_MESSAGES/wordlegger.po`, `locales/it/LC_MESSAGES/fragments/`, `locales/en/LC_MESSAGES/`, `locales/fragments/`, `locales/wordlegger.pot`, `locales/README.md`, `tests/check_catalogs.py`, `tests/test_check_catalogs.py`, `packaging/flatpak/io.github.paolosantucci.WordLegger.desktop`, `docs/traceability/README.md`, `docs/traceability/requirement-test-matrix.md`, `docs/traceability/m6-run-log.md`
+**Files in scope**: `locales/it/LC_MESSAGES/wordledger.po`, `locales/it/LC_MESSAGES/fragments/`, `locales/en/LC_MESSAGES/`, `locales/fragments/`, `locales/wordledger.pot`, `locales/README.md`, `tests/check_catalogs.py`, `tests/test_check_catalogs.py`, `packaging/flatpak/io.github.paolosantucci.WordLedger.desktop`, `docs/traceability/README.md`, `docs/traceability/requirement-test-matrix.md`, `docs/traceability/m6-run-log.md`
 **Agent**: en-it-software-translator
 **Tech context**: EN to IT localization, gettext .po, glossary Job = Lavoro; catalog owner of Wave 2
 
 **Description**:
-Apply AM-17 (written by TASK-06). Work list: every English msgid that contains "job"/"jobs" as a word plus every Italian msgstr with Incarico/Incarichi/Commessa/Commesse in any case (about 60 entries in wordlegger.po and the fragments dashboard, shell, time, settings, jobs, help, calendar, templates, quotes, projects). Rewrite msgstr only: Lavoro/Lavori with article and adjective agreement (la commessa becomes il lavoro, nuova commessa becomes nuovo lavoro), named placeholders intact, no sentence built from fragments. Keep "Note di lavoro", "Modalità di lavoro", "Stato del lavoro", "Area di lavoro", "Area di lavoro locale"; rewrite every sentence where both senses of lavoro meet (for example "La modalità di lavoro non consente incarichi all'interno di un progetto") so only one sense remains, and attach the list of such sentences to the report as the owner review list (a release gate, not a test, OQ-37). msgctxt, msgid and English msgstr do not change. The help.po topics and flows ('commesse', 'Nuova commessa', 'Compila la commessa') get the mechanical rename here; the editorial help pass is TASK-42. Term gate in `tests/check_catalogs.py` (rule `job-term`): an Italian msgstr that contains the words incarico, incarichi, commessa or commesse (word-bounded, case-insensitive) fails with file:line; legitimate words such as "incaricato" and "commesso" are not matched (resolves OQ-28 on the five forms of FR-32); msgid, English and comments are ignored. Non-catalog Italian text: the Comment[it] of the .desktop file ("gestione degli incarichi" becomes "dei lavori"), `locales/README.md` and the open-item lines of `docs/traceability/*` (record that the term is Lavoro; recorded run outputs are not rewritten). This is the only task that edits `locales/` in Wave 2.
+Apply AM-17 (written by TASK-06). Work list: every English msgid that contains "job"/"jobs" as a word plus every Italian msgstr with Incarico/Incarichi/Commessa/Commesse in any case (about 60 entries in wordledger.po and the fragments dashboard, shell, time, settings, jobs, help, calendar, templates, quotes, projects). Rewrite msgstr only: Lavoro/Lavori with article and adjective agreement (la commessa becomes il lavoro, nuova commessa becomes nuovo lavoro), named placeholders intact, no sentence built from fragments. Keep "Note di lavoro", "Modalità di lavoro", "Stato del lavoro", "Area di lavoro", "Area di lavoro locale"; rewrite every sentence where both senses of lavoro meet (for example "La modalità di lavoro non consente incarichi all'interno di un progetto") so only one sense remains, and attach the list of such sentences to the report as the owner review list (a release gate, not a test, OQ-37). msgctxt, msgid and English msgstr do not change. The help.po topics and flows ('commesse', 'Nuova commessa', 'Compila la commessa') get the mechanical rename here; the editorial help pass is TASK-42. Term gate in `tests/check_catalogs.py` (rule `job-term`): an Italian msgstr that contains the words incarico, incarichi, commessa or commesse (word-bounded, case-insensitive) fails with file:line; legitimate words such as "incaricato" and "commesso" are not matched (resolves OQ-28 on the five forms of FR-32); msgid, English and comments are ignored. Non-catalog Italian text: the Comment[it] of the .desktop file ("gestione degli incarichi" becomes "dei lavori"), `locales/README.md` and the open-item lines of `docs/traceability/*` (record that the term is Lavoro; recorded run outputs are not rewritten). This is the only task that edits `locales/` in Wave 2.
 
 **Test to write first** (TDD):
 ```
@@ -689,7 +689,7 @@ tests/test_check_catalogs.py: (a) an Italian msgstr with "Incarico", "Incarichi"
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `python3 tests/check_catalogs.py` exit 0 and `msgfmt --check -o /dev/null` on every changed catalog
 - [x] CLI help and MCP schema are untouched (no Italian there)
 - [x] The owner review list of rewritten both-senses sentences is attached to the task report
@@ -722,7 +722,7 @@ Replace the `horizontal_wrapped` around `Frame` tiles by a width-driven reflow: 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No file outside `features/dashboard/` is edited
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: C44 dashboard tiles, C47 empty state, type scale tokens, bible 3.1.
 
@@ -751,7 +751,7 @@ run_scene for the startup, restore and backup scenes at Size::Min and Size::Wide
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Recovery wording and confirmations are unchanged
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: C74 backend error, C31/C10/C11 actions, bible 3.1.
 
@@ -787,7 +787,7 @@ Migrate `clients/view.rs:205` (Clients V05, key `ClientId`, Single, Enter opens 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -826,7 +826,7 @@ Migrate `catalog/view.rs:218` (Service catalog V33, entry id, Single, Enter edit
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -865,7 +865,7 @@ Migrate `projects/view.rs:177` (Projects V12, `ProjectId`, Single, Enter opens t
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -905,7 +905,7 @@ Migrate `quotes/view.rs:193` (Quotes V15, `QuoteId`, Single, Enter opens the quo
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -945,7 +945,7 @@ Migrate `rates/view.rs:148` (Exchange rates V95, rate id, Single, Enter selects 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -985,7 +985,7 @@ Migrate `payments/view.rs:202` (Payments V23, cash movement id, Single, Enter op
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -1025,7 +1025,7 @@ Migrate `credit_notes/view.rs:255` (Credit notes V21, `CreditNoteId`, Single, En
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -1060,7 +1060,7 @@ Jobs and Invoices already use the canon grid through `GridModel`; here they gain
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Jobs and Invoices keep sorting, filtering, saved views and paging unchanged (FR-04)
 - [x] No file under `locales/` is edited
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: C38 to C42, C25 filter summary, C73 date chip, AM-05, AM-06.
@@ -1096,7 +1096,7 @@ Migrate the three tables of `accounts/view.rs` (lines 300, 671 and the third): t
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -1130,7 +1130,7 @@ Migrate the three tables of `batch/view.rs:276` to the core grid with `Selection
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -1167,7 +1167,7 @@ Migrate `files/browse.rs:316` (Files V27, file reference id, Single, Enter opens
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -1205,7 +1205,7 @@ Migrate `templates/catalogue.rs:188` (Templates V28, template id, Single, Enter 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select/Open/Edit(usize)` remains in the owned models and no reference to `widgets::grid::legacy` remains (source scan)
 - [x] No file under `locales/` is edited: existing contexts are reused; a context that would be new is recorded in section 6 for the next catalog owner
 - [x] Every control or value drawn has a backend source or action (FR-54): no prototype leftovers
@@ -1240,7 +1240,7 @@ Migrate `templates/catalogue.rs:188` (Templates V28, template id, Single, Enter 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No new OperationId; `check_architecture.py` reports 0 violations
 - [x] No file under `locales/` is edited
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: V123 archive view, C74 error.
@@ -1276,7 +1276,7 @@ Spec 5.1.5. Add `Choice<T> {current, pending, failure}` and `Preferences {langua
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `python3 tests/check_catalogs.py` reports 0 findings for the new contexts
 - [x] No other fragment under `locales/` is edited
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: V31 preferences, C55, C18 finite choice, AM-16 footer language, bible 3.1.
@@ -1312,7 +1312,7 @@ Migrate `settings/numbering.rs:735` (numbering sequences; sequence key if the DT
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No `selected: Option<usize>` or `Intent::Select(usize)` remains in settings; no legacy grid reference remains
 - [x] No file under `locales/` is edited
 - [x] Every control drawn has a backend source (FR-54)
@@ -1349,7 +1349,7 @@ Spec 5.1.4. Extract the action row from `view_record.rs` into `view_actions.rs`:
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Void invoice and its blocking-records list behave as before (FR-45)
 - [x] `python3 tests/check_catalogs.py` reports 0 findings; `check_architecture.py` 0 violations; no float amount in GUI code
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: V20 invoice record, C10 secondary, C11 primary, C12 destructive, V22, V24, V90, V123, C51.
@@ -1383,7 +1383,7 @@ Make the shell give every page the full content width with one vertical scroll o
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `PageLayout` queries stay per frame and in step with list/editor switching
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: bible 3.1 layout and width bands, C66 record strip, C23 header, AM-16 footer.
 
@@ -1409,13 +1409,13 @@ Delete `widgets/grid/legacy.rs`, remove `mod legacy; pub use legacy::*` from `mo
 1. Source search for "legacy" grid module items (Column, Row, GridEvent, legacy::show) and "grid::legacy" finds nothing in apps/gui/src.
 2. python3 tests/check_catalogs.py reports no orphan and no missing for the shell fragment; a copy with shell.grid.loaded restored fails as orphan; the identity rule accepts the two removals only because they are listed.
 3. tests/test_canon_amendment.py still passes (AM-05 no longer names legacy.rs).
-4. cargo build and cargo test -p wordlegger pass with the module gone.
+4. cargo build and cargo test -p wordledger pass with the module gone.
 ```
 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No call site references the legacy grid
 - [x] `msgfmt --check -o /dev/null` accepts the three changed shell catalogs
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: AM-19 grid core replaces the legacy grid; no visual change.
@@ -1447,7 +1447,7 @@ Fix the record and page views of Clients, Projects and Jobs so they fill the con
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Only files listed in scope are edited; a violation caused by a file outside the scope is recorded in section 6, not fixed here
 - [x] Italian and English both pass at Size::Min and Size::Wide, and Size::Min at scale 2.0
 - [x] No `Intent`, `Command` or contract type changes; no file under `locales/` is edited
@@ -1480,7 +1480,7 @@ Same remedy for Quotes (nested ScrollArea in `view_record.rs`, `horizontal_wrapp
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Only files listed in scope are edited; a violation caused by a file outside the scope is recorded in section 6, not fixed here
 - [x] Italian and English both pass at Size::Min and Size::Wide, and Size::Min at scale 2.0
 - [x] No `Intent`, `Command` or contract type changes; no file under `locales/` is edited
@@ -1513,7 +1513,7 @@ Same remedy for the three finance modules including the review stages (V63 to V6
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Only files listed in scope are edited; a violation caused by a file outside the scope is recorded in section 6, not fixed here
 - [x] Italian and English both pass at Size::Min and Size::Wide, and Size::Min at scale 2.0
 - [x] No `Intent`, `Command` or contract type changes; no file under `locales/` is edited
@@ -1547,7 +1547,7 @@ Fix the 13 routes the old harness did not cover (dashboard is TASK-13): document
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Only files listed in scope are edited; a violation caused by a file outside the scope is recorded in section 6, not fixed here
 - [x] Italian and English both pass at Size::Min and Size::Wide, and Size::Min at scale 2.0
 - [x] No `Intent`, `Command` or contract type changes; no file under `locales/` is edited
@@ -1568,7 +1568,7 @@ Fix the 13 routes the old harness did not cover (dashboard is TASK-13): document
 **Tech context**: cargo feature ui-sweep, ViewportCommand::Screenshot, xvfb-run + Lavapipe, stored-deflate PNG
 
 **Description**:
-Spec 5.1.6. `scripts/ui-sweep.sh [--out DIR]` checks for `xvfb-run`, a Vulkan software driver (Lavapipe ICD) and a writable output directory and exits 2 naming what is missing before claiming any capture (EC-47). It builds `wordlegger --features ui-sweep`, seeds a scratch profile with the synthetic fixture (existing dev-smoke path, OQ-25) and runs the binary at 900x640 and 1440x900 for It/En x Light/Dark. Under the feature only, `WL_SWEEP_PLAN=<file>` walks the same `Scene` names as the harness, requests `ViewportCommand::Screenshot` after settle and writes `<route>-<scene>-<size>-<lang>-<theme>.png` with an in-house stored-deflate PNG encoder (std only, no new dependency, `Cargo.lock` unchanged) plus `index.md` listing every file and every failed capture. File names come only from static scene names and fixed tokens (no path from the plan text). Release builds never enable the feature: no `WL_SWEEP_PLAN` string in the binary. Not CI-blocking.
+Spec 5.1.6. `scripts/ui-sweep.sh [--out DIR]` checks for `xvfb-run`, a Vulkan software driver (Lavapipe ICD) and a writable output directory and exits 2 naming what is missing before claiming any capture (EC-47). It builds `wordledger --features ui-sweep`, seeds a scratch profile with the synthetic fixture (existing dev-smoke path, OQ-25) and runs the binary at 900x640 and 1440x900 for It/En x Light/Dark. Under the feature only, `WL_SWEEP_PLAN=<file>` walks the same `Scene` names as the harness, requests `ViewportCommand::Screenshot` after settle and writes `<route>-<scene>-<size>-<lang>-<theme>.png` with an in-house stored-deflate PNG encoder (std only, no new dependency, `Cargo.lock` unchanged) plus `index.md` listing every file and every failed capture. File names come only from static scene names and fixed tokens (no path from the plan text). Release builds never enable the feature: no `WL_SWEEP_PLAN` string in the binary. Not CI-blocking.
 
 **Test to write first** (TDD):
 ```
@@ -1581,7 +1581,7 @@ Spec 5.1.6. `scripts/ui-sweep.sh [--out DIR]` checks for `xvfb-run`, a Vulkan so
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] `strings` on a release binary shows no `WL_SWEEP_PLAN`
 - [x] No new crate dependency
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: screenshots only; no visual change.
@@ -1615,7 +1615,7 @@ Turn the harness into the gate. Add the scenes that needed later features (Prefe
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No production file is edited
 - [x] The test names every route covered and every allowlisted route
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: bible 3.1, C31 commit bar.
@@ -1650,7 +1650,7 @@ Acceptance tests over the finished shortcut system. `shell/mod.rs` only gets `#[
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No production file other than test module declarations is edited
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: bible 4.4 keyboard map, V43, V93, AM-18.
 
@@ -1684,7 +1684,7 @@ Cross-cutting acceptance that no single feature task owns: selected-row paint ca
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] Results of every sub-check are recorded in the task report with the command used
 - [x] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `${docs-root}/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. Anchors: AM-05, C40, 2.2 state precedence.
 
@@ -1703,17 +1703,17 @@ Cross-cutting acceptance that no single feature task owns: selected-row paint ca
 **Tech context**: verification-workflow; record, never claim an unrun command
 
 **Description**:
-Run the verification gates of NFR-15 and record each command, exit code and count in `docs/traceability/plan-b-run-log.md`: `cargo fmt --check`, `cargo clippy -p wordlegger -p wl-design-system --all-targets --locked`, `cargo test -p wordlegger -p wl-design-system --locked` (baseline 759 passed, 0 failed, 2 ignored; the passed count only grows), `cargo test --locked` for `wl-backend-api --features mock`, `wl-persistence`, `wl-backend-local`, `wl-documents` and `render-worker`, `python3 tests/check_catalogs.py`, `python3 tests/check_architecture.py`, `python3 tests/test_canon_amendment.py`, `python3 -m unittest` for the new Python tests. Run `scripts/ui-sweep.sh` where `xvfb-run` and Lavapipe exist, review the PNGs by eye against `docs/canon/mockups`, and state which images were reviewed and which sweep was not run. List every remaining blocker (native Italian review, owner review list of both-senses sentences, CANON GAP markers outside touched files). A failing gate is escalated with the failing test, not fixed outside scope.
+Run the verification gates of NFR-15 and record each command, exit code and count in `docs/traceability/plan-b-run-log.md`: `cargo fmt --check`, `cargo clippy -p wordledger -p wl-design-system --all-targets --locked`, `cargo test -p wordledger -p wl-design-system --locked` (baseline 759 passed, 0 failed, 2 ignored; the passed count only grows), `cargo test --locked` for `wl-backend-api --features mock`, `wl-persistence`, `wl-backend-local`, `wl-documents` and `render-worker`, `python3 tests/check_catalogs.py`, `python3 tests/check_architecture.py`, `python3 tests/test_canon_amendment.py`, `python3 -m unittest` for the new Python tests. Run `scripts/ui-sweep.sh` where `xvfb-run` and Lavapipe exist, review the PNGs by eye against `docs/canon/mockups`, and state which images were reviewed and which sweep was not run. List every remaining blocker (native Italian review, owner review list of both-senses sentences, CANON GAP markers outside touched files). A failing gate is escalated with the failing test, not fixed outside scope.
 
 **Test to write first** (TDD):
 ```
-The log contains, for each command above, the exact command line, the exit code and the pass/fail counts, or the words "not run" with the reason; the passed count of cargo test -p wordlegger -p wl-design-system is >= 759 with 0 failed; every FR-01..FR-54 has a row naming the test that covers it (from the tasks of this plan) or "not covered" with the reason; the sweep section says which PNGs were produced and reviewed.
+The log contains, for each command above, the exact command line, the exit code and the pass/fail counts, or the words "not run" with the reason; the passed count of cargo test -p wordledger -p wl-design-system is >= 759 with 0 failed; every FR-01..FR-54 has a row naming the test that covers it (from the tasks of this plan) or "not covered" with the reason; the sweep section says which PNGs were produced and reviewed.
 ```
 
 **Acceptance criteria**:
 - [x] Test written and failing before implementation starts
 - [x] Implementation makes the test pass
-- [x] No regressions in existing tests (`cargo test -p wordlegger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
+- [x] No regressions in existing tests (`cargo test -p wordledger -p wl-design-system --locked`; baseline 759 passed, 0 failed, 2 ignored on 22e3d4e)
 - [x] No production or test file is edited; only the run log is written
 - [x] The report does not claim any command or sweep that was not run
 
@@ -1788,7 +1788,7 @@ The file at `locales/en/LC_MESSAGES/fragments/help.po` reflects each change per 
 5. Implementers must not act on assessment findings, tech debt, or code quality issues that are not listed in their task's spec refs and acceptance criteria.
 6. Implementers must not modify files outside their task's "Files in scope" list.
 7. Catalog ownership: in every wave at most one task edits `locales/**` (the catalog owner named in its description: TASK-03 in Wave 1, TASK-12 in Wave 2, TASK-28 in Wave 3, TASK-30 in Wave 4, TASK-32 in Wave 5). Another task that needs a new context uses an existing one or records the need in section 6 for the next catalog owner; it never edits a catalog. New contexts go into it, en and pot together with equal placeholders (`python3 tests/check_catalogs.py` must report 0 findings).
-8. Plan A (PR 18, commit 22e3d4e) behaviour must not regress: the existing tests of the commit bar (C31), destructive roles, Ctrl+S behind modals, search, preview and refresh keep passing after every wave (`cargo test -p wordlegger -p wl-design-system --locked`, baseline 759 passed, 0 failed, 2 ignored).
+8. Plan A (PR 18, commit 22e3d4e) behaviour must not regress: the existing tests of the commit bar (C31), destructive roles, Ctrl+S behind modals, search, preview and refresh keep passing after every wave (`cargo test -p wordledger -p wl-design-system --locked`, baseline 759 passed, 0 failed, 2 ignored).
 9. No task adds a backend sort key, filter, OperationId, schema migration or contract type other than the admin `ThemeMode` of TASK-05; GUI code contains no SQL, no financial formula and no f32/f64 amount; `python3 tests/check_architecture.py` reports 0 violations after every wave.
 10. Task reports record the command run and its result for every claim; a command or sweep that was not run is reported as not run, with the reason (AGENTS.md: never invent completed tests).
 11. Only the harness task (TASK-04) and the gate task (TASK-38) edit `layout_tests/scenes.rs`; layout tasks assert their routes through `run_scene` from their own test files.

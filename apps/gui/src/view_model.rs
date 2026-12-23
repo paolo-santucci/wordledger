@@ -433,7 +433,7 @@ impl ViewModel {
             .iter()
             .filter(|row| !row.private)
             .map(|row| format!("\n{}: {}", row.label, row.value));
-        format!("WordLegger\n{}{}", self.heading, rows.collect::<String>())
+        format!("WordLedger\n{}{}", self.heading, rows.collect::<String>())
     }
 }
 

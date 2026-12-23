@@ -11,7 +11,7 @@ use crate::files::{self, CopyError};
 use crate::publish::{FolderPublisher, Seams};
 
 const CONTENT: &[u8] = b"synthetic sealed archive";
-const NAME: &str = "wordlegger-20261212T100000Z-abababab.zip.age";
+const NAME: &str = "wordledger-20261212T100000Z-abababab.zip.age";
 
 fn instant(text: &str) -> UtcTimestamp {
     UtcTimestamp::parse_rfc3339(text).unwrap()
@@ -32,7 +32,7 @@ fn run(byte: u8) -> BackupRunId {
 }
 
 fn partial_name() -> String {
-    format!(".wordlegger-partial-{}.tmp", "ab".repeat(16))
+    format!(".wordledger-partial-{}.tmp", "ab".repeat(16))
 }
 
 fn sha256(bytes: &[u8]) -> String {
@@ -189,7 +189,7 @@ fn a_plaintext_copy_is_named_zip() {
     let copy = publisher()
         .publish(&archive, fixture.destination.path(), run(0xab))
         .unwrap();
-    assert_eq!(copy.file_name, "wordlegger-20261212T100000Z-abababab.zip");
+    assert_eq!(copy.file_name, "wordledger-20261212T100000Z-abababab.zip");
 }
 
 #[test]
@@ -271,15 +271,15 @@ fn an_unreadable_staged_archive_is_an_error() {
 #[test]
 fn prune_deletes_only_files_that_match_their_record() {
     let fixture = Fixture::new();
-    let current = fixture.copy(1, "wordlegger-current.zip", b"current");
-    let old = fixture.copy(2, "wordlegger-old.zip", b"old");
-    let altered = fixture.copy(3, "wordlegger-altered.zip", b"altered");
+    let current = fixture.copy(1, "wordledger-current.zip", b"current");
+    let old = fixture.copy(2, "wordledger-old.zip", b"old");
+    let altered = fixture.copy(3, "wordledger-altered.zip", b"altered");
     fs::write(fixture.path(&altered.file_name), b"ALTERED").unwrap();
-    let absent = record(4, "wordlegger-absent.zip", b"absent");
-    fixture.copy(5, "wordlegger-look-alike.zip", b"old");
+    let absent = record(4, "wordledger-absent.zip", b"absent");
+    fixture.copy(5, "wordledger-look-alike.zip", b"old");
     let failed = CopyRecord {
         state: CopyState::Failed(CopyFailure::Io),
-        ..fixture.copy(6, "wordlegger-failed.zip", b"failed")
+        ..fixture.copy(6, "wordledger-failed.zip", b"failed")
     };
     let delete = [
         old.clone(),
@@ -303,10 +303,10 @@ fn prune_deletes_only_files_that_match_their_record() {
     assert_eq!(
         fixture.names(),
         [
-            "wordlegger-altered.zip",
-            "wordlegger-current.zip",
-            "wordlegger-failed.zip",
-            "wordlegger-look-alike.zip",
+            "wordledger-altered.zip",
+            "wordledger-current.zip",
+            "wordledger-failed.zip",
+            "wordledger-look-alike.zip",
         ]
     );
 }
@@ -315,8 +315,8 @@ fn prune_deletes_only_files_that_match_their_record() {
 fn nothing_is_pruned_when_the_current_copy_fails_its_check() {
     for damage in [Some(&b"changed"[..]), None] {
         let fixture = Fixture::new();
-        let current = fixture.copy(1, "wordlegger-current.zip", b"current");
-        let old = fixture.copy(2, "wordlegger-old.zip", b"old");
+        let current = fixture.copy(1, "wordledger-current.zip", b"current");
+        let old = fixture.copy(2, "wordledger-old.zip", b"old");
         match damage {
             Some(bytes) => fs::write(fixture.path(&current.file_name), bytes).unwrap(),
             None => fs::remove_file(fixture.path(&current.file_name)).unwrap(),
@@ -338,10 +338,10 @@ fn nothing_is_pruned_when_the_current_copy_fails_its_check() {
 #[test]
 fn prune_never_leaves_the_destination() {
     let fixture = Fixture::new();
-    let current = fixture.copy(1, "wordlegger-current.zip", b"current");
+    let current = fixture.copy(1, "wordledger-current.zip", b"current");
     let outside = fixture.staging.path().join("plain.zip.age");
     let absolute = record(2, outside.to_str().unwrap(), CONTENT);
-    let up = record(3, "../wordlegger-up.zip", CONTENT);
+    let up = record(3, "../wordledger-up.zip", CONTENT);
 
     assert!(fixture.prune(&current, &[absolute, up]).is_empty());
     assert!(outside.exists());
@@ -350,7 +350,7 @@ fn prune_never_leaves_the_destination() {
 #[test]
 fn an_absent_destination_changes_no_record() {
     let fixture = Fixture::new();
-    let current = record(1, "wordlegger-current.zip", b"current");
+    let current = record(1, "wordledger-current.zip", b"current");
     let gone = fixture.path("unplugged");
 
     let changed = publisher()
@@ -366,8 +366,8 @@ fn a_copy_that_cannot_be_deleted_stays_listed() {
         Err(io::Error::from(ErrorKind::PermissionDenied))
     }
     let fixture = Fixture::new();
-    let current = fixture.copy(1, "wordlegger-current.zip", b"current");
-    let old = fixture.copy(2, "wordlegger-old.zip", b"old");
+    let current = fixture.copy(1, "wordledger-current.zip", b"current");
+    let old = fixture.copy(2, "wordledger-old.zip", b"old");
     let publisher = with(Seams {
         remove: refuse,
         ..Seams::default()

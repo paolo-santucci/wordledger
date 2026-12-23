@@ -1,4 +1,4 @@
-//! Headless stdio MCP adapter for the WordLegger business record.
+//! Headless stdio MCP adapter for the WordLedger business record.
 //!
 //! The adapter is a thin, typed boundary. It owns no SQL, no filesystem paths
 //! and no policy administration: every operation goes through the typed

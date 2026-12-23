@@ -41,7 +41,7 @@ sys.dont_write_bytecode = True  # leave no __pycache__ in the checkout
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 LOCALES = "locales"
-SHARED = "wordlegger"
+SHARED = "wordledger"
 SOURCE_ROOT = Path("apps/gui/src")
 REGISTRATION = SOURCE_ROOT / "i18n" / "mod.rs"
 DEFAULT_PLURAL_FORMS = 2
@@ -248,9 +248,9 @@ def catalog_paths(root):
     """{set name: {language: Path or None}}; the shared catalog and each fragment."""
     locales = root / LOCALES
     shared = {
-        "it": locales / "it/LC_MESSAGES/wordlegger.po",
-        "en": locales / "en/LC_MESSAGES/wordlegger.po",
-        "pot": locales / "wordlegger.pot",
+        "it": locales / "it/LC_MESSAGES/wordledger.po",
+        "en": locales / "en/LC_MESSAGES/wordledger.po",
+        "pot": locales / "wordledger.pot",
     }
     sets = {SHARED: shared}
     directories = {

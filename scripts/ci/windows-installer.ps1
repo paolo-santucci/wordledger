@@ -16,7 +16,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
-$installDirectory = Join-Path $env:LOCALAPPDATA 'Programs\WordLegger'
+$installDirectory = Join-Path $env:LOCALAPPDATA 'Programs\WordLedger'
 $stateFile = Join-Path $LogDirectory 'data-directories.txt'
 
 function Invoke-Checked([string]$File, [string[]]$Arguments, [string]$Log) {
@@ -32,17 +32,17 @@ switch ($Action) {
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER',
             '/LANG=english', "/LOG=$LogDirectory\install.log"
         ) "$LogDirectory\install-output.txt"
-        foreach ($exe in 'wordlegger', 'wordlegger-cli', 'wordlegger-mcp', 'wordlegger-render-worker') {
+        foreach ($exe in 'wordledger', 'wordledger-cli', 'wordledger-mcp', 'wordledger-render-worker') {
             if (-not (Test-Path (Join-Path $installDirectory "$exe.exe"))) { throw "Not installed: $exe.exe" }
         }
     }
     'session-check' {
         # The synthetic profile keeps the check away from any real data.
         $profile = "ci-smoke-$Language"
-        $env:WORDLEGGER_DEV_PROFILE = $profile
+        $env:WORDLEDGER_DEV_PROFILE = $profile
         $env:LANGUAGE = $Language
         $env:LC_ALL = @{ it = 'it_IT.UTF-8'; en = 'en_US.UTF-8' }[$Language]
-        $cli = Join-Path $installDirectory 'wordlegger-cli.exe'
+        $cli = Join-Path $installDirectory 'wordledger-cli.exe'
         Invoke-Checked $cli @('--version') "$LogDirectory\session-check-$Language-version.txt"
         # A fresh profile has no dataset and the CLI policy is Disabled: the installed
         # CLI must fail closed (exit 3, ACCESS_DENIED). Only the owner-side GUI can
@@ -57,10 +57,10 @@ switch ($Action) {
             throw "Expected the CLI to fail closed (exit 3, ACCESS_DENIED) on a fresh profile; got exit $code"
         }
         # Sentinel: the profile directory the application would use (ProjectDirs on
-        # Windows: %LOCALAPPDATA%\WordLegger\WordLeggerDev\data\profiles\dev-<profile>).
+        # Windows: %LOCALAPPDATA%\WordLedger\WordLedgerDev\data\profiles\dev-<profile>).
         # It is created here, not by the application; the later steps only prove that
         # the uninstaller leaves a user-data location alone.
-        $sentinel = Join-Path $env:LOCALAPPDATA "WordLegger\WordLeggerDev\data\profiles\dev-$profile"
+        $sentinel = Join-Path $env:LOCALAPPDATA "WordLedger\WordLedgerDev\data\profiles\dev-$profile"
         New-Item -ItemType Directory -Force -Path $sentinel | Out-Null
         Set-Content -Path (Join-Path $sentinel 'sentinel.txt') -Value 'created by windows-installer.ps1'
         Add-Content -Path $stateFile -Value $sentinel
@@ -69,7 +69,7 @@ switch ($Action) {
         $uninstaller = Get-ChildItem $installDirectory -Filter 'unins*.exe' | Select-Object -First 1
         if (-not $uninstaller) { throw 'No uninstaller found' }
         Invoke-Checked $uninstaller.FullName @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') "$LogDirectory\uninstall-output.txt"
-        if (Test-Path (Join-Path $installDirectory 'wordlegger-cli.exe')) { throw 'The executables remain after the uninstall' }
+        if (Test-Path (Join-Path $installDirectory 'wordledger-cli.exe')) { throw 'The executables remain after the uninstall' }
     }
     'data-dir-assert' {
         if (-not (Test-Path $stateFile)) { throw 'No data directory was recorded' }

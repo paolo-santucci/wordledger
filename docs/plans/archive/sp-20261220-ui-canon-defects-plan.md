@@ -4,7 +4,7 @@
 
 ```yaml
 # metadata
-project: wordlegger
+project: wordledger
 version: 1.0.0
 context-priority: high
 parent_plan: null
@@ -210,7 +210,7 @@ Add `plain_text(&[ArticleBlock])`, `DatasetArticleText` (blob by content_sha256,
 **Parallel**: yes
 **Depends on**: —
 **Spec refs**: FR-15, FR-16, NFR-07
-**Files in scope**: `apps/gui/assets/fonts/NotoSansCJKsc-Regular.otf`, `apps/gui/assets/fonts/NotoSansCJK-OFL.txt`, `docs/traceability/licence-inventory.md`, `packaging/flatpak/io.github.paolosantucci.WordLegger.json`, `packaging/windows/wordlegger.iss`, `README.md`, `tests/check_architecture.py`, `tests/test_check_architecture.py`, `tests/test_packaging_flatpak.py`, `tests/test_packaging_windows.py`, `tests/test_package_sources.py`
+**Files in scope**: `apps/gui/assets/fonts/NotoSansCJKsc-Regular.otf`, `apps/gui/assets/fonts/NotoSansCJK-OFL.txt`, `docs/traceability/licence-inventory.md`, `packaging/flatpak/io.github.paolosantucci.WordLedger.json`, `packaging/windows/wordledger.iss`, `README.md`, `tests/check_architecture.py`, `tests/test_check_architecture.py`, `tests/test_packaging_flatpak.py`, `tests/test_packaging_windows.py`, `tests/test_package_sources.py`
 **Agent**: infra-ops
 **Tech context**: OFL asset intake, Flatpak manifest, Inno Setup, Python repository tests
 
@@ -258,7 +258,7 @@ Download ONLY from a release of the official repository https://github.com/notof
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the search and executor tests
+- [ ] `cargo test -p wordledger --locked` passes for the search and executor tests
 - [ ] `search.rebuild` stays Hidden; no new GUI dependency
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
@@ -289,7 +289,7 @@ Add `invoices::Intent::OpenRecord(Target)`; invoice and legacy hits open by id, 
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for invoices and search-open tests
+- [ ] `cargo test -p wordledger --locked` passes for invoices and search-open tests
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -319,7 +319,7 @@ Add `invoices::Intent::OpenRecord(Target)`; invoice and legacy hits open by id, 
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes; same preview tests pass with `cargo test -p wordlegger --release --locked documents`
+- [ ] `cargo test -p wordledger --locked` passes; same preview tests pass with `cargo test -p wordledger --release --locked documents`
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -349,7 +349,7 @@ Replace `first` by `Window { first, pages }` assigned with `shown` only on a lat
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` and `cargo test -p wordlegger --release --locked templates` pass
+- [ ] `cargo test -p wordledger --locked` and `cargo test -p wordledger --release --locked templates` pass
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -379,7 +379,7 @@ Replace `first` by `Window { first, pages }` assigned with `shown` only on a lat
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked palette` passes
+- [ ] `cargo test -p wordledger --locked palette` passes
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -409,7 +409,7 @@ Make `button::add` keep the widget Id independent of role and let wrapped rows w
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for shell and widgets tests; acceptance_tests.rs and acceptance_m6_tests.rs still pass
+- [ ] `cargo test -p wordledger --locked` passes for shell and widgets tests; acceptance_tests.rs and acceptance_m6_tests.rs still pass
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -439,7 +439,7 @@ Add the `written` arms, table entries (`BUSINESS_ROOT`, `FILES_ROOT_MOVE`, Setti
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes
+- [ ] `cargo test -p wordledger --locked` passes
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -452,7 +452,7 @@ Add the `written` arms, table entries (`BUSINESS_ROOT`, `FILES_ROOT_MOVE`, Setti
 **Parallel**: yes
 **Depends on**: —
 **Spec refs**: FR-17, FR-18, FR-25, FR-26, FR-30, NFR-08, NFR-10
-**Files in scope**: `apps/gui/src/widgets/form.rs`, `apps/gui/src/widgets/scroll.rs`, `apps/gui/src/widgets/widgets_tests.rs`, `apps/gui/src/features/mod.rs`, `apps/gui/src/app.rs`, `apps/gui/src/features/catalog/editing.rs`, `apps/gui/src/shell/routes.rs`, `apps/gui/src/shell/shell_tests.rs`, `locales/fragments/shell.pot`, `locales/en/LC_MESSAGES/fragments/shell.po`, `locales/it/LC_MESSAGES/fragments/shell.po`, `locales/wordlegger.pot`, `locales/en/LC_MESSAGES/wordlegger.po`, `locales/it/LC_MESSAGES/wordlegger.po`, `locales/fragments/dashboard.pot`, `locales/en/LC_MESSAGES/fragments/dashboard.po`, `locales/it/LC_MESSAGES/fragments/dashboard.po`
+**Files in scope**: `apps/gui/src/widgets/form.rs`, `apps/gui/src/widgets/scroll.rs`, `apps/gui/src/widgets/widgets_tests.rs`, `apps/gui/src/features/mod.rs`, `apps/gui/src/app.rs`, `apps/gui/src/features/catalog/editing.rs`, `apps/gui/src/shell/routes.rs`, `apps/gui/src/shell/shell_tests.rs`, `locales/fragments/shell.pot`, `locales/en/LC_MESSAGES/fragments/shell.po`, `locales/it/LC_MESSAGES/fragments/shell.po`, `locales/wordledger.pot`, `locales/en/LC_MESSAGES/wordledger.po`, `locales/it/LC_MESSAGES/wordledger.po`, `locales/fragments/dashboard.pot`, `locales/en/LC_MESSAGES/fragments/dashboard.po`, `locales/it/LC_MESSAGES/fragments/dashboard.po`
 **Agent**: egui-engineer
 **Tech context**: egui rect split, frame flag for modals, AccessKit names, gettext catalogs
 
@@ -470,7 +470,7 @@ Add `form::editor` (C-7), `PageLayout` with default ShellScroll, shell skips its
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` and `python3 tests/check_catalogs.py` pass
+- [ ] `cargo test -p wordledger --locked` and `python3 tests/check_catalogs.py` pass
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -499,7 +499,7 @@ Draw each editor through `widgets::form::editor` (failure text and C53 compariso
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -529,7 +529,7 @@ Draw each editor through `widgets::form::editor` (failure text and C53 compariso
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -558,7 +558,7 @@ Draw each editor through `widgets::form::editor` (failure text and C53 compariso
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -587,7 +587,7 @@ Draw each editor through `widgets::form::editor` (failure text and C53 compariso
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -616,7 +616,7 @@ Draw each editor through `widgets::form::editor` (failure text and C53 compariso
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -645,7 +645,7 @@ Draw each editor through `widgets::form::editor` (failure text and C53 compariso
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -675,7 +675,7 @@ Replace `named` for blockers by `blocker_labels`: number or code; settlements by
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` and `python3 tests/check_catalogs.py` pass
+- [ ] `cargo test -p wordledger --locked` and `python3 tests/check_catalogs.py` pass
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -704,7 +704,7 @@ BUG-009 finance rows: void, discard draft, reverse, and their confirm accepts us
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -734,7 +734,7 @@ BUG-009 record rows: cancel job and project, archive client, contact, catalog, p
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -763,7 +763,7 @@ BUG-009 remaining rows including numbering archive dialog, remove backup destina
 - [ ] Test written and failing before implementation starts
 - [ ] Implementation makes the test pass
 - [ ] No regressions in existing tests
-- [ ] `cargo test -p wordlegger --locked` passes for the touched modules
+- [ ] `cargo test -p wordledger --locked` passes for the touched modules
 - [ ] UI compliance — tokens, component anatomy, interactive states, motion, and accessibility for changes in scope all trace to `docs/canon/ui-design-bible.md`; any uncovered case is flagged with a `<!-- CANON GAP: ... -->` comment in the implementation or report. (If the canon file is absent, this criterion is advisory — the canon-absent notice carries forward.)
 
 ---
@@ -810,7 +810,7 @@ Add cross-module tests from spec 7.2 not covered per module (V43 open plus Ctrl+
 6. Implementers must not modify files outside their task's "Files in scope" list. A needed change elsewhere is reported, not made. A new test or source file is allowed only if its `mod` line lives in a file already in scope.
 7. All tasks share one working tree and one cargo target dir: no `git stash`, `checkout`, `reset`, `clean` or commit; no `cargo fmt --all` or `cargo clean` during a wave (run `rustfmt` on own files only); no separate `CARGO_TARGET_DIR`. Waiting on the cargo build lock is normal.
 8. A compile error or test failure in a file outside the task's scope is another task in progress: wait and retry, never edit it. If it persists after the other tasks finish, report it. A red run seen only mid-wave is not evidence either way; record the last run.
-9. Wave gate (orchestrator, after all tasks of a wave): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, `python3 tests/check_catalogs.py`, `python3 tests/check_architecture.py`. The workspace test includes the slow mode matrix (about 11 minutes); it is required after waves 1 and 6, and `-p wordlegger` is enough after waves 2 to 5.
+9. Wave gate (orchestrator, after all tasks of a wave): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, `python3 tests/check_catalogs.py`, `python3 tests/check_architecture.py`. The workspace test includes the slow mode matrix (about 11 minutes); it is required after waves 1 and 6, and `-p wordledger` is enough after waves 2 to 5.
 10. Only one task per wave edits locale catalogs (wave 2: TASK-04; wave 3: TASK-11; wave 4: TASK-18). Another task needing a string reports it.
 11. No new crate or GUI dependency, no contract change beyond spec section 5, synthetic fixtures only, IT and EN parity, record only commands actually run.
 12. Downloads: only TASK-03, only from the official notofonts/noto-cjk GitHub release, into an empty scratchpad directory.

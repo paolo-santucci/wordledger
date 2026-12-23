@@ -57,7 +57,7 @@ Plan B shell work is feasible without redesign. Resolve findings 1-3 first: they
 - `apps/gui/src/shell/mod.rs` (navigation(), header(), leave/arrive), `shell/search_box.rs` (jumped), `shell/navigation.rs` (Esc), new `shell/keys.rs`.
 - `apps/gui/src/app.rs` (show_ready, show_body, show_status, show_language, preference), `main_view.rs` (Home/policies), `widgets/form.rs` (commit_bar, modal_open), `widgets/metrics.rs`.
 - `apps/gui/src/help/view.rs` (SHORTCUTS), `help/mod.rs` (F1), `features/mod.rs` (Feature trait), every list module's New intent, `features/search/mod.rs:13` (CANON GAP note to resolve).
-- Catalogs: `apps/gui/locales/it/LC_MESSAGES/wordlegger.po` and `fragments/`, `wordlegger.pot` (shortcut texts, header action labels).
+- Catalogs: `apps/gui/locales/it/LC_MESSAGES/wordledger.po` and `fragments/`, `wordledger.pot` (shortcut texts, header action labels).
 
 **Patterns to follow**
 - Typed intents (`Leave`, `Commit`, `DialogAction`); views only draw and report. Shortcut = typed intent into the same path as the button.

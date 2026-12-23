@@ -1,6 +1,6 @@
 //! Process-level MCP protocol tests.
 //!
-//! These launch the real `wordlegger-mcp` executable, speak newline-delimited
+//! These launch the real `wordledger-mcp` executable, speak newline-delimited
 //! JSON-RPC over its stdin/stdout, and use a dedicated development profile so
 //! the tests never read or write the interactive development dataset.
 //!

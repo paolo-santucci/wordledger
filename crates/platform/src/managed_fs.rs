@@ -23,7 +23,7 @@ use wl_domain::{
 
 use crate::{RandomIdSource, owner_only::storage_error};
 
-const TEMPORARY_PREFIX: &str = ".wordlegger-tmp-";
+const TEMPORARY_PREFIX: &str = ".wordledger-tmp-";
 /// Windows accepts 32 767 units; the margin is AD-05's.
 const MAX_PATH_UNITS: usize = 32_000;
 const KEEP_BOTH_LIMIT: u32 = 10_000;

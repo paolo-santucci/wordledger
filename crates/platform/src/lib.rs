@@ -29,7 +29,7 @@ mod path_policy_tests;
 #[cfg(test)]
 mod profile_tests;
 
-pub const DEVELOPMENT_PROFILE_ENV: &str = "WORDLEGGER_DEV_PROFILE";
+pub const DEVELOPMENT_PROFILE_ENV: &str = "WORDLEDGER_DEV_PROFILE";
 
 /// Deliberately separate from any eventual production data.
 pub fn development_data_dir() -> Result<PathBuf> {
@@ -57,7 +57,7 @@ pub fn development_profile_dir(profile: &str) -> Result<PathBuf> {
 }
 
 fn default_data_dir() -> Result<PathBuf> {
-    directories::ProjectDirs::from("io", "WordLegger", "WordLeggerDev")
+    directories::ProjectDirs::from("io", "WordLedger", "WordLedgerDev")
         .map(|p| p.data_local_dir().to_path_buf())
         .ok_or(BackendError::Storage)
 }

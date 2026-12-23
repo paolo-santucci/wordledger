@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package the four WordLegger executables.
+# Package the four WordLedger executables.
 #
 # Flatpak builds stage only git-tracked build inputs (the workspace members,
 # templates, locales and desktop entry) and the vendored crates, so private data
@@ -11,7 +11,7 @@ set -Eeuo pipefail
 cd "$(repo_root)"
 require_locked
 
-MANIFEST=packaging/flatpak/io.github.paolosantucci.WordLegger.json
+MANIFEST=packaging/flatpak/io.github.paolosantucci.WordLedger.json
 FLATPAK_STAGE="$PWD/dist/flatpak-source"
 FLATPAK_BUILD="$PWD/flatpak-build"
 FLATPAK_REPO="$PWD/.flatpak-repo"
@@ -46,10 +46,10 @@ release_status_slug() {
   fi
 }
 
-# WORDLEGGER_RELEASE_STATUS feeds option_env! in the About text at build time.
+# WORDLEDGER_RELEASE_STATUS feeds option_env! in the About text at build time.
 export_release_status() {
-  WORDLEGGER_RELEASE_STATUS=$(release_status_text)
-  export WORDLEGGER_RELEASE_STATUS
+  WORDLEDGER_RELEASE_STATUS=$(release_status_text)
+  export WORDLEDGER_RELEASE_STATUS
   if command -v python3 >/dev/null 2>&1; then
     python3 tests/check_release_marker.py >&2 || die "The release marker check failed."
   fi
@@ -92,7 +92,7 @@ stage_flatpak_sources() {
     [[ -e $item && ! -L $item ]] || die "Invalid Flatpak input: $item"
     cp -a --parents -- "$item" "$FLATPAK_STAGE/"
   done
-  [[ -f "$FLATPAK_STAGE/packaging/flatpak/io.github.paolosantucci.WordLegger.desktop" ]] ||
+  [[ -f "$FLATPAK_STAGE/packaging/flatpak/io.github.paolosantucci.WordLedger.desktop" ]] ||
     die "Flatpak desktop entry missing from the staging area."
   inject_release_status
 }
@@ -108,10 +108,10 @@ package_flatpak() {
   say "Building Flatpak from staged sources..."
   flatpak-builder --force-clean --repo="$FLATPAK_REPO" "$FLATPAK_BUILD" "$MANIFEST"
   local bin
-  for bin in wordlegger wordlegger-cli wordlegger-mcp wordlegger-render-worker; do
+  for bin in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
     [[ -x "$FLATPAK_BUILD/files/bin/$bin" ]] || die "Flatpak build did not install $bin"
   done
-  [[ -f "$FLATPAK_BUILD/files/share/applications/io.github.paolosantucci.WordLegger.desktop" ]] ||
+  [[ -f "$FLATPAK_BUILD/files/share/applications/io.github.paolosantucci.WordLedger.desktop" ]] ||
     die "Flatpak build did not install the desktop entry"
   say "PASS: Flatpak built with all four executables."
 }
@@ -122,7 +122,7 @@ package_windows() {
   case $(uname -s) in
     MINGW* | MSYS* | CYGWIN*) dir=target/release ;;
     *)
-      for exe in wordlegger wordlegger-cli wordlegger-mcp wordlegger-render-worker; do
+      for exe in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
         [[ -f "target/x86_64-pc-windows-msvc/release/$exe.exe" ]] ||
           die "Missing target/x86_64-pc-windows-msvc/release/$exe.exe. Run scripts/build.sh windows --release first."
       done
@@ -131,7 +131,7 @@ package_windows() {
       exit 3
       ;;
   esac
-  for exe in wordlegger wordlegger-cli wordlegger-mcp wordlegger-render-worker; do
+  for exe in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
     [[ -f "$dir/$exe.exe" ]] || die "Missing $dir/$exe.exe. Run cargo build --workspace --release --locked on Windows first."
   done
   iscc=${ISCC:-}
@@ -146,7 +146,7 @@ package_windows() {
     exit 3
   fi
   [[ -x $iscc || -f $iscc ]] || die "ISCC not found: $iscc"
-  "$iscc" "/DAppVersion=$(app_version)" "/DReleaseStatus=$(release_status_slug)" packaging/windows/wordlegger.iss
+  "$iscc" "/DAppVersion=$(app_version)" "/DReleaseStatus=$(release_status_slug)" packaging/windows/wordledger.iss
   compgen -G "dist/*.exe" >/dev/null || die "Inno Setup did not produce an installer in dist/"
   say "PASS: Windows installer built in dist/."
 }

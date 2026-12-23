@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 #
-# container/Containerfile — the WordLegger development image.
+# container/Containerfile — the WordLedger development image.
 #
 # Published by .github/workflows/container.yml as
-#   ghcr.io/paolo-santucci/wordlegger
+#   ghcr.io/paolo-santucci/wordledger
 # and documented in CONTAINER.md. Rules: container/common/RULES.md. It
-# contains development tools only: no WordLegger executables, no application
+# contains development tools only: no WordLedger executables, no application
 # sources, no Microsoft SDK/CRT.
 #
 # Everything that may be redistributed is installed here:
@@ -23,13 +23,13 @@
 #   - the official sqlite3 command-line tool, checksum-verified, in /opt/sqlite:
 #     the distribution build lacks the sqlite_dbpage table that .recover needs
 #   - the Typst CLI, pinned and checksum-verified, in /opt/typst (a test tool:
-#     never shipped with WordLegger)
+#     never shipped with WordLedger)
 #   - a crate cache seed for Cargo.lock (Linux and Windows targets), copied
-#     into the user's ~/.cargo by wordlegger-bootstrap
+#     into the user's ~/.cargo by wordledger-bootstrap
 #   - a non-root user `dev` (uid/gid 1000), without sudo
 #
 # NOT here: the Microsoft SDK/CRT that cargo-xwin downloads. Its terms must be
-# accepted by each developer, so wordlegger-bootstrap downloads it into the
+# accepted by each developer, so wordledger-bootstrap downloads it into the
 # user's home, and only after an explicit acceptance. The Wine prefix is
 # per user as well.
 #
@@ -41,7 +41,7 @@
 # the container scripts and the common parts through. BuildKit (docker
 # buildx) or Buildah/Podman with RUN bind mounts is required:
 #   git submodule update --init
-#   podman build -f container/Containerfile -t wordlegger .
+#   podman build -f container/Containerfile -t wordledger .
 
 FROM docker.io/library/ubuntu:24.04
 
@@ -59,9 +59,9 @@ ARG SQLITE_YEAR=2026
 ARG SQLITE_TOOLS_VERSION=3550000
 ARG SQLITE_TOOLS_SHA3=e719dd809f30c717a08802d24005ad1d37db02815622c0500ec175342c1b52f8
 
-LABEL org.opencontainers.image.title="wordlegger" \
-      org.opencontainers.image.description="WordLegger x86-64 development environment (no application sources or Microsoft SDK)" \
-      org.opencontainers.image.source="https://github.com/paolo-santucci/wordlegger"
+LABEL org.opencontainers.image.title="wordledger" \
+      org.opencontainers.image.description="WordLedger x86-64 development environment (no application sources or Microsoft SDK)" \
+      org.opencontainers.image.source="https://github.com/paolo-santucci/wordledger"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -118,7 +118,7 @@ ENV RUSTUP_HOME=/opt/rustup \
     CARGO_TERM_COLOR=always
 
 COPY container/profile.sh /tmp/profile.sh
-RUN /usr/local/lib/common-container/install/profile.sh wordlegger /tmp/profile.sh \
+RUN /usr/local/lib/common-container/install/profile.sh wordledger /tmp/profile.sh \
  && rm /tmp/profile.sh
 
 USER dev
@@ -168,7 +168,7 @@ RUN archive="sqlite-tools-linux-x64-${SQLITE_TOOLS_VERSION}.zip" \
 # the workspace (the manifests only; no source enters the image). Declared
 # [[test]], [[bench]] and [[example]] targets are dropped from the copies:
 # cargo refuses a manifest whose target file is missing, and fetching needs none.
-# wordlegger-bootstrap copies it into ~/.cargo.
+# wordledger-bootstrap copies it into ~/.cargo.
 # ---------------------------------------------------------------------------
 COPY --chown=1000:1000 container/common/stacks/rust/cargo-seed.sh /tmp/cargo-seed.sh
 RUN --mount=type=bind,source=.,target=/inputs,ro \
@@ -190,13 +190,13 @@ RUN --mount=type=bind,source=.,target=/inputs,ro \
 # ---------------------------------------------------------------------------
 # The common library and the project's scripts, last: editing them never
 # rebuilds the layers above.
-#   wordlegger-bootstrap    per-user, per-checkout set-up
-#   wordlegger-smoke-test   environment health checks
+#   wordledger-bootstrap    per-user, per-checkout set-up
+#   wordledger-smoke-test   environment health checks
 # ---------------------------------------------------------------------------
 COPY container/common/lib/ /usr/local/lib/common-container/lib/
 COPY container/common/stacks/ /usr/local/lib/common-container/stacks/
-COPY container/bootstrap.sh  /usr/local/bin/wordlegger-bootstrap
-COPY container/smoke-test.sh /usr/local/bin/wordlegger-smoke-test
+COPY container/bootstrap.sh  /usr/local/bin/wordledger-bootstrap
+COPY container/smoke-test.sh /usr/local/bin/wordledger-smoke-test
 
 WORKDIR /workspace
 CMD ["bash", "-l"]

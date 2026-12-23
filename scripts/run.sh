@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch a WordLegger executable from the development build tree.
+# Launch a WordLedger executable from the development build tree.
 set -Eeuo pipefail
 # shellcheck disable=SC1091
 . "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
@@ -38,11 +38,11 @@ case $build_profile in
 esac
 
 case $app in
-  gui) bin=wordlegger ;;
-  cli | mcp | render-worker) bin="wordlegger-$app" ;;
+  gui) bin=wordledger ;;
+  cli | mcp | render-worker) bin="wordledger-$app" ;;
 esac
 
 case $platform in
   linux) exec "target/$build_profile/$bin" "$@" ;;
-  windows) exec wordlegger-wine "target/x86_64-pc-windows-msvc/$build_profile/$bin.exe" "$@" ;;
+  windows) exec wordledger-wine "target/x86_64-pc-windows-msvc/$build_profile/$bin.exe" "$@" ;;
 esac

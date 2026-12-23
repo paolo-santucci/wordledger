@@ -32,7 +32,7 @@ use crate::mapping::{
 /// compares these per currency.
 pub const POSTED_TOTAL_TARGET: &str = "posted_total";
 
-const ID_DOMAIN: &str = "wordlegger.migration.id.v1";
+const ID_DOMAIN: &str = "wordledger.migration.id.v1";
 const KEY_SEPARATOR: char = '\u{1f}';
 const UNKNOWN_MARKER: &str = "?";
 const CURRENCY_COLUMN_UNIT: &str = "currency_column:";

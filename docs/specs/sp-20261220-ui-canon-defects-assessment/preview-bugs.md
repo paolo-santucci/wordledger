@@ -96,7 +96,7 @@ Gaps:
 - Keep the backend contract 1-based; fix the GUI, not the protocol (CLI and MC-02 tests already rely on it).
 
 ## Verification
-1. `cargo test -p wordlegger -p wl-application -p wordlegger-cli --locked` and `cargo test -p wl-backend-local --locked` (mode_matrix is slow, about 11 minutes); `python3 tests/check_architecture.py`.
+1. `cargo test -p wordledger -p wl-application -p wordledger-cli --locked` and `cargo test -p wl-backend-local --locked` (mode_matrix is slow, about 11 minutes); `python3 tests/check_architecture.py`.
 2. On a fresh store: draft invoice preview, then customization preview of each built-in type, then a 9+ page custom template paging across the window both ways.
 Defense in depth: validate the page range in one shared function used by application and mock; document "from 1" on PreviewRequest and RasterPage.
 

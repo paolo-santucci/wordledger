@@ -708,7 +708,7 @@ pub fn definition(op: OperationId) -> Option<Definition> {
             .input("parent", reference("Article whose children to list; absent lists the top of the tree.")),
         OperationId::KbGet => shape("Read one article: its Markdown and its parsed blocks.").id(),
         OperationId::KbSave => shape(
-            "Create an article, or change one: send id and expected_revision together to change it. A change made to the file outside WordLegger is never overwritten: the save fails with KB_EXTERNAL_EDIT.",
+            "Create an article, or change one: send id and expected_revision together to change it. A change made to the file outside WordLedger is never overwritten: the save fails with KB_EXTERNAL_EDIT.",
         )
         .upsert()
         .require(&["title", "body"]),

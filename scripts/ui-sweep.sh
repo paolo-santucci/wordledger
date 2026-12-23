@@ -53,15 +53,15 @@ trap 'rm -rf -- "$SCRATCH"' EXIT
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$ROOT/target}
 
 cd -- "$ROOT"
-cargo build --locked -p wordlegger --features ui-sweep
-cargo build --locked -p wordlegger-diagnostics
-BIN=$CARGO_TARGET_DIR/debug/wordlegger
-DIAG=$CARGO_TARGET_DIR/debug/wordlegger-diagnostics
+cargo build --locked -p wordledger --features ui-sweep
+cargo build --locked -p wordledger-diagnostics
+BIN=$CARGO_TARGET_DIR/debug/wordledger
+DIAG=$CARGO_TARGET_DIR/debug/wordledger-diagnostics
 
 # A scratch profile with the synthetic fixture; the real data is never touched.
 export XDG_DATA_HOME=$SCRATCH/data
-export WORDLEGGER_DEV_PROFILE=sweep
-"$DIAG" seed --profile "$WORDLEGGER_DEV_PROFILE" --size small >/dev/null
+export WORDLEDGER_DEV_PROFILE=sweep
+"$DIAG" seed --profile "$WORDLEDGER_DEV_PROFILE" --size small >/dev/null
 
 printf '*\n' >"$SCRATCH/plan.txt"
 rm -f -- "$OUT"/*.png "$OUT/index.md"

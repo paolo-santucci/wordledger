@@ -30,7 +30,7 @@ const EXIT_INTEGRITY: u8 = 8;
 const EXIT_ORACLE_MISMATCH: u8 = 20;
 
 #[derive(Parser)]
-#[command(version, about = "WordLegger diagnostics for synthetic datasets")]
+#[command(version, about = "WordLedger diagnostics for synthetic datasets")]
 struct Args {
     #[command(subcommand)]
     command: Command,
@@ -188,8 +188,8 @@ fn build_info() -> BuildInfo {
         "release"
     };
     BuildInfo {
-        git_sha: env!("WORDLEGGER_BUILD_GIT_SHA").to_owned(),
-        toolchain: env!("WORDLEGGER_BUILD_TOOLCHAIN").to_owned(),
+        git_sha: env!("WORDLEDGER_BUILD_GIT_SHA").to_owned(),
+        toolchain: env!("WORDLEDGER_BUILD_TOOLCHAIN").to_owned(),
         profile: profile.to_owned(),
     }
 }
@@ -377,7 +377,7 @@ fn respond(command: &Command) -> (String, u8) {
 fn main() -> ExitCode {
     let (line, status) = respond(&Args::parse().command);
     if writeln!(io::stdout().lock(), "{line}").is_err() {
-        eprintln!("wordlegger-diagnostics: stdout is not writable");
+        eprintln!("wordledger-diagnostics: stdout is not writable");
         return ExitCode::from(EXIT_UNCLASSIFIED);
     }
     ExitCode::from(status)

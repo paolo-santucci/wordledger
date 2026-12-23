@@ -1,7 +1,7 @@
-# Messages of the shell fragment of WordLegger.
+# Messages of the shell fragment of WordLedger.
 msgid ""
 msgstr ""
-"Project-Id-Version: WordLegger\n"
+"Project-Id-Version: WordLedger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
 "PO-Revision-Date: 2026-12-12 00:00+0000\n"
