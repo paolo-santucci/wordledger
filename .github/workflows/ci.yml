@@ -17,8 +17,55 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
+  # Gate: a pull request that changes only prose does not build or test.
+  # Anything a check reads (traceability, canon, specifications, plans, the
+  # recovery manual compiled into the application) still counts as code.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - name: Decide whether anything other than documents changed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then
+            echo "Not a pull request: everything runs."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          # Prose that no check reads: other docs/*.md, docs/migration,
+          # docs/references, docs/sessions and the root READMEs.
+          prose='^(docs/[^/]+\.md|docs/(migration|references|sessions)/.+|README\.md|CONTAINER\.md|AGENTS\.md)$'
+          spec='^docs/wordledger-product-spec'
+          other=$(printf '%s\n' "$files" | grep -v '^$' | grep -Ev "$prose" || true)
+          specs=$(printf '%s\n' "$files" | grep -E "$spec" || true)
+          if [ "$count" -eq 0 ] || [ "$count" -ge 3000 ] || [ -n "$other" ] || [ -n "$specs" ]; then
+            echo "Code or checked files changed: everything runs."
+            printf '%s\n' "$other" "$specs" | grep . | head -20 || true
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only documents changed ($count files): build and tests are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   native:
     name: Native (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     # The Windows tests alone take about 70 minutes.
     timeout-minutes: 150
@@ -232,6 +279,8 @@ jobs:
 
   windows-build:
     name: Windows build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/windows-build.yml
 
   cross-restore:
@@ -325,6 +374,8 @@ jobs:
 
   catalogs:
     name: Translation catalogs
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -369,6 +420,8 @@ jobs:
   # Evidence: PARTIAL (flatpak) until a CI run exists.
   flatpak:
     name: Flatpak
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/flatpak.yml
 
   # Evidence: PARTIAL (windows-installer) until a CI run exists.
@@ -511,6 +564,8 @@ jobs:
   # Evidence: PARTIAL (native-perf) until a CI run exists.
   native-perf:
     name: Native performance (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -565,6 +620,8 @@ jobs:
   # Evidence: PARTIAL (native-a11y) until a CI run exists.
   native-a11y:
     name: Native accessibility (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -619,6 +676,8 @@ jobs:
   # Evidence: PARTIAL (offline) until a CI run exists.
   offline:
     name: Offline session
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
