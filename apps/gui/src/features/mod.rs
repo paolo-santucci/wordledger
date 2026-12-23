@@ -10,6 +10,7 @@ pub mod credit_notes;
 pub mod dashboard;
 pub mod documents;
 pub mod files;
+pub mod handoff;
 pub mod invoices;
 pub mod jobs;
 pub mod knowledge;
@@ -30,6 +31,7 @@ pub mod transfer;
 use eframe::egui;
 use wl_backend_api::Language;
 
+use self::handoff::Handoff;
 use crate::forms::records::{DraftId, RecordSummary};
 use crate::i18n::{self, Catalog};
 use crate::shell::{Leave, Route};
@@ -42,6 +44,7 @@ pub struct Context<'a> {
     pub tags: &'a mut Tags,
     commands: &'a mut Vec<Command>,
     requested: Option<Leave>,
+    handoff: Option<Handoff>,
 }
 
 impl<'a> Context<'a> {
@@ -52,6 +55,7 @@ impl<'a> Context<'a> {
             tags,
             commands,
             requested: None,
+            handoff: None,
         }
     }
 
@@ -62,12 +66,29 @@ impl<'a> Context<'a> {
 
     /// Opens another module, through the guard.
     pub fn navigate(&mut self, route: Route) {
-        self.requested = Some(Leave::To(route));
+        self.request(Leave::To(route));
+    }
+
+    /// Asks to start something in a route, through the guard (FR-44). Replaces
+    /// an earlier request of the same frame.
+    pub fn start(&mut self, route: Route, handoff: Handoff) {
+        self.request(Leave::Start(route));
+        self.handoff = Some(handoff);
     }
 
     /// Leaves the open editor, through the guard: `close_editor` follows.
     pub fn leave_editor(&mut self) {
-        self.requested = Some(Leave::Editor);
+        self.request(Leave::Editor);
+    }
+
+    fn request(&mut self, leave: Leave) {
+        self.requested = Some(leave);
+        self.handoff = None;
+    }
+
+    /// What goes with `Leave::Start`; whoever takes it delivers it.
+    pub fn take_handoff(&mut self) -> Option<Handoff> {
+        self.handoff.take()
     }
 
     pub fn requested(&self) -> Option<Leave> {
@@ -106,12 +127,16 @@ pub trait RecordHost {
     fn dataset_changed(&mut self);
 }
 
-/// How a page is scrolled.
+/// How a page is scrolled. The shell asks each frame, so the answer follows a
+/// module that switches between its list and an editor. Either way a page has
+/// exactly one vertical scroll owner and fills the content width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageLayout {
-    /// The shell wraps the page in one vertical scroll area.
+    /// The shell wraps the page in one vertical scroll area that fills the
+    /// content (`scroll::page`: `auto_shrink([false, false])`).
     ShellScroll,
-    /// The page scrolls its own body above a fixed bar (`form::editor`).
+    /// The page scrolls its own body above a fixed bar (`form::editor`); the
+    /// shell adds no scroll area around it.
     OwnScroll,
 }
 
@@ -144,6 +169,32 @@ pub trait Feature {
     fn discard(&mut self) {}
 
     fn close_editor(&mut self) {}
+
+    /// Ctrl+N: the route shows a list whose New action is enabled now.
+    fn can_start_new(&self) -> bool {
+        false
+    }
+
+    /// Ctrl+F: the local search field of the route, if it has one.
+    fn local_search(&self) -> Option<egui::Id> {
+        None
+    }
+
+    /// Esc: clears an active local search and says whether it did. It never
+    /// discards.
+    fn escape(&mut self) -> bool {
+        false
+    }
+
+    /// What the shell delivers once the guard allowed it. A module that is
+    /// asked for nothing ignores it.
+    fn receive(&mut self, _: Handoff) {
+        debug_assert!(
+            false,
+            "unexpected hand-off for {}",
+            std::any::type_name::<Self>()
+        );
+    }
 
     /// The module's open records, if it keeps several.
     fn records(&mut self) -> Option<&mut dyn RecordHost> {

@@ -8,6 +8,7 @@ use wl_backend_api::{
 };
 
 use super::form::{CLIENT_FIELDS, CONTACT_FIELDS, Channels, Form, HISTORY_FIELDS};
+use super::grid::ListGrid;
 use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::forms::draft::Draft;
@@ -41,8 +42,8 @@ pub struct Record {
     pub client: Remote<ClientView>,
     pub contacts: PagedList<ContactView>,
     pub history: PagedList<HistoryEntryView>,
-    pub contact: Option<ContactId>,
-    pub entry: Option<HistoryEntryId>,
+    pub contacts_grid: ListGrid<ContactId>,
+    pub history_grid: ListGrid<HistoryEntryId>,
 }
 
 impl Record {
@@ -52,8 +53,8 @@ impl Record {
             client: Remote::default(),
             contacts: PagedList::default(),
             history: PagedList::default(),
-            contact: None,
-            entry: None,
+            contacts_grid: ListGrid::default(),
+            history_grid: ListGrid::default(),
         }
     }
 
@@ -297,7 +298,8 @@ impl Confirm {
 pub enum Intent {
     Search,
     MoreClients,
-    Select(usize),
+    ClearFilters,
+    Select(ClientId),
     Open(ClientId),
     CloseRecord,
     Reload,
@@ -334,7 +336,7 @@ pub enum Intent {
 pub struct Model {
     pub list: PagedList<ClientRow>,
     pub filter: Filter,
-    pub selected: Option<usize>,
+    pub grid: ListGrid<ClientId>,
     pub record: Option<Record>,
     pub editor: Option<Editor>,
     pub confirm: Option<Confirm>,
@@ -397,7 +399,7 @@ impl Model {
     fn search(&mut self, cx: &mut Context) {
         let query = self.query();
         let filtered = query != ClientQuery::default();
-        self.selected = None;
+        self.grid.load_pending();
         let tag = self.list.refresh(cx.tags, LIST, filtered);
         let request = Request::List(query, PageRequest::default());
         cx.send(Command::Clients(tag, request));
@@ -413,7 +415,11 @@ impl Model {
                     cx.send(Command::Clients(tag, Request::List(query, after(cursor))));
                 }
             }
-            I::Select(index) => self.selected = Some(index),
+            I::ClearFilters => {
+                self.filter = Filter::default();
+                self.search(cx);
+            }
+            I::Select(id) => choose(&mut self.grid, id),
             I::Open(id) => {
                 self.undo = None;
                 self.open(id);
@@ -422,6 +428,7 @@ impl Model {
             I::CloseRecord => {
                 self.undo = None;
                 self.record = None;
+                self.grid.reveal_cursor_on_return();
                 self.failure = None;
                 self.action = None;
             }
@@ -433,10 +440,7 @@ impl Model {
                 }
                 self.load(cx);
             }
-            I::NewClient(kind) => {
-                let form = Form::default().with(FieldId::ClientKind, kind_code(kind));
-                self.edit(Target::NewClient, form);
-            }
+            I::NewClient(kind) => self.start_new(kind),
             I::EditClient => self.edit_client(cx.language),
             I::AskConvert => self.ask(|client| Confirm::Convert {
                 id: client.id,
@@ -467,7 +471,7 @@ impl Model {
             I::MoreContacts => self.more_contacts(cx),
             I::SelectContact(id) => {
                 if let Some(record) = &mut self.record {
-                    record.contact = Some(id);
+                    choose(&mut record.contacts_grid, id);
                 }
             }
             I::NewContact => {
@@ -507,7 +511,7 @@ impl Model {
             I::MoreHistory => self.more_history(cx),
             I::SelectEntry(id) => {
                 if let Some(record) = &mut self.record {
-                    record.entry = Some(id);
+                    choose(&mut record.history_grid, id);
                 }
             }
             I::NewHistory(kind) => {
@@ -566,6 +570,12 @@ impl Model {
             editor.pending = Some(tag);
             cx.send(Command::Clients(tag, request));
         }
+    }
+
+    /// Opens the empty form of New, as the button and Ctrl+N do.
+    pub fn start_new(&mut self, kind: PartyKind) {
+        let form = Form::default().with(FieldId::ClientKind, kind_code(kind));
+        self.edit(Target::NewClient, form);
     }
 
     fn open(&mut self, id: ClientId) {
@@ -752,7 +762,9 @@ impl Model {
     pub fn apply(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
         match tag.view {
             LIST => {
-                self.list.accept(tag, page_of_clients(result));
+                if self.list.accept(tag, page_of_clients(result)) {
+                    self.grid.follow(&self.list, |client| client.id);
+                }
             }
             RECORD => {
                 if let Some(record) = &mut self.record {
@@ -760,13 +772,21 @@ impl Model {
                 }
             }
             CONTACTS => {
-                if let Some(record) = &mut self.record {
-                    record.contacts.accept(tag, page_of_contacts(result));
+                if let Some(record) = &mut self.record
+                    && record.contacts.accept(tag, page_of_contacts(result))
+                {
+                    record
+                        .contacts_grid
+                        .follow(&record.contacts, |contact| contact.id);
                 }
             }
             HISTORY => {
-                if let Some(record) = &mut self.record {
-                    record.history.accept(tag, page_of_history(result));
+                if let Some(record) = &mut self.record
+                    && record.history.accept(tag, page_of_history(result))
+                {
+                    record
+                        .history_grid
+                        .follow(&record.history, |entry| entry.id);
                 }
             }
             CHOICES => {
@@ -883,7 +903,6 @@ impl Model {
 
     pub fn invalidate_reads(&mut self) {
         self.list.invalidate();
-        self.selected = None;
         if let Some(record) = &mut self.record {
             record.invalidate();
         }
@@ -899,6 +918,12 @@ impl Model {
             editor.draft.save_failed(BackendError::Cancelled);
         }
     }
+}
+
+/// The grid is single-select, which refuses nothing.
+fn choose<I: Ord + Clone>(grid: &mut ListGrid<I>, id: I) {
+    grid.set_cursor(Some(id.clone()));
+    let _ = grid.select(id);
 }
 
 fn after(cursor: wl_backend_api::Cursor) -> PageRequest {

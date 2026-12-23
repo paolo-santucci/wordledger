@@ -117,6 +117,11 @@ impl<F: Form> Editing<F> {
         self.pending.is_some()
     }
 
+    /// A write waits for its confirmation.
+    pub fn is_reviewing(&self) -> bool {
+        self.review.is_some()
+    }
+
     pub fn save(&mut self, language: Language, tags: &mut Tags, view: &'static str) -> Send<F> {
         if self.is_saving() || self.review.is_some() {
             return None;

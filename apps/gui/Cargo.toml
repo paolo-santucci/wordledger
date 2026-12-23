@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Screenshot sweep (scripts/ui-sweep.sh). Release builds never enable it.
+ui-sweep = []
+
 [dependencies]
 wl-backend-api = { path = "../../crates/backend-api" }
 wl-backend-local = { path = "../../crates/backend-local" }

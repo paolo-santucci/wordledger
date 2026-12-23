@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread;
 
 use eframe::egui;
-use wl_backend_api::{DocumentBackend, Language};
+use wl_backend_api::{DocumentBackend, Language, ThemeMode};
 use wl_backend_local::GuiBackend;
 
 use crate::backup::{Action as BackupAction, BackupEvent, BackupState, Page};
@@ -65,11 +65,9 @@ pub struct App {
     pub worker: Worker,
     pub startup: Startup,
     graphics: Option<wgpu::AdapterInfo>,
+    /// The language the window is drawn in: the stored one, as held by the
+    /// Settings preferences.
     pub language: Language,
-    /// The language asked of the preference store and not yet answered.
-    language_pending: Option<Language>,
-    /// Why the last choice of language was not stored.
-    language_failure: Option<Failure>,
     /// The startup screen whose heading already received the initial focus.
     focused: Option<ViewState>,
     pub policies: [PolicyView; 2],
@@ -89,6 +87,9 @@ pub struct App {
     folder_failure: Option<Failure>,
     /// Selected linked files the last backup found missing.
     linked_missing: usize,
+    /// The screenshot sweep of `scripts/ui-sweep.sh`; only with the feature.
+    #[cfg(feature = "ui-sweep")]
+    sweep: Option<crate::sweep::Sweep>,
 }
 
 impl App {
@@ -118,14 +119,14 @@ impl App {
         graphics: Option<wgpu::AdapterInfo>,
     ) -> Self {
         crate::widgets::palette::install(&ctx);
+        // Until the profile is read, and over whatever egui remembered.
+        crate::widgets::palette::apply_theme(&ctx, ThemeMode::System);
         Self {
             ctx,
             worker,
             startup,
             graphics,
             language: Language::default(),
-            language_pending: None,
-            language_failure: None,
             focused: None,
             policies: initial_policies(),
             busy: None,
@@ -139,6 +140,8 @@ impl App {
             overlay_entered: false,
             folder_failure: None,
             linked_missing: 0,
+            #[cfg(feature = "ui-sweep")]
+            sweep: crate::sweep::from_env(),
         }
     }
 
@@ -184,7 +187,6 @@ impl App {
         self.busy = None;
         self.confirmation = None;
         self.notice = None;
-        self.language_pending = None;
         self.folder_failure = None;
         self.linked_missing = 0;
         // A run of the replaced worker must not go on unseen.
@@ -209,6 +211,10 @@ impl App {
         match leave {
             Leave::To(_) | Leave::Back | Leave::Editor | Leave::Record(..) => {
                 self.shell.arrive(leave);
+            }
+            Leave::Start(_) => {
+                self.shell.arrive(leave);
+                self.hand_over();
             }
             Leave::Close => self.close_window(),
             Leave::Retry => self.retry(),
@@ -387,16 +393,15 @@ impl App {
                 generation,
                 language,
                 format_region,
+                theme,
                 status,
             } => {
                 if let Some(region) = format_region {
                     features.settings.preferences.loaded(region);
                 }
-                // Only at start: a retry keeps the language chosen meanwhile.
-                if generation == 0
-                    && let Some(language) = language
-                {
-                    self.language = language;
+                // Only at start: a retry keeps what was chosen meanwhile.
+                if generation == 0 {
+                    self.stored_appearance(language, theme);
                 }
                 self.startup.loaded(generation, status);
             }
@@ -431,6 +436,19 @@ impl App {
                     self.run_effect(effect);
                 }
             }
+        }
+    }
+
+    /// The stored language and theme, in force before the next thing drawn.
+    fn stored_appearance(&mut self, language: Option<Language>, theme: Option<ThemeMode>) {
+        let preferences = &mut self.shell.features.settings.preferences;
+        if let Some(language) = language {
+            preferences.language.current = language;
+            self.language = language;
+        }
+        if let Some(theme) = theme {
+            preferences.theme.current = theme;
+            crate::widgets::palette::apply_theme(&self.ctx, theme);
         }
     }
 
@@ -552,48 +570,57 @@ impl App {
         }
     }
 
-    /// C16: the radio shows the stored language. A choice goes to the preference
-    /// store and applies once it is stored, never only in memory (FR-49).
+    /// C16: the radio shows the stored language, or the one being stored. A
+    /// choice goes to the preference store and applies once it is stored, never
+    /// only in memory (FR-49). The Preferences page shares the state.
     fn show_language(&mut self, ui: &mut egui::Ui) {
         let italian = self.tr("app.language.italian");
         let english = self.tr("app.language.english");
-        let mut chosen = self.language;
+        let language = &self.shell.features.settings.preferences.language;
+        let (pending, failure) = (language.is_pending(), language.failure);
+        let mut chosen = language.shown();
         ui.horizontal(|ui| {
+            if pending {
+                ui.disable();
+            }
             ui.radio_value(&mut chosen, Language::It, italian);
             ui.radio_value(&mut chosen, Language::En, english);
         });
-        if let Some(failure) = self.language_failure {
+        if let Some(failure) = failure {
             let color = ui.visuals().error_fg_color;
             let text = self.tr("settings.language.failed");
             ui.colored_label(color, format!("⚠ {text} {}", failure.message(self.texts())));
         }
-        if chosen != self.language && self.language_pending != Some(chosen) {
-            self.language_pending = Some(chosen);
-            self.language_failure = None;
+        if self
+            .shell
+            .features
+            .settings
+            .preferences
+            .language
+            .select(chosen)
+        {
             self.send(Command::SetLanguage(chosen));
             ui.ctx().request_repaint();
         }
     }
 
     fn preference(&mut self, preference: Preference) {
+        let preferences = &mut self.shell.features.settings.preferences;
         match preference {
             Preference::Language(language, stored) => {
-                self.language_pending = None;
-                match stored {
-                    Ok(()) => {
-                        self.language = language;
-                        self.language_failure = None;
-                    }
-                    Err(failure) => self.language_failure = Some(failure),
+                if preferences.language.answer(language, stored) {
+                    self.language = language;
                 }
-                // Labels drawn before the selector this pass change.
-                self.ctx.request_repaint();
             }
-            Preference::FormatRegion(region, stored) => {
-                let settings = &mut self.shell.features.settings;
-                settings.preferences.apply(region, stored);
+            Preference::FormatRegion(region, stored) => preferences.apply(region, stored),
+            Preference::Theme(theme, stored) => {
+                if preferences.theme.answer(theme, stored) {
+                    crate::widgets::palette::apply_theme(&self.ctx, theme);
+                }
             }
         }
+        // Labels drawn before the control this pass change.
+        self.ctx.request_repaint();
     }
 
     fn show_overlay(&mut self, ui: &mut egui::Ui) {
@@ -728,9 +755,7 @@ impl App {
         match route {
             Route::Home => {
                 self.shown_page = Some(Page::Home);
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    self.show_main(ui);
-                });
+                scroll::page(ui, |ui| self.show_main(ui));
             }
             Route::Protection => self.show_protection(ui),
             _ => self.show_feature(ui),
@@ -766,15 +791,16 @@ impl App {
         let layout =
             (self.shell.features.get(route)).map_or(PageLayout::ShellScroll, |f| f.page_layout());
         let language = self.language;
+        // Sampled first: a popup closes itself on Esc while the page is drawn.
+        let popup_was_open = crate::shell::keys::popup_open(ui.ctx());
         let mut draw =
             |shell: &mut Shell, ui: &mut egui::Ui| shell.feature(ui, language, &mut commands);
         let leave = match layout {
-            PageLayout::ShellScroll => scroll::show(ui, egui::ScrollArea::vertical(), |ui| {
-                draw(&mut self.shell, ui)
-            }),
+            PageLayout::ShellScroll => scroll::page(ui, |ui| draw(&mut self.shell, ui)),
             PageLayout::OwnScroll => draw(&mut self.shell, ui),
         };
         self.send_all(commands);
+        let leave = leave.or_else(|| self.shell.shortcuts(ui, popup_was_open));
         if let Some(leave) = leave {
             self.leave(leave);
         }
@@ -783,14 +809,8 @@ impl App {
 
     /// What one module asks of another once its view is drawn.
     pub(crate) fn hand_over(&mut self) {
+        self.shell.deliver();
         let features = &mut self.shell.features;
-        if let Some(start) = features.credit_notes.refund_asked.take() {
-            features.refunds.start_for(start);
-        }
-        let asked = features.invoices.document_asked.take();
-        if let Some(ask) = asked.or_else(|| features.credit_notes.document_asked.take()) {
-            features.documents.open(ask);
-        }
         if std::mem::take(&mut features.settings.folders.relocation_asked) {
             features.files.open_relocation();
         }
@@ -829,6 +849,38 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.draw(ctx);
+        #[cfg(feature = "ui-sweep")]
+        self.sweep_frame(ctx);
+    }
+}
+
+#[cfg(feature = "ui-sweep")]
+impl App {
+    /// One step of the screenshot sweep, after the frame is drawn.
+    fn sweep_frame(&mut self, ctx: &egui::Context) {
+        let Some(mut sweep) = self.sweep.take() else {
+            return;
+        };
+        self.adopt_language(sweep.language());
+        crate::widgets::palette::apply_theme(ctx, sweep.theme());
+        let ready =
+            matches!(self.overlay, Overlay::None) && view(&self.startup, self.texts()).is_none();
+        let route = sweep.step(ctx, ready, self.shell.routes.current());
+        self.sweep = Some(sweep);
+        if let Some(route) = route {
+            self.leave(Leave::To(route));
+        }
+    }
+}
+
+#[cfg(any(test, feature = "ui-sweep"))]
+impl App {
+    /// The sweep draws in its own language. The footer selector and the
+    /// Preferences page read the stored one, so they take it too: the window
+    /// then shows one language, as it does once a stored one is loaded.
+    fn adopt_language(&mut self, language: Language) {
+        self.language = language;
+        self.shell.features.settings.preferences.language.current = language;
     }
 }
 
@@ -863,6 +915,7 @@ impl App {
             self.send_job(job);
         }
         crate::widgets::palette::paint_focus(ctx);
+        crate::shell::keys::note_text_focus(ctx);
     }
 }
 
@@ -943,6 +996,7 @@ fn run_worker(
             generation,
             language: None,
             format_region: None,
+            theme: None,
             status: Err(Failure::from(error)),
         }),
     }
@@ -986,6 +1040,50 @@ mod tests {
         app.send(Command::CancelPreview);
 
         assert!(commands.try_recv().is_err());
+    }
+
+    #[test]
+    fn the_footer_selector_shows_the_language_the_sweep_draws_in() {
+        let (mut app, _commands, _events) = window();
+        app.adopt_language(Language::En);
+        let shown = app.shell.features.settings.preferences.language.shown();
+        assert_eq!((app.language, shown), (Language::En, Language::En));
+        // A choice of the other language is still a change to write.
+        let language = &mut app.shell.features.settings.preferences.language;
+        assert!(language.select(Language::It));
+    }
+
+    fn loaded(generation: u64, theme: ThemeMode) -> Event {
+        Event::Loaded {
+            generation,
+            language: None,
+            format_region: None,
+            theme: Some(theme),
+            status: Err(Failure::Backend(BackendError::Storage)),
+        }
+    }
+
+    #[test]
+    fn fr_35_the_stored_theme_is_kept_and_a_retry_keeps_a_later_choice() {
+        let (mut app, _commands, _events) = window();
+        let theme = |app: &App| app.shell.features.settings.preferences.theme.current;
+        let choose = |app: &mut App, chosen, stored| {
+            let preferences = &mut app.shell.features.settings.preferences;
+            assert!(preferences.theme.select(chosen));
+            app.apply(Event::Preference(Preference::Theme(chosen, stored)));
+        };
+        assert_eq!(theme(&app), ThemeMode::System);
+
+        app.apply(loaded(0, ThemeMode::Dark));
+        assert_eq!(theme(&app), ThemeMode::Dark);
+
+        choose(&mut app, ThemeMode::Light, Ok(()));
+        app.apply(loaded(1, ThemeMode::Dark));
+        assert_eq!(theme(&app), ThemeMode::Light);
+
+        let failure = Failure::Backend(BackendError::Busy);
+        choose(&mut app, ThemeMode::Dark, Err(failure));
+        assert_eq!(theme(&app), ThemeMode::Light);
     }
 
     #[test]

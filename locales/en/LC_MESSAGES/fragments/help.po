@@ -113,9 +113,9 @@ msgctxt "help.topic.transfer"
 msgid "Export your records to files and import them from files. Review the report before anything is applied."
 msgstr "Export your records to files and import them from files. Review the report before anything is applied."
 
-msgctxt "help.topic.settings"
-msgid "Language, regional formats, folders, numbering, document settings and the access of the command line and assistants."
-msgstr "Language, regional formats, folders, numbering, document settings and the access of the command line and assistants."
+msgctxt "help.topic.settings_preferences"
+msgid "Theme and language are set in Preferences, which you open from Settings. Settings also holds regional formats, folders, numbering, document settings and the access of the command line and assistants."
+msgstr "Theme and language are set in Preferences, which you open from Settings. Settings also holds regional formats, folders, numbering, document settings and the access of the command line and assistants."
 
 msgctxt "help.topic.protection"
 msgid "Backups and restore of your data. Check the last verified backup here."
@@ -148,6 +148,82 @@ msgstr "Close the open record"
 msgctxt "help.shortcut.back"
 msgid "Go back to the previous module"
 msgstr "Go back to the previous module"
+
+msgctxt "help.shortcut.new"
+msgid "Create a record in the current list"
+msgstr "Create a record in the current list"
+
+msgctxt "help.shortcut.local_search"
+msgid "Search the current list"
+msgstr "Search the current list"
+
+msgctxt "help.shortcut.global_search"
+msgid "Search everywhere"
+msgstr "Search everywhere"
+
+msgctxt "help.shortcut.next_record"
+msgid "Show the next open record"
+msgstr "Show the next open record"
+
+msgctxt "help.shortcut.previous_record"
+msgid "Show the previous open record"
+msgstr "Show the previous open record"
+
+msgctxt "help.shortcut.escape"
+msgid "Close the menu or clear the search"
+msgstr "Close the menu or clear the search"
+
+msgctxt "help.shortcut.undo"
+msgid "Undo the last archiving"
+msgstr "Undo the last archiving"
+
+msgctxt "help.key.ctrl_n"
+msgid "Ctrl+N"
+msgstr "Ctrl+N"
+
+msgctxt "help.key.ctrl_s"
+msgid "Ctrl+S"
+msgstr "Ctrl+S"
+
+msgctxt "help.key.ctrl_f"
+msgid "Ctrl+F"
+msgstr "Ctrl+F"
+
+msgctxt "help.key.ctrl_shift_f"
+msgid "Ctrl+Shift+F"
+msgstr "Ctrl+Shift+F"
+
+msgctxt "help.key.ctrl_w"
+msgid "Ctrl+W"
+msgstr "Ctrl+W"
+
+msgctxt "help.key.ctrl_tab"
+msgid "Ctrl+Tab"
+msgstr "Ctrl+Tab"
+
+msgctxt "help.key.ctrl_shift_tab"
+msgid "Ctrl+Shift+Tab"
+msgstr "Ctrl+Shift+Tab"
+
+msgctxt "help.key.alt_left"
+msgid "Alt+Left"
+msgstr "Alt+Left"
+
+msgctxt "help.key.f1"
+msgid "F1"
+msgstr "F1"
+
+msgctxt "help.key.escape"
+msgid "Esc"
+msgstr "Esc"
+
+msgctxt "help.key.ctrl_z"
+msgid "Ctrl+Z"
+msgstr "Ctrl+Z"
+
+msgctxt "help.key.hint"
+msgid "{name} ({keys})"
+msgstr "{name} ({keys})"
 
 msgctxt "help.guided.heading"
 msgid "Guided creation"

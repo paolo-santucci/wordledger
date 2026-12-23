@@ -13,6 +13,7 @@ use crate::messages::Failure;
 use crate::shell::Leave;
 use crate::worker::{Command, RequestTag};
 
+mod route_tests;
 mod ux_tests;
 
 fn id(n: u8) -> RecordId {
@@ -1149,7 +1150,7 @@ mod roles {
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
-                    egui::vec2(900.0, 4000.0),
+                    crate::layout_tests::Size::Min.dims(),
                 )),
                 ..Default::default()
             };
@@ -1235,4 +1236,35 @@ fn cancel_job_is_destructive_and_its_neighbours_are_not_in_both_themes() {
             );
         }
     }
+}
+
+/// TASK-33: every scene of the module draws without a layout violation at
+/// both window sizes in both languages (FR-46, FR-47, NFR-02, NFR-03).
+#[test]
+fn every_job_scene_is_free_of_layout_violations() {
+    use crate::layout_tests::{Size, Violation, run_scene};
+    use crate::shell::Route;
+    const SCENES: &[&str] = &[
+        "jobs",
+        "job record",
+        "new job",
+        "job edit",
+        "job completion",
+        "job reassignment",
+        "job cancellation",
+    ];
+    let mut found: Vec<String> = Vec::new();
+    for size in [Size::Min, Size::Wide] {
+        for language in [Language::It, Language::En] {
+            for scene in SCENES {
+                let violations: Vec<Violation> = run_scene(Route::Jobs, scene, size, language);
+                found.extend(
+                    violations
+                        .iter()
+                        .map(|v| format!("{scene} {size:?} {language:?}: {v:?}")),
+                );
+            }
+        }
+    }
+    assert!(found.is_empty(), "layout violations:\n{}", found.join("\n"));
 }

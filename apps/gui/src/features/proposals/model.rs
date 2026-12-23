@@ -3,20 +3,51 @@
 //! request of its kind.
 
 use wl_backend_api::{
-    BackendError, ErrorCode, ProposalId, ProposalOutcome, ProposalResult, ProposalReview,
-    ProposalState, ProposalView, StaleReason,
+    BackendError, ColumnId, ErrorCode, Page, ProposalId, ProposalOutcome, ProposalResult,
+    ProposalReview, ProposalState, ProposalView, StaleReason,
 };
 
 use super::intent::Intent;
 use super::worker::{Reply, Request};
 use crate::features::Context;
 use crate::messages::Failure;
+use crate::widgets::grid::core::{GridCore, SelectionMode};
+use crate::widgets::grid::layout::ColumnDef;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::worker::{Command, RequestTag};
 
 const LIST: &str = "proposals_list";
 const REVIEW: &str = "proposals_review";
 const DECIDE: &str = "proposals_decide";
+
+/// Id, catalogue context and width of each column; the widths add up to 750pt.
+pub(super) const COLUMNS: [(&str, &str, u16); 5] = [
+    ("action", "proposals.column.action", 180),
+    ("target", "proposals.column.target", 150),
+    ("origin", "proposals.column.origin", 100),
+    ("created", "proposals.column.created", 180),
+    ("state", "proposals.column.state", 140),
+];
+const MIN_WIDTH: u16 = 96;
+
+pub(super) fn column_id(id: &str) -> ColumnId {
+    ColumnId::new(id).unwrap_or_else(|| unreachable!("{id} is a valid column identifier"))
+}
+
+/// Selection, cursor and column layout of the inbox, by proposal id.
+pub(super) struct Inbox(pub(super) GridCore<ProposalId>);
+
+impl Default for Inbox {
+    fn default() -> Self {
+        let columns = COLUMNS.map(|(id, _, width)| ColumnDef {
+            id: column_id(id),
+            min_width: MIN_WIDTH,
+            default_width: width,
+        });
+        let core = GridCore::new(columns.into(), SelectionMode::Single);
+        Self(core.unwrap_or_else(|_| unreachable!("the inbox columns are a valid catalogue")))
+    }
+}
 
 /// How a decision or an execution ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,7 +100,11 @@ pub struct Model {
     pub list: PagedList<ProposalView>,
     /// The state the inbox is narrowed to.
     pub filter: Option<ProposalState>,
-    pub selected: Option<usize>,
+    pub(super) grid: Inbox,
+    /// A following page is on its way.
+    pub(super) paging: bool,
+    /// The proposal whose review takes the page.
+    pub(super) open: Option<ProposalId>,
     review: Remote<Box<ProposalReview>>,
     /// The decision or execution on its way.
     deciding: Option<(RequestTag, ProposalId)>,
@@ -88,7 +123,7 @@ impl Model {
                     Reply::Proposals(page) => Ok(page),
                     _ => Err(wrong),
                 });
-                self.list.accept(tag, result);
+                self.accept_page(tag, result);
             }
             REVIEW => {
                 let result = result.and_then(|reply| match reply {
@@ -100,6 +135,20 @@ impl Model {
             DECIDE => self.apply_decision(tag, result),
             _ => {}
         }
+    }
+
+    /// Ids that are no longer loaded leave the selection and the cursor.
+    fn accept_page(&mut self, tag: RequestTag, page: Result<Page<ProposalView>, Failure>) {
+        if !self.list.accept(tag, page) {
+            return;
+        }
+        self.paging = false;
+        // After a failure or a cursor mismatch there is no new page to compare.
+        if self.list.failure().is_some() || self.list.needs_load() {
+            return;
+        }
+        let ids: Vec<_> = self.list.rows().iter().map(|row| row.id).collect();
+        self.grid.0.loaded(&ids, self.list.total());
     }
 
     fn apply_decision(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
@@ -151,14 +200,27 @@ impl Model {
         };
     }
 
-    /// The inbox and the open review are read again.
+    /// The inbox is read again and an open review closes, back to its row.
     pub fn reload(&mut self) {
         self.list.invalidate();
-        self.selected = None;
+        self.paging = false;
+        if self.open.take().is_some() {
+            self.grid.0.reveal_cursor_on_return();
+        }
         self.review.invalidate();
     }
 
-    /// The review of the selected proposal, once it is read.
+    #[cfg(test)]
+    pub fn selected(&self) -> Option<ProposalId> {
+        self.grid.0.selection().ids().next().copied()
+    }
+
+    #[cfg(test)]
+    pub fn cursor(&self) -> Option<ProposalId> {
+        self.grid.0.cursor().copied()
+    }
+
+    /// The review of the open proposal, once it is read.
     pub fn review(&self) -> Option<&ProposalReview> {
         self.review.value().map(|review| &**review)
     }
@@ -190,9 +252,11 @@ impl Model {
         match intent {
             Intent::Filter(state) => {
                 self.filter = state;
+                self.grid.0.clear_selection();
+                self.grid.0.set_cursor(None);
                 self.reload();
             }
-            Intent::Select(index) => self.select(index, cx),
+            Intent::Open(id) => self.open_review(id, cx),
             Intent::Retry => self.reload(),
             Intent::More => self.more(cx),
             Intent::Approve => self.decide(cx, Decision::Approve),
@@ -204,18 +268,18 @@ impl Model {
 
     fn more(&mut self, cx: &mut Context) {
         if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+            self.paging = true;
             let state = self.filter;
             let cursor = Some(cursor);
             cx.send(Command::Proposals(tag, Request::List { state, cursor }));
         }
     }
 
-    fn select(&mut self, index: usize, cx: &mut Context) {
-        let Some(row) = self.list.rows().get(index) else {
-            return;
-        };
-        let id = row.id;
-        self.selected = Some(index);
+    fn open_review(&mut self, id: ProposalId, cx: &mut Context) {
+        // A single-selection list never refuses.
+        let _ = self.grid.0.select(id);
+        self.grid.0.set_cursor(Some(id));
+        self.open = Some(id);
         if self.verdict.as_ref().is_some_and(|judged| judged.id != id) {
             self.verdict = None;
         }

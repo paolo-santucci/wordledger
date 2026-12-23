@@ -20,6 +20,7 @@ use super::worker::Refs;
 use crate::features::catalog::editing;
 use crate::forms::pricing_editor::Entry;
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::button;
 use crate::widgets::form::{self, Field};
 use crate::widgets::state;
@@ -316,8 +317,7 @@ pub fn item(
         "quotes.item.title_new"
     };
     // Behind a modal dialog Ctrl+S does nothing and stays unconsumed (FR-30).
-    let shortcut = !form::modal_open(ui)
-        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    let shortcut = keys::take(ui, Shortcut::Save);
     let (reprice, bar) = form::editor(
         ui,
         egui::Id::new("quote-item"),

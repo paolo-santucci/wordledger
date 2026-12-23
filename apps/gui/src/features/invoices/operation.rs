@@ -3,16 +3,18 @@
 //! correcting a void invoice are here too.
 
 use wl_backend_api::{
-    BackendError, CivilDate, DocumentType, Execution, FieldError, FieldId, IdempotencyKey,
-    InvoiceId, Plan, RecordKind, RecordRef, RuleViolation,
+    BackendError, CivilDate, DocumentStatus, DocumentType, Execution, FieldError, FieldId,
+    IdempotencyKey, InvoiceDetail, InvoiceId, Plan, RecordKind, RecordRef, RuleViolation,
 };
 
 use super::Model;
 use super::form::{Entries, new_key, shown_date};
 use super::model::{Intent, Shown};
+use super::view_actions::owes;
 use super::worker::{Record, Reply, Request, Target};
 use crate::features::Context;
-use crate::features::documents::{self, Ask, Review, ReviewIntent};
+use crate::features::documents::{self, ArchiveStep, Ask, Review, ReviewIntent};
+use crate::features::handoff::{CreditStart, Handoff, PaymentStart};
 use crate::messages::Failure;
 use crate::shell::Route;
 use crate::widgets::paged::Remote;
@@ -319,7 +321,7 @@ impl Model {
     }
 
     /// The preview of the draft, or the archive of the document it was issued
-    /// with, in the documents module.
+    /// with to open or to export, in the documents module.
     pub(super) fn ask_document(&mut self, intent: &Intent, cx: &mut Context) {
         let Some(Record::Invoice(invoice)) = self.record.value() else {
             return;
@@ -332,9 +334,13 @@ impl Model {
             number: detail.number.clone(),
         };
         let ask = match (intent, &detail.original) {
-            (Intent::Archive, Some(issued)) => Ask::Archive {
+            (Intent::OpenDocument | Intent::ExportDocument, Some(issued)) => Ask::Archive {
                 record,
                 issued: Some(issued.clone()),
+                then: match intent {
+                    Intent::ExportDocument => ArchiveStep::Export,
+                    _ => ArchiveStep::Open,
+                },
             },
             (Intent::Preview, _) => Ask::Preview {
                 record,
@@ -343,8 +349,50 @@ impl Model {
             },
             _ => return,
         };
-        self.document_asked = Some(ask);
-        cx.navigate(Route::Documents);
+        cx.start(Route::Documents, Handoff::Document(ask));
+    }
+
+    /// A payment or a credit note of the invoice shown, started in its own
+    /// module through the guard of unsaved changes (FR-39, FR-40, FR-44). The
+    /// backend still decides: nothing is written here.
+    pub(super) fn start_flow(&mut self, intent: &Intent, cx: &mut Context) {
+        let Some(Record::Invoice(invoice)) = self.record.value() else {
+            return;
+        };
+        let detail = &invoice.detail;
+        if detail.status != DocumentStatus::Issued {
+            return;
+        }
+        match intent {
+            Intent::RecordPayment if owes(detail) => {
+                let start = self.payment_start(detail);
+                cx.start(Route::Payments, Handoff::Payment(start));
+            }
+            Intent::CreditNote => {
+                let start = CreditStart { invoice: detail.id };
+                cx.start(Route::CreditNotes, Handoff::CreditNote(start));
+            }
+            _ => {}
+        }
+    }
+
+    /// What the payment form starts from: the strings the backend gave. A
+    /// foreign-currency invoice (one with a rate) copies no amount, so the
+    /// owner types the cash amount and the rate (OQ-11).
+    fn payment_start(&self, detail: &InvoiceDetail) -> PaymentStart {
+        let shown = self.shown.as_ref().map_or("", |shown| &shown.client);
+        let snapshot = detail.client_snapshot.as_ref();
+        let client_name = snapshot.map_or(shown, |snapshot| &snapshot.name);
+        let balance = detail.balance.as_ref();
+        let copied = balance.filter(|_| detail.rate.is_none());
+        PaymentStart {
+            client: detail.client,
+            client_name: client_name.to_owned(),
+            invoice: detail.id,
+            invoice_name: detail.number.as_ref().unwrap_or(&detail.code).clone(),
+            currency: detail.currency.clone(),
+            outstanding: copied.map(|balance| balance.outstanding.clone()),
+        }
     }
 
     pub(super) fn apply_today(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {

@@ -28,6 +28,11 @@ pub struct Screen {
 pub struct Frame {
     /// The accessible name of the focused control.
     pub focused: String,
+    /// The name of the cursor row, while a grid has the focus; empty without
+    /// a cursor.
+    pub row: Option<String>,
+    /// The names of the grid rows in the tree.
+    pub rows: Vec<String>,
     /// Where the focused control is.
     pub focus: Option<egui::Rect>,
     /// Every name and text of the tree.
@@ -169,8 +174,19 @@ impl Screen {
         let update = output.platform_output.accesskit_update.expect("a tree");
         let focused = update.nodes.iter().find(|(id, _)| *id == update.focus);
         let named = |(_, node): &(accesskit::NodeId, accesskit::Node)| name_of(&update, node);
+        let grid = focused.filter(|(_, node)| node.role() == accesskit::Role::Grid);
+        let row = grid.map(|(_, node)| {
+            let cursor = node.active_descendant();
+            let found = update.nodes.iter().find(|(id, _)| Some(*id) == cursor);
+            found.map_or_else(String::new, &named)
+        });
         Frame {
             focused: focused.map_or_else(String::new, &named),
+            row,
+            rows: (update.nodes.iter())
+                .filter(|(_, node)| node.role() == accesskit::Role::Row)
+                .map(named)
+                .collect(),
             focus: focused.and_then(|(_, node)| place(node)),
             places: (update.nodes.iter())
                 .filter_map(|found| Some((named(found), found.1.role(), place(&found.1)?)))
@@ -214,16 +230,39 @@ impl Screen {
         self.settle(feature)
     }
 
-    /// Moves the focus by Tab alone to the control with this name.
+    /// With a grid in focus, moves its cursor to the row that has this cell.
+    fn cursor_to(&mut self, feature: &mut impl Feature, name: &str) -> bool {
+        let found = |row: &String| row.split(", ").any(|part| part == name);
+        let mut last = String::new();
+        let mut row = self.key(feature, egui::Key::Home).row.unwrap_or_default();
+        while row != last {
+            if found(&row) {
+                return true;
+            }
+            last = row;
+            let next = self.key(feature, egui::Key::ArrowDown);
+            row = next.row.unwrap_or_default();
+        }
+        false
+    }
+
+    /// Moves the focus by Tab alone to the control with this name; a row of a
+    /// grid, which is one stop, by the arrows from there.
     pub fn tab_to(&mut self, feature: &mut impl Feature, name: &str) {
-        let mut seen = vec![self.settle(feature).focused];
+        let mut frame = self.settle(feature);
+        let mut seen = Vec::new();
         for _ in 0..80 {
-            // A grid row is named by all of its cells.
-            let found = |focused: &String| focused.split(", ").any(|part| part == name);
-            if seen.last().is_some_and(found) {
+            // The cursor moves only for a row the grid shows, so that passing
+            // by a grid leaves it as it was.
+            let mut rows = frame.rows.iter();
+            let listed = rows.any(|row| row.split(", ").any(|part| part == name));
+            let on_row = listed && frame.row.is_some() && self.cursor_to(feature, name);
+            // A control of a row is named with what it acts on.
+            if on_row || frame.focused.split(", ").any(|part| part == name) {
                 return;
             }
-            seen.push(self.key(feature, egui::Key::Tab).focused);
+            seen.push(frame.focused);
+            frame = self.key(feature, egui::Key::Tab);
         }
         panic!("Tab never reaches {name:?}: {seen:?}");
     }

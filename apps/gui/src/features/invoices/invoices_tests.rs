@@ -403,7 +403,8 @@ fn reading_writes_nothing_and_offers_only_the_actions_of_the_record() {
     let mut expected: BTreeSet<String> = listed.into_iter().map(tr).collect();
     let list = desk.controls();
     // The grid adds its own reads: the toolbar, the headers, the resizers and
-    // one row with its check box. No control changes a record.
+    // the row area, which is one Tab stop for every row and check box (NFR-07).
+    // No control changes a record.
     let chrome = [
         "invoices.search.label",
         "invoices.search.apply",
@@ -427,19 +428,18 @@ fn reading_writes_nothing_and_offers_only_the_actions_of_the_record() {
         .filter(|name| !chrome.contains(name))
         .filter(|name| !name.starts_with("Resize column ") && !name.starts_with("Issue date: "))
         .collect();
-    assert_eq!(rows.len(), 2, "the row and its check box only: {rows:?}");
-    assert_eq!(
-        rows.iter()
-            .filter(|name| name.starts_with("Select 2026-0005"))
-            .count(),
-        1
-    );
-    assert!(rows.iter().any(|name| name.starts_with("2026-0005")));
+    let area = desk.screen.tr("invoices.title");
+    assert_eq!(rows, [&area], "the row area only, not a stop for each row");
 
     desk.open("2026-0005");
-    expected = ["invoices.back", "invoices.void"]
-        .map(|context| desk.screen.tr(context))
-        .into();
+    expected = [
+        "invoices.back",
+        "invoices.action.record_payment",
+        "invoices.action.credit_note",
+        "invoices.void",
+    ]
+    .map(|context| desk.screen.tr(context))
+    .into();
     assert_eq!(desk.controls(), expected);
     assert_eq!(
         desk.methods(),
@@ -723,7 +723,7 @@ fn an_article_hit_over_a_dirty_draft_asks_first_and_keep_editing_keeps_it() {
 
 /// A window of a given size, drawn headless frame by frame with the tree of
 /// accessibility nodes read back: where each control lies, and which has the focus.
-mod bar_window {
+pub(super) mod bar_window {
     use eframe::egui::{self, accesskit};
     use wl_backend_api::Language;
 

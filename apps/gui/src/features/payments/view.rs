@@ -3,19 +3,26 @@
 // <!-- CANON GAP: V23 lists the method and the allocated amount; CashRow has
 // neither, and the UI computes no amount. It adds the net, the only figure of a
 // net-only receipt, and a status column. CashQuery filters by client only, so no
-// search or allocation filter is offered; the client filter is left out. -->
+// search or allocation filter is offered; the client filter is left out. With no
+// search or filter there is no V42 state and Ctrl+F has no field to focus. -->
 
 use eframe::egui;
-use wl_backend_api::{Availability, CashRow, FinanceFlag, Language, RecordKind, UnavailableReason};
+use wl_backend_api::{
+    Availability, CashRow, ColumnId, FinanceFlag, Language, RecordKind, UnavailableReason,
+};
 
 use super::form::shown_date;
-use super::model::{Intent, Model};
+use super::model::{Intent, Model, RowKey};
 use super::worker::Line;
 use super::{view_form, view_record};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::amount::{amount, available};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::button::{self, ActionRole};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
@@ -47,6 +54,18 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.drop_reads();
+    }
+
+    fn can_start_new(&self) -> bool {
+        self.lists()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::New => self.new_payment(),
+            Handoff::Payment(start) => self.start_for(start),
+            _ => debug_assert!(false, "unexpected hand-off for payments"),
+        }
     }
 
     fn page_layout(&self) -> PageLayout {
@@ -96,10 +115,7 @@ impl Feature for Model {
     }
 
     fn close_editor(&mut self) {
-        self.recording = None;
-        self.reversing = None;
-        self.allocating = None;
-        self.undoing = None;
+        self.close_forms();
     }
 }
 
@@ -144,39 +160,86 @@ fn unallocated(row: &CashRow, language: Language) -> String {
     amount(&row.unallocated, language)
 }
 
-fn line_row(line: &Line, language: Language, texts: &'static Catalog) -> Row {
-    let row = &line.row;
-    let code = row.id.number.as_ref().or(row.id.code.as_ref());
-    let gross: &Availability<_> = &row.gross;
-    let (tone, state) = state_text(line, texts);
-    Row::new([
-        code.cloned().unwrap_or_default(),
-        line.client.clone(),
-        shown_date(row.date, language),
-        available(gross, language),
-        available(&row.net, language),
-        unallocated(row, language),
-    ])
-    .status(tone, state)
+/// The loaded rows as the grid reads them.
+struct Lines<'a> {
+    rows: &'a [Line],
+    language: Language,
+    texts: &'static Catalog,
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let selected = model
-        .selected
-        .filter(|index| *index < model.list.rows().len());
-    if let Some(index) = selected
-        && ui.button(texts.tr("payments.open")).clicked()
-    {
-        intents.push(Intent::Open(index));
+impl GridRows<RowKey> for Lines<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
     }
-    let new = texts.tr("payments.record");
-    let panel = model.list.panel();
+
+    fn id(&self, index: usize) -> RowKey {
+        RowKey::of(&self.rows[index].row.id)
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let line = &self.rows[index];
+        let row = &line.row;
+        Cell::text(match column.as_str() {
+            "payment" => {
+                let code = row.id.number.as_ref().or(row.id.code.as_ref());
+                code.cloned().unwrap_or_default()
+            }
+            "client" => line.client.clone(),
+            "date" => shown_date(row.date, self.language),
+            "gross" => available(&row.gross, self.language),
+            "net" => available(&row.net, self.language),
+            "unallocated" => unallocated(row, self.language),
+            _ => {
+                let (tone, state) = state_text(line, self.texts);
+                return Cell::status(tone, state);
+            }
+        })
+    }
+}
+
+fn columns(texts: &'static Catalog) -> Vec<ColumnInfo> {
+    [
+        ("payment", "payments.column.payment", false),
+        ("client", "payments.field.client", false),
+        ("date", "payments.field.date", false),
+        ("gross", "payments.field.gross", true),
+        ("net", "payments.field.net", true),
+        ("unallocated", "payments.field.unallocated", true),
+        ("status", "payments.field.status", false),
+    ]
+    .map(|(name, title, numeric)| ColumnInfo {
+        id: ColumnId::new(name).expect("a valid column id"),
+        title: texts.tr(title).to_owned(),
+        numeric,
+    })
+    .into()
+}
+
+/// The actions of the list: the record of the selected row and a new one.
+fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    if !model.list.rows().is_empty() {
+        let selected = model.grid.selection().ids().next().copied();
+        let open = egui::Button::new(texts.tr("payments.open"));
+        if ui.add_enabled(selected.is_some(), open).clicked() {
+            intents.extend(selected.map(Intent::Open));
+        }
+    }
     // An empty list offers its one create action in the panel (C47).
-    if panel != Some(Panel::NoData) && crate::widgets::button::primary(ui, new).clicked() {
-        intents.push(Intent::New);
+    if model.list.panel() != Some(Panel::NoData) {
+        let new = button::add(ui, ActionRole::Primary, true, texts.tr("payments.record"));
+        if new
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+        {
+            intents.push(Intent::New);
+        }
     }
-    if let Some(panel) = panel {
-        match state::show(ui, panel, Some(new), texts) {
+}
+
+fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    actions(ui, model, texts, intents);
+    if let Some(panel) = model.list.panel() {
+        match state::show(ui, panel, Some(texts.tr("payments.record")), texts) {
             Some(PanelAction::Retry) => intents.push(Intent::Retry),
             Some(PanelAction::Create) => intents.push(Intent::New),
             None => {}
@@ -188,30 +251,28 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut
     {
         intents.push(Intent::More);
     }
-    let columns = [
-        Column::text(texts.tr("payments.column.payment"), 120.0),
-        Column::text(texts.tr("payments.field.client"), 200.0),
-        Column::text(texts.tr("payments.field.date"), 136.0),
-        Column::number(texts.tr("payments.field.gross"), 128.0),
-        Column::number(texts.tr("payments.field.net"), 128.0),
-        Column::number(texts.tr("payments.field.unallocated"), 128.0),
-        Column::text(texts.tr("payments.field.status"), 280.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| line_row(&rows[index], model.language(), texts);
-    let event = grid::show(
-        ui,
-        "payments",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
+    rows(ui, model, texts, intents);
+}
+
+fn rows(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let lines = Lines {
+        rows: model.list.rows(),
+        language: model.language(),
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(index),
-        GridEvent::More => Intent::More,
+    };
+    let columns = columns(texts);
+    let spec = CoreSpec {
+        id_salt: "payments",
+        columns: &columns,
+        label: texts.tr("payments.title"),
+        has_more: model.list.has_more(),
+        loading: model.loading_more,
+        texts,
+    };
+    let asked = core_view::show(ui, &mut model.grid, &lines, &spec);
+    intents.extend(asked.into_iter().filter_map(|action| match action {
+        CoreAction::Selected(_) => None,
+        CoreAction::Open(key) => Some(Intent::Open(key)),
+        CoreAction::More => Some(Intent::More),
     }));
 }

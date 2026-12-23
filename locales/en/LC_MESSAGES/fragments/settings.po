@@ -592,3 +592,39 @@ msgstr "The time zone of the operating system"
 msgctxt "settings.language.failed"
 msgid "The language could not be saved. The previous language stays in use."
 msgstr "The language could not be saved. The previous language stays in use."
+
+msgctxt "settings.preferences.open"
+msgid "Preferences"
+msgstr "Preferences"
+
+msgctxt "settings.preferences.theme"
+msgid "Theme"
+msgstr "Theme"
+
+msgctxt "settings.preferences.theme.explanation"
+msgid "System follows the appearance of the operating system."
+msgstr "System follows the appearance of the operating system."
+
+msgctxt "settings.preferences.theme.system"
+msgid "System"
+msgstr "System"
+
+msgctxt "settings.preferences.theme.light"
+msgid "Light"
+msgstr "Light"
+
+msgctxt "settings.preferences.theme.dark"
+msgid "Dark"
+msgstr "Dark"
+
+msgctxt "settings.preferences.language"
+msgid "Interface language"
+msgstr "Interface language"
+
+msgctxt "settings.preferences.language.explanation"
+msgid "The language of the application, not of your documents."
+msgstr "The language of the application, not of your documents."
+
+msgctxt "settings.preferences.failed"
+msgid "The preference could not be saved. The previous choice stays in use."
+msgstr "The preference could not be saved. The previous choice stays in use."

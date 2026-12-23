@@ -1,13 +1,13 @@
 //! What the owner can ask of the proposals module.
 
-use wl_backend_api::ProposalState;
+use wl_backend_api::{ProposalId, ProposalState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Intent {
     /// Narrows the inbox to one state, or with `None` shows every one.
     Filter(Option<ProposalState>),
-    /// Opens the review of the listed row.
-    Select(usize),
+    /// Opens the review of this proposal (Enter or a double click).
+    Open(ProposalId),
     /// Reads the inbox again.
     Retry,
     More,

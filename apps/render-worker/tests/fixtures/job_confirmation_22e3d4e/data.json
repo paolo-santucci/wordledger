@@ -1,0 +1,97 @@
+{
+  "schema": {
+    "type": "job_confirmation",
+    "major": 1
+  },
+  "formatter": 1,
+  "document": {
+    "language": "it",
+    "draft": false,
+    "number": "2026-0001",
+    "issue_on": "2026-12-14",
+    "due_on": null,
+    "display": {
+      "issue_on": "14 dicembre 2026",
+      "due_on": null
+    }
+  },
+  "issuer": {
+    "legal_name": "Studio Esempio di Traduzioni",
+    "address": "Via dell'Università 1\n00000 Città Esempio",
+    "country": "IT",
+    "vat_id": "IT00000000000",
+    "tax_code": "XXXXXX00X00X000X",
+    "email": "studio@example.invalid",
+    "phone": "+39 000 0000000",
+    "payment_details": "Bonifico bancario su conto di esempio (dati sintetici).",
+    "logo": null
+  },
+  "client": {
+    "name": "Società Fittizia",
+    "company": "Società Fittizia S.p.A.",
+    "address": "Piazza Immaginaria 2\n00000 Borgo Prova",
+    "country": "IT",
+    "vat_id": "IT11111111111",
+    "tax_code": "11111111111"
+  },
+  "work": {
+    "code": "PRJ-0001",
+    "name": "Localizzazione del catalogo di prova",
+    "description": "Traduzione e impaginazione di materiale sintetico.",
+    "client_reference": "RIF-ESEMPIO-7",
+    "po_number": "PO-0000",
+    "start_on": {
+      "date": "2026-12-15",
+      "display": "15 dicembre 2026"
+    },
+    "deadline_on": {
+      "date": "2027-01-08",
+      "display": "8 gennaio 2027"
+    }
+  },
+  "lines": [
+    {
+      "position": 1,
+      "description": "Traduzione di un manuale tecnico — francese, però con glossario",
+      "quantity": "1250",
+      "unit": "parole",
+      "rate": "0.08",
+      "amount": {
+        "amount": "100.00",
+        "currency": "EUR",
+        "display": "100,00 €"
+      }
+    },
+    {
+      "position": 2,
+      "description": "Revisione bozze (inclusa)",
+      "quantity": null,
+      "unit": null,
+      "rate": null,
+      "amount": {
+        "amount": "0.00",
+        "currency": "EUR",
+        "display": "0,00 €"
+      }
+    }
+  ],
+  "totals": {
+    "net": {
+      "amount": "100.00",
+      "currency": "EUR",
+      "display": "100,00 €"
+    },
+    "tax_total": {
+      "amount": "22.00",
+      "currency": "EUR",
+      "display": "22,00 €"
+    },
+    "total": {
+      "amount": "122.00",
+      "currency": "EUR",
+      "display": "122,00 €"
+    },
+    "base_total": null
+  },
+  "notes": "La conferma è soggetta alle condizioni concordate."
+}

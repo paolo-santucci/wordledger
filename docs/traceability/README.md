@@ -50,7 +50,7 @@ Milestones chosen while building the matrices, to confirm:
 M6, to decide or confirm (recorded 2026-12-17, not decided by an agent):
 
 - Licence (OQ-01): the project is AGPL-3.0-or-later; the metainfo declares `project_license` AGPL-3.0-or-later and `metadata_license` CC0-1.0 (owner choice, 2026-12-18). Packaging stays not-releasable until the owner lifts the marker (`tests/check_release_marker.py`).
-- Native Italian review of the catalogs (OQ-02) is pending; the Italian term for job is `incarico` (shared catalog, settings), `commessa` (jobs) or `lavoro` (proposals, invoices) and is not chosen.
+- Native Italian review of the catalogs (OQ-02) is pending; the Italian term for job is `Lavoro` (UI-CANON-0.9 AM-17).
 - Ratify the UI-CANON-0.7 amendment (OQ-03).
 - The M6 rows are PARTIAL with commit `unrecorded` because the tree is uncommitted; commit it (and stage the 23 untracked build inputs with an index-only `git add`, blocker B4), re-run the commands at that commit and run the CI jobs `flatpak`, `windows-installer`, `packaged-gates`, `native-perf`, `native-a11y`, `offline` and the `typst`, `age` and veraPDF tests (blocker B5) before any row is promoted to PASS.
 - Acceptance rows of M6 cite no stem tests because `PROOF_NAME_IDS` has no M6 entries: add the mapping, or ask for tests named for the acceptance IDs.

@@ -6,6 +6,7 @@ use wl_backend_api::{
     PageRequest, ProjectId, ProjectQuery, ProjectView, SpecialStatusId, SpecialStatusView,
     WorkStatus,
 };
+use wl_backend_api::{ColumnId, JobId};
 
 use super::form::{FIELDS, Form};
 use super::worker::{ProjectLine, ProjectRecord, Reply, Request};
@@ -14,6 +15,8 @@ use crate::forms::draft::Draft;
 use crate::forms::input::Input;
 use crate::messages::Failure;
 use crate::widgets::conflict::Resolution;
+use crate::widgets::grid::core::{GridCore, SelectionMode};
+use crate::widgets::grid::layout::ColumnDef;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
 use crate::worker::{Command, RequestTag};
@@ -27,6 +30,86 @@ const SAVE: &str = "projects-save";
 const CURRENT: &str = "projects-current";
 const COMPLETE: &str = "projects-complete";
 const ACTION: &str = "projects-action";
+
+/// Id, minimum and default width; the defaults stay within the grid's limit.
+type Widths = (&'static str, u16, u16);
+
+const LIST_COLUMNS: [Widths; 5] = [
+    ("code", 80, 100),
+    ("name", 140, 220),
+    ("client", 120, 180),
+    ("deadline", 100, 120),
+    ("status", 100, 120),
+];
+const JOB_COLUMNS: [Widths; 4] = [
+    ("code", 80, 120),
+    ("name", 160, 300),
+    ("deadline", 100, 140),
+    ("status", 100, 130),
+];
+
+pub fn column_id(name: &str) -> ColumnId {
+    ColumnId::new(name).expect("a column id of this module")
+}
+
+/// The grid state of one list: one record selected at a time.
+pub struct ListGrid<I> {
+    pub core: GridCore<I>,
+    /// A following page is on its way.
+    pub loading_more: bool,
+}
+
+impl<I: Ord + Clone> ListGrid<I> {
+    fn new(columns: &[Widths]) -> Self {
+        let columns = columns
+            .iter()
+            .map(|&(name, min_width, default_width)| ColumnDef {
+                id: column_id(name),
+                min_width,
+                default_width,
+            })
+            .collect();
+        Self {
+            core: GridCore::new(columns, SelectionMode::Single).expect("a fixed catalogue"),
+            loading_more: false,
+        }
+    }
+
+    fn select(&mut self, id: I) {
+        // A list of one record at a time refuses nothing.
+        let _ = self.core.select(id.clone());
+        self.core.set_cursor(Some(id));
+    }
+
+    /// Follows a reply the list accepted. After a cursor mismatch there is
+    /// neither a page nor a failure, and the selection waits for page 1.
+    fn follow<T>(&mut self, list: &PagedList<T>, arrived: bool, id: fn(&T) -> I) {
+        self.loading_more = false;
+        if arrived {
+            let ids: Vec<I> = list.rows().iter().map(id).collect();
+            self.core.loaded(&ids, list.total());
+        } else if list.failure().is_some() {
+            self.core.load_failed();
+        }
+    }
+
+    fn pending(&mut self, more: bool) {
+        self.loading_more = more;
+        self.core.load_pending();
+    }
+}
+
+impl Default for ListGrid<ProjectId> {
+    fn default() -> Self {
+        Self::new(&LIST_COLUMNS)
+    }
+}
+
+impl Default for ListGrid<JobId> {
+    fn default() -> Self {
+        Self::new(&JOB_COLUMNS)
+    }
+}
 
 /// The lifecycle actions a project offers in its status (FR-24).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -63,8 +146,8 @@ pub struct Record {
     pub id: ProjectId,
     pub project: Remote<ProjectRecord>,
     pub jobs: PagedList<JobRow>,
-    /// The highlighted job.
-    pub job: Option<usize>,
+    /// The highlighted job stays highlighted while a refresh still has it.
+    pub grid: ListGrid<JobId>,
 }
 
 impl Record {
@@ -73,14 +156,14 @@ impl Record {
             id,
             project: Remote::default(),
             jobs: PagedList::default(),
-            job: None,
+            grid: ListGrid::default(),
         }
     }
 
     fn invalidate(&mut self) {
         self.project.invalidate();
         self.jobs.invalidate();
-        self.job = None;
+        self.grid.loading_more = false;
     }
 }
 
@@ -221,7 +304,6 @@ pub struct Confirm {
 pub enum Intent {
     Filter(Option<WorkStatus>),
     MoreProjects,
-    Select(usize),
     Open(ProjectId),
     CloseRecord,
     Reload,
@@ -234,7 +316,7 @@ pub enum Intent {
     AskCancel,
     Confirm(bool),
     MoreJobs,
-    SelectJob(usize),
+    SelectJob(JobId),
     ChooseClient,
     Pick(PickerEvent<ClientId>),
     ToggleStatus(SpecialStatusId),
@@ -248,7 +330,7 @@ pub struct Model {
     pub list: PagedList<ProjectLine>,
     /// The status the list is narrowed to.
     pub filter: Option<WorkStatus>,
-    pub selected: Option<usize>,
+    pub grid: ListGrid<ProjectId>,
     pub record: Option<Record>,
     pub editor: Option<Editor>,
     pub completion: Option<Completion>,
@@ -341,7 +423,7 @@ impl Model {
     }
 
     fn search(&mut self, cx: &mut Context) {
-        self.selected = None;
+        self.grid.pending(false);
         let tag = self.list.refresh(cx.tags, LIST, self.filter.is_some());
         let request = Request::List(self.query(), PageRequest::default());
         cx.send(Command::Projects(tag, request));
@@ -355,14 +437,14 @@ impl Model {
                 self.search(cx);
             }
             I::MoreProjects => self.more_projects(cx),
-            I::Select(index) => self.selected = Some(index),
             I::Open(id) => {
+                self.grid.select(id);
                 self.open(id);
                 self.load(cx);
             }
             I::CloseRecord => self.close_record(),
             I::Reload => self.reload(cx),
-            I::New => self.edit(Target::New, Form::default()),
+            I::New => self.start_new(),
             I::Edit => self.edit_project(cx.language),
             I::AskComplete => self.ask_complete(),
             I::Complete => self.complete(cx),
@@ -371,9 +453,9 @@ impl Model {
             I::AskCancel => self.ask_cancel(),
             I::Confirm(accepted) => self.confirmed(accepted, cx),
             I::MoreJobs => self.more_jobs(cx),
-            I::SelectJob(index) => {
+            I::SelectJob(job) => {
                 if let Some(record) = &mut self.record {
-                    record.job = Some(index);
+                    record.grid.select(job);
                 }
             }
             I::ChooseClient => {
@@ -443,6 +525,7 @@ impl Model {
     }
 
     fn close_record(&mut self) {
+        self.grid.core.reveal_cursor_on_return();
         self.record = None;
         self.completion = None;
         self.failure = None;
@@ -464,6 +547,7 @@ impl Model {
     fn more_projects(&mut self, cx: &mut Context) {
         let query = self.query();
         if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+            self.grid.pending(true);
             cx.send(Command::Projects(tag, Request::List(query, after(cursor))));
         }
     }
@@ -473,9 +557,14 @@ impl Model {
             return;
         };
         if let Some((tag, cursor)) = record.jobs.more(cx.tags, JOBS) {
+            record.grid.pending(true);
             let request = Request::Jobs(record.id, after(cursor));
             cx.send(Command::Projects(tag, request));
         }
+    }
+
+    pub fn start_new(&mut self) {
+        self.edit(Target::New, Form::default());
     }
 
     fn edit(&mut self, target: Target, form: Form) {
@@ -630,7 +719,11 @@ impl Model {
     pub fn apply(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
         match tag.view {
             LIST => {
-                self.list.accept(tag, expect(result, projects_of));
+                let result = expect(result, projects_of);
+                let arrived = result.is_ok();
+                if self.list.accept(tag, result) {
+                    self.grid.follow(&self.list, arrived, |line| line.row.id);
+                }
             }
             RECORD => {
                 if let Some(record) = &mut self.record {
@@ -639,7 +732,11 @@ impl Model {
             }
             JOBS => {
                 if let Some(record) = &mut self.record {
-                    record.jobs.accept(tag, expect(result, jobs_of));
+                    let result = expect(result, jobs_of);
+                    let arrived = result.is_ok();
+                    if record.jobs.accept(tag, result) {
+                        record.grid.follow(&record.jobs, arrived, |job| job.id);
+                    }
                 }
             }
             STATUSES => {
@@ -760,7 +857,6 @@ impl Model {
 
     pub fn invalidate_reads(&mut self) {
         self.list.invalidate();
-        self.selected = None;
         if let Some(record) = &mut self.record {
             record.invalidate();
         }

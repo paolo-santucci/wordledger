@@ -12,7 +12,7 @@ use super::operation::{ACTION, Action, CHOICES, COMMIT, Kind, Operation, TODAY};
 use super::worker::{Record, Reply, Request, Target};
 use crate::features::Context;
 use crate::features::documents::stages::Evidence;
-use crate::features::documents::{self, Ask, ReviewIntent};
+use crate::features::documents::{self, ReviewIntent};
 use crate::messages::Failure;
 use crate::shell::Route;
 use crate::widgets::grid::model::GridModel;
@@ -66,8 +66,14 @@ pub enum Intent {
     Save,
     /// The preview of the draft shown.
     Preview,
-    /// The archive of the document the invoice was issued with.
-    Archive,
+    /// Opens the archived original in its application, through the archive.
+    OpenDocument,
+    /// Exports the archived original, through the archive.
+    ExportDocument,
+    /// A payment of this invoice, started in the payments module.
+    RecordPayment,
+    /// A credit note of this invoice, started in the credit notes module.
+    CreditNote,
     /// A choice of the document of the issue review.
     Document(ReviewIntent),
     /// Asks for the plan of an issue or a void.
@@ -102,8 +108,6 @@ pub struct Model {
     pub action: Action,
     /// What the last issue left of its document; it is read, never edited.
     pub issued: Option<(InvoiceId, Evidence)>,
-    /// The document view the shell opens in its module.
-    pub document_asked: Option<Ask>,
     language: Option<Language>,
 }
 
@@ -125,7 +129,6 @@ impl Default for Model {
             operation: None,
             action: Action::default(),
             issued: None,
-            document_asked: None,
             language: None,
         }
     }
@@ -386,7 +389,10 @@ impl Model {
             Intent::New => self.new_draft(),
             Intent::Edit => self.edit_draft(),
             Intent::Review | Intent::Void => self.start(&intent),
-            Intent::Preview | Intent::Archive => self.ask_document(&intent, cx),
+            Intent::Preview | Intent::OpenDocument | Intent::ExportDocument => {
+                self.ask_document(&intent, cx);
+            }
+            Intent::RecordPayment | Intent::CreditNote => self.start_flow(&intent, cx),
             Intent::Discard | Intent::DecideDiscard(_) | Intent::Correct => {
                 self.action_intent(intent, cx);
             }

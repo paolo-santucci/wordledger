@@ -15,7 +15,7 @@ use crate::features::documents::{self, Landed};
 use crate::features::{Feature, PageLayout};
 use crate::worker::Command;
 
-fn id(n: u8) -> RecordId {
+pub(super) fn id(n: u8) -> RecordId {
     RecordId::from_bytes([n; 16])
 }
 
@@ -39,7 +39,7 @@ fn reference(kind: RecordKind, n: u8, number: &str) -> RecordRef {
     }
 }
 
-fn row(n: u8, number: &str, status: DocumentStatus) -> CreditNoteRow {
+pub(super) fn row(n: u8, number: &str, status: DocumentStatus) -> CreditNoteRow {
     let issued = status != DocumentStatus::Draft;
     CreditNoteRow {
         id: reference(RecordKind::CreditNote, n, number),
@@ -55,7 +55,7 @@ fn row(n: u8, number: &str, status: DocumentStatus) -> CreditNoteRow {
     }
 }
 
-fn totals() -> InvoiceTotalsView {
+pub(super) fn totals() -> InvoiceTotalsView {
     InvoiceTotalsView {
         lines_total: money("400.00"),
         components: Vec::new(),
@@ -328,8 +328,20 @@ impl Desk {
         self.read(note, invoice("300.00", "700.00"));
         self.backend
             .queue("finance_today", Ok::<_, BackendError>(day("2026-04-02")));
-        self.press_named(number);
+        self.select(number);
         self.press("credit_notes.open")
+    }
+
+    /// Selects a row of the list; its rows are not Tab stops.
+    fn select(&mut self, number: &str) {
+        self.sync();
+        let rows = self.model.list.rows();
+        let found = rows.iter().find(|line| {
+            let id = &line.row.id;
+            id.number.as_deref().or(id.code.as_deref()) == Some(number)
+        });
+        let id = CreditNoteId(found.expect("a row").row.id.id);
+        self.model.grid.select(id).expect("a single selection");
     }
 
     pub(super) fn offers(&self, frame: &Frame, context: &'static str) -> bool {
@@ -919,7 +931,7 @@ fn the_credit_note_draft_keeps_its_commit_bar_in_the_window_and_after_its_fields
         desk.read(draft, tall);
         desk.backend
             .queue("finance_today", Ok::<_, BackendError>(day("2026-04-02")));
-        desk.press_named("R-6");
+        desk.select("R-6");
         desk.press("credit_notes.open");
         desk.model
             .editor

@@ -53,12 +53,6 @@ msgctxt "shell.state.retry"
 msgid "Try again"
 msgstr "Try again"
 
-msgctxt "shell.grid.loaded"
-msgid "{n} row loaded"
-msgid_plural "{n} rows loaded"
-msgstr[0] "{n} row loaded"
-msgstr[1] "{n} rows loaded"
-
 msgctxt "shell.grid.more"
 msgid "Load more"
 msgstr "Load more"

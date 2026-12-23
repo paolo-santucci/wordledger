@@ -16,7 +16,7 @@
 
 use std::hash::Hash;
 
-use eframe::egui;
+use eframe::egui::{self, accesskit};
 use wl_backend_api::ColumnId;
 
 use super::header::{self, HeaderAction, HeaderColumn};
@@ -24,7 +24,8 @@ use super::layout::{ColumnEntry, LayoutRefusal};
 use super::model::{FooterCount, GridModel, GridQuery};
 use super::selection::{AllMatches, SelectionRefusal};
 use crate::i18n::Catalog;
-use crate::widgets::metrics::{CONTROL_HEIGHT, FIELD_GAP, ROW_HEIGHT};
+use crate::widgets::metrics::{CONTROL_HEIGHT, FIELD_GAP, MARKER_WIDTH, ROW_HEIGHT};
+use crate::widgets::palette::{self, ColorRole, FOCUS_WIDTH};
 use crate::widgets::scroll;
 use crate::widgets::status::{self, Tone};
 
@@ -36,6 +37,11 @@ pub(super) const CELL_INSET: f32 = 10.0;
 const CHECK_COLUMN: f32 = 36.0;
 const CHECK_SIZE: f32 = 18.0;
 const SELECTION_BAR_HEIGHT: f32 = 44.0;
+/// The stroke of the mark inside a checked box.
+const CHECK_STROKE: f32 = 2.0;
+// <!-- CANON GAP: 2.2 ranks hover over selection but gives no tint over the
+// selection fill; half strength keeps both states visible. -->
+const HOVER_OVER_SELECTION: f32 = 0.5;
 
 /// A column as the owner shows it; the model holds the order and the width.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,6 +157,12 @@ pub fn group_id(salt: &str, key: &str) -> egui::Id {
     egui::Id::new((salt, "group", key))
 }
 
+/// The row area: the one Tab stop of the grid (NFR-07). The rows and the group
+/// headers are reached with the keys of its cursor, never with Tab.
+pub fn body_id(salt: &str) -> egui::Id {
+    egui::Id::new((salt, "body"))
+}
+
 /// A row keeps its widget id across refreshes and recycled positions.
 pub fn row_id(salt: &str, record: &impl Hash) -> egui::Id {
     egui::Id::new((salt, "row", record))
@@ -166,6 +178,8 @@ enum Notice {
 struct Memory {
     /// The loaded row a Shift selection starts from.
     anchor: Option<usize>,
+    /// The group header the cursor rests on; the cursor row is then none.
+    group_cursor: Option<String>,
     notice: Option<Notice>,
     from: String,
     to: String,
@@ -174,6 +188,7 @@ struct Memory {
 struct Pass<'a, Q, I> {
     spec: &'a GridSpec<'a>,
     rows: &'a dyn GridRows<I>,
+    body: egui::Id,
     memory: Memory,
     actions: Vec<GridAction<Q, I>>,
     /// How much wider than their stored widths the columns are drawn, so that
@@ -202,6 +217,7 @@ where
     let mut pass = Pass {
         spec,
         rows,
+        body: body_id(spec.id_salt),
         memory,
         actions: Vec::new(),
         fill: 1.0,
@@ -221,8 +237,12 @@ where
 {
     let texts = pass.spec.texts;
     ui.horizontal_wrapped(|ui| {
-        let header_actions =
-            header::columns_menu(ui, model.layout().entries(), pass.spec.columns, texts);
+        let header_actions = header::columns_menu(
+            ui,
+            model.core().layout().entries(),
+            pass.spec.columns,
+            texts,
+        );
         for action in header_actions {
             apply_header(model, pass, action);
         }
@@ -276,7 +296,7 @@ where
     I: Ord + Clone + Hash,
 {
     let texts = pass.spec.texts;
-    let selected = !model.selection().is_empty();
+    let selected = !model.core().selection().is_empty();
     ui.menu_button(texts.tr("grid.export.menu"), |ui| {
         let by_selection = ui.add_enabled(
             selected,
@@ -386,7 +406,7 @@ where
     Q: GridQuery,
     I: Ord + Clone + Hash,
 {
-    let count = model.selection().len();
+    let count = model.core().selection().len();
     if count == 0 {
         return;
     }
@@ -397,7 +417,7 @@ where
         let n = count.to_string();
         ui.strong(texts.tr_plural("grid.selection.count", count as u64, &[("n", &n)]));
         if ui.button(texts.tr("grid.selection.clear")).clicked() {
-            model.selection_mut().clear();
+            model.core_mut().selection_mut().clear();
         }
         for action in spec.bulk {
             bulk_button(ui, action, pass);
@@ -405,7 +425,7 @@ where
         let loaded: Vec<I> = (0..pass.rows.len())
             .map(|index| pass.rows.id(index))
             .collect();
-        let hidden = model.selection().missing_from(&loaded).len();
+        let hidden = model.core().selection().missing_from(&loaded).len();
         if hidden > 0 {
             let n = hidden.to_string();
             let text = texts.tr_plural("grid.selection.hidden", hidden as u64, &[("n", &n)]);
@@ -475,26 +495,265 @@ where
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             head(ui, model, pass);
-            let footer = CONTROL_HEIGHT + FIELD_GAP;
-            let grouped = lines(model, pass.rows);
-            let count = grouped.as_ref().map_or(pass.rows.len(), Vec::len);
-            let body = egui::ScrollArea::vertical()
-                .scroll_source(scroll::SOURCE)
-                .id_salt((salt, "rows"))
-                .max_height((ui.available_height() - footer).max(ROW_HEIGHT * 3.0))
-                .show_rows(ui, ROW_HEIGHT, count, |ui, visible| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    for position in visible {
-                        match grouped.as_ref().map(|lines| &lines[position]) {
-                            Some(Line::Group(group)) => group_line(ui, model, pass, group),
-                            Some(Line::Row(index)) => row_line(ui, model, pass, *index),
-                            None => row_line(ui, model, pass, position),
-                        }
-                    }
-                });
-            scroll::unfocusable(ui, body.id);
+            body(ui, model, pass);
         });
     scroll::unfocusable(ui, area.id);
+}
+
+/// The lines in view, as the keys of the row area walk them: a plain list is
+/// its rows, a grouped one its group headers and the rows they show.
+struct Walk<'a> {
+    lines: Option<&'a [Line]>,
+    count: usize,
+}
+
+/// What the cursor can rest on.
+enum Stop {
+    Row(usize),
+    Group(String),
+}
+
+impl Walk<'_> {
+    fn stop(&self, position: usize) -> Stop {
+        match self.lines.map(|lines| &lines[position]) {
+            Some(Line::Group(group)) => Stop::Group(group.key.clone()),
+            Some(Line::Row(index)) => Stop::Row(*index),
+            None => Stop::Row(position),
+        }
+    }
+
+    /// The line of a loaded row, when it is shown. For events only.
+    fn row_position<I: PartialEq>(&self, rows: &dyn GridRows<I>, wanted: &I) -> Option<usize> {
+        let shown = |index: usize| rows.id(index) == *wanted;
+        match self.lines {
+            None => (0..rows.len()).find(|&index| shown(index)),
+            Some(lines) => lines
+                .iter()
+                .position(|line| matches!(line, Line::Row(index) if shown(*index))),
+        }
+    }
+
+    fn group_position(&self, key: &str) -> Option<usize> {
+        let lines = self.lines?;
+        lines
+            .iter()
+            .position(|line| matches!(line, Line::Group(group) if group.key == key))
+    }
+}
+
+/// A keyboard move of the cursor; a page is a number of lines.
+#[derive(Debug, Clone, Copy)]
+enum Nav {
+    Up,
+    Down,
+    First,
+    Last,
+    PageUp(usize),
+    PageDown(usize),
+}
+
+/// The lines of one page: one short of the view, so that a line stays in sight.
+fn page_size(visible: f32) -> usize {
+    ((visible / ROW_HEIGHT) as usize).saturating_sub(1).max(1)
+}
+
+/// The line a move reaches, without wrapping. A cursor that is not on a shown
+/// line starts again from the first (or, for End, the last).
+fn target(count: usize, at: Option<usize>, nav: Nav) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    let Some(at) = at else {
+        return Some(if matches!(nav, Nav::Last) { last } else { 0 });
+    };
+    Some(match nav {
+        Nav::Up => at.saturating_sub(1),
+        Nav::Down => (at + 1).min(last),
+        Nav::First => 0,
+        Nav::Last => last,
+        Nav::PageUp(page) => at.saturating_sub(page),
+        Nav::PageDown(page) => (at + page).min(last),
+    })
+}
+
+/// The line the cursor is on, when it is shown.
+fn cursor_position<Q, I>(
+    model: &GridModel<Q, I>,
+    pass: &Pass<'_, Q, I>,
+    walk: &Walk<'_>,
+) -> Option<usize>
+where
+    Q: GridQuery,
+    I: Ord + Clone + Hash,
+{
+    match &pass.memory.group_cursor {
+        Some(key) => walk.group_position(key),
+        None => walk.row_position(pass.rows, model.core().cursor()?),
+    }
+}
+
+/// The virtualized lines, bounded to the free height with at least three of
+/// them, so that no second vertical scroll is needed around the grid.
+fn body<Q, I>(ui: &mut egui::Ui, model: &mut GridModel<Q, I>, pass: &mut Pass<'_, Q, I>)
+where
+    Q: GridQuery,
+    I: Ord + Clone + Hash,
+{
+    let footer = CONTROL_HEIGHT + FIELD_GAP;
+    let max_height = (ui.available_height() - footer).max(ROW_HEIGHT * 3.0);
+    let grouped = lines(model, pass.rows);
+    let walk = Walk {
+        lines: grouped.as_deref(),
+        count: grouped.as_ref().map_or(pass.rows.len(), Vec::len),
+    };
+    // What `show_rows` places the lines by; they are then drawn touching.
+    let stride = ROW_HEIGHT + ui.spacing().item_spacing.y;
+    let area = egui::ScrollArea::vertical()
+        .scroll_source(scroll::SOURCE)
+        .id_salt((pass.spec.id_salt, "rows"))
+        .max_height(max_height)
+        .show_rows(ui, ROW_HEIGHT, walk.count, |ui, visible| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            if walk.count == 0 {
+                return;
+            }
+            // Where line 0 is, on screen or not.
+            let top = ui.cursor().top() - visible.start as f32 * stride;
+            let response = body_stop(ui, pass);
+            let height = max_height.min(walk.count as f32 * ROW_HEIGHT);
+            let moved = keys(ui, model, pass, &walk, &response, page_size(height));
+            let revealed = model
+                .core_mut()
+                .take_reveal()
+                .and_then(|id| walk.row_position(pass.rows, &id));
+            if let Some(position) = moved.or(revealed) {
+                reveal(ui, top + position as f32 * stride);
+            }
+            let builder = egui::UiBuilder::new().accessibility_parent(pass.body);
+            ui.scope_builder(builder, |ui| {
+                for position in visible {
+                    match walk.lines.map(|lines| &lines[position]) {
+                        Some(Line::Group(group)) => group_line(ui, model, pass, group),
+                        Some(Line::Row(index)) => row_line(ui, model, pass, *index),
+                        None => row_line(ui, model, pass, position),
+                    }
+                }
+            });
+        });
+    scroll::unfocusable(ui, area.id);
+}
+
+/// The one Tab stop of the grid: the row area in view. Named after the
+/// module that owns the list (`<salt>.title`).
+fn body_stop<Q, I>(ui: &mut egui::Ui, pass: &Pass<'_, Q, I>) -> egui::Response {
+    let id = pass.body;
+    let response = ui.interact(ui.clip_rect(), id, egui::Sense::focusable_noninteractive());
+    ui.ctx().accesskit_node_builder(id, |node| {
+        node.set_role(accesskit::Role::Grid);
+        let title = format!("{}.title", pass.spec.id_salt);
+        node.set_label(pass.spec.texts.tr(&title));
+    });
+    if response.has_focus() {
+        let filter = egui::EventFilter {
+            vertical_arrows: true,
+            ..Default::default()
+        };
+        ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
+    }
+    response
+}
+
+/// Scrolls the lines, not the columns, to the line that starts at `top`.
+fn reveal(ui: &egui::Ui, top: f32) {
+    let across = ui.clip_rect().x_range();
+    let line = egui::Rect::from_x_y_ranges(across, top..=top + ROW_HEIGHT);
+    ui.scroll_to_rect(line, None);
+    ui.ctx().request_repaint();
+}
+
+/// The widget keys of the focused row area (bible 4.4). Returns the line the
+/// cursor moved to.
+fn keys<Q, I>(
+    ui: &mut egui::Ui,
+    model: &mut GridModel<Q, I>,
+    pass: &mut Pass<'_, Q, I>,
+    walk: &Walk<'_>,
+    body: &egui::Response,
+    page: usize,
+) -> Option<usize>
+where
+    Q: GridQuery,
+    I: Ord + Clone + Hash,
+{
+    if !body.has_focus() {
+        return None;
+    }
+    let pressed = |key| ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key));
+    let moves = [
+        (egui::Key::ArrowUp, Nav::Up),
+        (egui::Key::ArrowDown, Nav::Down),
+        (egui::Key::Home, Nav::First),
+        (egui::Key::End, Nav::Last),
+        (egui::Key::PageUp, Nav::PageUp(page)),
+        (egui::Key::PageDown, Nav::PageDown(page)),
+    ];
+    let mut moved = None;
+    for (key, nav) in moves {
+        if !pressed(key) {
+            continue;
+        }
+        let at = cursor_position(model, pass, walk);
+        if let Some(to) = target(walk.count, at, nav) {
+            place_cursor(model, pass, walk.stop(to));
+            moved = Some(to);
+        }
+    }
+    let (space, enter) = (pressed(egui::Key::Space), pressed(egui::Key::Enter));
+    if space || enter {
+        act(model, pass, enter);
+    }
+    moved
+}
+
+fn place_cursor<Q, I>(model: &mut GridModel<Q, I>, pass: &mut Pass<'_, Q, I>, stop: Stop)
+where
+    Q: GridQuery,
+    I: Ord + Clone + Hash,
+{
+    match stop {
+        Stop::Row(index) => {
+            model.core_mut().set_cursor(Some(pass.rows.id(index)));
+            pass.memory.group_cursor = None;
+        }
+        Stop::Group(key) => {
+            model.core_mut().set_cursor(None);
+            pass.memory.group_cursor = Some(key);
+        }
+    }
+}
+
+/// Enter opens the cursor row; Space toggles it. On a group header either
+/// folds or unfolds the group.
+fn act<Q, I>(model: &mut GridModel<Q, I>, pass: &mut Pass<'_, Q, I>, open: bool)
+where
+    Q: GridQuery,
+    I: Ord + Clone + Hash,
+{
+    if let Some(key) = pass.memory.group_cursor.clone() {
+        model.toggle_group_collapsed(&key);
+        return;
+    }
+    let Some(record) = model.core().cursor().cloned() else {
+        return;
+    };
+    if open {
+        pass.actions.push(GridAction::Open(record));
+        return;
+    }
+    let rows = pass.rows;
+    let Some(index) = (0..rows.len()).find(|&index| rows.id(index) == record) else {
+        return;
+    };
+    let outcome = toggle_row(model, pass, index, &record, false);
+    note_selection(pass, outcome);
 }
 
 fn head<Q, I>(ui: &mut egui::Ui, model: &mut GridModel<Q, I>, pass: &mut Pass<'_, Q, I>)
@@ -505,6 +764,7 @@ where
     let texts = pass.spec.texts;
     let infos = pass.spec.columns;
     let shown: Vec<HeaderColumn> = model
+        .core()
         .layout()
         .visible()
         .map(|entry| header_column(model, infos, entry, pass.fill))
@@ -544,8 +804,8 @@ where
     let rows = pass.rows;
     let loaded = rows.len();
     let all = loaded > 0
-        && model.selection().len() >= loaded
-        && (0..loaded).all(|index| model.selection().contains(&rows.id(index)));
+        && model.core().selection().len() >= loaded
+        && (0..loaded).all(|index| model.core().selection().contains(&rows.id(index)));
     let name = pass.spec.texts.tr("grid.select.all");
     let (rect, _) = ui.allocate_exact_size(
         egui::vec2(CHECK_COLUMN, HEADER_HEIGHT),
@@ -555,34 +815,20 @@ where
     let response = ui.interact(rect, id, egui::Sense::click());
     response
         .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, all, name));
-    paint_check(ui, &response, rect, all);
+    paint_check(ui, rect, all, response.has_focus());
     if !response.clicked() {
         return;
     }
     let outcome = if all {
-        model.selection_mut().clear();
+        model.core_mut().selection_mut().clear();
         Ok(())
     } else {
         model
+            .core_mut()
             .selection_mut()
             .select_all((0..loaded).map(|index| rows.id(index)))
     };
     note_selection(pass, outcome);
-}
-
-fn paint_check(ui: &egui::Ui, response: &egui::Response, rect: egui::Rect, checked: bool) {
-    let visuals = ui.visuals();
-    let square = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(CHECK_SIZE));
-    let stroke = if response.has_focus() {
-        visuals.selection.stroke
-    } else {
-        visuals.widgets.inactive.fg_stroke
-    };
-    let painter = ui.painter();
-    painter.rect_stroke(square, 3.0, stroke, egui::StrokeKind::Inside);
-    if checked {
-        painter.rect_filled(square.shrink(4.0), 2.0, visuals.selection.bg_fill);
-    }
 }
 
 fn note_selection<Q, I>(pass: &mut Pass<'_, Q, I>, outcome: Result<(), SelectionRefusal>) {
@@ -620,19 +866,30 @@ fn group_line<Q, I>(
     let width = row_width(model, pass.fill);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, ROW_HEIGHT), egui::Sense::hover());
     let id = group_id(pass.spec.id_salt, &group.key);
-    let response = ui.interact(rect, id, egui::Sense::click());
+    let response = ui.interact(rect, id, egui::Sense::CLICK);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
     ui.ctx()
         .accesskit_node_builder(id, |node| node.set_expanded(!collapsed));
-    paint_group(ui, &response, rect, &name, collapsed);
     if response.clicked() {
+        ui.memory_mut(|memory| memory.request_focus(pass.body));
+        model.core_mut().set_cursor(None);
+        pass.memory.group_cursor = Some(group.key.clone());
         model.toggle_group_collapsed(&group.key);
     }
+    let current = pass.memory.group_cursor.as_deref() == Some(group.key.as_str());
+    if current {
+        ui.ctx().accesskit_node_builder(pass.body, |node| {
+            node.set_active_descendant(accesskit::NodeId(id.value()));
+        });
+    }
+    let focused = current && ui.memory(|memory| memory.has_focus(pass.body));
+    paint_group(ui, response.hovered(), focused, rect, &name, collapsed);
 }
 
 fn paint_group(
     ui: &egui::Ui,
-    response: &egui::Response,
+    hovered: bool,
+    focused: bool,
     rect: egui::Rect,
     name: &str,
     collapsed: bool,
@@ -640,7 +897,7 @@ fn paint_group(
     let visuals = ui.visuals();
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, visuals.faint_bg_color);
-    if response.hovered() || response.has_focus() {
+    if hovered || focused {
         painter.rect_filled(rect, 0.0, visuals.widgets.hovered.weak_bg_fill);
     }
     let centre = egui::pos2(rect.left() + CELL_INSET + 6.0, rect.center().y);
@@ -671,7 +928,7 @@ fn paint_group(
         font,
         visuals.strong_text_color(),
     );
-    if response.has_focus() {
+    if focused {
         painter.rect_stroke(
             rect,
             0.0,
@@ -683,6 +940,7 @@ fn paint_group(
 
 fn row_width<Q: GridQuery, I: Ord + Clone>(model: &GridModel<Q, I>, fill: f32) -> f32 {
     let widths: f32 = model
+        .core()
         .layout()
         .visible()
         .map(|entry| (f32::from(entry.width) * fill).round())
@@ -700,25 +958,42 @@ fn row_line<Q, I>(
     I: Ord + Clone + Hash,
 {
     let record = pass.rows.id(index);
-    let chosen = model.selection().contains(&record);
+    let chosen = model.core().selection().contains(&record);
     let (rect, _) = ui.allocate_exact_size(
         egui::vec2(row_width(model, pass.fill), ROW_HEIGHT),
         egui::Sense::hover(),
     );
     let id = row_id(pass.spec.id_salt, &record);
-    let response = ui.interact(rect, id, egui::Sense::click());
+    // The pointer and assistive technology click it; Tab passes it by.
+    let response = ui.interact(rect, id, egui::Sense::CLICK);
     let box_rect = egui::Rect::from_min_size(rect.min, egui::vec2(CHECK_COLUMN, ROW_HEIGHT));
-    let check = ui.interact(box_rect, id.with("check"), egui::Sense::click());
-    let cells = paint_row(ui, model, pass, index, rect, &response, chosen);
+    let check = ui.interact(box_rect, id.with("check"), egui::Sense::CLICK);
+    if response.clicked() || check.clicked() {
+        ui.memory_mut(|memory| memory.request_focus(pass.body));
+        model.core_mut().set_cursor(Some(record.clone()));
+        pass.memory.group_cursor = None;
+    }
+    let current = pass.memory.group_cursor.is_none() && model.core().cursor() == Some(&record);
+    let cells = row_cells(model, pass, index);
+    paint_row(
+        ui,
+        rect,
+        &RowPaint {
+            selected: chosen,
+            hovered: response.hovered() || check.hovered(),
+            focused: current && ui.memory(|memory| memory.has_focus(pass.body)),
+            check_focused: check.has_focus(),
+            mode: SelectionMode::Multi,
+            cells: &cells,
+        },
+    );
     let named: Vec<&str> = cells
         .iter()
-        .map(String::as_str)
+        .map(|painted| painted.cell.text.as_str())
         .filter(|text| !text.is_empty())
         .collect();
     let name = named.join(", ");
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, chosen, &name)
-    });
+    describe_row(ui, pass.body, &response, &name, chosen, current);
     let label = pass
         .spec
         .texts
@@ -726,15 +1001,10 @@ fn row_line<Q, I>(
     check.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, chosen, &label)
     });
-    paint_check(ui, &check, box_rect, chosen);
-    if response.gained_focus() {
-        response.scroll_to_me(None);
-    }
     let modifiers = ui.input(|input| input.modifiers);
-    let by_enter = response.clicked() && ui.input(|input| input.key_pressed(egui::Key::Enter));
     let outcome = if check.clicked() {
         Some(toggle_row(model, pass, index, &record, modifiers.shift))
-    } else if by_enter || response.double_clicked() {
+    } else if response.double_clicked() {
         pass.actions.push(GridAction::Open(record));
         None
     } else if response.clicked() {
@@ -744,6 +1014,36 @@ fn row_line<Q, I>(
     };
     if let Some(outcome) = outcome {
         note_selection(pass, outcome);
+    }
+}
+
+/// A row is named by its cells and says whether it is selected; the cursor
+/// row is the active descendant of the row area.
+fn describe_row(
+    ui: &egui::Ui,
+    body: egui::Id,
+    response: &egui::Response,
+    name: &str,
+    selected: bool,
+    current: bool,
+) {
+    let rect = response.rect;
+    ui.ctx().accesskit_node_builder(response.id, |node| {
+        node.set_role(accesskit::Role::Row);
+        node.set_label(name);
+        node.set_selected(selected);
+        node.add_action(accesskit::Action::Click);
+        node.set_bounds(accesskit::Rect {
+            x0: rect.min.x.into(),
+            y0: rect.min.y.into(),
+            x1: rect.max.x.into(),
+            y1: rect.max.y.into(),
+        });
+    });
+    if current {
+        ui.ctx().accesskit_node_builder(body, |node| {
+            node.set_active_descendant(accesskit::NodeId(response.id.value()));
+        });
     }
 }
 
@@ -764,7 +1064,7 @@ where
         return select_range(model, pass, index);
     }
     pass.memory.anchor = Some(index);
-    model.selection_mut().toggle(record.clone())
+    model.core_mut().selection_mut().toggle(record.clone())
 }
 
 /// A plain click selects this row alone; Ctrl toggles it; Shift extends.
@@ -784,10 +1084,10 @@ where
     }
     pass.memory.anchor = Some(index);
     if modifiers.command {
-        return model.selection_mut().toggle(record);
+        return model.core_mut().selection_mut().toggle(record);
     }
-    model.selection_mut().clear();
-    model.selection_mut().select(record)
+    model.core_mut().selection_mut().clear();
+    model.core_mut().selection_mut().select(record)
 }
 
 fn select_range<Q, I>(
@@ -808,65 +1108,152 @@ where
     let rows = pass.rows;
     let ids: Vec<I> = (first..=last).map(|position| rows.id(position)).collect();
     pass.memory.anchor = Some(anchor);
-    model.selection_mut().select_all(ids)
+    model.core_mut().selection_mut().select_all(ids)
 }
 
-/// Paints a row and returns its cell texts: its accessible name.
-fn paint_row<Q, I>(
-    ui: &mut egui::Ui,
-    model: &GridModel<Q, I>,
-    pass: &Pass<'_, Q, I>,
-    index: usize,
-    rect: egui::Rect,
-    response: &egui::Response,
-    chosen: bool,
-) -> Vec<String>
-where
-    Q: GridQuery,
-    I: Ord + Clone,
-{
-    let visuals = ui.visuals().clone();
+/// How the lead column shows a selected row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SelectionMode {
+    /// A check glyph on the selected row only.
+    // The grid on `GridModel` selects many rows; the query-free grid of
+    // TASK-10 is the first caller of this mode.
+    #[cfg_attr(not(test), allow(dead_code))]
+    Single,
+    /// A check box on every row (C15, C41).
+    Multi,
+}
+
+/// A cell with the place it takes in its row.
+pub(super) struct PaintCell {
+    pub cell: Cell,
+    pub width: f32,
+    pub numeric: bool,
+}
+
+/// What one row looks like, as plain data.
+pub(super) struct RowPaint<'a> {
+    pub selected: bool,
+    pub hovered: bool,
+    pub focused: bool,
+    /// The row's check box itself has the keyboard focus.
+    pub check_focused: bool,
+    pub mode: SelectionMode,
+    pub cells: &'a [PaintCell],
+}
+
+/// Paints a row in the order fill, hover tint, marker, content, focus
+/// outline, so that no state hides another (C40, AM-05, canon 2.2).
+pub(super) fn paint_row(ui: &mut egui::Ui, rect: egui::Rect, row: &RowPaint) {
+    paint_states(ui, rect, row);
+    let lead = egui::Rect::from_min_size(rect.min, egui::vec2(CHECK_COLUMN, rect.height()));
+    match row.mode {
+        SelectionMode::Multi => paint_check(ui, lead, row.selected, row.check_focused),
+        SelectionMode::Single if row.selected => paint_glyph(ui, lead),
+        SelectionMode::Single => {}
+    }
+    let mut x = lead.right();
+    for painted in row.cells {
+        let area = egui::Rect::from_min_size(
+            egui::pos2(x, rect.top()),
+            egui::vec2(painted.width, rect.height()),
+        );
+        paint_cell(
+            ui,
+            area.shrink2(egui::vec2(CELL_INSET, 0.0)),
+            &painted.cell,
+            painted.numeric,
+        );
+        x += painted.width;
+    }
+    if row.focused {
+        ui.painter_at(rect).rect_stroke(
+            rect.shrink(1.0),
+            0.0,
+            egui::Stroke::new(FOCUS_WIDTH, palette::color(ui, ColorRole::Focus)),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
+/// The fill, the hover tint, the separator and the selection marker.
+fn paint_states(ui: &egui::Ui, rect: egui::Rect, row: &RowPaint) {
     let painter = ui.painter_at(rect);
-    if chosen {
-        painter.rect_filled(rect, 0.0, visuals.selection.bg_fill.gamma_multiply(0.4));
-    } else if response.hovered() {
-        painter.rect_filled(rect, 0.0, visuals.widgets.hovered.weak_bg_fill);
+    if row.selected {
+        painter.rect_filled(rect, 0.0, palette::color(ui, ColorRole::Selection));
+    }
+    if row.hovered {
+        let tint = ui.visuals().widgets.hovered.weak_bg_fill;
+        let tint = if row.selected {
+            tint.gamma_multiply(HOVER_OVER_SELECTION)
+        } else {
+            tint
+        };
+        painter.rect_filled(rect, 0.0, tint);
     }
     painter.hline(
         rect.x_range(),
         rect.bottom(),
-        visuals.widgets.noninteractive.bg_stroke,
+        ui.visuals().widgets.noninteractive.bg_stroke,
     );
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect,
-            0.0,
-            visuals.selection.stroke,
-            egui::StrokeKind::Inside,
-        );
+    if row.selected {
+        let marker = egui::Rect::from_min_size(rect.min, egui::vec2(MARKER_WIDTH, rect.height()));
+        painter.rect_filled(marker, 0.0, palette::color(ui, ColorRole::Accent));
     }
-    let mut x = rect.left() + CHECK_COLUMN;
-    let mut texts = Vec::new();
-    for entry in model.layout().visible() {
-        let cell = pass.rows.cell(index, &entry.id);
-        let width = (f32::from(entry.width) * pass.fill).round();
-        let area =
-            egui::Rect::from_min_size(egui::pos2(x, rect.top()), egui::vec2(width, ROW_HEIGHT));
-        let numeric = pass
-            .spec
-            .columns
-            .iter()
-            .any(|info| info.id == entry.id && info.numeric);
-        paint_cell(
-            ui,
-            area.shrink2(egui::vec2(CELL_INSET, 0.0)),
-            &cell,
-            numeric,
-        );
-        texts.push(cell.text);
-        x += width;
+}
+
+/// The check box of the lead column (C15).
+fn paint_check(ui: &egui::Ui, lead: egui::Rect, checked: bool, focused: bool) {
+    let accent = palette::color(ui, ColorRole::Accent);
+    let square = egui::Rect::from_center_size(lead.center(), egui::Vec2::splat(CHECK_SIZE));
+    let stroke = if focused {
+        egui::Stroke::new(FOCUS_WIDTH, palette::color(ui, ColorRole::Focus))
+    } else if checked {
+        egui::Stroke::new(1.0_f32, accent)
+    } else {
+        ui.visuals().widgets.inactive.fg_stroke
+    };
+    let painter = ui.painter();
+    painter.rect_stroke(square, 3.0, stroke, egui::StrokeKind::Inside);
+    if checked {
+        let at = |x: f32, y: f32| square.min + egui::vec2(x, y) * CHECK_SIZE;
+        painter.add(egui::Shape::line(
+            vec![at(0.22, 0.52), at(0.42, 0.72), at(0.78, 0.30)],
+            egui::Stroke::new(CHECK_STROKE, accent),
+        ));
     }
-    texts
+}
+
+/// The check glyph of a single selection.
+fn paint_glyph(ui: &egui::Ui, lead: egui::Rect) {
+    ui.painter().text(
+        lead.center(),
+        egui::Align2::CENTER_CENTER,
+        Tone::Success.mark(),
+        egui::TextStyle::Body.resolve(ui.style()),
+        palette::color(ui, ColorRole::Accent),
+    );
+}
+
+/// The visible cells of a loaded row, in column order.
+fn row_cells<Q, I>(model: &GridModel<Q, I>, pass: &Pass<'_, Q, I>, index: usize) -> Vec<PaintCell>
+where
+    Q: GridQuery,
+    I: Ord + Clone,
+{
+    model
+        .core()
+        .layout()
+        .visible()
+        .map(|entry| PaintCell {
+            cell: pass.rows.cell(index, &entry.id),
+            width: (f32::from(entry.width) * pass.fill).round(),
+            numeric: pass
+                .spec
+                .columns
+                .iter()
+                .any(|info| info.id == entry.id && info.numeric),
+        })
+        .collect()
 }
 
 fn paint_cell(ui: &mut egui::Ui, area: egui::Rect, cell: &Cell, numeric: bool) {

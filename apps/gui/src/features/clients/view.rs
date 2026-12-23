@@ -2,18 +2,23 @@
 //! entity picker. The record and the forms have their own files.
 
 use eframe::egui;
-use wl_backend_api::{ArchivedFilter, ClientRow, Coded, PartyKind};
+use wl_backend_api::{ArchivedFilter, Coded, PartyKind};
 
 use super::Model;
+use super::grid::{ClientRows, client_columns};
 use super::model::{Confirm, Intent};
 use super::{view_form, view_record};
-use crate::features::{Context, Feature, PageLayout};
+use crate::features::{Context, Feature, Handoff, PageLayout};
 use crate::i18n::Catalog;
 use crate::messages::Failure;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::dialog::{self, Confirmation};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
 use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
+
+/// The C23 local search, which Ctrl+F focuses.
+const SEARCH: &str = "clients-search";
 
 impl Feature for Model {
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
@@ -79,6 +84,44 @@ impl Feature for Model {
     fn close_editor(&mut self) {
         self.editor = None;
     }
+
+    fn can_start_new(&self) -> bool {
+        self.shows_list() && self.confirm.is_none() && !self.is_busy()
+    }
+
+    fn local_search(&self) -> Option<egui::Id> {
+        self.shows_list().then(|| egui::Id::new(SEARCH))
+    }
+
+    fn escape(&mut self) -> bool {
+        if !self.shows_list() || self.filter.search.is_empty() {
+            return false;
+        }
+        self.filter.search.clear();
+        // The next frame reads the list again, with the other filters.
+        self.list.invalidate();
+        true
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        if matches!(handoff, Handoff::New) && self.can_start_new() {
+            self.start_new(new_kind(self.filter.kind));
+        }
+    }
+}
+
+impl Model {
+    fn shows_list(&self) -> bool {
+        self.record.is_none() && self.editor.is_none()
+    }
+}
+
+/// What New creates on the list filtered to this kind.
+fn new_kind(filter: Option<PartyKind>) -> PartyKind {
+    match filter {
+        Some(PartyKind::Prospect) => PartyKind::Prospect,
+        _ => PartyKind::Client,
+    }
 }
 
 /// An action as a button; `false` disables it.
@@ -122,13 +165,16 @@ pub fn coded<T>(coded: &Coded<T>, names: &[(&str, &str)], texts: &'static Catalo
 }
 
 fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let prospect = model.filter.kind == Some(PartyKind::Prospect);
-    let (kind, create) = if prospect {
-        (PartyKind::Prospect, texts.tr("clients.action.new_prospect"))
-    } else {
-        (PartyKind::Client, texts.tr("clients.action.new_client"))
+    let kind = new_kind(model.filter.kind);
+    let create = match kind {
+        PartyKind::Prospect => texts.tr("clients.action.new_prospect"),
+        PartyKind::Client => texts.tr("clients.action.new_client"),
     };
-    if crate::widgets::button::primary(ui, create).clicked() {
+    let button = crate::widgets::button::primary(ui, create);
+    if button
+        .on_hover_text(keys::hint(Shortcut::New, texts))
+        .clicked()
+    {
         intents.push(Intent::NewClient(kind));
     }
     filters(ui, model, texts, intents);
@@ -138,6 +184,12 @@ fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: 
             Some(PanelAction::Create) => intents.push(Intent::NewClient(kind)),
             Some(PanelAction::Retry) => intents.push(Intent::Reload),
             None => {}
+        }
+        if panel == Panel::NoMatches {
+            let clear = ui.vertical_centered(|ui| ui.button(texts.tr("invoices.filter.clear")));
+            if clear.inner.clicked() {
+                intents.push(Intent::ClearFilters);
+            }
         }
         return;
     }
@@ -159,7 +211,10 @@ fn filters(
     let mut changed = false;
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("clients.search"));
-        let search = ui.add(crate::widgets::form::line(&mut filter.search));
+        let field = crate::widgets::form::line(&mut filter.search).id(egui::Id::new(SEARCH));
+        let search = ui
+            .add(field)
+            .on_hover_text(keys::hint(Shortcut::LocalSearch, texts));
         changed |= search.labelled_by(label.id).changed();
     });
     ui.horizontal_wrapped(|ui| {
@@ -190,44 +245,26 @@ fn filters(
     }
 }
 
-fn grid(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let columns = [
-        Column::text(texts.tr("clients.column.code"), 120.0),
-        Column::text(texts.tr("field.client.name"), 220.0),
-        Column::text(texts.tr("field.client.company"), 200.0),
-        Column::text(texts.tr("field.client.country"), 80.0),
-        Column::text(texts.tr("clients.column.status"), 130.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| client_row(&rows[index], texts);
-    let has_more = model.list.has_more();
-    let selected = model.selected;
-    let event = grid::show(
-        ui,
-        "clients",
-        &columns,
-        rows.len(),
-        selected,
-        has_more,
-        row,
+fn grid(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+    let columns = client_columns(texts);
+    let rows = ClientRows {
+        rows: model.list.rows(),
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Open(rows[index].id),
-        GridEvent::More => Intent::MoreClients,
+    };
+    let spec = CoreSpec {
+        id_salt: "clients",
+        columns: &columns,
+        label: texts.tr("clients.title"),
+        has_more: model.list.has_more(),
+        loading: false,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.grid, &rows, &spec);
+    intents.extend(actions.into_iter().map(|action| match action {
+        CoreAction::Selected(id) => Intent::Select(id),
+        CoreAction::Open(id) => Intent::Open(id),
+        CoreAction::More => Intent::MoreClients,
     }));
-}
-
-fn client_row(client: &ClientRow, texts: &'static Catalog) -> Row {
-    let (tone, status) = record_status(client.archived, client.kind.needs_review, texts);
-    Row::new([
-        client.code.clone(),
-        client.name.clone(),
-        client.company.clone().unwrap_or_default(),
-        client.country.clone().unwrap_or_default(),
-    ])
-    .status(tone, status)
 }
 
 fn confirmation(

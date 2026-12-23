@@ -23,7 +23,7 @@ use wl_backend_api::{
     FinanceSettingsAdmin, FolderSettingsAdmin, FormatRegion, KnowledgeAdmin, Language,
     MigrationAdmin, OperationStage, PolicyAdmin, PolicyRecord, PreferenceAdmin, PreviewPages,
     PreviewRequest, ProgressSink, ProposalAdmin, RescanReport, RescanScope, RestoreAdmin,
-    SearchAdmin, TemplateAdmin, TemplateBackend, TimeAdmin, UserConfirmed, ViewAdmin,
+    SearchAdmin, TemplateAdmin, TemplateBackend, ThemeMode, TimeAdmin, UserConfirmed, ViewAdmin,
 };
 
 use crate::backup::{BackupEvent, Request};
@@ -224,12 +224,15 @@ pub enum Command {
     SetLanguage(Language),
     /// Stores the regional number and date format, apart from the language.
     SetFormatRegion(FormatRegion),
+    /// Stores the colour theme (FR-34).
+    SetTheme(ThemeMode),
 }
 
 /// What the preference store answered to a choice.
 pub enum Preference {
     Language(Language, Result<(), Failure>),
     FormatRegion(FormatRegion, Result<(), Failure>),
+    Theme(ThemeMode, Result<(), Failure>),
 }
 
 pub enum Event {
@@ -275,6 +278,8 @@ pub enum Event {
         language: Option<Language>,
         /// The stored regional format; absent when the store cannot tell.
         format_region: Option<FormatRegion>,
+        /// The stored colour theme; absent when the store cannot tell.
+        theme: Option<ThemeMode>,
         status: Result<DatasetStatus, Failure>,
     },
     Progress {
@@ -351,6 +356,7 @@ fn run_every<B, R, A, D>(
         generation,
         language: backend.language().ok(),
         format_region: backend.format_region().ok(),
+        theme: backend.theme().ok(),
         status,
     });
     if ready {
@@ -520,6 +526,10 @@ where
             let result = backend.set_format_region(region).map_err(Failure::from);
             emit(Event::Preference(Preference::FormatRegion(region, result)));
         }
+        Command::SetTheme(theme) => {
+            let result = backend.set_theme(theme).map_err(Failure::from);
+            emit(Event::Preference(Preference::Theme(theme, result)));
+        }
     }
     false
 }
@@ -641,6 +651,9 @@ mod tests {
         /// The preference store of the profile.
         language: Mutex<Language>,
         region: Mutex<wl_backend_api::FormatRegion>,
+        theme: Mutex<ThemeMode>,
+        /// The theme can be neither read nor written.
+        theme_fails: bool,
     }
 
     impl FakeOwner {
@@ -653,6 +666,8 @@ mod tests {
                 policy_held: AtomicUsize::new(0),
                 language: Mutex::new(Language::default()),
                 region: Mutex::new(wl_backend_api::FormatRegion::default()),
+                theme: Mutex::default(),
+                theme_fails: false,
             }
         }
 
@@ -718,6 +733,22 @@ mod tests {
         ) -> wl_backend_api::Result<()> {
             self.call("set_format_region");
             *self.region.lock().unwrap() = region;
+            Ok(())
+        }
+
+        fn theme(&self) -> wl_backend_api::Result<ThemeMode> {
+            if self.theme_fails {
+                return Err(BackendError::Storage);
+            }
+            Ok(*self.theme.lock().unwrap())
+        }
+
+        fn set_theme(&self, theme: ThemeMode) -> wl_backend_api::Result<()> {
+            self.call("set_theme");
+            if self.theme_fails {
+                return Err(BackendError::Storage);
+            }
+            *self.theme.lock().unwrap() = theme;
             Ok(())
         }
     }
@@ -1492,6 +1523,59 @@ mod tests {
         let (language, region) = started_with(&owner);
         assert_eq!(language, Some(Language::It));
         assert_eq!(region, Some(wl_backend_api::FormatRegion::EnGb));
+    }
+
+    type Answers = Vec<(ThemeMode, Result<(), Failure>)>;
+
+    /// The theme reported at start and the answers of the preference store.
+    fn theme_session(owner: &FakeOwner, commands: Vec<Command>) -> (Option<ThemeMode>, Answers) {
+        let (sender, receiver) = mpsc::channel();
+        for command in commands {
+            sender.send(command).unwrap();
+        }
+        drop(sender);
+        let seen = std::sync::Arc::new(Mutex::new((None, Vec::new())));
+        let log = std::sync::Arc::clone(&seen);
+        let business = MockBackend::new();
+        for _ in 0..2 {
+            business.queue("folder_settings", Ok(folder_settings(false, false)));
+        }
+        run(owner, records(&business), 0, &receiver, &move |event| {
+            let mut log = log.lock().unwrap();
+            match event {
+                Event::Loaded { theme, .. } => log.0 = theme,
+                Event::Preference(Preference::Theme(theme, stored)) => {
+                    log.1.push((theme, stored));
+                }
+                _ => {}
+            }
+        });
+        std::mem::take(&mut *seen.lock().unwrap())
+    }
+
+    #[test]
+    fn fr_34_theme_persisted() {
+        let owner = ready();
+        assert_eq!(theme_session(&owner, Vec::new()).0, Some(ThemeMode::System));
+
+        let (_, answers) = theme_session(&owner, vec![Command::SetTheme(ThemeMode::Dark)]);
+
+        assert_eq!(answers, [(ThemeMode::Dark, Ok(()))]);
+        assert_eq!(writes(&owner), ["set_theme"]);
+        assert_eq!(theme_session(&owner, Vec::new()).0, Some(ThemeMode::Dark));
+    }
+
+    #[test]
+    fn fr_34_a_refused_theme_is_reported_and_not_stored() {
+        let mut owner = ready();
+        owner.theme_fails = true;
+
+        let (loaded, answers) = theme_session(&owner, vec![Command::SetTheme(ThemeMode::Dark)]);
+
+        assert_eq!(loaded, None);
+        let failure = Failure::Backend(BackendError::Storage);
+        assert_eq!(answers, [(ThemeMode::Dark, Err(failure))]);
+        assert_eq!(*owner.theme.lock().unwrap(), ThemeMode::System);
     }
 
     #[test]

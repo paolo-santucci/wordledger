@@ -5,12 +5,15 @@
 //! filter them. Sorting, grouping and filtering produce a typed backend query.
 //! `view` draws the model over rows the owner loaded, with `header` for the
 //! column headers and the column settings; `view_bar` is the saved-view bar.
-//! `legacy` is the M3 table that the list views still use until each moves to
-//! `view`.
+//! `core` is the part of that state no query is needed for, and `core_view`
+//! will draw it.
 
+pub mod core;
+#[cfg(test)]
+mod core_tests;
+pub mod core_view;
 mod header;
 pub mod layout;
-mod legacy;
 pub mod model;
 #[cfg(test)]
 mod model_tests;
@@ -23,4 +26,5 @@ mod view_codec_tests;
 #[cfg(test)]
 mod view_tests;
 
-pub use legacy::*;
+#[allow(unused_imports, reason = "no list owns a core yet")]
+pub use self::core::{FooterCount, GridCore, SelectRefusal, SelectionMode};

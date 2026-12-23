@@ -18,6 +18,7 @@ use flows::Step;
 use view::{DialogAction, Strip, StripAction};
 
 use crate::i18n;
+use crate::shell::keys::{self, Shortcut};
 use crate::shell::{Leave, Shell};
 use crate::worker::Command;
 
@@ -122,7 +123,7 @@ impl Help {
         commands: &mut Vec<Command>,
     ) {
         let texts = i18n::catalog(language);
-        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
+        if keys::take_in_window(ctx, Shortcut::Help) {
             self.open();
         }
         if self.open {

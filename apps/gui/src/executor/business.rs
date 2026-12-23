@@ -132,7 +132,8 @@ impl Family {
             | Command::CopyAside { .. }
             | Command::Restore(_)
             | Command::SetLanguage(_)
-            | Command::SetFormatRegion(_) => return None,
+            | Command::SetFormatRegion(_)
+            | Command::SetTheme(_) => return None,
         })
     }
 

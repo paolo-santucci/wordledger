@@ -7,7 +7,6 @@ use super::button::{self, ActionRole};
 use super::conflict::{self, Difference};
 use super::dialog::{self, Confirmation};
 use super::form::{self, Field};
-use super::grid::{self, Column, GridEvent, Row};
 use super::mode;
 use super::paged::{PagedList, Remote, Tags};
 use super::picker::{Choice, Picker};
@@ -145,9 +144,6 @@ fn render(ui: &mut egui::Ui) {
     form::read_only(ui, "Code", "CL-1");
     form::derived_amount(ui, "Total", None, "EUR", texts);
     form::commit_bar(ui, true, false, texts);
-    let columns = [Column::text("Name", 160.0), Column::number("Total", 100.0)];
-    let rows = |_| Row::new(["Aster", "85.00"]);
-    grid::show(ui, "list", &columns, 2, Some(0), true, rows, texts);
     state::show(ui, Panel::NoData, Some("Add client"), texts);
     let mut chosen = WorkflowMode::Mixed;
     mode::show(ui, &mut chosen, texts);
@@ -182,44 +178,15 @@ fn picker() -> Picker<u8> {
     picker
 }
 
-/// What the focused row reports after `key`.
-fn row_key(key: egui::Key) -> Option<GridEvent> {
-    let ctx = egui::Context::default();
-    let frame = |key: Option<egui::Key>| {
-        let events = key
-            .map(|key| egui::Event::Key {
-                key,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::default(),
-            })
-            .into_iter()
-            .collect();
-        let input = egui::RawInput {
-            events,
-            ..Default::default()
-        };
-        let mut event = None;
-        let _ = ctx.run(input, |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                let columns = [Column::text("Name", 160.0)];
-                let rows = |_| Row::new(["Aster"]);
-                let texts = catalog(Language::En);
-                event = grid::show(ui, "list", &columns, 1, None, false, rows, texts);
-            });
-        });
-        event
-    };
-    frame(None);
-    frame(Some(egui::Key::Tab));
-    frame(Some(key))
-}
-
 #[test]
-fn space_selects_a_row_and_enter_opens_it() {
-    assert_eq!(row_key(egui::Key::Space), Some(GridEvent::Select(0)));
-    assert_eq!(row_key(egui::Key::Enter), Some(GridEvent::Open(0)));
+fn the_legacy_grid_module_is_gone() {
+    let grid = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/widgets/grid");
+    assert!(!grid.join("legacy.rs").exists(), "legacy.rs still exists");
+    let module = std::fs::read_to_string(grid.join("mod.rs")).expect("grid/mod.rs");
+    assert!(
+        !module.contains("mod legacy"),
+        "mod.rs still declares legacy"
+    );
 }
 
 #[test]
@@ -545,4 +512,40 @@ fn radio_names_join_the_option_and_the_group_and_are_distinct() {
             ["One, Kind", "One, Period", "Two, Kind", "Two, Period"]
         );
     }
+}
+
+/// The x of the first control of each column that `form::columns` draws in a
+/// ui this wide, and the right edge of the last one.
+fn column_starts(width: f32) -> (Vec<f32>, f32) {
+    let ctx = egui::Context::default();
+    let seen = std::cell::RefCell::new((Vec::new(), 0.0_f32));
+    let note = |ui: &mut egui::Ui| {
+        let mut seen = seen.borrow_mut();
+        seen.0.push(ui.cursor().left());
+        seen.1 = seen.1.max(ui.max_rect().right());
+    };
+    let _ = ctx.run(screen(width, 640.0), |ctx| {
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| form::columns(ui, note, note));
+    });
+    seen.into_inner()
+}
+
+#[test]
+fn a_form_has_one_column_below_960_of_content_width_and_two_from_960() {
+    let (below, _) = column_starts(959.0);
+    assert_eq!(below.len(), 2);
+    assert_eq!(below[0], below[1], "one column: {below:?}");
+    let (from, _) = column_starts(960.0);
+    assert!(from[1] > from[0], "two columns: {from:?}");
+    // A window narrower than the minimum draws without a panic.
+    let (narrow, _) = column_starts(600.0);
+    assert_eq!(narrow[0], narrow[1]);
+}
+
+#[test]
+fn the_two_columns_of_a_form_keep_the_1200_point_maximum() {
+    let (_, right) = column_starts(1500.0);
+    assert!(right <= 1200.5, "{right}");
 }

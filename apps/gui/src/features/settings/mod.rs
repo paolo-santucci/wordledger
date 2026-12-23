@@ -8,6 +8,8 @@ pub mod folders;
 #[cfg(test)]
 mod groups_tests;
 pub mod issuer;
+#[cfg(test)]
+mod layout_tests;
 pub mod model;
 pub mod numbering;
 pub mod preferences;
@@ -19,3 +21,12 @@ mod view;
 pub mod worker;
 
 pub use model::Model;
+
+/// Which page of the Settings route is shown when no editor is open.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Overview,
+    /// V31.
+    Preferences,
+}

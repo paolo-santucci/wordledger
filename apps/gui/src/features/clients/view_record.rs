@@ -4,31 +4,33 @@
 use eframe::egui;
 use wl_backend_api::{
     ChannelInput, ClientView, ContactView, HistoryEntryView, HistoryKind, Language, PartyKind,
-    input::{ForLanguage, RegionalFormat, format_date},
+    input::{ForLanguage, RegionalFormat},
 };
 
 use super::Model;
 use super::form::localized;
+use super::grid::{ContactRows, HistoryRows, contact_columns, history_columns};
 use super::model::{Intent, Record, needs_review};
 use super::view::{action, coded, failure_line, record_status};
-use super::view_form::{HISTORY_KINDS, KINDS, LOCALES, PERIODS, SCOPES};
+use super::view_form::{KINDS, LOCALES, PERIODS, SCOPES};
 use crate::i18n::Catalog;
 use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::paged::PagedList;
 use crate::widgets::state::{self, Panel, PanelAction};
-use crate::widgets::status::{self, Tone};
+use crate::widgets::status;
 
 pub fn show(
     ui: &mut egui::Ui,
-    model: &Model,
+    model: &mut Model,
     language: Language,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let Some(record) = &model.record else {
+    let (idle, failure) = (!model.is_busy(), model.failure);
+    let Some(record) = &mut model.record else {
         return;
     };
     if ui.button(texts.tr("clients.action.back")).clicked() {
@@ -44,12 +46,15 @@ pub fn show(
     };
     let format = RegionalFormat::for_language(language);
     heading(ui, client, texts);
-    actions(ui, model, client, texts, intents);
+    actions(ui, idle, client, texts, intents);
+    if let Some(failure) = failure {
+        failure_line(ui, failure, texts);
+    }
     details(ui, record, client, format, texts);
     ui.add_space(SECTION_GAP);
-    contacts(ui, model, record, texts, intents);
+    contacts(ui, idle, record, texts, intents);
     ui.add_space(SECTION_GAP);
-    history(ui, model, record, format, texts, intents);
+    history(ui, idle, record, format, texts, intents);
 }
 
 fn heading(ui: &mut egui::Ui, client: &ClientView, texts: &'static Catalog) {
@@ -67,12 +72,11 @@ fn archiving(ui: &mut egui::Ui, enabled: bool, label: &str) -> bool {
 
 fn actions(
     ui: &mut egui::Ui,
-    model: &Model,
+    idle: bool,
     client: &ClientView,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let idle = !model.is_busy();
     let readable = !needs_review(client);
     ui.horizontal_wrapped(|ui| {
         if action(ui, readable, texts.tr("clients.action.edit")) {
@@ -99,9 +103,6 @@ fn actions(
             ui.spinner();
         }
     });
-    if let Some(failure) = model.failure {
-        failure_line(ui, failure, texts);
-    }
 }
 
 fn details(
@@ -183,13 +184,6 @@ fn channels(channels: &[ChannelInput], absent: &str) -> String {
     lines.join("\n")
 }
 
-fn primary(channels: &[ChannelInput]) -> String {
-    let primary = channels.iter().find(|channel| channel.primary);
-    primary
-        .map(|channel| channel.value.clone())
-        .unwrap_or_default()
-}
-
 /// The loading, empty or failed state of a related list, else `false`.
 fn panel<T>(
     ui: &mut egui::Ui,
@@ -214,8 +208,8 @@ fn panel<T>(
 
 fn contacts(
     ui: &mut egui::Ui,
-    model: &Model,
-    record: &Record,
+    idle: bool,
+    record: &mut Record,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
@@ -226,55 +220,37 @@ fn contacts(
     if panel(ui, &record.contacts, Intent::MoreContacts, texts, intents) {
         return;
     }
-    let rows = record.contacts.rows();
-    let columns = [
-        Column::text(texts.tr("field.contact.name"), 200.0),
-        Column::text(texts.tr("field.contact.role"), 140.0),
-        Column::text(texts.tr("field.contact.emails"), 200.0),
-        Column::text(texts.tr("field.contact.phones"), 140.0),
-        Column::text(texts.tr("clients.column.status"), 130.0),
-    ];
-    let selected = rows.iter().position(|row| Some(row.id) == record.contact);
-    let row = |index: usize| contact_row(&rows[index], texts);
-    let has_more = record.contacts.has_more();
-    let event = grid::show(
-        ui,
-        "contacts",
-        &columns,
-        rows.len(),
-        selected,
-        has_more,
-        row,
+    let columns = contact_columns(texts);
+    let rows = ContactRows {
+        rows: record.contacts.rows(),
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::SelectContact(rows[index].id),
-        GridEvent::Open(index) => Intent::EditContact(rows[index].id),
-        GridEvent::More => Intent::MoreContacts,
+    };
+    let spec = CoreSpec {
+        id_salt: "contacts",
+        columns: &columns,
+        label: texts.tr("clients.contacts.title"),
+        has_more: record.contacts.has_more(),
+        loading: false,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut record.contacts_grid, &rows, &spec);
+    intents.extend(actions.into_iter().map(|action| match action {
+        CoreAction::Selected(id) => Intent::SelectContact(id),
+        CoreAction::Open(id) => Intent::EditContact(id),
+        CoreAction::More => Intent::MoreContacts,
     }));
-    let chosen = selected.map(|index| &rows[index]);
-    contact_actions(ui, model, chosen, texts, intents);
-}
-
-fn contact_row(contact: &ContactView, texts: &'static Catalog) -> Row {
-    let (tone, status) = record_status(contact.archived_at.is_some(), false, texts);
-    Row::new([
-        contact.name.clone(),
-        contact.role.clone().unwrap_or_default(),
-        primary(&contact.emails),
-        primary(&contact.phones),
-    ])
-    .status(tone, status)
+    let chosen = record.contacts_grid.selected();
+    let chosen = chosen.and_then(|id| record.contact_view(id));
+    contact_actions(ui, idle, chosen, texts, intents);
 }
 
 fn contact_actions(
     ui: &mut egui::Ui,
-    model: &Model,
+    idle: bool,
     chosen: Option<&ContactView>,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let idle = !model.is_busy();
     let archived = chosen.is_some_and(|contact| contact.archived_at.is_some());
     ui.horizontal_wrapped(|ui| {
         let edit = action(
@@ -308,8 +284,8 @@ fn contact_actions(
 
 fn history(
     ui: &mut egui::Ui,
-    model: &Model,
-    record: &Record,
+    idle: bool,
+    record: &mut Record,
     format: RegionalFormat,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
@@ -329,68 +305,38 @@ fn history(
     if panel(ui, &record.history, Intent::MoreHistory, texts, intents) {
         return;
     }
-    let rows = record.history.rows();
-    let columns = [
-        Column::text(texts.tr("field.history.occurred_on"), 110.0),
-        Column::text(texts.tr("field.history.kind"), 100.0),
-        Column::text(texts.tr("field.history.text"), 260.0),
-        Column::text(texts.tr("field.history.due_on"), 110.0),
-        Column::text(texts.tr("clients.column.status"), 130.0),
-    ];
-    let selected = rows.iter().position(|row| Some(row.id) == record.entry);
-    let row = |index: usize| history_row(&rows[index], format, texts);
-    let has_more = record.history.has_more();
-    let event = grid::show(
-        ui,
-        "history",
-        &columns,
-        rows.len(),
-        selected,
-        has_more,
-        row,
+    let columns = history_columns(texts);
+    let rows = HistoryRows {
+        rows: record.history.rows(),
+        format,
         texts,
-    );
-    intents.extend(event.map(|event| match event {
-        GridEvent::Select(index) => Intent::SelectEntry(rows[index].id),
-        GridEvent::Open(index) => Intent::EditHistory(rows[index].id),
-        GridEvent::More => Intent::MoreHistory,
-    }));
-    let chosen = selected.map(|index| &rows[index]);
-    history_actions(ui, model, chosen, texts, intents);
-}
-
-fn history_row(entry: &HistoryEntryView, format: RegionalFormat, texts: &'static Catalog) -> Row {
-    let date = |date| format_date(format, date);
-    let follow_up = entry.kind.value == Some(HistoryKind::FollowUp);
-    let (tone, status) = if !follow_up {
-        (Tone::Neutral, "")
-    } else if entry.done_at.is_some() {
-        (Tone::Success, texts.tr("clients.status.done"))
-    } else {
-        (Tone::Warning, texts.tr("clients.status.open"))
     };
-    let first_line = entry.text.lines().next().unwrap_or_default();
-    let row = Row::new([
-        date(entry.occurred_on),
-        coded(&entry.kind, &HISTORY_KINDS, texts),
-        first_line.to_owned(),
-        entry.due_on.map(date).unwrap_or_default(),
-    ]);
-    if status.is_empty() {
-        row
-    } else {
-        row.status(tone, status)
-    }
+    let spec = CoreSpec {
+        id_salt: "history",
+        columns: &columns,
+        label: texts.tr("clients.history.title"),
+        has_more: record.history.has_more(),
+        loading: false,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut record.history_grid, &rows, &spec);
+    intents.extend(actions.into_iter().map(|action| match action {
+        CoreAction::Selected(id) => Intent::SelectEntry(id),
+        CoreAction::Open(id) => Intent::EditHistory(id),
+        CoreAction::More => Intent::MoreHistory,
+    }));
+    let chosen = record.history_grid.selected();
+    let chosen = chosen.and_then(|id| record.entry_view(id));
+    history_actions(ui, idle, chosen, texts, intents);
 }
 
 fn history_actions(
     ui: &mut egui::Ui,
-    model: &Model,
+    idle: bool,
     chosen: Option<&HistoryEntryView>,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    let idle = !model.is_busy();
     let follow_up = chosen.filter(|entry| entry.kind.value == Some(HistoryKind::FollowUp));
     let done = follow_up.is_some_and(|entry| entry.done_at.is_some());
     ui.horizontal_wrapped(|ui| {

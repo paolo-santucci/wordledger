@@ -13,6 +13,8 @@ use super::worker::handle;
 
 #[path = "allocation_tests.rs"]
 mod allocation_tests;
+#[path = "list_tests.rs"]
+mod list_tests;
 use crate::features::catalog::harness::{Frame, Screen};
 use crate::worker::Command;
 
@@ -217,7 +219,7 @@ struct Desk {
 impl Desk {
     fn with_rows(language: Language, rows: Vec<CashRow>) -> Self {
         let desk = Self {
-            screen: Screen::new(language),
+            screen: Screen::windowed(language, 900.0, 640.0),
             model: Model::default(),
             backend: MockBackend::new(),
         };
@@ -251,6 +253,25 @@ impl Desk {
         self.sync();
         self.screen.press(&mut self.model, name);
         self.sync()
+    }
+
+    /// Selects the first row of the list: the grid is one Tab stop, in which
+    /// the arrows move the cursor and Space selects.
+    fn select_first(&mut self) {
+        self.sync();
+        let title = self.screen.tr("payments.title");
+        self.screen.tab_to(&mut self.model, &title);
+        for key in [egui::Key::ArrowDown, egui::Key::Space] {
+            let pressed = egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::default(),
+            };
+            self.screen.frame(&mut self.model, vec![pressed]);
+        }
+        self.sync();
     }
 
     fn type_into(&mut self, name: &str, text: &str) {
@@ -305,7 +326,7 @@ impl Desk {
 fn opened(language: Language, found: CashView) -> Desk {
     let mut desk = Desk::with_rows(language, vec![found.row.clone()]);
     desk.backend.queue("payment", Ok(found));
-    desk.press_named("PY-4");
+    desk.select_first();
     desk.press("payments.open");
     desk
 }
@@ -371,7 +392,7 @@ fn a_net_only_receipt_reads_gross_and_exchange_difference_as_not_available() {
         let frame = desk.sync();
         assert!(frame.shows(&unavailable), "{:?}", frame.texts);
         desk.backend.queue("payment", Ok(view(net_only_row())));
-        desk.press_named("PY-4");
+        desk.select_first();
         let frame = desk.press("payments.open");
         for context in [
             "payments.field.gross",
@@ -685,7 +706,7 @@ fn a_legacy_payment_is_read_only() {
             revision: 1,
         }),
     );
-    desk.press_named("PY-6");
+    desk.select_first();
     let frame = desk.press("payments.open");
     assert!(frame.shows("50.00 USD"), "{:?}", frame.texts);
     let expected: BTreeSet<String> = [desk.screen.tr("payments.back")].into();

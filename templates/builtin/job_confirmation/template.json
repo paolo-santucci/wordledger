@@ -11,11 +11,11 @@
     "en"
   ],
   "name": {
-    "it": "Conferma d'incarico standard",
+    "it": "Conferma di lavoro standard",
     "en": "Standard job confirmation"
   },
   "description": {
-    "it": "Modello integrato: conferma d'incarico, formato A4.",
+    "it": "Modello integrato: conferma di lavoro, formato A4.",
     "en": "Built-in job confirmation template, A4."
   },
   "main": "main.typ",

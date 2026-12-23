@@ -5,6 +5,8 @@
 //! The owner alone approves, rejects and executes here. Whether a proposal can
 //! be approved or executed is the `executable` answer of the backend review.
 
+#[cfg(test)]
+mod grid_tests;
 mod intent;
 mod model;
 #[cfg(test)]

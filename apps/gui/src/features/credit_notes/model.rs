@@ -3,7 +3,7 @@
 //! latest replies.
 
 use wl_backend_api::{
-    BackendError, ClientId, CreditLineInput, CreditNoteId, CreditNotePatch, CreditScope,
+    BackendError, ClientId, ColumnId, CreditLineInput, CreditNoteId, CreditNotePatch, CreditScope,
     CreditScopeView, DocumentStatus, DocumentType, FieldError, FieldId, FieldReason,
     IdempotencyKey, InvoiceDetail, InvoiceId, InvoiceLineId, Language, NewCreditNoteDraft, Patch,
 };
@@ -12,13 +12,16 @@ use super::flow::Flow;
 use super::worker::{Line, Offered, Record, Reply, Request, Why};
 use crate::features::Context;
 use crate::features::documents::stages::Evidence;
-use crate::features::documents::{self, Ask, ReviewIntent};
+use crate::features::documents::{self, ArchiveStep, Ask, ReviewIntent};
+use crate::features::handoff::{CreditStart, Handoff};
 use crate::features::refunds::RefundStart;
 use crate::forms::input::Input;
 use crate::forms::key::new_key;
 use crate::forms::pricing_editor::localized;
 use crate::messages::Failure;
 use crate::shell::Route;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
 use crate::worker::{Command, RequestTag};
@@ -32,6 +35,27 @@ const SAVE: &str = "credit_notes_save";
 const COMMIT: &str = "credit_notes_commit";
 const CHOICES: &str = "credit_notes_choices";
 const DISCARD: &str = "credit_notes_discard";
+
+/// The list columns (V21): id, minimum and default width. The defaults sum to
+/// the 750pt that the minimum window shows without scrolling sideways.
+pub const COLUMNS: [(&str, u16, u16); 7] = [
+    ("number", 80, 96),
+    ("invoice", 80, 96),
+    ("client", 112, 150),
+    ("issue_on", 80, 96),
+    ("total", 80, 100),
+    ("remaining", 80, 100),
+    ("status", 96, 112),
+];
+
+fn list_grid() -> GridCore<CreditNoteId> {
+    let columns = COLUMNS.map(|(id, min_width, default_width)| ColumnDef {
+        id: ColumnId::new(id).expect("a fixed column id"),
+        min_width,
+        default_width,
+    });
+    GridCore::new(columns.to_vec(), SelectionMode::Single).expect("a fixed catalogue")
+}
 
 /// What the owner types for a draft. An empty amount credits nothing of its
 /// line, and empty notes keep those stored.
@@ -224,8 +248,8 @@ impl Operation {
 
 #[derive(Debug, Clone)]
 pub enum Intent {
-    Select(usize),
-    Open(usize),
+    Select(CreditNoteId),
+    Open(CreditNoteId),
     More,
     Retry,
     Status(Option<DocumentStatus>),
@@ -259,24 +283,40 @@ pub enum Intent {
     Reload,
 }
 
-#[derive(Default)]
 pub struct Model {
     pub status: Option<DocumentStatus>,
     pub list: PagedList<Line>,
-    pub selected: Option<usize>,
+    /// Selection and cursor of the list, by id.
+    pub grid: GridCore<CreditNoteId>,
+    /// A following page is on its way.
+    pub paging: bool,
     pub shown: Option<CreditNoteId>,
     pub record: Remote<Box<Record>>,
     pub editor: Option<Editor>,
     pub operation: Option<Operation>,
-    /// The refund the shell opens in its module.
-    pub refund_asked: Option<RefundStart>,
     /// What the last issue left of its document; it is read, never edited.
     pub issued: Option<(CreditNoteId, Evidence)>,
-    /// The document view the shell opens in its module.
-    pub document_asked: Option<Ask>,
     /// Every invoice offered so far, for the request of the chosen one.
     offered: Vec<InvoiceId>,
     language: Option<Language>,
+}
+
+impl Default for Model {
+    fn default() -> Self {
+        Self {
+            status: None,
+            list: PagedList::default(),
+            grid: list_grid(),
+            paging: false,
+            shown: None,
+            record: Remote::default(),
+            editor: None,
+            operation: None,
+            issued: None,
+            offered: Vec::new(),
+            language: None,
+        }
+    }
 }
 
 impl Model {
@@ -293,7 +333,10 @@ impl Model {
                     Reply::Page(page) => Ok(page),
                     _ => Err(OTHER),
                 });
-                self.list.accept(tag, page);
+                let arrived = page.is_ok();
+                if self.list.accept(tag, page) {
+                    self.paged(arrived);
+                }
             }
             RECORD => {
                 let record = result.and_then(|reply| match reply {
@@ -337,6 +380,44 @@ impl Model {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Ids that a page no longer holds leave the selection (FR-06); a failed
+    /// page keeps the rows, so also the selection.
+    fn paged(&mut self, arrived: bool) {
+        self.paging = false;
+        if arrived {
+            let rows = self.list.rows().iter();
+            let ids: Vec<_> = rows.map(|line| CreditNoteId(line.row.id.id)).collect();
+            self.grid.loaded(&ids, self.list.total());
+        } else if self.list.failure().is_some() {
+            self.grid.load_failed();
+        }
+    }
+
+    /// The one selected credit note.
+    pub fn selected(&self) -> Option<CreditNoteId> {
+        self.grid.selection().ids().next().copied()
+    }
+
+    /// A new draft of one issued invoice (FR-40). The invoice is read by
+    /// `Self::load`; nothing is stored or issued here.
+    pub fn start_for(&mut self, start: CreditStart) {
+        self.operation = None;
+        self.close_record();
+        let mut editor = Editor::new();
+        editor.entries.invoice = Some(start.invoice);
+        editor.baseline = editor.entries.clone();
+        self.editor = Some(editor);
+    }
+
+    /// What `Feature::receive` does here.
+    pub(super) fn accept(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::New => self.editor = Some(Editor::new()),
+            Handoff::CreditNote(start) => self.start_for(start),
+            _ => debug_assert!(false, "unexpected hand-off for credit notes"),
         }
     }
 
@@ -511,6 +592,8 @@ impl Model {
             }
         } else if self.editor.is_none() && self.list.needs_load() {
             let tag = self.list.refresh(cx.tags, LIST, self.status.is_some());
+            self.grid.load_pending();
+            self.paging = false;
             let status = self.status;
             let request = Request::List {
                 status,
@@ -522,16 +605,20 @@ impl Model {
 
     pub fn act(&mut self, intent: Intent, cx: &mut Context) {
         match intent {
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::Open(index) => {
-                if let Some(line) = self.list.rows().get(index) {
-                    self.shown = Some(CreditNoteId(line.row.id.id));
-                    self.selected = Some(index);
-                    self.record.invalidate();
-                }
+            Intent::Select(id) => {
+                // A single selection refuses nothing.
+                let _ = self.grid.select(id);
+            }
+            Intent::Open(id) => {
+                let _ = self.grid.select(id);
+                self.grid.set_cursor(Some(id));
+                self.shown = Some(id);
+                self.record.invalidate();
             }
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.grid.load_pending();
+                    self.paging = true;
                     let request = Request::List {
                         status: self.status,
                         cursor: Some(cursor),
@@ -543,7 +630,8 @@ impl Model {
             Intent::Retry => self.list.invalidate(),
             Intent::Status(status) => {
                 self.status = status;
-                self.selected = None;
+                self.grid.clear_selection();
+                self.grid.set_cursor(None);
                 self.list.invalidate();
             }
             Intent::Back => {
@@ -612,18 +700,20 @@ impl Model {
 
     fn ask_refund(&mut self, cx: &mut Context) {
         if let Some(record) = self.record.value() {
-            self.refund_asked = Some(RefundStart {
+            let start = RefundStart {
                 client: record.view.row.client,
                 client_name: record.client.clone(),
                 note: record.view.row.clone(),
-            });
-            cx.navigate(Route::Refunds);
+            };
+            cx.start(Route::Refunds, Handoff::Refund(start));
         }
     }
 
     pub(super) fn close_record(&mut self) {
         self.shown = None;
         self.record.invalidate();
+        // Back in the list the cursor row is in view again (FR-13).
+        self.grid.reveal_cursor_on_return();
     }
 
     fn picked(&mut self, event: PickerEvent<InvoiceId>, cx: &mut Context) {
@@ -831,6 +921,7 @@ impl Model {
             (Intent::Archive, Some(issued)) => Ask::Archive {
                 record: reference,
                 issued: Some(issued.clone()),
+                then: ArchiveStep::Show,
             },
             (Intent::Preview, _) => Ask::Preview {
                 record: reference,
@@ -839,12 +930,10 @@ impl Model {
             },
             _ => return,
         };
-        self.document_asked = Some(ask);
-        cx.navigate(Route::Documents);
+        cx.start(Route::Documents, Handoff::Document(ask));
     }
 
     pub(super) fn drop_reads(&mut self) {
-        self.selected = None;
         self.list.invalidate();
         self.record.invalidate();
         if let Some(operation) = &mut self.operation {

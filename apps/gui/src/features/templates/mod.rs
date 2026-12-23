@@ -17,6 +17,7 @@ mod editor;
 mod history;
 mod labels;
 mod legacy;
+mod lists;
 mod preview;
 mod transfer;
 pub mod worker;
@@ -87,7 +88,7 @@ pub struct Model {
     /// The template whose versions are open, and what is known of it.
     open: Option<TemplateId>,
     detail: Remote<TemplateView>,
-    selected_version: Option<TemplateVersionId>,
+    versions: history::Versions,
     customize: Option<Customize>,
     editor: Option<Editor>,
     import: Import,
@@ -158,7 +159,11 @@ impl Model {
             Reply::Template(view) => Ok(*view),
             _ => Err(Failure::BackendUnavailable),
         });
-        self.detail.accept(tag, result);
+        if self.detail.accept(tag, result)
+            && let Some(view) = self.detail.value()
+        {
+            self.versions.loaded(view);
+        }
     }
 
     fn derived(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
@@ -228,12 +233,13 @@ impl Model {
         self.export = None;
         self.cancel_preview = true;
         self.detail.invalidate();
+        self.versions.returning();
         self.screen = Screen::History;
     }
 
     fn open_template(&mut self, template: TemplateId) {
         self.open = Some(template);
-        self.selected_version = None;
+        self.versions = history::Versions::default();
         self.failure = None;
         self.notice = None;
         self.detail.invalidate();
@@ -337,14 +343,7 @@ impl Model {
             return;
         };
         let held = self.defaults.default_version(view.row.id);
-        let intent = history::show(
-            ui,
-            view,
-            &mut self.selected_version,
-            held,
-            cx.language,
-            texts,
-        );
+        let intent = history::show(ui, view, &mut self.versions, held, cx.language, texts);
         if let Some(intent) = intent {
             self.history_intent(intent, cx);
         }
@@ -371,6 +370,7 @@ impl Model {
         match intent {
             Intent::Back => {
                 self.open = None;
+                self.catalogue.returning();
                 self.screen = Screen::Tabs;
             }
             Intent::Customize(id) => self.start_customize(id, cx.language),

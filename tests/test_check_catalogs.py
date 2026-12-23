@@ -5,7 +5,10 @@ One seeded defect per rule; each must fail naming the file, the context and the 
 
 import contextlib
 import io
+import json
 from pathlib import Path
+import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -66,7 +69,7 @@ def clean_tree(test, template=None, english=None, italian=None, source=None):
     tree = Tree(test)
     template = template if template is not None else entry("jobs.title", "Jobs", "")
     english = english if english is not None else entry("jobs.title", "Jobs", "Jobs")
-    italian = italian if italian is not None else entry("jobs.title", "Jobs", "Commesse")
+    italian = italian if italian is not None else entry("jobs.title", "Jobs", "Lavori")
     if source is None:
         source = 'fn view(t: &Texts) { t.tr("jobs.title"); }\n'
     tree.catalogs(template, english, italian, source)
@@ -109,7 +112,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.count", "{count} jobs", ""),
             english=entry("jobs.count", "{count} jobs", "{count} jobs"),
-            italian=entry("jobs.count", "{count} jobs", "commesse"),
+            italian=entry("jobs.count", "{count} jobs", "lavori"),
             source='t.tr_args("jobs.count");\n',
         )
         self.assertIn(("placeholder-mismatch", "jobs.count"), self.rules(tree))
@@ -126,7 +129,7 @@ class CatalogGateTest(unittest.TestCase):
 
     def test_fr_i18n_05_fuzzy_flag_fails(self):
         tree = clean_tree(
-            self, italian=entry("jobs.title", "Jobs", "Commesse", flags="#, fuzzy")
+            self, italian=entry("jobs.title", "Jobs", "Lavori", flags="#, fuzzy")
         )
         self.assertIn(("fuzzy", "jobs.title"), self.rules(tree))
 
@@ -139,7 +142,7 @@ class CatalogGateTest(unittest.TestCase):
     def test_fr_i18n_05_obsolete_entry_fails(self):
         obsolete = '#~ msgctxt "jobs.old"\n#~ msgid "Old"\n#~ msgstr "Vecchio"\n\n'
         tree = clean_tree(
-            self, italian=entry("jobs.title", "Jobs", "Commesse") + obsolete
+            self, italian=entry("jobs.title", "Jobs", "Lavori") + obsolete
         )
         findings = [f for f in tree.run().findings if f.rule == "obsolete"]
         self.assertEqual(len(findings), 1)
@@ -150,7 +153,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.title", "Jobs", "") + entry("jobs.dead", "Dead", ""),
             english=entry("jobs.title", "Jobs", "Jobs") + entry("jobs.dead", "Dead", "Dead"),
-            italian=entry("jobs.title", "Jobs", "Commesse") + entry("jobs.dead", "Dead", "Morto"),
+            italian=entry("jobs.title", "Jobs", "Lavori") + entry("jobs.dead", "Dead", "Morto"),
         )
         self.assertIn(("orphan", "jobs.dead"), self.rules(tree))
 
@@ -170,7 +173,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.n", "{n} job", ["", ""], plural="{n} jobs"),
             english=entry("jobs.n", "{n} job", ["{n} job", "{n} jobs"], plural="{n} jobs"),
-            italian=entry("jobs.n", "{n} job", ["{n} commessa", "{n} commesse"], plural="{n} jobs"),
+            italian=entry("jobs.n", "{n} job", ["{n} lavoro", "{n} lavori"], plural="{n} jobs"),
             source='t.tr_plural("jobs.n", 2, &[]);\n',
         )
         self.assertEqual(tree.run().findings, [])
@@ -180,7 +183,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.n", "{n} job", ["", ""], plural="{n} jobs"),
             english=entry("jobs.n", "{n} job", ["{n} job", "{n} jobs"], plural="{n} jobs"),
-            italian=entry("jobs.n", "{n} job", ["{n} commesse"], plural="{n} jobs"),
+            italian=entry("jobs.n", "{n} job", ["{n} lavori"], plural="{n} jobs"),
             source='t.tr_plural("jobs.n", 2, &[]);\n',
         )
         self.assertIn(("plural-forms", "jobs.n"), self.rules(tree))
@@ -190,7 +193,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.n", "{n} job", ["", ""], plural="{n} jobs"),
             english=entry("jobs.n", "{n} job", ["{n} job", "{n} jobs"], plural="{n} jobs"),
-            italian=entry("jobs.n", "{n} job", ["{n} commessa", "commesse"], plural="{n} jobs"),
+            italian=entry("jobs.n", "{n} job", ["{n} lavoro", "lavori"], plural="{n} jobs"),
             source='t.tr_plural("jobs.n", 2, &[]);\n',
         )
         self.assertIn(("placeholder-mismatch", "jobs.n"), self.rules(tree))
@@ -200,7 +203,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.n", "{n} job", ["", ""], plural="{count} jobs"),
             english=entry("jobs.n", "{n} job", ["{n} job", "{n} jobs"], plural="{count} jobs"),
-            italian=entry("jobs.n", "{n} job", ["{n} commessa", "{n} commesse"], plural="{count} jobs"),
+            italian=entry("jobs.n", "{n} job", ["{n} lavoro", "{n} lavori"], plural="{count} jobs"),
             source='t.tr_plural("jobs.n", 2, &[]);\n',
         )
         self.assertIn(("placeholder-mismatch", "jobs.n"), self.rules(tree))
@@ -242,7 +245,7 @@ class CatalogGateTest(unittest.TestCase):
             self,
             template=entry("jobs.title", "Jobs", "") + entry("field.job.name", "Name", ""),
             english=entry("jobs.title", "Jobs", "Jobs") + entry("field.job.name", "Name", "Name"),
-            italian=entry("jobs.title", "Jobs", "Commesse") + entry("field.job.name", "Name", "Nome"),
+            italian=entry("jobs.title", "Jobs", "Lavori") + entry("field.job.name", "Name", "Nome"),
             source='t.tr("jobs.title"); format!("field.{}", f.code());\n',
         )
         self.assertEqual(tree.run().findings, [])
@@ -252,7 +255,7 @@ class CatalogGateTest(unittest.TestCase):
         tree.catalogs(
             entry("jobs.title", "Jobs", ""),
             entry("jobs.title", "Jobs", "Jobs"),
-            entry("jobs.title", "Jobs", "Commesse"),
+            entry("jobs.title", "Jobs", "Lavori"),
             fragment="clients",
         )
         self.assertIn(("duplicate", "jobs.title"), self.rules(tree))
@@ -316,6 +319,223 @@ class RealTreeTest(unittest.TestCase):
         result = checker.check(checker.REPOSITORY)
         self.assertEqual([str(f) for f in result.findings], [])
         self.assertGreater(result.counts["contexts"], 50)
+
+    def test_tk_32_identity_accepts_the_retired_grid_header_only_because_it_is_listed(self):
+        self.assertEqual(
+            checker.REMOVED_CONTEXTS, frozenset({"shell.grid.loaded", "help.topic.settings"})
+        )
+        findings = checker.identity_findings(checker.REPOSITORY, checker.IDENTITY_BASELINE)
+        self.assertEqual([str(f) for f in findings], [])
+        unlisted = checker.identity_findings(
+            checker.REPOSITORY, checker.IDENTITY_BASELINE, removed=frozenset())
+        self.assertEqual(
+            {(f.rule, f.context) for f in unlisted},
+            {("identity-changed", "shell.grid.loaded"), ("identity-changed", "help.topic.settings")},
+        )
+
+    def test_tk_32_restoring_the_retired_grid_header_fails_as_orphan(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        shutil.copytree(checker.REPOSITORY / "locales", root / "locales")
+        shutil.copytree(checker.REPOSITORY / "apps/gui/src", root / "apps/gui/src")
+        for relative, text in (
+            ("locales/fragments/shell.pot", entry("shell.grid.loaded", "{n} row loaded", ["", ""], plural="{n} rows loaded")),
+            ("locales/en/LC_MESSAGES/fragments/shell.po", entry("shell.grid.loaded", "{n} row loaded", ["{n} row loaded", "{n} rows loaded"], plural="{n} rows loaded")),
+            ("locales/it/LC_MESSAGES/fragments/shell.po", entry("shell.grid.loaded", "{n} row loaded", ["{n} riga caricata", "{n} righe caricate"], plural="{n} rows loaded")),
+        ):
+            with (root / relative).open("a", encoding="utf-8") as catalog:
+                catalog.write("\n" + text)
+        result = checker.check(root)
+        self.assertEqual(
+            {(f.rule, f.context) for f in result.findings if f.context == "shell.grid.loaded"},
+            {("orphan", "shell.grid.loaded")},
+        )
+
+
+class JobTermTest(unittest.TestCase):
+    """FR-32: the Italian term for Job is Lavoro (UI canon AM-17)."""
+
+    CONTEXT = "jobs.title"
+
+    def hits(self, tree):
+        return [f for f in tree.run().findings if f.rule == "job-term"]
+
+    def test_fr_32_each_retired_form_fails_with_file_and_line(self):
+        for word in ("Incarico", "Incarichi", "Commessa", "commesse", "INCARICHI"):
+            with self.subTest(word=word):
+                tree = clean_tree(self, italian=entry(self.CONTEXT, "Jobs", "Apri: %s." % word))
+                hits = self.hits(tree)
+                self.assertEqual([f.context for f in hits], [self.CONTEXT])
+                self.assertIn("locales/it/LC_MESSAGES/fragments/jobs.po:5: job-term", str(hits[0]))
+
+    def test_fr_32_elided_article_and_plural_forms_are_read(self):
+        tree = clean_tree(
+            self,
+            template=entry("jobs.n", "{n} job", ["", ""], plural="{n} jobs"),
+            english=entry("jobs.n", "{n} job", ["{n} job", "{n} jobs"], plural="{n} jobs"),
+            italian=entry("jobs.n", "{n} job", ["{n} lavoro", "{n} nell'incarico"], plural="{n} jobs"),
+            source='t.tr_plural("jobs.n");\n',
+        )
+        self.assertEqual([f.context for f in self.hits(tree)], ["jobs.n"])
+
+    def test_fr_28_compounds_and_neighbouring_words_pass(self):
+        for text in ("Note di lavoro", "Modalità di lavoro", "Stato del lavoro",
+                     "Area di lavoro", "Lavori", "incaricato", "commesso"):
+            with self.subTest(text=text):
+                tree = clean_tree(self, italian=entry(self.CONTEXT, "Jobs", text))
+                self.assertEqual(self.hits(tree), [])
+
+    def test_fr_32_msgid_english_and_comments_are_ignored(self):
+        tree = clean_tree(
+            self,
+            template=entry(self.CONTEXT, "Commessa", ""),
+            english=entry(self.CONTEXT, "Commessa", "Incarico"),
+            italian="# Commessa, incarico\n" + entry(self.CONTEXT, "Commessa", "Lavori"),
+        )
+        self.assertEqual(self.hits(tree), [])
+
+    def test_fr_32_gate_reads_the_shared_catalog(self):
+        tree = clean_tree(self, italian=entry(self.CONTEXT, "Jobs", "Lavori"),
+                          source='t.tr("jobs.title"); t.tr("shared.job");\n')
+        tree.write("locales/wordlegger.pot", HEADER + entry("shared.job", "Job", ""))
+        tree.write("locales/en/LC_MESSAGES/wordlegger.po", HEADER + entry("shared.job", "Job", "Job"))
+        tree.write("locales/it/LC_MESSAGES/wordlegger.po", HEADER + entry("shared.job", "Job", "Incarico"))
+        self.assertEqual(
+            [(f.context, f.path) for f in self.hits(tree)],
+            [("shared.job", "locales/it/LC_MESSAGES/wordlegger.po")],
+        )
+
+    def test_fr_32_reintroduced_term_in_the_real_catalogs_exits_non_zero(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        shutil.copytree(checker.REPOSITORY / "locales", root / "locales")
+        shutil.copytree(checker.REPOSITORY / checker.SOURCE_ROOT, root / checker.SOURCE_ROOT)
+        self.assertEqual([str(f) for f in checker.check(root).findings], [])
+        path = root / "locales/it/LC_MESSAGES/fragments/jobs.po"
+        lines = path.read_text(encoding="utf-8").split("\n")
+        start = lines.index('msgctxt "jobs.title"')
+        lines[start + 2] = 'msgstr "Commessa"'
+        path.write_text("\n".join(lines), encoding="utf-8")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = checker.main(["--root", str(root)])
+        self.assertEqual(status, 1)
+        self.assertIn("fragments/jobs.po:%d: job-term: jobs.title" % (start + 1), output.getvalue())
+
+
+class IdentityTest(unittest.TestCase):
+    """FR-29: the baseline of 22e3d4e against a copy of the real catalogs."""
+
+    CONTEXT = "jobs.title"
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        shutil.copytree(checker.REPOSITORY / "locales", self.root / "locales")
+        self.english = self.root / "locales/en/LC_MESSAGES/fragments/jobs.po"
+
+    def rewrite(self, pattern, replacement, languages=("en",)):
+        """Change the entry of CONTEXT in the copied jobs fragment."""
+        paths = checker.catalog_paths(self.root)["jobs"]
+        for language in languages:
+            text = paths[language].read_text(encoding="utf-8")
+            block = r'msgctxt "%s"\n(?:.+\n)+' % re.escape(self.CONTEXT)
+            entry_text = re.search(block, text).group()
+            changed = re.sub(pattern, replacement, entry_text, count=1)
+            self.assertNotEqual(changed, entry_text)
+            paths[language].write_text(text.replace(entry_text, changed), encoding="utf-8")
+
+    def findings(self, **options):
+        return checker.identity_findings(self.root, checker.IDENTITY_BASELINE, **options)
+
+    def assert_changed(self, findings, context, path):
+        self.assertEqual(
+            {(f.rule, f.context, f.path) for f in findings},
+            {("identity-changed", context, path)},
+        )
+        self.assertIn(path, str(findings[0]))
+        self.assertIn(context, str(findings[0]))
+
+    def test_fr_29_real_catalogs_pass_the_identity_rule(self):
+        self.assertEqual(
+            checker.identity_findings(checker.REPOSITORY, checker.IDENTITY_BASELINE), []
+        )
+
+    def test_fr_29_baseline_names_the_base_commit(self):
+        baseline = json.loads(checker.IDENTITY_BASELINE.read_text(encoding="utf-8"))
+        self.assertTrue(baseline["base_commit"].startswith("22e3d4e"))
+
+    def test_fr_29_changed_msgid_fails_naming_file_and_context(self):
+        self.rewrite(r'msgid "', 'msgid "X ')
+        self.assert_changed(
+            self.findings(), self.CONTEXT, "locales/en/LC_MESSAGES/fragments/jobs.po"
+        )
+
+    def test_fr_29_changed_msgid_of_the_template_fails(self):
+        self.rewrite(r'msgid "', 'msgid "X ', languages=("pot",))
+        self.assert_changed(self.findings(), self.CONTEXT, "locales/fragments/jobs.pot")
+
+    def test_fr_29_added_msgid_plural_fails(self):
+        self.rewrite(r'(msgid ".*"\n)', '\\1msgid_plural "Many"\n')
+        self.assert_changed(
+            self.findings(), self.CONTEXT, "locales/en/LC_MESSAGES/fragments/jobs.po"
+        )
+
+    def test_fr_29_changed_english_msgstr_fails(self):
+        self.rewrite(r'msgstr "', 'msgstr "X ')
+        self.assert_changed(
+            self.findings(), self.CONTEXT, "locales/en/LC_MESSAGES/fragments/jobs.po"
+        )
+
+    def test_fr_29_changed_italian_msgstr_passes(self):
+        self.rewrite(r'msgstr "', 'msgstr "X ', languages=("it",))
+        self.assertEqual(self.findings(), [])
+
+    def test_fr_29_new_context_passes(self):
+        with self.english.open("a", encoding="utf-8") as catalog:
+            catalog.write("\n" + entry("jobs.brand_new", "New", "New"))
+        self.assertEqual(self.findings(), [])
+
+    def test_fr_29_removed_context_not_listed_fails(self):
+        self.rewrite(r'msgctxt ".*"', 'msgctxt "jobs.renamed"', languages=("it", "en", "pot"))
+        findings = [
+            f for f in self.findings(removed=frozenset())
+            if f.context not in checker.REMOVED_CONTEXTS
+        ]
+        self.assertEqual(
+            {(f.rule, f.context) for f in findings}, {("identity-changed", self.CONTEXT)}
+        )
+        self.assertEqual(
+            {f.path for f in findings},
+            {
+                "locales/it/LC_MESSAGES/fragments/jobs.po",
+                "locales/en/LC_MESSAGES/fragments/jobs.po",
+                "locales/fragments/jobs.pot",
+            },
+        )
+
+    def test_fr_29_removed_context_on_the_list_passes(self):
+        self.rewrite(r'msgctxt ".*"', 'msgctxt "jobs.renamed"', languages=("it", "en", "pot"))
+        self.assertEqual(self.findings(removed=frozenset({self.CONTEXT}) | checker.REMOVED_CONTEXTS), [])
+
+    def run_main(self, *arguments):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = checker.main(["--root", str(self.root), *arguments])
+        return status, output.getvalue()
+
+    def test_fr_29_identity_option_reports_the_rule_and_exits_non_zero(self):
+        self.rewrite(r'msgstr "', 'msgstr "X ')
+        status, output = self.run_main("--identity")
+        self.assertEqual(status, 1)
+        self.assertIn("identity-changed: " + self.CONTEXT, output)
+
+    def test_fr_29_without_the_option_the_rule_does_not_run(self):
+        self.rewrite(r'msgstr "', 'msgstr "X ')
+        self.assertNotIn("identity-changed", self.run_main()[1])
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 //! currency, date and exposure and marks the total incomplete; no open position
 //! is the empty state; an export goes to the path the owner typed.
 
+use eframe::egui::{self, accesskit};
 use wl_backend_api::mock::MockBackend;
 use wl_backend_api::*;
 
@@ -160,7 +161,7 @@ struct Desk {
 impl Desk {
     fn new(language: Language) -> Self {
         let desk = Self {
-            screen: Screen::new(language),
+            screen: Screen::windowed(language, 1440.0, 900.0),
             model: Model::default(),
             backend: MockBackend::new(),
         };
@@ -549,4 +550,319 @@ fn realized_differences_carry_sign_and_word_beside_the_period_totals() {
     ] {
         assert!(frame.shows(text), "{text}: {:?}", frame.texts);
     }
+}
+
+// The three tables on the shared grid core (C38 to C40, C42): none of them
+// has a record to select, so all are read-only.
+
+/// The names of the rows, in tree order: the cells of a line, joined.
+fn rows_of(frame: &Frame) -> Vec<String> {
+    let line = |name: &&String| {
+        (name.starts_with("IV-") || name.starts_with("PY-")) && name.contains(", ")
+    };
+    frame.texts.iter().filter(line).cloned().collect()
+}
+
+/// Where the cell with this text is.
+fn cell(frame: &Frame, text: &str) -> egui::Rect {
+    let found = frame
+        .places
+        .iter()
+        .find(|(name, role, _)| name == text && *role == accesskit::Role::Label);
+    found
+        .unwrap_or_else(|| panic!("no cell {text}: {:?}", frame.texts))
+        .2
+}
+
+fn on_grid(frame: &Frame) -> bool {
+    let grids = frame.places.iter();
+    grids
+        .filter(|(_, role, _)| *role == accesskit::Role::Grid)
+        .any(|(_, _, rect)| Some(*rect) == frame.focus)
+}
+
+fn key(desk: &mut Desk, key: egui::Key) -> Frame {
+    let event = egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    desk.screen.frame(&mut desk.model, vec![event]);
+    desk.screen.settle(&mut desk.model)
+}
+
+fn click(desk: &mut Desk, at: egui::Pos2) -> Frame {
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let events = vec![egui::Event::PointerMoved(at), button(true), button(false)];
+    desk.screen.frame(&mut desk.model, events);
+    desk.screen.settle(&mut desk.model)
+}
+
+/// Tab by Tab until the grid has the focus.
+fn tab_to_grid(desk: &mut Desk) -> Frame {
+    for _ in 0..60 {
+        let frame = key(desk, egui::Key::Tab);
+        if on_grid(&frame) {
+            return frame;
+        }
+    }
+    panic!("Tab never reaches the grid");
+}
+
+/// How often Tab enters and stays in a grid over one round of the page.
+fn grid_stops(desk: &mut Desk) -> (usize, usize) {
+    let (mut entered, mut frames, mut was_on) = (0, 0, false);
+    let first = desk.screen.tr("accounts.tab.account");
+    let mut rounds = 0;
+    for _ in 0..120 {
+        let frame = key(desk, egui::Key::Tab);
+        if frame.focused == first {
+            rounds += 1;
+        }
+        match rounds {
+            0 => {}
+            1 => {
+                let on = on_grid(&frame);
+                entered += usize::from(on && !was_on);
+                frames += usize::from(on);
+                was_on = on;
+            }
+            _ => return (entered, frames),
+        }
+    }
+    panic!("Tab never comes round");
+}
+
+fn cell_header(frame: &Frame, title: &str) -> egui::Rect {
+    let found = frame
+        .places
+        .iter()
+        .find(|(name, role, _)| name == title && *role == accesskit::Role::ColumnHeader);
+    found.unwrap_or_else(|| panic!("no header {title}")).2
+}
+
+fn second_entry() -> AccountEntry {
+    AccountEntry {
+        record: reference(RecordKind::Payment, 6, "PY-6"),
+        flags: Vec::new(),
+        ..entry()
+    }
+}
+
+fn two_lines() -> (Desk, Frame) {
+    account_shown(
+        account(vec![balance()], 1, true),
+        vec![entry(), second_entry()],
+    )
+}
+
+fn loaded(desk: &Desk, frame: &Frame, count: u64) -> bool {
+    let texts = crate::i18n::catalog(desk.screen.language);
+    let n = count.to_string();
+    frame.shows(&texts.tr_plural("grid.footer.loaded", count, &[("n", &n)]))
+}
+
+/// No check column, no selection and nothing sent, whatever is done to a line.
+fn assert_read_only(desk: &mut Desk) {
+    let frame = tab_to_grid(desk);
+    let name = rows_of(&frame)[0].clone();
+    let first = cell(&frame, name.split(", ").next().expect("a first cell"));
+    click(desk, first.center());
+    click(desk, first.center());
+    for pressed in [egui::Key::Space, egui::Key::Enter] {
+        key(desk, pressed);
+    }
+    let frame = desk.screen.settle(&mut desk.model);
+    assert!(desk.screen.commands.is_empty());
+    assert_eq!(desk.screen.left, None);
+    let line = |name: &String| rows_of(&frame).contains(name);
+    assert!(!frame.checked.iter().any(line), "{:?}", frame.checked);
+}
+
+#[test]
+fn the_statement_lines_are_a_read_only_grid_with_one_tab_stop() {
+    let (mut desk, frame) = two_lines();
+    let rows = rows_of(&frame);
+    assert_eq!(rows.len(), 2, "{:?}", frame.texts);
+    assert!(rows[0].starts_with("IV-5, "), "{rows:?}");
+    assert!(rows[1].starts_with("PY-6, "), "{rows:?}");
+    let (first, second) = (cell(&frame, "IV-5"), cell(&frame, "PY-6"));
+    assert_eq!(second.center().y - first.center().y, 36.0, "one-line rows");
+    assert!(loaded(&desk, &frame, 2), "{:?}", frame.texts);
+    // The first cell starts the row: there is no lead column before it.
+    let title = cell_header(&frame, &desk.screen.tr("accounts.column.record"));
+    assert!(
+        (first.left() - title.left()).abs() < 12.0,
+        "{first:?} {title:?}"
+    );
+    // One Tab enters the grid and the next one leaves it.
+    assert_eq!(grid_stops(&mut desk), (1, 1));
+    assert_read_only(&mut desk);
+}
+
+#[test]
+fn realized_differences_and_valuation_positions_are_read_only_grids() {
+    let (mut desk, frame) = Desk::valued(Language::En, missing_rate());
+    assert_eq!(rows_of(&frame).len(), 1, "{:?}", frame.texts);
+    assert!(loaded(&desk, &frame, 1), "{:?}", frame.texts);
+    assert_eq!(grid_stops(&mut desk), (1, 1));
+    assert_read_only(&mut desk);
+
+    let (mut desk, frame) = realized_shown(vec![difference(7)], None);
+    assert_eq!(rows_of(&frame).len(), 1, "{:?}", frame.texts);
+    assert!(loaded(&desk, &frame, 1), "{:?}", frame.texts);
+    assert_eq!(grid_stops(&mut desk), (1, 1));
+    assert_read_only(&mut desk);
+}
+
+fn difference(n: u8) -> RealizedFxRow {
+    RealizedFxRow {
+        settlement: SettlementId(id(n)),
+        kind: SettlementKindView::PaymentAllocation,
+        client: ClientId(id(1)),
+        effective_on: day("2026-12-02"),
+        document: reference(RecordKind::Invoice, n, &format!("IV-{n}")),
+        movement: None,
+        document_rate: None,
+        movement_rate: None,
+        amount: known("30.00"),
+        cause: RealizedCause::Posting,
+        policy: "fin-alloc/1".to_owned(),
+    }
+}
+
+fn realized_shown(rows: Vec<RealizedFxRow>, next: Option<&str>) -> (Desk, Frame) {
+    let mut desk = Desk::new(Language::En);
+    desk.press("accounts.tab.realized");
+    desk.backend.queue("financial_summary", ok(empty_summary()));
+    let first = Page {
+        rows,
+        next: next.map(|cursor| Cursor(cursor.to_owned())),
+        total: None,
+    };
+    desk.backend.queue("realized_fx", ok(first));
+    let frame = desk.press("accounts.show");
+    (desk, frame)
+}
+
+#[test]
+fn a_list_without_rows_draws_no_grid() {
+    let (desk, frame) = realized_shown(Vec::new(), None);
+    assert!(
+        desk.shows(&frame, "accounts.realized.none"),
+        "{:?}",
+        frame.texts
+    );
+    assert!(rows_of(&frame).is_empty());
+    assert!(!frame.shows("loaded"), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "accounts.column.difference"));
+}
+
+#[test]
+fn a_failed_first_page_offers_retry_and_is_not_the_empty_state() {
+    let mut desk = Desk::new(Language::En);
+    desk.press("accounts.tab.realized");
+    desk.backend.queue("financial_summary", ok(empty_summary()));
+    desk.backend.queue(
+        "realized_fx",
+        Err::<Page<RealizedFxRow>, _>(BackendError::Busy),
+    );
+    let frame = desk.press("accounts.show");
+    assert!(desk.shows(&frame, "shell.state.retry"), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "accounts.realized.none"));
+    assert!(rows_of(&frame).is_empty());
+    assert!(!frame.shows("loaded"), "{:?}", frame.texts);
+}
+
+#[test]
+fn a_failed_later_page_keeps_the_rows_under_the_error() {
+    let (mut desk, frame) = realized_shown(vec![difference(7)], Some("next"));
+    assert!(desk.shows(&frame, "grid.footer.more"), "{:?}", frame.texts);
+    desk.backend.queue(
+        "realized_fx",
+        Err::<Page<RealizedFxRow>, _>(BackendError::Busy),
+    );
+    let frame = desk.press("grid.footer.more");
+    assert!(desk.shows(&frame, "shell.state.retry"), "{:?}", frame.texts);
+    let rows = rows_of(&frame);
+    assert_eq!(rows.len(), 1, "{:?}", frame.texts);
+    assert!(loaded(&desk, &frame, 1), "{:?}", frame.texts);
+    let retry = desk.screen.tr("shell.state.retry");
+    let retry = frame.button(&retry).expect("Retry");
+    let line = cell(&frame, "IV-7");
+    assert!(retry.bottom() <= line.top(), "{retry:?} {line:?}");
+}
+
+#[test]
+fn a_next_page_is_appended_in_the_backend_order() {
+    let (mut desk, _) = realized_shown(vec![difference(8)], Some("next"));
+    desk.backend.queue("realized_fx", page(vec![difference(7)]));
+    let frame = desk.press("grid.footer.more");
+    let names = rows_of(&frame);
+    assert!(
+        names[0].starts_with("IV-8, ") && names[1].starts_with("IV-7, "),
+        "{names:?}"
+    );
+    assert!(loaded(&desk, &frame, 2), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "grid.footer.more"));
+}
+
+#[test]
+fn a_column_header_offers_no_sort() {
+    let (mut desk, frame) = two_lines();
+    let before = rows_of(&frame);
+    let title = desk.screen.tr("accounts.column.record");
+    let header = cell_header(&frame, &title);
+    let frame = click(&mut desk, header.center());
+    assert_eq!(rows_of(&frame), before, "a header click reorders nothing");
+    assert!(desk.screen.commands.is_empty());
+}
+
+#[test]
+fn the_tables_use_neither_the_legacy_grid_nor_an_index_intent() {
+    for source in [include_str!("view.rs"), include_str!("model.rs")] {
+        for gone in [
+            "grid::legacy",
+            "grid::show(",
+            "GridEvent",
+            "Column::",
+            "Option<usize>",
+        ] {
+            assert!(!source.contains(gone), "{gone}");
+        }
+    }
+}
+
+#[test]
+fn the_keys_move_the_cursor_and_a_reread_list_starts_without_one() {
+    let (mut desk, _) = two_lines();
+    tab_to_grid(&mut desk);
+    for (pressed, line) in [
+        (egui::Key::ArrowDown, 0),
+        (egui::Key::End, 1),
+        (egui::Key::Home, 0),
+        (egui::Key::ArrowDown, 1),
+    ] {
+        key(&mut desk, pressed);
+        assert_eq!(
+            desk.model.tables.activity.cursor(),
+            Some(line),
+            "{pressed:?}"
+        );
+    }
+    desk.model.invalidate_reports();
+    let view = account(vec![balance()], 1, true);
+    desk.backend.queue("client_account", ok(view));
+    desk.backend
+        .queue("account_activity", page(vec![second_entry()]));
+    let frame = desk.sync();
+    assert_eq!(rows_of(&frame).len(), 1, "{:?}", frame.texts);
+    assert_eq!(desk.model.tables.activity.cursor(), None);
 }

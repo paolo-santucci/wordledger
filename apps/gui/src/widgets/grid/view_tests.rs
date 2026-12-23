@@ -15,10 +15,12 @@ use super::layout::{ColumnDef, ColumnIntent, RESIZE_STEP};
 use super::model::{ColumnSpec, GridModel};
 use super::view::{
     self, BulkAction, Cell, ColumnInfo, DateChip, ExportScope, GridAction, GridRows, GridSpec,
-    GroupHeader,
+    GroupHeader, PaintCell, RowPaint, SelectionMode,
 };
 use super::view_bar::{self, ApplyRefusal, EncodedQuery, ViewBarAction, ViewCall, ViewCodec};
 use crate::i18n::{Catalog, catalog};
+use crate::widgets::palette::{self, ColorRole, Role};
+use crate::widgets::status::Tone;
 
 const SALT: &str = "jobs";
 
@@ -134,6 +136,10 @@ struct Harness {
     time: f64,
     modifiers: egui::Modifiers,
     with_date: bool,
+    /// What the last frame painted.
+    shapes: Vec<egui::epaint::ClippedShape>,
+    /// The nodes of the last frame, with their ids.
+    tree: Vec<(accesskit::NodeId, accesskit::Node)>,
 }
 
 type Actions = Vec<GridAction<JobQuery, u32>>;
@@ -150,6 +156,8 @@ impl Harness {
             time: 0.0,
             modifiers: egui::Modifiers::NONE,
             with_date: false,
+            shapes: Vec::new(),
+            tree: Vec::new(),
         };
         harness.frame(Vec::new());
         harness
@@ -199,9 +207,29 @@ impl Harness {
                 actions.extend(view::show(ui, model, rows, &spec));
             });
         });
+        self.shapes = output.shapes;
         let update = output.platform_output.accesskit_update.expect("a tree");
+        self.tree = update.nodes.clone();
         let nodes = update.nodes.into_iter().map(|(_, node)| node).collect();
         (actions, nodes)
+    }
+
+    /// Gives the row area the keyboard focus, with the cursor on this row: the
+    /// grid is one Tab stop, so no row takes the focus itself.
+    fn focus_row(&mut self, record: u32) {
+        self.model.core_mut().set_cursor(Some(record));
+        self.focus(view::body_id(SALT));
+    }
+
+    /// The name of the row or group the grid keeps as its active descendant.
+    fn cursor_label(&self) -> Option<String> {
+        let (_, grid) = self
+            .tree
+            .iter()
+            .find(|(_, node)| node.role() == accesskit::Role::Grid)?;
+        let wanted = grid.active_descendant()?;
+        let (_, row) = self.tree.iter().find(|(id, _)| *id == wanted)?;
+        row.label().map(str::to_owned)
     }
 
     /// Gives the control the keyboard focus and lets the grid see it.
@@ -482,7 +510,9 @@ fn fr_ux_02_view_group_headers_show_backend_counts_and_collapse_by_keyboard() {
     let shown = labels(&nodes);
     assert!(shown.iter().any(|text| text == "Open, 3 rows"), "{shown:?}");
     assert!(shown.iter().any(|text| text == "Done, 7 rows"), "{shown:?}");
-    harness.focus(view::group_id(SALT, "Open"));
+    // The grid is one Tab stop: the cursor reaches the group header by Home.
+    harness.focus(view::body_id(SALT));
+    harness.key(egui::Key::Home, egui::Modifiers::NONE);
     harness.rows.drawn.borrow_mut().clear();
     harness.key(egui::Key::Enter, egui::Modifiers::NONE);
     assert!(harness.model.is_group_collapsed("Open"));
@@ -713,12 +743,170 @@ fn fr_ux_02_view_the_row_checkbox_selects_and_enter_opens_by_record_id() {
     let mut harness = Harness::new(Fake::new(10));
     harness.click(&format!("Select {}", row_name(3)));
     assert!(harness.model.selection().contains(&4));
-    harness.focus(view::row_id(SALT, &6u32));
+    // The grid is one Tab stop: the cursor reaches row 6 by Home and Down.
+    harness.focus(view::body_id(SALT));
+    harness.key(egui::Key::Home, egui::Modifiers::NONE);
+    for _ in 0..5 {
+        harness.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
+    }
     let actions = harness.key(egui::Key::Enter, egui::Modifiers::NONE);
     assert!(
         actions.contains(&GridAction::Open(6)),
         "{} actions",
         actions.len()
+    );
+}
+
+fn none() -> egui::Modifiers {
+    egui::Modifiers::NONE
+}
+
+/// Frames for the scroll that a move asks for to settle.
+fn settle(harness: &mut Harness) {
+    for _ in 0..12 {
+        harness.frame(Vec::new());
+    }
+}
+
+#[test]
+fn nfr_07_view_the_rows_are_not_tab_stops_and_the_body_is_the_one() {
+    let mut harness = Harness::new(Fake::new(200));
+    let (_, nodes) = harness.frame(Vec::new());
+    let stops = |role| {
+        nodes
+            .iter()
+            .filter(|node| node.role() == role && node.supports_action(accesskit::Action::Focus))
+            .count()
+    };
+    assert_eq!(stops(accesskit::Role::Row), 0, "a row is not a Tab stop");
+    assert_eq!(stops(accesskit::Role::Grid), 1, "the row area is the stop");
+    let grid = nodes
+        .iter()
+        .find(|node| node.role() == accesskit::Role::Grid)
+        .expect("a grid node");
+    assert_eq!(grid.label(), Some("Jobs"), "named after its module");
+}
+
+#[test]
+fn nfr_07_view_down_home_end_and_pages_reach_every_row_not_only_the_first_screen() {
+    let mut harness = Harness::new(Fake::new(500));
+    harness.focus(view::body_id(SALT));
+    harness.key(egui::Key::ArrowDown, none());
+    assert_eq!(harness.model.core().cursor(), Some(&1), "the first row");
+    harness.key(egui::Key::ArrowDown, none());
+    assert_eq!(harness.model.core().cursor(), Some(&2));
+    harness.key(egui::Key::ArrowUp, none());
+    assert_eq!(harness.model.core().cursor(), Some(&1));
+    harness.key(egui::Key::End, none());
+    assert_eq!(harness.model.core().cursor(), Some(&500), "the last row");
+    harness.rows.drawn.borrow_mut().clear();
+    settle(&mut harness);
+    assert!(harness.rows.drawn.borrow().contains(&499), "scrolled to it");
+    assert_eq!(harness.cursor_label(), Some(row_name(499)));
+    harness.key(egui::Key::Home, none());
+    assert_eq!(harness.model.core().cursor(), Some(&1));
+    harness.key(egui::Key::PageDown, none());
+    let paged = *harness.model.core().cursor().expect("a cursor");
+    assert!(
+        (3..=60).contains(&paged),
+        "a page, not a row or the end: {paged}"
+    );
+    harness.key(egui::Key::PageUp, none());
+    assert_eq!(harness.model.core().cursor(), Some(&1));
+    harness.key(egui::Key::ArrowUp, none());
+    assert_eq!(harness.model.core().cursor(), Some(&1), "no wrapping");
+}
+
+#[test]
+fn nfr_07_view_space_toggles_and_enter_opens_the_cursor_row() {
+    let mut harness = Harness::new(Fake::new(20));
+    harness.focus(view::body_id(SALT));
+    harness.key(egui::Key::ArrowDown, none());
+    harness.key(egui::Key::Space, none());
+    assert!(harness.model.selection().contains(&1));
+    harness.key(egui::Key::ArrowDown, none());
+    harness.key(egui::Key::Space, none());
+    let both: Vec<_> = harness.model.selection().ids().copied().collect();
+    assert_eq!(both, [1, 2], "Space toggles and keeps the others");
+    harness.key(egui::Key::Space, none());
+    assert!(!harness.model.selection().contains(&2));
+    let actions = harness.key(egui::Key::Enter, none());
+    assert!(
+        actions.contains(&GridAction::Open(2)),
+        "{} actions",
+        actions.len()
+    );
+}
+
+#[test]
+fn nfr_07_view_a_row_name_carries_the_selected_state() {
+    let mut harness = Harness::new(Fake::new(20));
+    harness.focus(view::body_id(SALT));
+    harness.key(egui::Key::ArrowDown, none());
+    harness.key(egui::Key::Space, none());
+    let (_, nodes) = harness.frame(Vec::new());
+    let state = |index: usize| {
+        let name = row_name(index);
+        let node = nodes
+            .iter()
+            .find(|node| node.label() == Some(name.as_str()));
+        node.map(|node| (node.role(), node.is_selected()))
+    };
+    assert_eq!(state(0), Some((accesskit::Role::Row, Some(true))));
+    assert_eq!(state(1), Some((accesskit::Role::Row, Some(false))));
+}
+
+#[test]
+fn nfr_07_view_group_headers_are_on_the_walk_not_tab_stops() {
+    let mut harness = Harness::new(Fake::new(10));
+    harness
+        .model
+        .set_group(&column("status"))
+        .expect("sortable");
+    let (_, nodes) = harness.frame(Vec::new());
+    let focusable = nodes
+        .iter()
+        .filter(|node| node.label().is_some_and(|name| name.starts_with("Open, 3")))
+        .any(|node| node.supports_action(accesskit::Action::Focus));
+    assert!(!focusable, "a group header is not a Tab stop");
+    harness.focus(view::body_id(SALT));
+    harness.key(egui::Key::Home, none());
+    assert_eq!(harness.cursor_label().as_deref(), Some("Open, 3 rows"));
+    harness.key(egui::Key::ArrowDown, none());
+    assert_eq!(harness.cursor_label(), Some(row_name(0)));
+    harness.key(egui::Key::End, none());
+    assert_eq!(harness.cursor_label(), Some(row_name(9)));
+    harness.key(egui::Key::PageUp, none());
+    harness.key(egui::Key::Home, none());
+    harness.key(egui::Key::Space, none());
+    assert!(harness.model.is_group_collapsed("Open"), "Space folds it");
+    harness.key(egui::Key::ArrowDown, none());
+    assert_eq!(harness.cursor_label().as_deref(), Some("Done, 7 rows"));
+}
+
+#[test]
+fn nfr_07_view_a_double_click_opens_the_row() {
+    let mut harness = Harness::new(Fake::new(10));
+    let at = harness.row_rect(3).center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut asked = harness.frame(vec![egui::Event::PointerMoved(at)]).0;
+    for pressed in [true, false, true, false] {
+        asked.extend(harness.frame(vec![button(pressed)]).0);
+    }
+    assert!(
+        asked.contains(&GridAction::Open(3)),
+        "{} actions",
+        asked.len()
+    );
+    assert_eq!(
+        harness.model.core().cursor(),
+        Some(&3),
+        "the cursor follows"
     );
 }
 
@@ -861,4 +1049,580 @@ fn fr_ux_02_view_the_bar_applies_updates_and_deletes_only_after_the_confirmation
             expected_revision: 3
         })
     );
+}
+
+/// A painted shape of one row, as the tests read it.
+struct Painted {
+    rect: egui::Rect,
+    fill: egui::Color32,
+    stroke: egui::Stroke,
+    /// The words and their colour, for a text.
+    text: Option<(String, egui::Color32)>,
+    /// An open line, as the check mark of a checked box is.
+    line: bool,
+}
+
+impl Painted {
+    fn of(shape: &egui::Shape) -> Option<Self> {
+        let mut painted = Self {
+            rect: shape.visual_bounding_rect(),
+            fill: egui::Color32::TRANSPARENT,
+            stroke: egui::Stroke::NONE,
+            text: None,
+            line: false,
+        };
+        match shape {
+            egui::Shape::Rect(rect) => {
+                painted.rect = rect.rect;
+                painted.fill = rect.fill;
+                painted.stroke = rect.stroke;
+            }
+            egui::Shape::Text(text) => {
+                let format = text.galley.job.sections.first().map(|s| s.format.color);
+                let colour =
+                    text.override_text_color
+                        .or(format)
+                        .map_or(text.fallback_color, |colour| {
+                            if colour == egui::Color32::PLACEHOLDER {
+                                text.fallback_color
+                            } else {
+                                colour
+                            }
+                        });
+                painted.text = Some((text.galley.text().to_owned(), colour));
+            }
+            egui::Shape::Path(path) => painted.line = !path.closed,
+            egui::Shape::LineSegment { .. } => {}
+            _ => return None,
+        }
+        Some(painted)
+    }
+}
+
+fn flatten(shape: &egui::Shape, found: &mut Vec<Painted>) {
+    match shape {
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| flatten(shape, found)),
+        other => found.extend(Painted::of(other)),
+    }
+}
+
+/// The shapes drawn inside `row`, in paint order.
+fn inside(shapes: &[egui::epaint::ClippedShape], row: egui::Rect) -> Vec<Painted> {
+    let mut found = Vec::new();
+    for clipped in shapes {
+        flatten(&clipped.shape, &mut found);
+    }
+    found.retain(|painted| {
+        row.contains(painted.rect.center()) && painted.rect.height() <= row.height()
+    });
+    found
+}
+
+fn role(role: ColorRole, dark: bool) -> egui::Color32 {
+    Role::of_role(role).of(dark)
+}
+
+fn is_fill(painted: &Painted, dark: bool) -> bool {
+    painted.fill == role(ColorRole::Selection, dark)
+}
+
+fn is_marker(painted: &Painted, row: egui::Rect, dark: bool) -> bool {
+    painted.fill == role(ColorRole::Accent, dark)
+        && painted.rect.width() == 3.0
+        && painted.rect.left() == row.left()
+        && painted.rect.height() == row.height()
+}
+
+/// The mark of a checked box or the check glyph, in the lead column.
+fn is_check(painted: &Painted, row: egui::Rect, dark: bool) -> bool {
+    let accent = role(ColorRole::Accent, dark);
+    let leading = painted.rect.center().x < row.left() + 36.0;
+    let glyph = painted
+        .text
+        .as_ref()
+        .is_some_and(|(text, colour)| text == "\u{2713}" && *colour == accent);
+    leading && (glyph || painted.line)
+}
+
+/// WCAG 2.1 relative luminance.
+fn luminance(colour: egui::Color32) -> f64 {
+    let channel = |value: u8| {
+        let value = f64::from(value) / 255.0;
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(colour.r()) + 0.7152 * channel(colour.g()) + 0.0722 * channel(colour.b())
+}
+
+fn contrast(first: egui::Color32, second: egui::Color32) -> f64 {
+    let (first, second) = (luminance(first), luminance(second));
+    (first.max(second) + 0.05) / (first.min(second) + 0.05)
+}
+
+/// The colour as a greyscale display shows it (Rec. 601 luma).
+fn grey(colour: egui::Color32) -> egui::Color32 {
+    let luma = 0.299 * f32::from(colour.r())
+        + 0.587 * f32::from(colour.g())
+        + 0.114 * f32::from(colour.b());
+    egui::Color32::from_gray(luma.round() as u8)
+}
+
+impl Harness {
+    fn themed(rows: Fake, dark: bool) -> Self {
+        let mut harness = Self::new(rows);
+        palette::install(&harness.ctx);
+        harness.ctx.set_theme(if dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        harness.frame(Vec::new());
+        harness.frame(Vec::new());
+        harness
+    }
+
+    fn row_rect(&self, record: u32) -> egui::Rect {
+        self.ctx
+            .read_response(view::row_id(SALT, &record))
+            .unwrap_or_else(|| panic!("row {record} is not drawn"))
+            .rect
+    }
+
+    fn painted(&mut self, record: u32) -> Vec<Painted> {
+        self.frame(Vec::new());
+        inside(&self.shapes, self.row_rect(record))
+    }
+
+    fn select(&mut self, records: impl IntoIterator<Item = u32>) {
+        self.model
+            .selection_mut()
+            .select_all(records)
+            .expect("under the cap");
+        // The selection bar moves the rows down.
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+    }
+
+    fn hover(&mut self, record: u32) {
+        let at = self.row_rect(record).center();
+        self.frame(vec![egui::Event::PointerMoved(at)]);
+    }
+}
+
+#[test]
+fn fr_01_a_selected_row_has_the_full_fill_the_marker_and_the_check() {
+    for dark in [false, true] {
+        let mut harness = Harness::themed(Fake::new(3), dark);
+        harness.select([2]);
+        for record in 1..=3 {
+            let row = harness.row_rect(record);
+            let shapes = harness.painted(record);
+            let found = [
+                shapes.iter().any(|shape| is_fill(shape, dark)),
+                shapes.iter().any(|shape| is_marker(shape, row, dark)),
+                shapes.iter().any(|shape| is_check(shape, row, dark)),
+            ];
+            assert_eq!(found, [record == 2; 3], "row {record}, dark {dark}");
+        }
+        harness.model.selection_mut().clear();
+        let row = harness.row_rect(2);
+        let cleared = harness.painted(2);
+        assert!(!cleared.iter().any(|shape| is_fill(shape, dark)
+            || is_marker(shape, row, dark)
+            || is_check(shape, row, dark)));
+    }
+}
+
+#[test]
+fn fr_02_the_focus_outline_stays_on_top_of_selection_and_hover() {
+    for dark in [false, true] {
+        let mut harness = Harness::themed(Fake::new(3), dark);
+        harness.select([2]);
+        harness.focus_row(2);
+        harness.hover(2);
+        let row = harness.row_rect(2);
+        let shapes = harness.painted(2);
+        let tint = harness
+            .ctx
+            .style_of(harness.ctx.theme())
+            .visuals
+            .widgets
+            .hovered
+            .weak_bg_fill
+            .gamma_multiply(0.5);
+        let at = |wanted: &dyn Fn(&Painted) -> bool| shapes.iter().position(wanted);
+        let fill = at(&|shape| is_fill(shape, dark)).expect("the fill");
+        let hover = at(&|shape| shape.fill == tint).expect("the hover tint");
+        let marker = at(&|shape| is_marker(shape, row, dark)).expect("the marker");
+        assert!(
+            at(&|shape| is_check(shape, row, dark)).is_some(),
+            "the check"
+        );
+        assert!(fill < hover && hover < marker, "{fill} {hover} {marker}");
+        let last = shapes.last().expect("shapes");
+        let outline = egui::Stroke::new(2.0_f32, role(ColorRole::Focus, dark));
+        assert_eq!(last.stroke, outline, "dark {dark}");
+        assert_eq!(last.rect, row.shrink(1.0));
+    }
+}
+
+#[test]
+fn fr_02_a_focused_row_that_is_not_selected_has_the_outline_only() {
+    let mut harness = Harness::themed(Fake::new(3), false);
+    harness.focus_row(2);
+    let row = harness.row_rect(2);
+    let shapes = harness.painted(2);
+    assert!(!shapes.iter().any(|shape| is_fill(shape, false)
+        || is_marker(shape, row, false)
+        || is_check(shape, row, false)));
+    let outline = egui::Stroke::new(2.0_f32, role(ColorRole::Focus, false));
+    assert_eq!(shapes.last().expect("shapes").stroke, outline);
+}
+
+#[test]
+fn nfr_01_the_selected_row_meets_contrast_in_both_themes_and_in_grey() {
+    for dark in [false, true] {
+        let mut harness = Harness::themed(Fake::new(3), dark);
+        harness.select([2]);
+        let row = harness.row_rect(2);
+        let shapes = harness.painted(2);
+        let fill = shapes
+            .iter()
+            .find(|shape| is_fill(shape, dark))
+            .expect("the fill")
+            .fill;
+        let marker = shapes
+            .iter()
+            .find(|shape| is_marker(shape, row, dark))
+            .expect("the marker")
+            .fill;
+        let text = shapes
+            .iter()
+            .filter_map(|shape| shape.text.as_ref())
+            .find(|(text, _)| text == "Job 1")
+            .expect("the name cell")
+            .1;
+        let hovered = role(ColorRole::Subtle, dark).gamma_multiply(0.5);
+        let under_pointer = fill.blend(hovered);
+        for background in [fill, under_pointer] {
+            // The check and the focus outline share the marker's colour or are
+            // the same role value; each is measured.
+            for mark in [marker, role(ColorRole::Focus, dark)] {
+                assert!(contrast(mark, background) >= 3.0, "dark {dark}");
+                assert!(contrast(grey(mark), grey(background)) >= 3.0, "dark {dark}");
+            }
+            assert!(contrast(text, background) >= 4.5, "dark {dark}");
+        }
+    }
+}
+
+#[test]
+fn fr_01_every_selected_row_is_marked_at_the_selection_cap() {
+    let mut harness = Harness::themed(Fake::new(500), false);
+    harness.select(1..=500);
+    harness.frame(Vec::new());
+    let drawn: Vec<u32> = (1..=500)
+        .filter(|record| {
+            harness
+                .ctx
+                .read_response(view::row_id(SALT, record))
+                .is_some()
+        })
+        .collect();
+    assert!(drawn.len() >= 5, "{drawn:?}");
+    // The last drawn row may be cut by the viewport.
+    for record in &drawn[..drawn.len() - 1] {
+        let row = harness.row_rect(*record);
+        let shapes = harness.painted(*record);
+        assert!(shapes.iter().any(|shape| is_marker(shape, row, false)));
+        assert!(shapes.iter().any(|shape| is_check(shape, row, false)));
+    }
+}
+
+/// Paints one row of the shared painter and returns its shapes and the values
+/// the accessibility tree reads.
+fn paint_one(row: &RowPaint) -> (Vec<Painted>, Vec<String>) {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    palette::install(&ctx);
+    ctx.set_theme(egui::Theme::Light);
+    let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 36.0));
+    let mut output = egui::FullOutput::default();
+    for _ in 0..2 {
+        output = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| view::paint_row(ui, rect, row));
+        });
+    }
+    let update = output.platform_output.accesskit_update.expect("a tree");
+    let nodes: Vec<_> = update.nodes.into_iter().map(|(_, node)| node).collect();
+    (inside(&output.shapes, rect), labels(&nodes))
+}
+
+fn plain_row(mode: SelectionMode, selected: bool, cells: &[PaintCell]) -> RowPaint<'_> {
+    RowPaint {
+        selected,
+        hovered: false,
+        focused: false,
+        check_focused: false,
+        mode,
+        cells,
+    }
+}
+
+#[test]
+fn fr_01_a_single_selection_marks_the_row_with_a_check_glyph() {
+    let row = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 36.0));
+    for selected in [true, false] {
+        let (shapes, _) = paint_one(&plain_row(SelectionMode::Single, selected, &[]));
+        let glyph = shapes.iter().any(|shape| is_check(shape, row, false));
+        assert_eq!(glyph, selected);
+        assert!(!shapes.iter().any(|shape| shape.line), "no check box");
+    }
+}
+
+#[test]
+fn fr_10_each_status_tone_draws_its_own_mark_and_the_words() {
+    let tones = [Tone::Neutral, Tone::Success, Tone::Warning, Tone::Danger];
+    let mut marks = BTreeSet::new();
+    for tone in tones {
+        for words in ["Open", ""] {
+            let cells = [PaintCell {
+                cell: Cell::status(tone, words),
+                width: 200.0,
+                numeric: false,
+            }];
+            let (shapes, spoken) = paint_one(&plain_row(SelectionMode::Single, false, &cells));
+            let shown = format!("{} {words}", tone.mark());
+            assert!(
+                shapes
+                    .iter()
+                    .filter_map(|shape| shape.text.as_ref())
+                    .any(|(text, _)| *text == shown),
+                "{shown:?}"
+            );
+            assert!(spoken.contains(&shown), "{spoken:?}");
+        }
+        marks.insert(tone.mark());
+    }
+    assert_eq!(marks.len(), 4);
+}
+
+/// The Jobs and Invoices windows over the query layer: the reads they emit are
+/// the ones they emitted at 22e3d4e (FR-04), written out here as literals.
+mod window_regression {
+    use wl_backend_api::mock::MockBackend;
+    use wl_backend_api::*;
+
+    use crate::features::catalog::harness::{Frame, Screen};
+    use crate::features::{Feature, invoices, jobs};
+    use crate::worker::Command;
+
+    fn id(n: u8) -> RecordId {
+        RecordId::from_bytes([n; 16])
+    }
+
+    /// Page one of three rows holds two and offers the rest; page two ends it.
+    fn page<T>(rows: Vec<T>, first: bool) -> Page<T> {
+        Page {
+            rows,
+            next: first.then(|| Cursor("p2".to_owned())),
+            total: Some(3),
+        }
+    }
+
+    fn eur(amount: &str) -> Amount {
+        Amount {
+            currency: "EUR".to_owned(),
+            amount: amount.to_owned(),
+        }
+    }
+
+    fn job(n: u8) -> jobs::worker::Listed {
+        jobs::worker::Listed {
+            row: JobRow {
+                id: JobId(id(n)),
+                code: format!("JB-{n}"),
+                name: format!("Job {n}"),
+                client: ClientId(id(1)),
+                project: None,
+                deadline_at: None,
+                status: Coded {
+                    value: Some(WorkStatus::Open),
+                    code: "open".to_owned(),
+                    needs_review: false,
+                },
+                total: eur("85.00"),
+                revision: 1,
+                billing: JobBilling::Unbilled,
+            },
+            client: "Aster".to_owned(),
+        }
+    }
+
+    fn invoice(n: u8) -> InvoiceRow {
+        InvoiceRow {
+            id: RecordRef {
+                kind: RecordKind::Invoice,
+                id: id(n),
+                code: Some(format!("IV-{n}")),
+                number: Some(format!("2026-000{n}")),
+            },
+            client: ClientId(id(1)),
+            client_name: "Aster".to_owned(),
+            status: DocumentStatus::Issued,
+            settlement: None,
+            overdue: false,
+            currency: "EUR".to_owned(),
+            issue_on: None,
+            due_on: None,
+            total: Some(eur("85.00")),
+            outstanding: None,
+            flags: Vec::new(),
+            revision: 1,
+        }
+    }
+
+    type Asked<Q> = Vec<(Q, Option<Cursor>)>;
+
+    fn sync_jobs(
+        screen: &mut Screen,
+        model: &mut jobs::model::Model,
+        asked: &mut Asked<JobQuery>,
+    ) -> Frame {
+        loop {
+            let frame = screen.settle(model);
+            let commands = std::mem::take(&mut screen.commands);
+            if commands.is_empty() {
+                return frame;
+            }
+            for command in commands {
+                let Command::Jobs(tag, jobs::worker::Request::List { query, cursor }) = command
+                else {
+                    panic!("only job list reads");
+                };
+                let first = cursor.is_none();
+                let rows = if first {
+                    vec![job(1), job(2)]
+                } else {
+                    vec![job(3)]
+                };
+                asked.push((query, cursor));
+                model.apply(tag, Ok(jobs::worker::Reply::Page(page(rows, first))));
+            }
+        }
+    }
+
+    fn sync_invoices(
+        screen: &mut Screen,
+        model: &mut invoices::model::Model,
+        asked: &mut Asked<InvoiceQuery>,
+    ) -> Frame {
+        let backend = MockBackend::new();
+        loop {
+            let frame = screen.settle(model);
+            let commands = std::mem::take(&mut screen.commands);
+            if commands.is_empty() {
+                return frame;
+            }
+            for command in commands {
+                let Command::Invoices(tag, request) = command else {
+                    panic!("only invoice reads");
+                };
+                let invoices::worker::Request::List { query, cursor } = &request else {
+                    panic!("only invoice list reads: {request:?}");
+                };
+                let first = cursor.is_none();
+                let rows = if first {
+                    vec![invoice(1), invoice(2)]
+                } else {
+                    vec![invoice(3)]
+                };
+                asked.push((query.clone(), cursor.clone()));
+                backend.queue("list_invoices", Ok(page(rows, first)));
+                model.apply(tag, invoices::worker::handle(&backend, request));
+            }
+        }
+    }
+
+    fn press(screen: &mut Screen, model: &mut impl Feature, context: &'static str) {
+        let name = screen.tr(context);
+        screen.press(model, &name);
+    }
+
+    #[test]
+    fn fr_04_jobs_window_sort_filter_and_load_more_emit_the_base_reads() {
+        let mut screen = Screen::new(Language::En);
+        let mut model = jobs::model::Model::default();
+        let mut asked = Vec::new();
+        sync_jobs(&mut screen, &mut model, &mut asked);
+        press(&mut screen, &mut model, "field.job.deadline_at");
+        sync_jobs(&mut screen, &mut model, &mut asked);
+        press(&mut screen, &mut model, "jobs.status.completed");
+        let filtered = sync_jobs(&mut screen, &mut model, &mut asked);
+        assert!(filtered.shows("2 of 3 rows loaded"), "{:?}", filtered.texts);
+        press(&mut screen, &mut model, "grid.footer.more");
+        let more = sync_jobs(&mut screen, &mut model, &mut asked);
+        assert!(more.shows("3 of 3 rows loaded"), "{:?}", more.texts);
+
+        let sorted = JobQuery {
+            sort: SortSpec {
+                group: None,
+                key: JobSortKey::DeadlineAt,
+                direction: Direction::Desc,
+            },
+            ..JobQuery::default()
+        };
+        let completed = JobQuery {
+            status: Some(WorkStatus::Completed),
+            ..sorted.clone()
+        };
+        let expected = [
+            (JobQuery::default(), None),
+            (sorted, None),
+            (completed.clone(), None),
+            (completed, Some(Cursor("p2".to_owned()))),
+        ];
+        assert_eq!(asked, expected);
+    }
+
+    #[test]
+    fn fr_04_invoices_window_sort_filter_and_load_more_emit_the_base_reads() {
+        let mut screen = Screen::new(Language::En);
+        let mut model = invoices::model::Model::default();
+        let mut asked = Vec::new();
+        sync_invoices(&mut screen, &mut model, &mut asked);
+        press(&mut screen, &mut model, "invoices.field.total");
+        sync_invoices(&mut screen, &mut model, &mut asked);
+        press(&mut screen, &mut model, "invoices.filter.overdue");
+        let filtered = sync_invoices(&mut screen, &mut model, &mut asked);
+        assert!(filtered.shows("2 of 3 rows loaded"), "{:?}", filtered.texts);
+        press(&mut screen, &mut model, "grid.footer.more");
+        let more = sync_invoices(&mut screen, &mut model, &mut asked);
+        assert!(more.shows("3 of 3 rows loaded"), "{:?}", more.texts);
+
+        let sorted = InvoiceQuery {
+            sort: SortSpec {
+                group: None,
+                key: InvoiceSortKey::Total,
+                direction: Direction::Asc,
+            },
+            ..InvoiceQuery::default()
+        };
+        let overdue = InvoiceQuery {
+            overdue_only: true,
+            ..sorted.clone()
+        };
+        let expected = [
+            (InvoiceQuery::default(), None),
+            (sorted, None),
+            (overdue.clone(), None),
+            (overdue, Some(Cursor("p2".to_owned()))),
+        ];
+        assert_eq!(asked, expected);
+    }
 }

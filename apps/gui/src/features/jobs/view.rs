@@ -17,8 +17,10 @@ use wl_backend_api::{CivilDateTime, Coded, JobId, Language, WorkStatus};
 use super::grid::{self, DateProblem, Rows};
 use super::model::{Front, Intent, Notice, Panel, Pick};
 use super::{Model, view_form, view_record};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout, RecordHost};
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::grid::view::{self as grid_view, DateChip, GridAction, GridSpec};
 use crate::widgets::state::{self, Panel as ListState, PanelAction};
@@ -40,14 +42,10 @@ impl Feature for Model {
         let texts = cx.texts;
         let mut intents = Vec::new();
         notice(ui, self.notice, texts);
-        match self.front {
-            Front::Editor if self.editors.active().is_some() => {
-                view_form::show(ui, self, texts, &mut intents);
-            }
-            Front::Record if self.shown.is_some() => {
-                view_record::show(ui, self, texts, &mut intents);
-            }
-            _ => list(ui, self, texts, &mut intents),
+        match self.front_shown() {
+            Front::Editor => view_form::show(ui, self, texts, &mut intents),
+            Front::Record => view_record::show(ui, self, texts, &mut intents),
+            Front::List => list(ui, self, texts, &mut intents),
         }
         cancellation(ui.ctx(), self, texts, &mut intents);
         if let Some(pick) = self.pick
@@ -68,9 +66,9 @@ impl Feature for Model {
     }
 
     fn page_layout(&self) -> PageLayout {
-        match self.front {
-            Front::Editor if self.editors.active().is_some() => PageLayout::OwnScroll,
-            _ => PageLayout::ShellScroll,
+        match self.front_shown() {
+            Front::Editor => PageLayout::OwnScroll,
+            Front::Record | Front::List => PageLayout::ShellScroll,
         }
     }
 
@@ -104,6 +102,31 @@ impl Feature for Model {
     fn records(&mut self) -> Option<&mut dyn RecordHost> {
         Some(self)
     }
+
+    /// The list and the form, which opens one more beside itself; a record
+    /// read offers no New.
+    fn can_start_new(&self) -> bool {
+        self.front_shown() != Front::Record && !self.editors.is_saving()
+    }
+
+    fn local_search(&self) -> Option<egui::Id> {
+        (self.front_shown() == Front::List).then(search_id)
+    }
+
+    fn escape(&mut self) -> bool {
+        self.front_shown() == Front::List && self.clear_local_search()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        match handoff {
+            Handoff::New => self.start_new(),
+            _ => debug_assert!(false, "unexpected hand-off for jobs"),
+        }
+    }
+}
+
+fn search_id() -> egui::Id {
+    egui::Id::new("jobs-local-search")
 }
 
 /// Why something asked for did not happen (C50).
@@ -184,7 +207,11 @@ fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &
         .copied()
         .filter(|_| selection.len() == 1);
     ui.horizontal_wrapped(|ui| {
-        if crate::widgets::button::primary(ui, texts.tr("jobs.new")).clicked() {
+        let new = crate::widgets::button::primary(ui, texts.tr("jobs.new"));
+        if new
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+        {
             intents.push(Intent::New);
         }
         if let Some(id) = only
@@ -232,9 +259,10 @@ fn search(
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("jobs.search"));
         let entry = crate::widgets::form::line(&mut model.browse.search)
-            .char_limit(SEARCH_LIMIT)
-            .desired_width(280.0);
-        let entry = ui.add(entry).labelled_by(label.id);
+            .id(search_id())
+            .char_limit(SEARCH_LIMIT);
+        let hint = keys::hint(Shortcut::LocalSearch, texts);
+        let entry = ui.add(entry).labelled_by(label.id).on_hover_text(hint);
         let by_enter = entry.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
         if ui.button(texts.tr("jobs.search.apply")).clicked() || by_enter {
             intents.push(Intent::Search);

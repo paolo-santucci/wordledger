@@ -10,9 +10,12 @@ use wl_backend_api::*;
 
 use super::stages::{self, Evidence, Issued, Outcome, Stage};
 use super::worker::handle;
-use super::{Ask, Landed, Model, land};
+use super::{ArchiveStep, Ask, Landed, Model, land};
+use crate::features::Feature;
 use crate::features::catalog::harness::{Frame, Screen};
+use crate::layout_tests::{Size, run_scene};
 use crate::messages::Failure;
+use crate::shell::Route;
 use crate::worker::{Command, RequestTag, Tags};
 
 pub(crate) fn id(n: u8) -> RecordId {
@@ -149,11 +152,33 @@ impl Desk {
 
     fn archived(copy: WorkingCopy, validation: ValidationView) -> Self {
         let mut desk = Self::new(Language::En);
+        desk.queue_archive(validation);
+        desk.model.open(Ask::Archive {
+            record: record(Some("2026-0005")),
+            issued: Some(issued_document(copy)),
+            then: ArchiveStep::Show,
+        });
+        desk
+    }
+
+    /// An archive asked for with a step to take once it is read.
+    fn asked_to(then: ArchiveStep, issued: Option<IssuedDocument>) -> Self {
+        let mut desk = Self::new(Language::En);
+        desk.queue_archive(ValidationView::Passed(run()));
+        desk.model.open(Ask::Archive {
+            record: record(Some("2026-0005")),
+            issued,
+            then,
+        });
+        desk
+    }
+
+    fn queue_archive(&mut self, validation: ValidationView) {
         let rows = vec![
             row(40, RenditionRole::Original, Language::It),
             row(41, RenditionRole::Regeneration, Language::En),
         ];
-        desk.backend.queue(
+        self.backend.queue(
             "document_list",
             Ok(Page {
                 rows,
@@ -162,12 +187,7 @@ impl Desk {
             }),
         );
         let original = view(40, RenditionRole::Original, validation);
-        desk.backend.queue("document_get", Ok(original));
-        desk.model.open(Ask::Archive {
-            record: record(Some("2026-0005")),
-            issued: Some(issued_document(copy)),
-        });
-        desk
+        self.backend.queue("document_get", Ok(original));
     }
 
     /// Answers what was asked for, except the previews, until nothing more is.
@@ -854,4 +874,197 @@ fn fr_tpl_12_v123_a_regeneration_is_a_new_rendition_the_original_stays() {
         frame.shows(&"ab".repeat(32)),
         "the original hash is still shown"
     );
+}
+
+fn original() -> Option<IssuedDocument> {
+    Some(issued_document(WorkingCopy::Pending))
+}
+
+fn missing_file() -> BackendError {
+    BackendError::NotFound
+}
+
+#[test]
+fn fr_41_v123_an_open_step_opens_the_original_once() {
+    let mut desk = Desk::asked_to(ArchiveStep::Open, original());
+    desk.backend
+        .queue("document_open", Ok(DesktopOutcome::Done));
+    let frame = desk.sync();
+
+    let opened = desk.calls("document_open");
+    assert_eq!(opened.len(), 1, "{opened:?}");
+    let asked = format!("{:?}", RenditionId(id(40)));
+    assert!(opened[0].contains(&asked), "the original: {opened:?}");
+    assert!(opened[0].contains("Open"), "{opened:?}");
+    assert!(desk.shows(&frame, "documents.desktop.done"));
+
+    desk.queue_archive(ValidationView::Passed(run()));
+    desk.model.invalidate();
+    desk.sync();
+    assert_eq!(
+        desk.calls("document_open").len(),
+        1,
+        "a reload is not asked"
+    );
+}
+
+#[test]
+fn fr_42_v123_an_export_step_focuses_the_export_path_and_writes_nothing() {
+    let mut desk = Desk::asked_to(ArchiveStep::Export, original());
+    let frame = desk.sync();
+
+    assert_eq!(frame.focused, desk.screen.tr("documents.archive.target"));
+    assert!(desk.calls("document_save_as").is_empty());
+    assert!(desk.calls("document_open").is_empty());
+    assert!(!desk.shows(&frame, "documents.archive.saved_pdf"));
+}
+
+#[test]
+fn fr_41_v123_a_show_step_only_shows() {
+    let mut desk = Desk::asked_to(ArchiveStep::Show, original());
+    let frame = desk.sync();
+
+    assert!(frame.shows(&"ab".repeat(32)));
+    assert_ne!(frame.focused, desk.screen.tr("documents.archive.target"));
+    assert!(desk.calls("document_open").is_empty());
+    assert!(desk.calls("document_save_as").is_empty());
+}
+
+#[test]
+fn ec_37_v123_a_missing_file_is_an_error_and_retry_repeats_the_open() {
+    let mut desk = Desk::asked_to(ArchiveStep::Open, original());
+    desk.backend
+        .queue::<DesktopOutcome>("document_open", Err(missing_file()));
+    desk.backend
+        .queue("document_open", Ok(DesktopOutcome::Done));
+    let frame = desk.sync();
+    assert!(desk.shows(&frame, "failure.not_found"), "{:?}", frame.texts);
+    assert!(desk.shows(&frame, "shell.state.retry"), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "documents.desktop.done"));
+
+    let frame = desk.press("shell.state.retry");
+
+    let opened = desk.calls("document_open");
+    assert_eq!(opened.len(), 2, "{opened:?}");
+    assert_eq!(opened[0], opened[1], "the same step");
+    assert!(desk.shows(&frame, "documents.desktop.done"));
+    assert!(!desk.shows(&frame, "failure.not_found"));
+}
+
+#[test]
+fn ec_37_v123_a_file_missing_at_load_keeps_the_step_for_retry() {
+    let mut desk = Desk::new(Language::En);
+    desk.queue_archive(ValidationView::Passed(run()));
+    desk.backend = MockBackend::new();
+    desk.backend
+        .queue::<Page<RenditionRow>>("document_list", Err(missing_file()));
+    desk.model.open(Ask::Archive {
+        record: record(Some("2026-0005")),
+        issued: original(),
+        then: ArchiveStep::Open,
+    });
+    let frame = desk.sync();
+    assert!(desk.shows(&frame, "failure.not_found"), "{:?}", frame.texts);
+    assert!(desk.calls("document_open").is_empty());
+
+    desk.queue_archive(ValidationView::Passed(run()));
+    desk.backend
+        .queue("document_open", Ok(DesktopOutcome::Done));
+    desk.press("shell.state.retry");
+
+    assert_eq!(desk.calls("document_open").len(), 1);
+}
+
+#[test]
+fn fr_41_v123_a_rendition_that_cannot_be_read_offers_retry() {
+    let mut desk = Desk::new(Language::En);
+    desk.backend.queue(
+        "document_list",
+        Ok(Page {
+            rows: vec![row(40, RenditionRole::Original, Language::It)],
+            next: None,
+            total: None,
+        }),
+    );
+    desk.backend
+        .queue::<RenditionView>("document_get", Err(missing_file()));
+    desk.model.open(Ask::Archive {
+        record: record(Some("2026-0005")),
+        issued: original(),
+        then: ArchiveStep::Open,
+    });
+    let frame = desk.sync();
+    assert!(desk.shows(&frame, "shell.state.retry"), "{:?}", frame.texts);
+    assert!(desk.calls("document_open").is_empty());
+
+    desk.queue_archive(ValidationView::Passed(run()));
+    desk.backend
+        .queue("document_open", Ok(DesktopOutcome::Done));
+    desk.press("shell.state.retry");
+
+    assert_eq!(desk.calls("document_open").len(), 1);
+}
+
+#[test]
+fn ec_37_v123_without_an_original_no_step_runs_and_none_is_offered() {
+    for then in [ArchiveStep::Open, ArchiveStep::Export] {
+        let mut desk = Desk::asked_to(then, None);
+        let frame = desk.sync();
+
+        assert!(desk.calls("document_open").is_empty(), "{then:?}");
+        assert!(desk.calls("document_save_as").is_empty(), "{then:?}");
+        assert_ne!(frame.focused, desk.screen.tr("documents.archive.target"));
+        assert!(!desk.shows(&frame, "shell.state.retry"), "{then:?}");
+    }
+}
+
+#[test]
+fn fr_42_v123_a_failed_export_is_reported_claims_nothing_and_can_be_retried() {
+    let mut desk = Desk::asked_to(ArchiveStep::Export, original());
+    desk.sync();
+    for _ in 0..2 {
+        desk.backend
+            .queue::<()>("document_save_as", Err(missing_file()));
+    }
+    desk.enter("documents.archive.target", "/exports/invoice.pdf");
+    let frame = desk.press("documents.archive.export_pdf");
+    assert!(desk.shows(&frame, "failure.not_found"), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "documents.archive.saved_pdf"));
+
+    let frame = desk.press("shell.state.retry");
+
+    let saved = desk.calls("document_save_as");
+    assert_eq!(saved.len(), 2, "{saved:?}");
+    assert_eq!(saved[0], saved[1], "the same step");
+    assert!(desk.shows(&frame, "failure.not_found"), "{:?}", frame.texts);
+    assert!(!desk.shows(&frame, "documents.archive.saved_pdf"));
+}
+
+#[test]
+fn fr_42_v123_the_export_path_is_in_sight_at_both_window_sizes() {
+    for size in [Size::Min, Size::Wide] {
+        let dims = size.dims();
+        let mut desk = Desk::asked_to(ArchiveStep::Export, original());
+        desk.screen = Screen::windowed(Language::It, dims.x, dims.y);
+        desk.sync();
+        // The page scrolls to the focus over several frames.
+        for _ in 0..30 {
+            desk.screen.frame(&mut desk.model, Vec::new());
+        }
+
+        let frame = desk.screen.settle(&mut desk.model);
+        let field = frame.focus.expect("a focused field");
+        let window = egui::Rect::from_min_size(egui::Pos2::ZERO, dims);
+        assert!(window.contains_rect(field), "{size:?}: {field:?}");
+    }
+}
+
+#[test]
+fn fr_46_the_documents_route_has_no_layout_violation() {
+    for size in [Size::Min, Size::Wide] {
+        for language in [Language::It, Language::En] {
+            let found = run_scene(Route::Documents, "documents", size, language);
+            assert_eq!(found, Vec::new(), "{size:?} {language:?}");
+        }
+    }
 }

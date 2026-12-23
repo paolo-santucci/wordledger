@@ -656,3 +656,62 @@ fn archive_is_destructive_and_its_neighbours_are_not_in_both_themes() {
         );
     }
 }
+
+/// FR-46, FR-47, NFR-02, NFR-03: every state of the module fits both window
+/// sizes in both languages (bible 3.1, C31).
+#[test]
+fn price_scenes_fit_both_window_sizes_in_both_languages() {
+    for size in [
+        crate::layout_tests::Size::Min,
+        crate::layout_tests::Size::Wide,
+    ] {
+        for language in [Language::It, Language::En] {
+            for scene in ["prices", "new price", "price lookup", "price edit"] {
+                let found = crate::layout_tests::run_scene(
+                    crate::shell::Route::Prices,
+                    scene,
+                    size,
+                    language,
+                );
+                assert!(found.is_empty(), "{scene} {size:?} {language:?}: {found:?}");
+            }
+        }
+    }
+}
+
+/// The page root has one scroll owner, no wrapped row holds a frame and no
+/// control has a literal pixel width.
+#[test]
+fn price_views_keep_the_layout_rules() {
+    let sources: [(&str, &str); 1] = [("view.rs", include_str!("view.rs"))];
+    for (name, source) in sources {
+        let lines: Vec<&str> = source.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            let wraps = line.contains("horizontal_wrapped");
+            let framed = lines
+                .iter()
+                .skip(at)
+                .take(8)
+                .any(|next| next.contains("Frame"));
+            assert!(!(wraps && framed), "{name}:{}: a wrapped frame", at + 1);
+        }
+        assert!(
+            !source.contains("egui::ScrollArea"),
+            "{name}: a scroll area beside the page's"
+        );
+        for width in [
+            "desired_width(",
+            "set_width(",
+            "set_min_width(",
+            "add_sized(",
+        ] {
+            for (at, _) in source.match_indices(width) {
+                let next = source[at + width.len()..].chars().next();
+                assert!(
+                    !next.is_some_and(|c| c.is_ascii_digit()),
+                    "{name}: a literal width"
+                );
+            }
+        }
+    }
+}

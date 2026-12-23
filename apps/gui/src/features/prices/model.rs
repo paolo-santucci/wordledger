@@ -1,9 +1,11 @@
 //! What the prices module has loaded and is editing.
 
+use std::ops::{Deref, DerefMut};
+
 use wl_backend_api::{
-    ArchivedFilter, ClientId, CopyPrices, Cursor, FieldError, FieldId, FieldReason, Language,
-    NewPrice, Page, PriceId, PriceKey, PricePatch, PriceResolution, PriceScope, PriceView,
-    ServiceGroupView, ServiceId, ServiceView, UnitId, UnitView,
+    ArchivedFilter, ClientId, ColumnId, CopyPrices, Cursor, FieldError, FieldId, FieldReason,
+    Language, NewPrice, Page, PriceId, PriceKey, PricePatch, PriceResolution, PriceScope,
+    PriceView, ServiceGroupView, ServiceId, ServiceView, UnitId, UnitView,
 };
 
 use super::worker::{Reply, Request};
@@ -11,6 +13,8 @@ use crate::features::Context;
 use crate::features::catalog::editing::{EditIntent, Editing, Finished, Form, Target, refused};
 use crate::forms::pricing_editor::{canonical, localized};
 use crate::messages::Failure;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
 use crate::worker::{Command, RequestTag};
@@ -190,18 +194,61 @@ pub enum Pick {
     Copy(Vec<PriceId>),
 }
 
+/// Id, title, default width and whether it is an amount; 750pt in all
+/// (AM-05).
+pub const COLUMNS: [(&str, &str, u16, bool); 8] = [
+    ("group", "field.job.service_group", 100, false),
+    ("service", "field.price.service", 130, false),
+    ("unit", "field.price.unit", 80, false),
+    ("unit_price", "field.price.unit_price", 90, true),
+    ("currency", "field.price.currency", 70, false),
+    ("source", "prices.column.source", 90, false),
+    ("client", "field.price.client", 100, false),
+    ("status", "catalog.column.status", 90, false),
+];
+
+/// The grid of the price list: columns, selection and cursor by price id.
+pub struct PriceGrid(GridCore<PriceId>);
+
+impl Default for PriceGrid {
+    fn default() -> Self {
+        let columns = COLUMNS.map(|(name, _, width, _)| ColumnDef {
+            id: ColumnId::new(name).expect("a valid column id"),
+            min_width: 64,
+            default_width: width,
+        });
+        let core = GridCore::new(columns.into(), SelectionMode::Single);
+        Self(core.expect("a valid column catalogue"))
+    }
+}
+
+impl Deref for PriceGrid {
+    type Target = GridCore<PriceId>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for PriceGrid {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Intent {
     ShowAll,
     ShowGeneral,
     Filter(ArchivedFilter),
-    Select(usize),
+    Select(PriceId),
     New,
-    Edit(usize),
-    Archive(usize),
-    Unarchive(usize),
+    Edit(PriceId),
+    Archive(PriceId),
+    Unarchive(PriceId),
     /// The selected general price, or every listed one.
-    Copy(Option<usize>),
+    Copy(Option<PriceId>),
+    ClearFilters,
     Choose(Pick),
     Picker(PickerEvent<ClientId>),
     ClearClient,
@@ -221,7 +268,9 @@ pub struct Model {
     pub filter: ArchivedFilter,
     pub list: PagedList<PriceRow>,
     pub names: Remote<Names>,
-    pub selected: Option<usize>,
+    pub grid: PriceGrid,
+    /// A following page is on its way.
+    pub loading_more: bool,
     pub edit: Editing<PriceForm>,
     pub lookup: Option<Lookup>,
     pub picker: Picker<ClientId>,
@@ -243,6 +292,31 @@ impl Model {
         self.language
     }
 
+    /// The selected price, while it is loaded.
+    pub fn selected(&self) -> Option<&PriceRow> {
+        let selection = self.grid.selection();
+        if selection.is_empty() {
+            return None;
+        }
+        let mut rows = self.list.rows().iter();
+        rows.find(|row| selection.contains(&row.price.id))
+    }
+
+    fn find(&self, id: PriceId) -> Option<&PriceRow> {
+        self.list.rows().iter().find(|row| row.price.id == id)
+    }
+
+    /// Tells the grid what the list now holds (FR-06).
+    fn sync_grid(&mut self) {
+        self.loading_more = false;
+        if self.list.failure().is_some() {
+            self.grid.load_failed();
+        } else if !self.list.needs_load() {
+            let ids: Vec<_> = self.list.rows().iter().map(|row| row.price.id).collect();
+            self.grid.loaded(&ids, self.list.total());
+        }
+    }
+
     /// A stale tag must change nothing.
     pub fn apply(&mut self, tag: RequestTag, result: Result<Reply, Failure>) {
         // A reply of the wrong kind is a failure of the worker, never data.
@@ -253,7 +327,9 @@ impl Model {
                     Reply::Page(page) => Ok(page),
                     _ => Err(wrong),
                 });
-                self.list.accept(tag, result);
+                if self.list.accept(tag, result) {
+                    self.sync_grid();
+                }
             }
             NAMES => {
                 let result = result.and_then(|reply| match reply {
@@ -324,7 +400,7 @@ impl Model {
     pub fn reload(&mut self) {
         self.list.invalidate();
         self.names.invalidate();
-        self.selected = None;
+        self.loading_more = false;
     }
 
     /// A new epoch: what was read is dropped, what was typed stays.
@@ -376,12 +452,17 @@ impl Model {
                 self.filter = filter;
                 self.reload();
             }
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::New => self.edit.start(None, PriceForm::default()),
-            Intent::Edit(index) => self.open(index, cx.language),
-            Intent::Archive(index) => self.ask(index, Write::Archive),
-            Intent::Unarchive(index) => self.ask(index, Write::Unarchive),
-            Intent::Copy(index) => self.copy(index, cx),
+            // The grid is Single and offers every loaded row.
+            Intent::Select(id) => drop(self.grid.select(id)),
+            Intent::New => self.start_new(),
+            Intent::Edit(id) => self.open(id, cx.language),
+            Intent::Archive(id) => self.ask(id, Write::Archive),
+            Intent::Unarchive(id) => self.ask(id, Write::Unarchive),
+            Intent::Copy(id) => self.copy(id, cx),
+            Intent::ClearFilters => {
+                self.filter = ArchivedFilter::default();
+                self.narrow(PriceScope::All);
+            }
             Intent::Choose(pick) => self.choose(pick, cx),
             Intent::Picker(event) => self.picked(event, cx),
             Intent::ClearClient => {
@@ -394,6 +475,8 @@ impl Model {
             Intent::CloseLookup => self.lookup = None,
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.loading_more = true;
+                    self.grid.load_pending();
                     self.send_list(tag, Some(cursor), cx);
                 }
             }
@@ -419,8 +502,13 @@ impl Model {
         }
     }
 
-    fn open(&mut self, index: usize, language: Language) {
-        let Some(row) = self.list.rows().get(index) else {
+    /// The New action of the list, by its button or by Ctrl+N.
+    pub fn start_new(&mut self) {
+        self.edit.start(None, PriceForm::default());
+    }
+
+    fn open(&mut self, id: PriceId, language: Language) {
+        let Some(row) = self.find(id) else {
             return;
         };
         if row.price.archived_at.is_some() {
@@ -432,10 +520,11 @@ impl Model {
         };
         let form = form_of(row, language);
         self.edit.start(Some(target), form);
+        self.grid.reveal_cursor_on_return();
     }
 
-    fn ask(&mut self, index: usize, write: fn(Target) -> Write) {
-        if let Some(row) = self.list.rows().get(index) {
+    fn ask(&mut self, id: PriceId, write: fn(Target) -> Write) {
+        if let Some(row) = self.find(id) {
             let target = Target {
                 id: row.price.id.0,
                 revision: row.price.revision,
@@ -445,14 +534,11 @@ impl Model {
     }
 
     /// Picks the client of a copy of the general prices.
-    fn copy(&mut self, index: Option<usize>, cx: &mut Context) {
+    fn copy(&mut self, id: Option<PriceId>, cx: &mut Context) {
         let rows = self.list.rows();
-        let chosen = match index {
-            Some(index) => rows.get(index..=index).unwrap_or_default(),
-            None => rows,
-        };
-        let sources: Vec<_> = chosen
+        let sources: Vec<_> = rows
             .iter()
+            .filter(|row| id.is_none_or(|id| row.price.id == id))
             .filter(|row| can_copy(row))
             .map(|row| row.price.id)
             .take(MAX_COPIES)

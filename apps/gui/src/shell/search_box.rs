@@ -1,11 +1,12 @@
-//! The global search box (FR-32, C23, V39): a labelled entry that Ctrl+K and
-//! Ctrl+Shift+F focus, the results under it, and what a choice does. A hit
+//! The global search box (FR-32, C23, V39): a labelled entry that
+//! Ctrl+Shift+F focuses, the results under it, and what a choice does. A hit
 //! opens its record, or a truncated result opens the grid of its module with the
 //! same text; both ask the V43 guard first, so no draft is lost.
 
 use eframe::egui;
 use wl_backend_api::Language;
 
+use super::keys::{self, Shortcut};
 use super::{Leave, Shell, records};
 use crate::features::Context;
 use crate::features::search::{self, Ask, ENTRY_LIMIT, open};
@@ -28,7 +29,7 @@ impl Shell {
     ) {
         let texts = crate::i18n::catalog(language);
         let id = egui::Id::new("search-entry");
-        if jumped(ui) {
+        if keys::take(ui, Shortcut::GlobalSearch) {
             ui.memory_mut(|memory| memory.request_focus(id));
             self.features.search.reopen();
         }
@@ -96,16 +97,6 @@ impl Shell {
             None => false,
         }
     }
-}
-
-/// Ctrl+K, or the Ctrl+Shift+F of canon C23. The longer shortcut is read first.
-fn jumped(ui: &egui::Ui) -> bool {
-    let global = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
-    ui.input_mut(|input| {
-        let by_shift = input.consume_key(global, egui::Key::F);
-        let by_k = input.consume_key(egui::Modifiers::COMMAND, egui::Key::K);
-        by_shift || by_k
-    })
 }
 
 /// C23: a persistent label, the entry, and the clear control.

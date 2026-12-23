@@ -40,6 +40,44 @@ pub(super) fn columns(
     columns: &[HeaderColumn],
     texts: &'static Catalog,
 ) -> Vec<HeaderAction> {
+    cells(ui, salt, columns, texts, Kind::Query)
+}
+
+/// The header of the query-free grid core (AM-19): the same cells without sort
+/// or group. It is no Tab stop (FR-09), so a title that does not fit is elided
+/// and said in full by the name and the tooltip (EC-33).
+pub(super) fn core_columns(
+    ui: &mut egui::Ui,
+    salt: &str,
+    columns: &[HeaderColumn],
+    texts: &'static Catalog,
+) -> Vec<HeaderAction> {
+    cells(ui, salt, columns, texts, Kind::Core)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Query,
+    Core,
+}
+
+impl Kind {
+    /// A sense of the query grid takes Tab focus, one of the core does not.
+    fn sense(self, pointer: egui::Sense) -> egui::Sense {
+        match self {
+            Self::Query => pointer | egui::Sense::focusable_noninteractive(),
+            Self::Core => pointer,
+        }
+    }
+}
+
+fn cells(
+    ui: &mut egui::Ui,
+    salt: &str,
+    columns: &[HeaderColumn],
+    texts: &'static Catalog,
+    kind: Kind,
+) -> Vec<HeaderAction> {
     let mut actions = Vec::new();
     for column in columns {
         let size = egui::vec2(f32::from(column.width), HEADER_HEIGHT);
@@ -47,8 +85,8 @@ pub(super) fn columns(
         let split = rect.max.x - RESIZER_WIDTH;
         let title = egui::Rect::from_min_max(rect.min, egui::pos2(split, rect.max.y));
         let edge = egui::Rect::from_min_max(egui::pos2(split, rect.min.y), rect.max);
-        actions.extend(title_cell(ui, salt, column, title, texts));
-        actions.extend(resizer(ui, salt, column, rect, edge, texts));
+        actions.extend(title_cell(ui, salt, column, title, texts, kind));
+        actions.extend(resizer(ui, salt, column, rect, edge, texts, kind));
     }
     actions
 }
@@ -59,9 +97,10 @@ fn title_cell(
     column: &HeaderColumn,
     rect: egui::Rect,
     texts: &'static Catalog,
+    kind: Kind,
 ) -> Vec<HeaderAction> {
     let id = header_id(salt, &column.id);
-    let response = ui.interact(rect, id, egui::Sense::click());
+    let response = ui.interact(rect, id, kind.sense(egui::Sense::CLICK));
     let name = column.title.as_str();
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
     ui.ctx().accesskit_node_builder(id, |node| {
@@ -72,7 +111,12 @@ fn title_cell(
             None => {}
         }
     });
-    paint_title(ui, &response, column, rect);
+    let elided = paint_title(ui, &response, column, rect, kind);
+    let response = if elided {
+        response.on_hover_text(name)
+    } else {
+        response
+    };
     let mut actions = Vec::new();
     if response.has_focus() {
         keep_arrows(ui, id);
@@ -103,7 +147,14 @@ fn keep_arrows(ui: &egui::Ui, id: egui::Id) {
     ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
 }
 
-fn paint_title(ui: &egui::Ui, response: &egui::Response, column: &HeaderColumn, rect: egui::Rect) {
+/// Returns whether the title of a core header was cut short.
+fn paint_title(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    column: &HeaderColumn,
+    rect: egui::Rect,
+    kind: Kind,
+) -> bool {
     let visuals = ui.visuals();
     let painter = ui.painter_at(rect);
     if response.hovered() || response.has_focus() {
@@ -131,9 +182,25 @@ fn paint_title(ui: &egui::Ui, response: &egui::Response, column: &HeaderColumn, 
         rect.min,
         egui::pos2(rect.right() - mark_room, rect.bottom()),
     );
-    painter
-        .with_clip_rect(reserved)
-        .text(anchor, align, &column.title, font, color);
+    let elided = match kind {
+        Kind::Query => {
+            let painter = painter.with_clip_rect(reserved);
+            painter.text(anchor, align, &column.title, font, color);
+            false
+        }
+        Kind::Core => {
+            let galley = egui::WidgetText::from(column.title.as_str()).into_galley(
+                ui,
+                Some(egui::TextWrapMode::Truncate),
+                (reserved.width() - 2.0 * CELL_INSET).max(0.0),
+                font,
+            );
+            let elided = galley.elided;
+            let at = align.anchor_size(anchor, galley.size());
+            painter.galley(at.min, galley, color);
+            elided
+        }
+    };
     if let Some(direction) = column.sort {
         sort_mark(&painter, rect, direction, color);
     }
@@ -141,6 +208,7 @@ fn paint_title(ui: &egui::Ui, response: &egui::Response, column: &HeaderColumn, 
         let stroke = visuals.selection.stroke;
         painter.rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Inside);
     }
+    elided
 }
 
 /// A triangle: up for ascending, down for descending.
@@ -199,9 +267,11 @@ fn resizer(
     whole: egui::Rect,
     rect: egui::Rect,
     texts: &'static Catalog,
+    kind: Kind,
 ) -> Vec<HeaderAction> {
     let id = resizer_id(salt, &column.id);
-    let response = ui.interact(rect, id, egui::Sense::click_and_drag());
+    let pointer = egui::Sense::CLICK | egui::Sense::DRAG;
+    let response = ui.interact(rect, id, kind.sense(pointer));
     let name = texts.tr_args("grid.header.resize", &[("column", column.title.as_str())]);
     let width = f64::from(column.width);
     response.widget_info(|| egui::WidgetInfo::slider(true, width, &name));
@@ -262,14 +332,29 @@ pub(super) fn columns_menu(
 ) -> Vec<HeaderAction> {
     let mut actions = Vec::new();
     ui.menu_button(texts.tr("grid.columns.menu"), |ui| {
-        for entry in entries {
-            let title = infos
-                .iter()
-                .find(|info| info.id == entry.id)
-                .map_or(entry.id.as_str(), |info| info.title.as_str());
-            ui.horizontal(|ui| settings_row(ui, entry, title, texts, &mut actions));
-        }
+        actions = column_settings(ui, entries, infos, texts, false);
     });
+    actions
+}
+
+/// The rows of the column settings. `take_focus` moves the keyboard to the
+/// first button, on the frame the settings open.
+pub(super) fn column_settings(
+    ui: &mut egui::Ui,
+    entries: &[ColumnEntry],
+    infos: &[ColumnInfo],
+    texts: &'static Catalog,
+    take_focus: bool,
+) -> Vec<HeaderAction> {
+    let mut actions = Vec::new();
+    for (index, entry) in entries.iter().enumerate() {
+        let title = infos
+            .iter()
+            .find(|info| info.id == entry.id)
+            .map_or(entry.id.as_str(), |info| info.title.as_str());
+        let focus = take_focus && index == 0;
+        ui.horizontal(|ui| settings_row(ui, entry, title, texts, focus, &mut actions));
+    }
     actions
 }
 
@@ -278,6 +363,7 @@ fn settings_row(
     entry: &ColumnEntry,
     title: &str,
     texts: &'static Catalog,
+    take_focus: bool,
     actions: &mut Vec<HeaderAction>,
 ) {
     let (visibility, key) = if entry.visible {
@@ -288,6 +374,9 @@ fn settings_row(
     let name = texts.tr_args(key, &[("column", title)]);
     let mut ask = |ui: &mut egui::Ui, glyph: &str, name: String, intent: ColumnIntent| {
         let response = ui.button(glyph);
+        if take_focus && intent == visibility {
+            response.request_focus();
+        }
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
         if response.on_hover_text(&name).clicked() {
             actions.push(HeaderAction::Intent(entry.id.clone(), intent));

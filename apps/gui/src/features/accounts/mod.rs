@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod accounts_tests;
 mod model;
+mod tables;
 mod view;
 pub mod worker;
 

@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: WordLegger\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-12 00:00+0000\n"
-"PO-Revision-Date: 2026-12-16 00:00+0000\n"
+"PO-Revision-Date: 2026-12-21 00:00+0000\n"
 "Last-Translator: none\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -15,35 +15,35 @@ msgstr ""
 
 msgctxt "jobs.title"
 msgid "Jobs"
-msgstr "Commesse"
+msgstr "Lavori"
 
 msgctxt "jobs.new"
 msgid "New job"
-msgstr "Nuova commessa"
+msgstr "Nuovo lavoro"
 
 msgctxt "jobs.open"
 msgid "Open job"
-msgstr "Apri commessa"
+msgstr "Apri lavoro"
 
 msgctxt "jobs.back"
 msgid "Back to jobs"
-msgstr "Torna alle commesse"
+msgstr "Torna ai lavori"
 
 msgctxt "jobs.edit"
 msgid "Edit job"
-msgstr "Modifica commessa"
+msgstr "Modifica lavoro"
 
 msgctxt "jobs.complete"
 msgid "Mark completed…"
-msgstr "Segna completata…"
+msgstr "Segna completato…"
 
 msgctxt "jobs.complete_apply"
 msgid "Mark completed"
-msgstr "Segna completata"
+msgstr "Segna completato"
 
 msgctxt "jobs.reopen"
 msgid "Reopen job"
-msgstr "Riapri commessa"
+msgstr "Riapri lavoro"
 
 msgctxt "jobs.reassign"
 msgid "Review reassignment"
@@ -55,7 +55,7 @@ msgstr "Applica riassegnazione"
 
 msgctxt "jobs.reassign_independent"
 msgid "Independent job"
-msgstr "Commessa indipendente"
+msgstr "Lavoro indipendente"
 
 msgctxt "jobs.reassign.title"
 msgid "Project membership review"
@@ -79,19 +79,19 @@ msgstr "Nessuna cartella viene spostata"
 
 msgctxt "jobs.cancel_job"
 msgid "Cancel job…"
-msgstr "Annulla commessa…"
+msgstr "Annulla lavoro…"
 
 msgctxt "jobs.cancel_accept"
 msgid "Cancel job"
-msgstr "Annulla commessa"
+msgstr "Annulla lavoro"
 
 msgctxt "jobs.cancel.title"
 msgid "Cancel job {code}?"
-msgstr "Annullare la commessa {code}?"
+msgstr "Annullare il lavoro {code}?"
 
 msgctxt "jobs.cancel.body"
 msgid "The record and its price are kept. A cancelled job cannot be reopened."
-msgstr "La scheda e il prezzo vengono conservati. Una commessa annullata non si può riaprire."
+msgstr "La scheda e il prezzo vengono conservati. Un lavoro annullato non si può riaprire."
 
 msgctxt "jobs.filter.any"
 msgid "Any status"
@@ -119,15 +119,15 @@ msgstr "Stato del lavoro"
 
 msgctxt "jobs.status.open"
 msgid "Open"
-msgstr "Aperta"
+msgstr "Aperto"
 
 msgctxt "jobs.status.completed"
 msgid "Completed"
-msgstr "Completata"
+msgstr "Completato"
 
 msgctxt "jobs.status.cancelled"
 msgid "Cancelled"
-msgstr "Annullata"
+msgstr "Annullato"
 
 msgctxt "jobs.status.needs_review"
 msgid "Needs review ({code})"
@@ -135,11 +135,11 @@ msgstr "Da verificare ({code})"
 
 msgctxt "jobs.form.new"
 msgid "New job"
-msgstr "Nuova commessa"
+msgstr "Nuovo lavoro"
 
 msgctxt "jobs.form.edit"
 msgid "Edit job"
-msgstr "Modifica commessa"
+msgstr "Modifica lavoro"
 
 msgctxt "jobs.choose_client"
 msgid "Choose client"
@@ -183,11 +183,11 @@ msgstr "Il prezzo salvato è da verificare: è di sola lettura finché non lo mo
 
 msgctxt "jobs.special.none"
 msgid "No special status is defined for jobs."
-msgstr "Nessuno stato speciale definito per le commesse."
+msgstr "Nessuno stato speciale definito per i lavori."
 
 msgctxt "jobs.search"
 msgid "Search jobs"
-msgstr "Cerca commesse"
+msgstr "Cerca lavori"
 
 msgctxt "jobs.search.apply"
 msgid "Search"
@@ -211,11 +211,11 @@ msgstr "La data iniziale è successiva a quella finale."
 
 msgctxt "jobs.notice.editors_full"
 msgid "Twelve job editors have unsaved changes. Save or close one before opening another."
-msgstr "Dodici editor di commesse hanno modifiche non salvate. Salva o chiudi un editor prima di aprirne un altro."
+msgstr "Dodici editor di lavori hanno modifiche non salvate. Salva o chiudi un editor prima di aprirne un altro."
 
 msgctxt "jobs.notice.export"
 msgid "Exporting jobs is not available yet."
-msgstr "L'esportazione delle commesse non è ancora disponibile."
+msgstr "L'esportazione dei lavori non è ancora disponibile."
 
 msgctxt "jobs.folder.label"
 msgid "Folder access"
@@ -223,8 +223,8 @@ msgstr "Accesso alla cartella"
 
 msgctxt "jobs.folder.open"
 msgid "Open the files of this job"
-msgstr "Apri i file di questa commessa"
+msgstr "Apri i file di questo lavoro"
 
 msgctxt "jobs.folder.save_first"
 msgid "Save the job first: it has no folder until then."
-msgstr "Salva prima la commessa: finché non è salvata non ha una cartella."
+msgstr "Salva prima il lavoro: finché non è salvato non ha una cartella."

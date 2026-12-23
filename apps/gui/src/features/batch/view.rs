@@ -10,10 +10,12 @@
 
 use eframe::egui;
 use wl_backend_api::{
-    BatchItemPlan, BatchItemStatus, CashPreview, FieldId, LegRole, PaymentBatchPreview,
+    BatchItemPlan, BatchItemReport, BatchItemStatus, BatchReport, CashPreview, FieldId, Language,
+    LegRole, PaymentBatchPreview,
 };
 
 use super::model::{Intent, Item, Model, Stage, Tab, Wizard};
+use super::tables::{self, Rows, Tables};
 use super::worker::{InvoiceLines, Pick};
 use crate::features::{Context, Feature};
 use crate::forms::flow::{Refused, Step, Typed, commit_buttons, failed};
@@ -21,8 +23,10 @@ use crate::i18n::Catalog;
 use crate::messages::reason_text;
 use crate::widgets::amount::{amount, available};
 use crate::widgets::conflict::{self, Resolution};
-use crate::widgets::grid::{self, Column, Row};
+use crate::widgets::grid::core::GridCore;
+use crate::widgets::grid::view::Cell;
 use crate::widgets::metrics::SECTION_GAP;
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::{self, Tone};
 use crate::widgets::{form, scroll};
 
@@ -31,17 +35,20 @@ impl Feature for Model {
         self.load(cx);
         let texts = cx.texts;
         let mut intents = Vec::new();
+        // Taken out while the page reads the rest of the model.
+        let mut tables = std::mem::take(&mut self.tables);
         let page = egui::ScrollArea::vertical()
             .scroll_source(scroll::SOURCE)
             .id_salt("batch")
             .show(ui, |ui| {
                 if self.report().is_some() {
                     steps(ui, Stage::Report, texts);
-                    report(ui, self, texts, &mut intents);
+                    report(ui, self, &mut tables.report, texts, &mut intents);
                 } else {
-                    wizard(ui, self, texts, &mut intents);
+                    wizard(ui, self, &mut tables, texts, &mut intents);
                 }
             });
+        self.tables = tables;
         scroll::unfocusable(ui, page.id);
         picker(ui, self, texts, &mut intents);
         if !intents.is_empty() {
@@ -103,6 +110,7 @@ fn steps(ui: &mut egui::Ui, current: Stage, texts: &'static Catalog) {
 fn wizard(
     ui: &mut egui::Ui,
     model: &mut Model,
+    tables: &mut Tables,
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
@@ -125,7 +133,7 @@ fn wizard(
                 selection(ui, model, texts, intents);
             });
             if let Some(lines) = model.invoicing.lines() {
-                invoice_preview(ui, model, lines, texts);
+                invoice_preview(ui, tables, lines, model.language(), texts);
             }
             let ready = !model.invoicing.flow.entries.is_empty();
             let actions = Actions {
@@ -140,7 +148,7 @@ fn wizard(
             let locked = model.payments.is_locked();
             ui.add_enabled_ui(!locked, |ui| receipts(ui, model, texts, intents));
             if let Some(preview) = model.payments.lines() {
-                payment_preview(ui, model, preview, texts);
+                payment_preview(ui, model, tables, preview, texts);
             }
             let ready = !model.payments.flow.entries.items.is_empty();
             let actions = Actions {
@@ -171,8 +179,10 @@ impl Actions {
     ) {
         ui.add_space(SECTION_GAP);
         let flow = &wizard.flow;
-        if let Some(failure) = wizard.preview_failure() {
-            failed(ui, failure, texts);
+        if let Some(failure) = wizard.preview_failure()
+            && state::error(ui, failure, texts) == Some(PanelAction::Retry)
+        {
+            intents.push(Intent::Preview);
         }
         if let Some(failure) = flow.failure {
             failed(ui, failure, texts);
@@ -263,52 +273,43 @@ fn selection(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents:
     }
 }
 
-/// A read-only table of at most 500 rows.
-fn table(
-    ui: &mut egui::Ui,
-    id: &str,
-    columns: &[Column],
-    count: usize,
-    row: impl Fn(usize) -> Row,
-    texts: &'static Catalog,
-) {
-    ui.push_id(id, |ui| {
-        grid::show(ui, id, columns, count, None, false, row, texts);
-    });
-}
-
 fn invoice_preview(
     ui: &mut egui::Ui,
-    model: &Model,
+    tables: &mut Tables,
     lines: &InvoiceLines,
+    language: Language,
     texts: &'static Catalog,
 ) {
-    let language = model.language();
     ui.add_space(SECTION_GAP);
     ui.strong(texts.tr_plural(
         "batch.preview.drafts",
         lines.groups.len() as u64,
         &[("n", &lines.groups.len().to_string())],
     ));
+    if lines.groups.is_empty() && lines.excluded.is_empty() {
+        state::show(ui, Panel::NoData, None, texts);
+        return;
+    }
     if !lines.groups.is_empty() {
-        let columns = [
-            Column::text(texts.tr("batch.column.client"), 200.0),
-            Column::text(texts.tr("batch.column.currency"), 88.0),
-            Column::number(texts.tr("batch.column.eligible"), 112.0),
-            Column::number(texts.tr("batch.column.total"), 144.0),
-            Column::text(texts.tr("batch.column.jobs"), 320.0),
-        ];
-        let row = |index: usize| {
-            let group = &lines.groups[index];
-            Row::new([
-                group.client.clone(),
-                group.currency.clone(),
-                group.jobs.len().to_string(),
-                amount(&group.total, language),
-                group.jobs.join(", "),
-            ])
+        let rows = Rows {
+            len: lines.groups.len(),
+            key: |index: usize| {
+                let group = &lines.groups[index];
+                (group.client_id, group.currency.clone())
+            },
+            cell: |index: usize, column: &str| {
+                let group = &lines.groups[index];
+                Cell::text(match column {
+                    "client" => group.client.clone(),
+                    "currency" => group.currency.clone(),
+                    "eligible" => group.jobs.len().to_string(),
+                    "total" => amount(&group.total, language),
+                    _ => group.jobs.join(", "),
+                })
+            },
         };
-        table(ui, "drafts", &columns, lines.groups.len(), row, texts);
+        let core = &mut tables.drafts;
+        tables::show(ui, "batch-drafts", core, tables::DRAFTS, &rows, texts);
     }
     if lines.excluded.is_empty() {
         return;
@@ -318,15 +319,19 @@ fn invoice_preview(
         lines.excluded.len() as u64,
         &[("n", &lines.excluded.len().to_string())],
     ));
-    let columns = [
-        Column::text(texts.tr("batch.column.job"), 320.0),
-        Column::text(texts.tr("batch.column.reason"), 280.0),
-    ];
-    let row = |index: usize| {
-        let (job, why) = &lines.excluded[index];
-        Row::new([job.clone()]).status(Tone::Warning, reason_text(why.code(), false, texts))
+    let rows = Rows {
+        len: lines.excluded.len(),
+        key: |index: usize| lines.excluded[index].0,
+        cell: |index: usize, column: &str| {
+            let (_, job, why) = &lines.excluded[index];
+            match column {
+                "job" => Cell::text(job.clone()),
+                _ => Cell::status(Tone::Warning, reason_text(why.code(), false, texts)),
+            }
+        },
     };
-    table(ui, "excluded", &columns, lines.excluded.len(), row, texts);
+    let core = &mut tables.excluded;
+    tables::show(ui, "batch-excluded", core, tables::EXCLUDED, &rows, texts);
 }
 
 fn receipts(
@@ -466,9 +471,39 @@ fn eligibility<'a>(
     Eligibility { plan, tone, text }
 }
 
+/// The position the backend gives the item at this index, counted from one.
+fn position(index: usize) -> u32 {
+    u32::try_from(index + 1).unwrap_or(u32::MAX)
+}
+
+/// The amounts an item would move, as the backend planned them.
+#[derive(Default)]
+struct Figures {
+    received: String,
+    allocation: String,
+    remaining: String,
+}
+
+fn figures(plan: &CashPreview, language: Language) -> Figures {
+    let mut figures = Figures {
+        received: available(&plan.movement.gross, language),
+        ..Figures::default()
+    };
+    let mut legs = plan.settlements.settlements.iter().flat_map(|s| &s.legs);
+    if let Some(leg) = legs.find(|leg| leg.role == LegRole::Target) {
+        figures.allocation = amount(&leg.amount, language);
+        let mut balances = plan.settlements.balances.iter();
+        if let Some(balance) = balances.find(|b| b.record.id == leg.record.id) {
+            figures.remaining = amount(&balance.after.outstanding, language);
+        }
+    }
+    figures
+}
+
 fn payment_preview(
     ui: &mut egui::Ui,
     model: &Model,
+    tables: &mut Tables,
     preview: &PaymentBatchPreview,
     texts: &'static Catalog,
 ) {
@@ -476,62 +511,46 @@ fn payment_preview(
     let items = &model.payments.flow.entries.items;
     ui.add_space(SECTION_GAP);
     ui.strong(texts.tr("batch.step.preview"));
-    let columns = [
-        Column::text(texts.tr("batch.column.client"), 200.0),
-        Column::text(texts.tr("batch.column.invoice"), 128.0),
-        Column::number(texts.tr("batch.column.received"), 144.0),
-        Column::number(texts.tr("batch.column.allocation"), 144.0),
-        Column::number(texts.tr("batch.column.remaining"), 144.0),
-        Column::text(texts.tr("batch.column.eligibility"), 320.0),
-    ];
-    let row = |index: usize| {
-        let item = &items[index];
-        let position = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let found = eligibility(preview, position, texts);
-        let mut received = String::new();
-        let mut allocation = String::new();
-        let mut remaining = String::new();
-        if let Some(plan) = found.plan {
-            received = available(&plan.movement.gross, language);
-            let legs = plan.settlements.settlements.iter().flat_map(|s| &s.legs);
-            if let Some(leg) = legs.into_iter().find(|leg| leg.role == LegRole::Target) {
-                allocation = amount(&leg.amount, language);
-                let mut balances = plan.settlements.balances.iter();
-                if let Some(balance) = balances.find(|b| b.record.id == leg.record.id) {
-                    remaining = amount(&balance.after.outstanding, language);
-                }
+    let rows = Rows {
+        len: items.len(),
+        key: position,
+        cell: |index: usize, column: &str| {
+            let item = &items[index];
+            let found = eligibility(preview, position(index), texts);
+            let plan = || found.plan.map(|plan| figures(plan, language));
+            match column {
+                "client" => Cell::text(item.client_name.clone()),
+                "invoice" => Cell::text(item.allocation.name.clone()),
+                "received" => Cell::text(plan().unwrap_or_default().received),
+                "allocation" => Cell::text(plan().unwrap_or_default().allocation),
+                "remaining" => Cell::text(plan().unwrap_or_default().remaining),
+                _ => Cell::status(found.tone, found.text),
             }
-        }
-        Row::new([
-            item.client_name.clone(),
-            item.allocation.name.clone(),
-            received,
-            allocation,
-            remaining,
-        ])
-        .status(found.tone, found.text)
+        },
     };
-    table(ui, "payments", &columns, items.len(), row, texts);
+    let core = &mut tables.payments;
+    tables::show(ui, "batch-payments", core, tables::PAYMENTS, &rows, texts);
 }
 
 /// The reports of this session, to be opened again.
 fn runs(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
     if model.report_loading() {
-        ui.spinner();
-        ui.label(texts.tr("shell.state.loading"));
+        state::show(ui, Panel::Loading, None, texts);
     }
-    if let Some(failure) = model.report_failure() {
-        failed(ui, failure, texts);
+    if let Some(failure) = model.report_failure()
+        && state::error(ui, failure, texts) == Some(PanelAction::Retry)
+    {
+        intents.extend(model.asked.map(Intent::Open));
     }
     if model.runs.is_empty() {
         return;
     }
     ui.add_space(SECTION_GAP);
     ui.strong(texts.tr("batch.reports"));
-    for (index, run) in model.runs.iter().enumerate() {
+    for run in &model.runs {
         let open = texts.tr_args("batch.report.open", &[("code", &run.code)]);
         if ui.button(open).clicked() {
-            intents.push(Intent::Open(index));
+            intents.push(Intent::Open(run.id));
         }
     }
 }
@@ -546,7 +565,13 @@ fn item_status(status: BatchItemStatus) -> (Tone, &'static str) {
 }
 
 /// C60: one row per item with its status in words.
-fn report(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
+fn report(
+    ui: &mut egui::Ui,
+    model: &Model,
+    core: &mut GridCore<u32>,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     let Some(report) = model.report() else {
         return;
     };
@@ -557,35 +582,50 @@ fn report(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &m
     if ui.button(texts.tr("batch.report.close")).clicked() {
         intents.push(Intent::CloseReport);
     }
-    let columns = [
-        Column::text(texts.tr("batch.column.item"), 280.0),
-        Column::text(texts.tr("batch.column.result"), 200.0),
-        Column::text(texts.tr("batch.column.reason"), 320.0),
-        Column::text(texts.tr("batch.column.status"), 128.0),
-    ];
-    let row = |index: usize| {
-        let item = &report.items[index];
-        let name = model.item_name(report, item.position);
-        let name = name.map_or_else(
-            || {
-                let n = item.position.to_string();
-                texts.tr_args("batch.item", &[("n", &n)])
-            },
-            |name| format!("{}. {name}", item.position),
-        );
-        let results = item.results.iter().filter_map(|record| {
-            let code = record.number.as_ref().or(record.code.as_ref());
-            code.cloned()
-        });
-        let results: Vec<String> = results.collect();
-        let why = item.reason.as_deref();
-        let why = why.map_or_else(String::new, |code| {
-            reason_text(code, item.status == BatchItemStatus::Failed, texts)
-        });
-        let (tone, status) = item_status(item.status);
-        Row::new([name, results.join(", "), why]).status(tone, texts.tr(status))
+    if report.items.is_empty() {
+        state::show(ui, Panel::NoData, None, texts);
+        return;
+    }
+    let rows = Rows {
+        len: report.items.len(),
+        key: |index: usize| report.items[index].position,
+        cell: |index: usize, column: &str| {
+            let item = &report.items[index];
+            match column {
+                "item" => Cell::text(item_label(model, report, item.position, texts)),
+                "result" => Cell::text(results(item)),
+                "reason" => Cell::text(item.reason.as_deref().map_or_else(String::new, |code| {
+                    reason_text(code, item.status == BatchItemStatus::Failed, texts)
+                })),
+                _ => {
+                    let (tone, status) = item_status(item.status);
+                    Cell::status(tone, texts.tr(status))
+                }
+            }
+        },
     };
-    table(ui, "report", &columns, report.items.len(), row, texts);
+    tables::show(ui, "batch-report", core, tables::REPORT, &rows, texts);
+}
+
+fn item_label(
+    model: &Model,
+    report: &BatchReport,
+    position: u32,
+    texts: &'static Catalog,
+) -> String {
+    model.item_name(report, position).map_or_else(
+        || texts.tr_args("batch.item", &[("n", &position.to_string())]),
+        |name| format!("{position}. {name}"),
+    )
+}
+
+/// The numbers or codes of what an item made.
+fn results(item: &BatchItemReport) -> String {
+    let codes = item.results.iter().filter_map(|record| {
+        let code = record.number.as_ref().or(record.code.as_ref());
+        code.cloned()
+    });
+    codes.collect::<Vec<String>>().join(", ")
 }
 
 fn picker(ui: &egui::Ui, model: &mut Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {

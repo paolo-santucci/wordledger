@@ -265,13 +265,13 @@ impl Desk {
 
     fn press_named(&mut self, name: &str) -> Frame {
         self.sync();
-        self.screen.press(&mut self.model, name);
+        self.screen.press(&mut AsShell(&mut self.model), name);
         self.sync()
     }
 
     fn type_into(&mut self, name: &str, text: &str) {
         self.sync();
-        self.screen.enter(&mut self.model, name, text);
+        self.screen.enter(&mut AsShell(&mut self.model), name, text);
         self.sync();
     }
 
@@ -295,8 +295,9 @@ impl Desk {
         };
         let mut seen = BTreeSet::new();
         for _ in 0..60 {
-            self.screen.frame(&mut self.model, vec![tab.clone()]);
-            seen.insert(self.screen.settle(&mut self.model).focused);
+            self.screen
+                .frame(&mut AsShell(&mut self.model), vec![tab.clone()]);
+            seen.insert(self.screen.settle(&mut AsShell(&mut self.model)).focused);
         }
         seen.remove("");
         seen
@@ -321,7 +322,7 @@ impl Desk {
 fn opened(language: Language, found: CashView) -> Desk {
     let mut desk = Desk::with_rows(language, vec![found.row.clone()]);
     desk.backend.queue("refund", Ok::<_, BackendError>(found));
-    desk.press_named("RF-4");
+    desk.click_row("RF-4");
     desk.press("refunds.open");
     desk
 }
@@ -484,7 +485,7 @@ fn the_record_shows_the_payment_difference_of_the_original_invoice_apart() {
         .queue("invoice", Ok::<_, BackendError>(invoice()));
     desk.backend
         .queue("settlement", Ok::<_, BackendError>(payment()));
-    desk.press_named("RF-4");
+    desk.click_row("RF-4");
     let frame = desk.press("refunds.open");
     for text in ["IV-5", "+30.00 EUR (gain)", "+0.80 EUR (gain)"] {
         assert!(frame.shows(text), "{text}: {:?}", frame.texts);
@@ -646,8 +647,28 @@ fn payment() -> SettlementView {
     }
 }
 
+/// A module that keeps what it hands to another, which the shell would take.
+struct Asking<'a, F> {
+    inner: &'a mut F,
+    handoff: Option<crate::features::handoff::Handoff>,
+}
+
+impl<F: crate::features::Feature> crate::features::Feature for Asking<'_, F> {
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut crate::features::Context) {
+        self.inner.show(ui, cx);
+        if let Some(handoff) = cx.take_handoff() {
+            self.handoff = Some(handoff);
+        }
+    }
+
+    fn invalidate(&mut self) {
+        self.inner.invalidate();
+    }
+}
+
 #[test]
 fn a_credit_note_offers_to_record_its_refund() {
+    use crate::features::Feature;
     use crate::features::credit_notes::Model as Notes;
     use crate::features::credit_notes::worker::handle as notes_handle;
     use crate::shell::{Leave, Route};
@@ -673,12 +694,16 @@ fn a_credit_note_offers_to_record_its_refund() {
         }
     }
     let name = screen.tr("refunds.from_credit_note");
-    screen.press(&mut notes, &name);
-    assert_eq!(screen.left, Some(Leave::To(Route::Refunds)));
+    let mut asking = Asking {
+        inner: &mut notes,
+        handoff: None,
+    };
+    screen.press(&mut asking, &name);
+    let handoff = asking.handoff.expect("a request");
+    assert_eq!(screen.left, Some(Leave::Start(Route::Refunds)));
 
     let mut desk = Desk::with_rows(Language::En, Vec::new());
-    desk.model
-        .start_for(notes.refund_asked.take().expect("a request"));
+    desk.model.receive(handoff);
     let frame = desk.sync();
     for text in ["CN-1", "IV-5"] {
         assert!(frame.shows(text), "{text}: {:?}", frame.texts);
@@ -854,4 +879,502 @@ fn the_accepts_of_the_reversals_are_destructive_and_the_one_of_a_refund_is_not()
         (&roles.0, &roles.1),
         "record",
     );
+}
+
+// --- TASK-19: the refund list is the canon grid, keyed by refund id (FR-05 to FR-07) ---
+
+use crate::features::handoff::Handoff;
+use crate::layout_tests::{Size, run_scene};
+use crate::shell::{Route, keys};
+
+/// The accessible names of the rows drawn, in order.
+fn rows(frame: &Frame) -> Vec<&String> {
+    let named = |text: &&String| text.starts_with("RF-") && text.contains(", ");
+    frame.texts.iter().filter(named).collect()
+}
+
+fn pressed(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
+}
+
+impl Desk {
+    /// Where the cell that names a refund is drawn.
+    fn row_at(&mut self, code: &str) -> egui::Rect {
+        // A scroll the grid asked for is animated.
+        self.sync();
+        for _ in 0..30 {
+            self.screen.frame(&mut self.model, Vec::new());
+        }
+        let frame = self.sync();
+        let found = frame.places.iter().find(|(name, ..)| name == code);
+        found
+            .unwrap_or_else(|| panic!("no row {code:?} in {:?}", frame.texts))
+            .2
+    }
+
+    fn click_row(&mut self, code: &str) -> Frame {
+        let pos = self.row_at(code).center();
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        let moved = egui::Event::PointerMoved(pos);
+        self.screen.frame(&mut self.model, vec![moved]);
+        let events = vec![button(true), button(false)];
+        self.screen.frame(&mut self.model, events);
+        self.sync()
+    }
+
+    fn keys(&mut self, list: &[egui::Key]) -> Frame {
+        for &key in list {
+            let event = pressed(key, egui::Modifiers::NONE);
+            self.screen
+                .frame(&mut AsShell(&mut self.model), vec![event]);
+            self.sync();
+        }
+        self.sync()
+    }
+
+    fn focus_grid(&mut self) {
+        let title = self.screen.tr("refunds.title");
+        self.sync();
+        self.screen.tab_to(&mut AsShell(&mut self.model), &title);
+    }
+
+    fn stops(&mut self) -> Vec<String> {
+        let cycle = self.screen.tab_cycle(&mut AsShell(&mut self.model));
+        cycle.into_iter().map(|(name, _)| name).collect()
+    }
+
+    fn stops_after_grid(&mut self) -> Vec<String> {
+        let tab = || {
+            vec![egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]
+        };
+        (0..30)
+            .map(|_| {
+                self.screen.frame(&mut AsShell(&mut self.model), tab());
+                self.screen.settle(&mut AsShell(&mut self.model)).focused
+            })
+            .collect()
+    }
+
+    fn can_open(&mut self) -> bool {
+        let name = self.screen.tr("refunds.open");
+        self.sync();
+        self.stops().contains(&name)
+    }
+
+    /// The refunds whose record was asked for.
+    fn opened_ids(&self) -> Vec<String> {
+        self.asked("refund")
+    }
+
+    fn page(&self, rows: Vec<CashRow>, next: Option<&str>) {
+        self.backend.queue(
+            "list_refunds",
+            Ok::<_, BackendError>(Page {
+                rows,
+                next: next.map(|cursor| Cursor(cursor.to_owned())),
+                total: None,
+            }),
+        );
+    }
+
+    fn refreshed(&mut self, rows: Vec<CashRow>) -> Frame {
+        self.model.invalidate();
+        self.page(rows, None);
+        self.sync()
+    }
+
+    /// Whether the last record read was refund `n`.
+    fn opened(&self, n: u8) -> bool {
+        let wanted = format!("{:?}", RefundId(id(n)));
+        self.opened_ids()
+            .last()
+            .is_some_and(|ids| ids.contains(&wanted))
+    }
+
+    /// Opens a row's record and says which refund was read.
+    fn opens(&mut self, list: &[egui::Key], n: u8) {
+        self.backend.queue(
+            "refund",
+            Ok::<_, BackendError>(view(numbered(n), Vec::new())),
+        );
+        self.keys(list);
+        let asked = self.opened_ids();
+        assert!(self.opened(n), "{asked:?}");
+        self.press("refunds.back");
+    }
+}
+
+fn numbered(n: u8) -> CashRow {
+    CashRow {
+        id: reference(RecordKind::Refund, n, &format!("RF-{n}")),
+        ..row()
+    }
+}
+
+fn numbers(range: std::ops::RangeInclusive<u8>) -> Vec<CashRow> {
+    range.map(numbered).collect()
+}
+
+fn listed(language: Language, rows: Vec<CashRow>) -> Desk {
+    let mut desk = Desk::with_rows(language, rows);
+    desk.screen = Screen::windowed(language, 1440.0, 900.0);
+    desk
+}
+
+#[test]
+fn the_refund_list_is_the_canon_grid_and_a_click_selects_without_opening() {
+    let mut desk = listed(Language::En, numbers(1..=2));
+    let frame = desk.sync();
+    let shown = rows(&frame);
+    assert_eq!(shown.len(), 2, "{:?}", frame.texts);
+    assert!(frame.shows("2 rows loaded"), "{:?}", frame.texts);
+    let pitch = desk.row_at("RF-2").center().y - desk.row_at("RF-1").center().y;
+    assert!((pitch - 36.0).abs() < 0.5, "one line per row: {pitch}");
+    assert!(!desk.can_open(), "nothing is selected yet");
+
+    desk.click_row("RF-2");
+    assert!(desk.opened_ids().is_empty(), "one click opens nothing");
+    assert!(desk.can_open());
+    desk.backend.queue(
+        "refund",
+        Ok::<_, BackendError>(view(numbered(2), Vec::new())),
+    );
+    desk.press("refunds.open");
+    assert!(desk.opened(2), "{:?}", desk.opened_ids());
+}
+
+#[test]
+fn the_selected_refund_follows_its_id_through_a_refresh() {
+    let mut desk = listed(Language::En, numbers(1..=3));
+    desk.click_row("RF-2");
+    let mut moved = numbers(1..=3);
+    moved.rotate_left(2);
+    desk.refreshed(moved);
+    assert!(desk.can_open());
+    desk.backend.queue(
+        "refund",
+        Ok::<_, BackendError>(view(numbered(2), Vec::new())),
+    );
+    desk.press("refunds.open");
+    assert!(desk.opened(2), "{:?}", desk.opened_ids());
+    desk.press("refunds.back");
+
+    desk.refreshed(vec![numbered(1), numbered(3)]);
+    assert!(!desk.can_open(), "no neighbour takes the selection");
+}
+
+#[test]
+fn enter_and_double_click_open_the_refund_under_the_cursor() {
+    let mut desk = listed(Language::En, numbers(1..=3));
+    let title = desk.screen.tr("refunds.title");
+    desk.focus_grid();
+    let stops = desk.stops_after_grid();
+    let back = stops
+        .iter()
+        .position(|name| *name == title)
+        .expect("comes back");
+    assert!(back > 0, "one press leaves the grid: {stops:?}");
+    assert!(!stops.iter().any(|name| name.contains("RF-")), "{stops:?}");
+
+    for (keys, n) in [
+        (vec![egui::Key::End, egui::Key::Enter], 3),
+        (vec![egui::Key::Home, egui::Key::Enter], 1),
+        (vec![egui::Key::ArrowDown, egui::Key::Enter], 2),
+    ] {
+        desk.focus_grid();
+        desk.opens(&keys, n);
+    }
+
+    desk.backend.queue(
+        "refund",
+        Ok::<_, BackendError>(view(numbered(3), Vec::new())),
+    );
+    let pos = desk.row_at("RF-3").center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::default(),
+    };
+    let twice = vec![button(true), button(false), button(true), button(false)];
+    let moved = egui::Event::PointerMoved(pos);
+    desk.screen.frame(&mut desk.model, vec![moved]);
+    desk.screen.frame(&mut desk.model, twice);
+    desk.sync();
+    assert!(desk.opened(3), "{:?}", desk.opened_ids());
+    desk.press("refunds.back");
+
+    desk.focus_grid();
+    let frame = desk.keys(&[egui::Key::Tab]);
+    assert_ne!(frame.focused, title, "one press leaves the grid");
+}
+
+#[test]
+fn the_refund_list_states_never_look_alike() {
+    let mut screen = Screen::windowed(Language::En, 1440.0, 900.0);
+    let mut model = Model::default();
+    let frame = screen.settle(&mut model);
+    let loading = screen.tr("shell.state.loading");
+    assert_eq!(
+        frame
+            .painted
+            .iter()
+            .filter(|text| **text == loading)
+            .count(),
+        1
+    );
+    assert!(rows(&frame).is_empty());
+
+    let mut desk = listed(Language::En, Vec::new());
+    let frame = desk.sync();
+    assert!(
+        desk.shows(&frame, "shell.state.no_data"),
+        "{:?}",
+        frame.texts
+    );
+    assert!(!frame.shows("rows loaded") && rows(&frame).is_empty());
+
+    let mut desk = listed(Language::En, Vec::new());
+    desk.backend = MockBackend::new();
+    let busy: Result<Page<CashRow>> = Err(BackendError::Busy);
+    desk.backend.queue("list_refunds", busy);
+    let frame = desk.sync();
+    assert!(desk.shows(&frame, "failure.busy"), "{:?}", frame.texts);
+    assert!(desk.shows(&frame, "shell.state.retry"));
+    assert!(!desk.shows(&frame, "shell.state.no_data"));
+}
+
+#[test]
+fn a_failed_later_page_keeps_the_rows_and_the_selection() {
+    let mut desk = listed(Language::En, Vec::new());
+    desk.backend = MockBackend::new();
+    desk.page(numbers(1..=2), Some("next"));
+    desk.click_row("RF-2");
+    let busy: Result<Page<CashRow>> = Err(BackendError::Busy);
+    desk.backend.queue("list_refunds", busy);
+    let frame = desk.press("grid.footer.more");
+    assert!(desk.shows(&frame, "failure.busy"), "{:?}", frame.texts);
+    assert_eq!(rows(&frame).len(), 2);
+    assert!(desk.can_open());
+    desk.page(numbers(3..=3), None);
+    let frame = desk.press("shell.state.retry");
+    assert_eq!(rows(&frame).len(), 3, "{:?}", frame.texts);
+    assert!(frame.shows("3 rows loaded") && desk.can_open());
+}
+
+#[test]
+fn back_restores_the_selection_and_the_scroll_of_the_list() {
+    let mut desk = listed(Language::En, numbers(1..=60));
+    desk.sync();
+    desk.focus_grid();
+    desk.keys(&[egui::Key::End]);
+    let before = desk.row_at("RF-60");
+    desk.backend.queue(
+        "refund",
+        Ok::<_, BackendError>(view(numbered(60), Vec::new())),
+    );
+    desk.keys(&[egui::Key::Enter]);
+    desk.press("refunds.back");
+    assert_eq!(desk.row_at("RF-60"), before);
+    assert!(desk.can_open());
+
+    // The record left the list meanwhile.
+    desk.backend.queue(
+        "refund",
+        Ok::<_, BackendError>(view(numbered(60), Vec::new())),
+    );
+    desk.press("refunds.open");
+    desk.refreshed(numbers(1..=59));
+    let frame = desk.press("refunds.back");
+    assert!(
+        !desk.shows(&frame, "shell.state.retry"),
+        "{:?}",
+        frame.texts
+    );
+    assert!(!desk.can_open());
+}
+
+#[test]
+fn a_new_refund_is_offered_only_while_the_module_can_start_one() {
+    let mut desk = listed(Language::En, numbers(1..=1));
+    desk.sync();
+    assert!(desk.model.can_start_new());
+    assert_eq!(desk.model.local_search(), None);
+    assert!(!desk.model.escape());
+
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-10")));
+    desk.model.receive(Handoff::New);
+    desk.sync();
+    assert_eq!(desk.model.page_layout(), PageLayout::OwnScroll);
+    assert!(desk.model.can_start_new(), "a clean form is replaced");
+
+    let mut desk = recording(Language::En, "100");
+    desk.backend.queue("record_refund", record_plan());
+    desk.press("refunds.review");
+    assert!(!desk.model.can_start_new(), "not during the review");
+
+    let mut desk = opened(Language::En, view(row(), Vec::new()));
+    assert!(!desk.model.can_start_new(), "a record has no New action");
+    desk.backend
+        .queue("finance_today", Ok::<_, BackendError>(day("2026-04-12")));
+    desk.press("refunds.reverse");
+    assert!(!desk.model.can_start_new(), "nor has a reversal");
+}
+
+#[test]
+fn ctrl_n_opens_the_new_refund_through_the_shell() {
+    let mut window = crate::acceptance_tests::Window::open(Language::En, 1.0, Size::Wide);
+    window.world.finance.complete();
+    window.show(Route::Refunds);
+    window.key(egui::Key::N, egui::Modifiers::COMMAND);
+    assert!(window.app.shell.features.refunds.recording.is_some());
+}
+
+#[test]
+fn the_new_refund_button_says_its_shortcut() {
+    for language in [Language::It, Language::En] {
+        let mut desk = listed(language, numbers(1..=1));
+        let name = desk.screen.tr("refunds.record");
+        let at = desk.sync().button(&name).expect("the button").center();
+        let over = vec![egui::Event::PointerMoved(at)];
+        desk.screen.frame(&mut desk.model, over);
+        for _ in 0..90 {
+            desk.screen.frame(&mut desk.model, Vec::new());
+        }
+        let frame = desk.screen.frame(&mut desk.model, Vec::new());
+        let texts = crate::i18n::catalog(language);
+        let hint = keys::hint(keys::Shortcut::New, texts);
+        assert!(frame.painted.contains(&hint), "{:?}", frame.painted);
+    }
+}
+
+#[test]
+fn the_refund_list_fits_both_window_sizes() {
+    for size in [Size::Min, Size::Wide] {
+        for language in [Language::It, Language::En] {
+            let found = run_scene(Route::Refunds, "refunds", size, language);
+            assert!(found.is_empty(), "{size:?} {language:?}: {found:?}");
+        }
+    }
+}
+
+#[test]
+fn the_refund_sources_hold_no_position_and_no_legacy_table() {
+    let sources = [
+        include_str!("model.rs"),
+        include_str!("view.rs"),
+        include_str!("mod.rs"),
+    ];
+    let banned = [
+        "Option<usize>",
+        "Select(usize)",
+        "Open(usize)",
+        "Edit(usize)",
+        "grid::show",
+        "GridEvent",
+    ];
+    for source in sources {
+        for text in banned {
+            assert!(!source.contains(text), "{text}");
+        }
+    }
+}
+
+/// The module as the shell draws it: the keyboard passes over scroll bars.
+struct AsShell<'a>(&'a mut Model);
+
+impl Feature for AsShell<'_> {
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut crate::features::Context) {
+        crate::widgets::scroll::pass_over(ui.ctx());
+        self.0.show(ui, cx);
+    }
+
+    fn invalidate(&mut self) {
+        self.0.invalidate();
+    }
+
+    fn page_layout(&self) -> PageLayout {
+        self.0.page_layout()
+    }
+}
+
+/// FR-46, FR-47, NFR-02, NFR-03: every state of the module fits both window
+/// sizes in both languages (bible 3.1, C31).
+#[test]
+fn refund_scenes_fit_both_window_sizes_in_both_languages() {
+    for size in [
+        crate::layout_tests::Size::Min,
+        crate::layout_tests::Size::Wide,
+    ] {
+        for language in [Language::It, Language::En] {
+            for scene in ["refunds", "refund record"] {
+                let found = crate::layout_tests::run_scene(
+                    crate::shell::Route::Refunds,
+                    scene,
+                    size,
+                    language,
+                );
+                assert!(found.is_empty(), "{scene} {size:?} {language:?}: {found:?}");
+            }
+        }
+    }
+}
+
+/// The page root has one scroll owner, no wrapped row holds a frame and no
+/// control has a literal pixel width.
+#[test]
+fn refund_views_keep_the_layout_rules() {
+    let sources: [(&str, &str); 3] = [
+        ("view.rs", include_str!("view.rs")),
+        ("view_record.rs", include_str!("view_record.rs")),
+        ("view_form.rs", include_str!("view_form.rs")),
+    ];
+    for (name, source) in sources {
+        let lines: Vec<&str> = source.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            let wraps = line.contains("horizontal_wrapped");
+            let framed = lines
+                .iter()
+                .skip(at)
+                .take(8)
+                .any(|next| next.contains("Frame"));
+            assert!(!(wraps && framed), "{name}:{}: a wrapped frame", at + 1);
+        }
+        assert!(
+            !source.contains("egui::ScrollArea"),
+            "{name}: a scroll area beside the page's"
+        );
+        for width in [
+            "desired_width(",
+            "set_width(",
+            "set_min_width(",
+            "add_sized(",
+        ] {
+            for (at, _) in source.match_indices(width) {
+                let next = source[at + width.len()..].chars().next();
+                assert!(
+                    !next.is_some_and(|c| c.is_ascii_digit()),
+                    "{name}: a literal width"
+                );
+            }
+        }
+    }
 }

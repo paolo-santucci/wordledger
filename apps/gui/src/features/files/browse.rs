@@ -4,17 +4,17 @@
 // <!-- CANON GAP: V27 has a folder tree (220) and C35 related folders; no read
 // lists the folders of the Business root, so the tree is the record filter: a
 // row offers only that record's files. -->
-// <!-- CANON GAP: C38 column sorting, filtering and resizing have no backend
-// support; the backend fixes the order and the filters are the three storage
-// and three availability choices of the query. -->
+// <!-- CANON GAP: C38 column sorting and filtering have no backend support;
+// the backend fixes the order and the filters are the three storage and three
+// availability choices of the query. -->
 // <!-- CANON GAP: the Size, Type and Modified columns of V27 are not in the row
 // the list returns; size, checksum and the time of the last version are in the
 // detail, and the time is shown as RFC 3339 because no date format is given. -->
 
 use eframe::egui;
 use wl_backend_api::{
-    BackendError, Cursor, DesktopOutcome, FileEntryId, FileEntryRow, FileEntryView, FileMode,
-    FileQuery, FileState, PageRequest, RecordRef, UserConfirmed,
+    BackendError, ColumnId, Cursor, DesktopOutcome, FileEntryId, FileEntryRow, FileEntryView,
+    FileMode, FileQuery, FileState, Page, PageRequest, RecordRef, UserConfirmed,
 };
 
 use super::common::{
@@ -27,16 +27,29 @@ use crate::messages::Failure;
 use crate::widgets::button::{self, ActionRole};
 use crate::widgets::dialog::{self, Confirmation};
 use crate::widgets::form;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core::{GridCore, SelectionMode};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
 use crate::widgets::metrics::FIELD_GAP;
 use crate::widgets::paged::{PagedList, Remote};
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status;
 use crate::worker::RequestTag;
 
 pub const LIST: &str = "files_list";
 pub const DETAIL: &str = "files_detail";
 pub const CHANGE: &str = "files_change";
+
+/// Id, catalogue context and width of each column; the widths add up to 750pt.
+const COLUMNS: [(&str, &str, u16); 5] = [
+    ("name", "files.col.name", 180),
+    ("association", "files.col.association", 140),
+    ("storage", "files.col.storage", 130),
+    ("location", "files.col.location", 180),
+    ("availability", "files.col.availability", 120),
+];
+const MIN_WIDTH: u16 = 104;
 
 /// What the owner asked the module to do beyond this view.
 pub enum Intent {
@@ -73,11 +86,32 @@ enum Notice {
     Unavailable,
 }
 
+/// Selection, cursor and column layout of the list, by entry id.
+struct Grid(GridCore<FileEntryId>);
+
+impl Default for Grid {
+    fn default() -> Self {
+        let columns = COLUMNS.map(|(id, _, width)| ColumnDef {
+            id: column_id(id),
+            min_width: MIN_WIDTH,
+            default_width: width,
+        });
+        let core = GridCore::new(columns.into(), SelectionMode::Single);
+        Self(core.unwrap_or_else(|_| unreachable!("the files columns are a valid catalogue")))
+    }
+}
+
+fn column_id(id: &str) -> ColumnId {
+    ColumnId::new(id).unwrap_or_else(|| unreachable!("{id} is a valid column identifier"))
+}
+
 #[derive(Default)]
 pub struct Browse {
     list: PagedList<FileEntryRow>,
+    grid: Grid,
+    /// A following page is on its way.
+    paging: bool,
     filter: Filter,
-    selected: Option<FileEntryId>,
     detail: Remote<Box<FileEntryView>>,
     call: Call,
     /// The confirmation on screen and whether it still has to take the focus.
@@ -89,6 +123,20 @@ pub struct Browse {
 }
 
 impl Browse {
+    pub fn selected(&self) -> Option<FileEntryId> {
+        self.grid.0.selection().ids().next().copied()
+    }
+
+    #[cfg(test)]
+    pub fn cursor(&self) -> Option<FileEntryId> {
+        self.grid.0.cursor().copied()
+    }
+
+    #[cfg(test)]
+    pub fn filter_mode(&self) -> Option<FileMode> {
+        self.filter.mode
+    }
+
     pub fn is_saving(&self) -> bool {
         self.call.is_busy()
     }
@@ -96,6 +144,7 @@ impl Browse {
     /// The files changed elsewhere in the module: read them again.
     pub fn reload(&mut self) {
         self.list.invalidate();
+        self.paging = false;
         self.detail.invalidate();
     }
 
@@ -120,7 +169,7 @@ impl Browse {
                     Reply::List(page) => Ok(page),
                     _ => Err(Failure::BackendUnavailable),
                 });
-                self.list.accept(tag, page);
+                self.accept_page(tag, page);
                 false
             }
             DETAIL => {
@@ -132,6 +181,24 @@ impl Browse {
                 false
             }
             _ => self.apply_change(tag, result),
+        }
+    }
+
+    /// Ids that are no longer loaded leave the selection and the cursor.
+    fn accept_page(&mut self, tag: RequestTag, page: Result<Page<FileEntryRow>, Failure>) {
+        if !self.list.accept(tag, page) {
+            return;
+        }
+        self.paging = false;
+        // After a failure or a cursor mismatch there is no new page to compare.
+        if self.list.failure().is_some() || self.list.needs_load() {
+            return;
+        }
+        let before = self.selected();
+        let ids: Vec<_> = self.list.rows().iter().map(|row| row.id).collect();
+        self.grid.0.loaded(&ids, self.list.total());
+        if self.selected() != before {
+            self.detail.invalidate();
         }
     }
 
@@ -165,7 +232,7 @@ impl Browse {
         };
         self.notice = notice;
         if changed {
-            self.selected = None;
+            self.grid.0.clear_selection();
             self.reload();
         }
         changed
@@ -189,7 +256,7 @@ impl Browse {
             let query = self.query(None);
             cx.send(crate::worker::Command::Files(tag, Request::List(query)));
         }
-        if let Some(id) = self.selected
+        if let Some(id) = self.selected()
             && self.detail.needs_load()
         {
             let tag = self.detail.begin(cx.tags, DETAIL);
@@ -212,9 +279,9 @@ impl Browse {
     fn set_filter(&mut self, filter: Filter) {
         if filter != self.filter {
             self.filter = filter;
-            self.selected = None;
-            self.list.invalidate();
-            self.detail.invalidate();
+            self.grid.0.clear_selection();
+            self.grid.0.set_cursor(None);
+            self.reload();
         }
     }
 
@@ -295,65 +362,77 @@ impl Browse {
         }
     }
 
+    /// C47, V42, C48 and C74 stand in place of the grid; a following page
+    /// that failed is told above the rows, which stay.
     fn rows(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
         if let Some(panel) = self.list.panel() {
-            if let Some(PanelAction::Retry) = state::show(ui, panel, None, texts) {
-                self.list.invalidate();
-            }
+            self.panel(ui, panel, texts);
             return;
         }
-        let rows = self.list.rows();
-        let selected = rows.iter().position(|row| Some(row.id) == self.selected);
-        let columns = [
-            Column::text(texts.tr("files.col.name"), 200.0),
-            Column::text(texts.tr("files.col.association"), 160.0),
-            Column::text(texts.tr("files.col.storage"), 150.0),
-            Column::text(texts.tr("files.col.location"), 260.0),
-            Column::text(texts.tr("files.col.availability"), 130.0),
-        ];
-        let row = |index: usize| cells(&rows[index], texts);
-        let event = grid::show(
-            ui,
-            "files-grid",
-            &columns,
-            rows.len(),
-            selected,
-            self.list.has_more(),
-            row,
-            texts,
-        );
-        match event {
-            Some(GridEvent::Select(index)) => self.select(index),
-            Some(GridEvent::Open(index)) => self.open(index, cx),
-            Some(GridEvent::More) => {
-                if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
-                    let query = self.query(Some(cursor));
-                    cx.send(crate::worker::Command::Files(tag, Request::List(query)));
-                }
-            }
-            None => {}
+        if let Some(failure) = self.list.failure()
+            && state::error(ui, failure, texts).is_some()
+        {
+            self.more(cx);
+        }
+        self.grid(ui, cx);
+    }
+
+    fn panel(&mut self, ui: &mut egui::Ui, panel: Panel, texts: &'static Catalog) {
+        if let Some(PanelAction::Retry) = state::show(ui, panel, None, texts) {
+            self.list.invalidate();
+        }
+        if panel != Panel::NoMatches {
+            return;
+        }
+        let clear = |ui: &mut egui::Ui| ui.button(texts.tr("invoices.filter.clear")).clicked();
+        if ui.vertical_centered(clear).inner {
+            self.set_filter(Filter::default());
         }
     }
 
-    fn select(&mut self, index: usize) {
-        let Some(row) = self.list.rows().get(index) else {
-            return;
+    fn grid(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
+        let texts = cx.texts;
+        let columns = COLUMNS.map(|(id, title, _)| ColumnInfo {
+            id: column_id(id),
+            title: texts.tr(title).to_owned(),
+            numeric: false,
+        });
+        let spec = CoreSpec {
+            id_salt: "files-grid",
+            columns: &columns,
+            label: texts.tr("files.title"),
+            has_more: self.list.has_more(),
+            loading: self.paging,
+            texts,
         };
-        if self.selected != Some(row.id) {
-            self.selected = Some(row.id);
+        let rows = Rows {
+            rows: self.list.rows(),
+            texts,
+        };
+        let before = self.selected();
+        let actions = core_view::show(ui, &mut self.grid.0, &rows, &spec);
+        if self.selected() != before {
             self.detail.invalidate();
             self.failure = None;
             self.notice = None;
         }
+        for action in actions {
+            match action {
+                // The core keeps the selection.
+                CoreAction::Selected(_) => {}
+                CoreAction::Open(id) => self.start(cx, Request::Open(id)),
+                CoreAction::More => self.more(cx),
+            }
+        }
     }
 
-    fn open(&mut self, index: usize, cx: &mut Context) {
-        let Some(row) = self.list.rows().get(index) else {
-            return;
-        };
-        let id = row.id;
-        self.start(cx, Request::Open(id));
+    fn more(&mut self, cx: &mut Context) {
+        if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+            self.paging = true;
+            let query = self.query(Some(cursor));
+            cx.send(crate::worker::Command::Files(tag, Request::List(query)));
+        }
     }
 
     fn start(&mut self, cx: &mut Context, request: Request) {
@@ -367,7 +446,8 @@ impl Browse {
 
     fn detail_pane(&mut self, ui: &mut egui::Ui, cx: &mut Context) {
         let texts = cx.texts;
-        if self.selected.is_none() {
+        if self.selected().is_none() {
+            self.no_selection_actions(ui, texts);
             return;
         }
         ui.separator();
@@ -383,6 +463,18 @@ impl Browse {
         };
         readouts(ui, &view, texts);
         self.actions(ui, &view, cx);
+    }
+
+    /// The single-record actions, off while nothing is selected.
+    fn no_selection_actions(&self, ui: &mut egui::Ui, texts: &'static Catalog) {
+        if self.list.rows().is_empty() {
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.add_enabled(false, egui::Button::new(texts.tr("files.action.open")));
+            let label = texts.tr("files.action.remove_reference");
+            button::add(ui, ActionRole::Destructive, false, label);
+        });
     }
 
     fn actions(&mut self, ui: &mut egui::Ui, view: &FileEntryView, cx: &mut Context) {
@@ -536,19 +628,34 @@ impl Browse {
     }
 }
 
-/// The cells of one row; the first names it.
-fn cells(row: &FileEntryRow, texts: &'static Catalog) -> Row {
-    let location = match &row.relative_path {
-        Some(path) => path.clone(),
-        None => texts.tr("files.location.external").to_owned(),
-    };
-    Row::new([
-        row.name.clone(),
-        record_text(&row.record, texts),
-        ownership_text(row.ownership, texts).to_owned(),
-        location,
-    ])
-    .status(state_tone(row.state), state_text(row.state, texts))
+/// The loaded entries as the grid reads them.
+struct Rows<'a> {
+    rows: &'a [FileEntryRow],
+    texts: &'static Catalog,
+}
+
+impl GridRows<FileEntryId> for Rows<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> FileEntryId {
+        self.rows[index].id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let (row, texts) = (&self.rows[index], self.texts);
+        match column.as_str() {
+            "name" => Cell::text(row.name.clone()),
+            "association" => Cell::text(record_text(&row.record, texts)),
+            "storage" => Cell::text(ownership_text(row.ownership, texts)),
+            "location" => Cell::text(match &row.relative_path {
+                Some(path) => path.as_str(),
+                None => texts.tr("files.location.external"),
+            }),
+            _ => Cell::status(state_tone(row.state), state_text(row.state, texts)),
+        }
+    }
 }
 
 /// The detail of one entry. Ownership and availability are two readouts, and the

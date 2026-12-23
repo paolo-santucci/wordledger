@@ -8,6 +8,7 @@ use crate::backup::{Action, BackupState, Method, Step};
 use crate::backup_model::{BackupModel, DestinationRow, EncryptionChoice, kind_context, refusal};
 use crate::i18n::Catalog;
 use crate::widgets::button::{self, ActionRole};
+use crate::widgets::scroll;
 
 const ACTION_HEIGHT: f32 = 36.0;
 const SECTION_GAP: f32 = 16.0;
@@ -120,9 +121,8 @@ pub fn show(
     egui::TopBottomPanel::bottom("backup-actions").show_inside(ui, |ui| {
         screen.action_bar(ui, state, entered && !state.confirming_plaintext());
     });
-    egui::ScrollArea::vertical()
-        .auto_shrink(false)
-        .show(ui, |ui| screen.content(ui, state));
+    let area = egui::ScrollArea::vertical().auto_shrink(false);
+    scroll::show(ui, area, |ui| screen.content(ui, state));
     screen.chosen
 }
 
@@ -366,7 +366,8 @@ pub fn show_destination_choice(
         texts,
         chosen: None,
     };
-    egui::ScrollArea::vertical().show(ui, |ui| {
+    let area = egui::ScrollArea::vertical().auto_shrink(false);
+    scroll::show(ui, area, |ui| {
         if let Some(failure) = model.unavailable {
             ui.label(failure);
             screen.button(ui, "action.retry", true, Action::Reload);
@@ -415,6 +416,72 @@ pub fn confirm_plaintext(
     modal
         .inner
         .or_else(|| modal.should_close().then_some(Action::KeepEncryption))
+}
+
+/// The backup screens in the whole window (FR-46, NFR-02).
+#[cfg(test)]
+mod layout {
+    use wl_backend_api::{CopyFailure, CopyStatus, Language};
+
+    use crate::acceptance_tests::Window;
+    use crate::backup::BackupEvent;
+    use crate::backup::tests::configured;
+    use crate::layout_tests::Size;
+    use crate::shell::Route;
+    use crate::startup::tests::{LEGACY, loaded};
+    use crate::startup::{Action, Completion};
+    use crate::startup_view::layout::{assert_inside, assert_scene_is_clean, windows};
+    use crate::worker::Event;
+
+    fn overview(window: &mut Window) {
+        let mut overview = configured(CopyStatus::Failed(CopyFailure::Io));
+        overview.destinations[0].path_display =
+            format!("/synthetic/{}", "cartella-molto-lunga/".repeat(8));
+        let event = Event::Backup(BackupEvent::Overview(Ok(Box::new(overview))));
+        window.events.send(event).expect("the window listens");
+        window.settle();
+    }
+
+    /// The destination choice of a blocked upgrade, over a failed copy.
+    fn choosing(language: Language, scale: f32, size: Size) -> Window {
+        let mut window = Window::open(language, scale, size);
+        let mut startup = loaded(LEGACY);
+        assert!(startup.begin(Action::Upgrade).is_some());
+        let completion = Completion {
+            status: Ok(crate::startup::tests::status(LEGACY)),
+            error: Some(wl_backend_api::BackendError::PreOperationBackupFailed.into()),
+        };
+        startup.completed(startup.generation(), completion);
+        window.app.startup = startup;
+        window.settle();
+        window.press("action.choose_destination");
+        overview(&mut window);
+        window
+    }
+
+    #[test]
+    fn the_backup_scene_has_no_layout_violation() {
+        assert_scene_is_clean(Route::Protection, "backup");
+        assert_scene_is_clean(Route::Protection, "protection");
+    }
+
+    #[test]
+    fn every_backup_action_is_inside_the_window() {
+        for (language, scale, size) in windows() {
+            let mut window = choosing(language, scale, size);
+            assert_inside(&mut window, &["action.back"], false, "destination choice");
+
+            let mut window = Window::open(language, scale, size);
+            window.show(Route::Protection);
+            overview(&mut window);
+            let actions = ["backup.action.run", "action.restore_backup"];
+            assert_inside(&mut window, &actions, false, "protection");
+
+            window.press("backup.action.encryption_off");
+            let actions = ["backup.plaintext.keep", "backup.plaintext.accept"];
+            assert_inside(&mut window, &actions, true, "plaintext confirmation");
+        }
+    }
 }
 
 #[cfg(test)]

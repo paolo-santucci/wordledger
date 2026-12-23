@@ -2,6 +2,8 @@
 //! V60).
 
 mod form;
+#[cfg(test)]
+mod grid_tests;
 pub mod model;
 #[cfg(test)]
 mod projects_tests;

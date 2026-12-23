@@ -7,6 +7,8 @@ pub mod editing;
 #[cfg(test)]
 #[path = "harness_tests.rs"]
 pub mod harness;
+#[cfg(test)]
+pub mod list_tests;
 pub mod model;
 mod view;
 pub mod worker;

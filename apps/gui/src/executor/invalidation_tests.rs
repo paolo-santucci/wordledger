@@ -259,7 +259,6 @@ fn c10_an_issue_reads_numbering_again_and_keeps_the_open_editor() {
     let mut queued = Vec::new();
     let mut cx = Context::new(Language::En, &mut tags, &mut queued);
     numbering.act(numbering::Intent::New, &mut cx);
-    numbering.act(numbering::Intent::Select(0), &mut cx);
     let editor = numbering.editor.as_mut().expect("an open editor");
     let numbering::Form::Format { prefix, .. } = &mut editor.form else {
         panic!("a format editor");
@@ -279,7 +278,6 @@ fn c10_an_issue_reads_numbering_again_and_keeps_the_open_editor() {
     let numbering = &mut app.shell.features.settings.numbering;
     assert!(numbering.list.needs_load(), "the list is requested again");
     assert!(numbering.is_dirty(), "the typed values are kept");
-    assert_eq!(numbering.selected, Some(0));
     let editor = numbering.editor.as_ref().expect("the editor is kept");
     let numbering::Form::Format { prefix, .. } = &editor.form else {
         panic!("a format editor");

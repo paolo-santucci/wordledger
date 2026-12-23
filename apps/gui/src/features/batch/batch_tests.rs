@@ -12,7 +12,7 @@ use crate::features::Feature;
 use crate::features::catalog::harness::{Frame, Screen};
 use crate::worker::Command;
 
-fn id(n: u8) -> RecordId {
+pub(super) fn id(n: u8) -> RecordId {
     RecordId::from_bytes([n; 16])
 }
 
@@ -36,7 +36,7 @@ fn reference(kind: RecordKind, n: u8, code: &str) -> RecordRef {
     }
 }
 
-fn new_client() -> NewClient {
+pub(super) fn new_client() -> NewClient {
     NewClient {
         kind: PartyKind::Client,
         name: "Aster".to_owned(),
@@ -61,7 +61,7 @@ fn new_client() -> NewClient {
     }
 }
 
-fn preview(client: ClientId, grouped: bool) -> InvoiceBatchPreview {
+pub(super) fn preview(client: ClientId, grouped: bool) -> InvoiceBatchPreview {
     let totals = InvoiceTotalsView {
         lines_total: money("120.00"),
         components: Vec::new(),
@@ -139,7 +139,7 @@ struct Desk {
 impl Desk {
     fn new(language: Language) -> Self {
         Self {
-            screen: Screen::new(language),
+            screen: Screen::windowed(language, 1440.0, 900.0),
             model: Model::default(),
             backend: MockBackend::new(),
         }
@@ -345,7 +345,30 @@ fn a_report_can_be_reopened() {
     assert_eq!(desk.asked("batch").len(), 1);
 }
 
-fn invoice_row(n: u8, client: ClientId) -> InvoiceRow {
+#[test]
+fn a_report_that_cannot_be_read_again_offers_a_retry() {
+    let (mut desk, _) = reviewed();
+    commit(&mut desk, Ok(Outcome::Applied(report(items()))));
+    desk.press("batch.report.close");
+    desk.backend
+        .queue("batch", Err::<BatchReport, _>(BackendError::Storage));
+    let name = desk
+        .screen
+        .tr("batch.report.open")
+        .replace("{code}", "BT-1");
+    desk.press_named(&name);
+    desk.backend
+        .queue("batch", Ok::<_, BackendError>(report(items())));
+    let frame = desk.press("shell.state.retry");
+    assert!(
+        desk.shows(&frame, "batch.status.failed"),
+        "{:?}",
+        frame.texts
+    );
+    assert_eq!(desk.asked("batch").len(), 2);
+}
+
+pub(super) fn invoice_row(n: u8, client: ClientId) -> InvoiceRow {
     let mut id = reference(RecordKind::Invoice, n, &format!("IV-{n}"));
     id.number = Some(format!("2026-{n}"));
     InvoiceRow {

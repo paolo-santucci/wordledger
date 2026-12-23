@@ -216,7 +216,15 @@ fn fr_tpl_15_v105_after_the_issue_the_stages_are_separate_and_no_issue_action_re
             "{issue}: {controls:?}"
         );
     }
-    assert!(controls.contains(&desk.screen.tr("documents.record.archive")));
+    for action in [
+        "invoices.action.open_document",
+        "invoices.action.export_document",
+    ] {
+        assert!(
+            controls.contains(&desk.screen.tr(action)),
+            "{action}: {controls:?}"
+        );
+    }
 }
 
 #[test]

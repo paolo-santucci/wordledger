@@ -1,5 +1,6 @@
-//! The state of one shared grid: the typed query it asks the backend, the
-//! column layout, the selection and the footer count (C38 to C42).
+//! The query layer of one shared grid: the typed query it asks the backend,
+//! over the [`GridCore`] that holds the column layout, the selection and the
+//! footer count (C38 to C42).
 //!
 //! The model never receives the loaded rows. Sorting, grouping and filtering
 //! change the query and bump the generation; the rows that answer come from
@@ -13,6 +14,8 @@ use wl_backend_api::{
     ListQuery, SortSpec,
 };
 
+pub use super::core::FooterCount;
+use super::core::{GridCore, SelectionMode};
 use super::layout::{ColumnDef, ColumnIntent, ColumnLayout, LayoutRefusal};
 use super::selection::{AllMatches, QueryScope, Selection};
 
@@ -72,30 +75,13 @@ pub enum SortRefusal {
     NotSortable,
 }
 
-/// How the footer states the count (C42). The loaded count is never shown as
-/// the total: `OfTotal` exists only when the backend supplied one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FooterCount {
-    Loaded(usize),
-    OfTotal { loaded: usize, total: u64 },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Load {
-    Pending,
-    Loaded { count: usize, total: Option<u64> },
-    Failed,
-}
-
 pub struct GridModel<Q: GridQuery, I> {
     columns: Vec<(ColumnId, Option<Q::Key>)>,
-    layout: ColumnLayout,
+    core: GridCore<I>,
     query: Q,
     group: Option<ColumnId>,
     collapsed: BTreeSet<String>,
-    selection: Selection<I>,
     generation: u64,
-    load: Load,
 }
 
 impl<Q: GridQuery, I: Ord + Clone> GridModel<Q, I> {
@@ -107,14 +93,21 @@ impl<Q: GridQuery, I: Ord + Clone> GridModel<Q, I> {
         let defs = columns.into_iter().map(|column| column.def).collect();
         Ok(Self {
             columns: keys,
-            layout: ColumnLayout::new(defs)?,
+            core: GridCore::without_width_limit(defs, SelectionMode::Multi)?,
             query,
             group: None,
             collapsed: BTreeSet::new(),
-            selection: Selection::default(),
             generation: 0,
-            load: Load::Pending,
         })
+    }
+
+    /// The query-free state: layout, selection, cursor and load.
+    pub fn core(&self) -> &GridCore<I> {
+        &self.core
+    }
+
+    pub fn core_mut(&mut self) -> &mut GridCore<I> {
+        &mut self.core
     }
 
     /// The query to send for the first page of the current state.
@@ -223,7 +216,7 @@ impl<Q: GridQuery, I: Ord + Clone> GridModel<Q, I> {
     }
 
     pub fn layout(&self) -> &ColumnLayout {
-        &self.layout
+        self.core.layout()
     }
 
     pub fn apply_column(
@@ -231,11 +224,11 @@ impl<Q: GridQuery, I: Ord + Clone> GridModel<Q, I> {
         column: &ColumnId,
         intent: ColumnIntent,
     ) -> Result<(), LayoutRefusal> {
-        self.layout.apply(column, intent)
+        self.core.apply_column(column, intent)
     }
 
     pub fn resize_column(&mut self, column: &ColumnId, width: u16) -> Result<u16, LayoutRefusal> {
-        self.layout.resize(column, width)
+        self.core.resize_column(column, width)
     }
 
     /// Applies a saved view's columns; returns the ones the catalogue lost.
@@ -243,15 +236,15 @@ impl<Q: GridQuery, I: Ord + Clone> GridModel<Q, I> {
         &mut self,
         states: &[ColumnState],
     ) -> Result<Vec<ColumnId>, LayoutRefusal> {
-        self.layout.restore(states)
+        self.core.restore_layout(states)
     }
 
     pub fn selection(&self) -> &Selection<I> {
-        &self.selection
+        self.core.selection()
     }
 
     pub fn selection_mut(&mut self) -> &mut Selection<I> {
-        &mut self.selection
+        self.core.selection_mut()
     }
 
     /// "All matches", for export only; valid while the query is unchanged.
@@ -266,27 +259,19 @@ impl<Q: GridQuery, I: Ord + Clone> GridModel<Q, I> {
     }
 
     /// A page arrived: how many rows are loaded and what the backend counted.
+    /// Without their ids, selection and cursor stay.
     pub fn loaded(&mut self, count: usize, total: Option<u64>) {
-        self.load = Load::Loaded { count, total };
+        self.core.count_loaded(count, total);
     }
 
     pub fn load_failed(&mut self) {
-        self.load = Load::Failed;
+        self.core.load_failed();
     }
 
-    /// `None` before the first page and after a failed query.
+    /// `None` before the first page and after a failed query. Unlike the
+    /// core's, the count of an empty result is stated.
     pub fn footer(&self) -> Option<FooterCount> {
-        match self.load {
-            Load::Loaded {
-                count,
-                total: Some(total),
-            } => Some(FooterCount::OfTotal {
-                loaded: count,
-                total,
-            }),
-            Load::Loaded { count, total: None } => Some(FooterCount::Loaded(count)),
-            Load::Pending | Load::Failed => None,
-        }
+        self.core.counted().filter(|_| !self.core.has_failed())
     }
 
     fn scope(&self) -> QueryScope {

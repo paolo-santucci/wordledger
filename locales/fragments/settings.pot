@@ -592,3 +592,39 @@ msgstr ""
 msgctxt "settings.language.failed"
 msgid "The language could not be saved. The previous language stays in use."
 msgstr ""
+
+msgctxt "settings.preferences.open"
+msgid "Preferences"
+msgstr ""
+
+msgctxt "settings.preferences.theme"
+msgid "Theme"
+msgstr ""
+
+msgctxt "settings.preferences.theme.explanation"
+msgid "System follows the appearance of the operating system."
+msgstr ""
+
+msgctxt "settings.preferences.theme.system"
+msgid "System"
+msgstr ""
+
+msgctxt "settings.preferences.theme.light"
+msgid "Light"
+msgstr ""
+
+msgctxt "settings.preferences.theme.dark"
+msgid "Dark"
+msgstr ""
+
+msgctxt "settings.preferences.language"
+msgid "Interface language"
+msgstr ""
+
+msgctxt "settings.preferences.language.explanation"
+msgid "The language of the application, not of your documents."
+msgstr ""
+
+msgctxt "settings.preferences.failed"
+msgid "The preference could not be saved. The previous choice stays in use."
+msgstr ""

@@ -22,12 +22,13 @@ use wl_backend_api::{
 };
 
 use super::model::{Intent, Model, Tab, period_refusal};
+use super::tables::Table;
 use crate::features::{Context, Feature};
 use crate::forms::flow::{failed, figure, shown_date};
 use crate::i18n::Catalog;
 use crate::widgets::amount::{amount, available, gain_or_loss};
 use crate::widgets::form::{self, Field};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::view::Cell;
 use crate::widgets::metrics::SECTION_GAP;
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::state::{self, Panel, PanelAction};
@@ -283,35 +284,6 @@ fn flag_word(flag: FinanceFlag) -> &'static str {
     }
 }
 
-/// A grid that only reads: its one event is the next page.
-#[allow(clippy::too_many_arguments, reason = "one call per list view")]
-fn read_only_grid<T>(
-    ui: &mut egui::Ui,
-    id: &str,
-    columns: &[Column],
-    list: &PagedList<T>,
-    row: impl Fn(&T) -> Row,
-    more: Intent,
-    texts: &'static Catalog,
-    intents: &mut Vec<Intent>,
-) {
-    let rows = list.rows();
-    let at = |index: usize| row(&rows[index]);
-    let event = grid::show(
-        ui,
-        id,
-        columns,
-        rows.len(),
-        None,
-        list.has_more(),
-        at,
-        texts,
-    );
-    if event == Some(GridEvent::More) {
-        intents.push(more);
-    }
-}
-
 /// The panel of a list without rows, or its failure above the rows kept.
 fn list_state<T>(
     ui: &mut egui::Ui,
@@ -411,51 +383,50 @@ fn account(
     }
 }
 
-fn entry_row(entry: &AccountEntry, language: Language, texts: &'static Catalog) -> Row {
-    let flags: Vec<&str> = entry
-        .flags
+fn entry_cell(
+    entry: &AccountEntry,
+    column: &str,
+    language: Language,
+    texts: &'static Catalog,
+) -> Cell {
+    Cell::text(match column {
+        "record" => name_of(&entry.record, texts),
+        "type" => texts.tr(kind_word(entry.record.kind)).to_owned(),
+        "date" => shown_date(entry.date, language),
+        "amount" => available(&entry.native, language),
+        "base" => available(&entry.base, language),
+        "open" => {
+            let open = entry.open.as_ref();
+            open.map_or_else(|| "—".to_owned(), |open| amount(open, language))
+        }
+        _ => return flags_cell(&entry.flags, texts),
+    })
+}
+
+/// What needs attention on a line, in words with the warning mark (C43).
+fn flags_cell(flags: &[FinanceFlag], texts: &'static Catalog) -> Cell {
+    if flags.is_empty() {
+        return Cell::text("");
+    }
+    let words: Vec<&str> = flags
         .iter()
         .map(|flag| texts.tr(flag_word(*flag)))
         .collect();
-    let open = entry.open.as_ref();
-    let cells = [
-        name_of(&entry.record, texts),
-        texts.tr(kind_word(entry.record.kind)).to_owned(),
-        shown_date(entry.date, language),
-        available(&entry.native, language),
-        available(&entry.base, language),
-        open.map_or_else(|| "—".to_owned(), |open| amount(open, language)),
-    ];
-    if flags.is_empty() {
-        Row::new(cells)
-    } else {
-        Row::new(cells).status(Tone::Warning, flags.join(" · "))
-    }
+    Cell::status(Tone::Warning, words.join(" · "))
 }
 
-fn activity(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: &mut Vec<Intent>) {
-    let columns = [
-        Column::text(texts.tr("accounts.column.record"), 136.0),
-        Column::text(texts.tr("accounts.column.type"), 136.0),
-        Column::text(texts.tr("accounts.column.date"), 112.0),
-        Column::number(texts.tr("accounts.column.amount"), 136.0),
-        Column::number(texts.tr("accounts.column.base"), 136.0),
-        Column::number(texts.tr("accounts.column.open"), 136.0),
-        Column::text(texts.tr("accounts.column.notes"), 280.0),
-    ];
+fn activity(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     let language = model.language();
-    let row = |entry: &AccountEntry| entry_row(entry, language, texts);
-    let more = Intent::MoreActivity;
-    read_only_grid(
-        ui,
-        "account-activity",
-        &columns,
-        &model.activity,
-        row,
-        more,
-        texts,
-        intents,
-    );
+    let cell = |entry: &AccountEntry, column: &str| entry_cell(entry, column, language, texts);
+    let (rows, more) = (model.activity.rows(), model.activity.has_more());
+    if model.tables.activity.show(ui, rows, more, cell, texts) {
+        intents.push(Intent::MoreActivity);
+    }
 }
 
 /// One figure of a period: the base value, then each currency on its own.
@@ -640,44 +611,39 @@ fn missing_rates(
     }
 }
 
-fn position_row(position: &ValuationPosition, language: Language, texts: &'static Catalog) -> Row {
-    let kind = match position.kind {
-        PositionKind::Receivable => "accounts.kind.receivable",
-        PositionKind::RefundableCredit => "accounts.kind.refundable",
-    };
-    Row::new([
-        name_of(&position.record, texts),
-        texts.tr(kind).to_owned(),
-        amount(&position.native_exposure, language),
-        amount(&position.historical_base, language),
-        rate_text(position.rate.as_ref(), language, texts),
-        available(&position.current_base, language),
-        gain_or_loss(&position.potential, language),
-    ])
+fn position_cell(
+    position: &ValuationPosition,
+    column: &str,
+    language: Language,
+    texts: &'static Catalog,
+) -> Cell {
+    Cell::text(match column {
+        "record" => name_of(&position.record, texts),
+        "type" => texts
+            .tr(match position.kind {
+                PositionKind::Receivable => "accounts.kind.receivable",
+                PositionKind::RefundableCredit => "accounts.kind.refundable",
+            })
+            .to_owned(),
+        "exposure" => amount(&position.native_exposure, language),
+        "historical" => amount(&position.historical_base, language),
+        "rate" => rate_text(position.rate.as_ref(), language, texts),
+        "current" => available(&position.current_base, language),
+        _ => gain_or_loss(&position.potential, language),
+    })
 }
 
-fn positions(ui: &mut egui::Ui, view: &ValuationView, language: Language, texts: &'static Catalog) {
-    let columns = [
-        Column::text(texts.tr("accounts.column.record"), 136.0),
-        Column::text(texts.tr("accounts.column.type"), 136.0),
-        Column::number(texts.tr("accounts.column.exposure"), 136.0),
-        Column::number(texts.tr("accounts.column.historical"), 136.0),
-        Column::text(texts.tr("accounts.field.rate"), 240.0),
-        Column::number(texts.tr("accounts.column.current"), 136.0),
-        Column::number(texts.tr("accounts.figure.potential"), 200.0),
-    ];
-    let row = |index: usize| position_row(&view.positions[index], language, texts);
-    let count = view.positions.len();
-    grid::show(
-        ui,
-        "valuation-positions",
-        &columns,
-        count,
-        None,
-        false,
-        row,
-        texts,
-    );
+fn positions(
+    ui: &mut egui::Ui,
+    table: &mut Table,
+    view: &ValuationView,
+    language: Language,
+    texts: &'static Catalog,
+) {
+    let cell = |position: &ValuationPosition, column: &str| {
+        position_cell(position, column, language, texts)
+    };
+    table.show(ui, &view.positions, false, cell, texts);
     if view.truncated {
         status::label(ui, Tone::Warning, texts.tr("accounts.valuation.truncated"));
     }
@@ -718,7 +684,7 @@ fn valuation(
         && !view.positions.is_empty()
     {
         currencies(ui, &view.totals.by_currency, language, texts);
-        positions(ui, view, language, texts);
+        positions(ui, &mut model.tables.positions, view, language, texts);
     }
 }
 
@@ -730,7 +696,12 @@ fn cause_word(cause: RealizedCause) -> &'static str {
     }
 }
 
-fn realized_row(row: &RealizedFxRow, language: Language, texts: &'static Catalog) -> Row {
+fn realized_cell(
+    row: &RealizedFxRow,
+    column: &str,
+    language: Language,
+    texts: &'static Catalog,
+) -> Cell {
     let rate = |rate: &Option<wl_backend_api::RateSnapshotView>| match rate {
         Some(rate) => {
             let format = RegionalFormat::for_language(language);
@@ -739,16 +710,18 @@ fn realized_row(row: &RealizedFxRow, language: Language, texts: &'static Catalog
         }
         None => "—".to_owned(),
     };
-    let movement = row.movement.as_ref();
-    Row::new([
-        name_of(&row.document, texts),
-        movement.map_or_else(|| "—".to_owned(), |record| name_of(record, texts)),
-        shown_date(row.effective_on, language),
-        gain_or_loss(&row.amount, language),
-        texts.tr(cause_word(row.cause)).to_owned(),
-        rate(&row.document_rate),
-        rate(&row.movement_rate),
-    ])
+    Cell::text(match column {
+        "record" => name_of(&row.document, texts),
+        "movement" => {
+            let movement = row.movement.as_ref();
+            movement.map_or_else(|| "—".to_owned(), |record| name_of(record, texts))
+        }
+        "date" => shown_date(row.effective_on, language),
+        "difference" => gain_or_loss(&row.amount, language),
+        "cause" => texts.tr(cause_word(row.cause)).to_owned(),
+        "document_rate" => rate(&row.document_rate),
+        _ => rate(&row.movement_rate),
+    })
 }
 
 fn realized(
@@ -788,25 +761,9 @@ fn realized(
         }
         return;
     }
-    let columns = [
-        Column::text(texts.tr("accounts.column.record"), 136.0),
-        Column::text(texts.tr("accounts.column.movement"), 136.0),
-        Column::text(texts.tr("accounts.column.date"), 112.0),
-        Column::number(texts.tr("accounts.column.difference"), 200.0),
-        Column::text(texts.tr("accounts.column.cause"), 144.0),
-        Column::text(texts.tr("accounts.column.document_rate"), 184.0),
-        Column::text(texts.tr("accounts.column.movement_rate"), 184.0),
-    ];
-    let row = |found: &RealizedFxRow| realized_row(found, language, texts);
-    let more = Intent::MoreRows;
-    read_only_grid(
-        ui,
-        "realized-fx",
-        &columns,
-        &model.rows,
-        row,
-        more,
-        texts,
-        intents,
-    );
+    let cell = |row: &RealizedFxRow, column: &str| realized_cell(row, column, language, texts);
+    let (rows, more) = (model.rows.rows(), model.rows.has_more());
+    if model.tables.realized.show(ui, rows, more, cell, texts) {
+        intents.push(Intent::MoreRows);
+    }
 }

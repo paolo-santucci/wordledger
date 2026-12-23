@@ -25,7 +25,6 @@ use crate::widgets::button::ActionRole;
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form::{self, read_only};
 use crate::widgets::metrics::SECTION_GAP;
-use crate::widgets::scroll;
 use crate::widgets::state;
 use crate::widgets::status::{self, Tone};
 
@@ -79,14 +78,14 @@ pub fn show(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog, intents: 
         language: model.language(),
         texts,
     };
-    let area = egui::ScrollArea::vertical().id_salt("refund-record");
-    scroll::show(ui, area, |ui| match model.record.value() {
+    // The page scrolls: the shell owns the one vertical scroll area.
+    match model.record.value() {
         None => {
             ui.spinner();
             ui.label(texts.tr("shell.state.loading"));
         }
         Some(record) => details(ui, &page, record, intents),
-    });
+    }
 }
 
 /// The rate with its direction, date and source (C77).

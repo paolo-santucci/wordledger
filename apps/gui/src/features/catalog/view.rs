@@ -8,18 +8,24 @@
 use std::cell::RefCell;
 
 use eframe::egui;
-use wl_backend_api::{ArchivedFilter, FieldId, ServiceGroupId, UnitId, UnitKind};
+use wl_backend_api::{
+    ArchivedFilter, ColumnId, FieldId, Language, RecordId, ServiceGroupId, UnitId, UnitKind,
+};
 
 use super::Model;
 use super::editing::{self, refused};
-use super::model::{CatalogForm, Intent, Names, Record, Tab, Write};
+use super::model::{CatalogForm, Intent, Names, Record, Tab, Write, columns};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::forms::pricing_editor::localized;
 use crate::i18n::Catalog;
+use crate::shell::Route;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::button::{self, ActionRole};
 use crate::widgets::form::{self, Field};
-use crate::widgets::grid::{self, Column, GridEvent, Row};
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 const TABS: [(Tab, &str); 4] = [
@@ -64,6 +70,20 @@ impl Feature for Model {
 
     fn invalidate(&mut self) {
         self.invalidate_all();
+    }
+
+    fn can_start_new(&self) -> bool {
+        self.edit.open.is_none() && !self.edit.is_saving() && !self.edit.is_reviewing()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        debug_assert!(
+            matches!(handoff, Handoff::New),
+            "catalog is only asked for New"
+        );
+        if matches!(handoff, Handoff::New) {
+            self.start_new();
+        }
     }
 
     fn page_layout(&self) -> PageLayout {
@@ -126,7 +146,7 @@ fn describe(write: &Write, texts: &'static Catalog) -> (String, String, String) 
         .into()
 }
 
-fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
+fn list(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
         for (tab, name) in TABS {
@@ -148,14 +168,7 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Int
     intent = actions(ui, model, texts).or(intent);
     model.edit.show_failure(ui, texts);
     if let Some(panel) = model.list.panel() {
-        let create = texts.tr("catalog.new");
-        let action = state::show(ui, panel, Some(create), texts);
-        return action
-            .map(|action| match action {
-                PanelAction::Create => Intent::New,
-                PanelAction::Retry => Intent::Retry,
-            })
-            .or(intent);
+        return states(ui, panel, texts).or(intent);
     }
     if let Some(failure) = model.list.failure() {
         intent = state::error(ui, failure, texts)
@@ -165,70 +178,140 @@ fn list(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Int
     table(ui, model, texts).or(intent)
 }
 
+/// What stands in place of the grid (C47, C48, C74, V42).
+fn states(ui: &mut egui::Ui, panel: Panel, texts: &'static Catalog) -> Option<Intent> {
+    let action = state::show(ui, panel, Some(texts.tr("catalog.new")), texts);
+    let clear = panel == Panel::NoMatches
+        && ui
+            .vertical_centered(|ui| ui.button(texts.tr("invoices.filter.clear")).clicked())
+            .inner;
+    if clear {
+        return Some(Intent::ClearFilters);
+    }
+    action.map(|action| match action {
+        PanelAction::Create => Intent::New,
+        PanelAction::Retry => Intent::Retry,
+    })
+}
+
 /// The actions of the list and of its selected row.
 fn actions(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let selected = model
-        .selected
-        .and_then(|index| Some((index, model.list.rows().get(index)?)));
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
-        if button::primary(ui, texts.tr("catalog.new")).clicked() {
+        let new = button::primary(ui, texts.tr("catalog.new"));
+        if new
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+        {
             intent = Some(Intent::New);
         }
-        let Some((index, record)) = selected else {
+        let Some(record) = model.selected() else {
+            if !model.list.rows().is_empty() {
+                unavailable(ui, model.filter, texts);
+            }
             return;
         };
+        let id = record.target().id;
         if record.can_edit() && ui.button(texts.tr("catalog.edit")).clicked() {
-            intent = Some(Intent::Edit(index));
+            intent = Some(Intent::Edit(id));
         }
         if !record.is_archived() {
             let archive = texts.tr("catalog.archive");
             if button::add(ui, ActionRole::Destructive, true, archive).clicked() {
-                intent = Some(Intent::Archive(index));
+                intent = Some(Intent::Archive(id));
             }
         }
         if record.can_unarchive() && ui.button(texts.tr("catalog.unarchive")).clicked() {
-            intent = Some(Intent::Unarchive(index));
+            intent = Some(Intent::Unarchive(id));
         }
     });
     intent
 }
 
-fn table(ui: &mut egui::Ui, model: &Model, texts: &'static Catalog) -> Option<Intent> {
-    let titles: &[&str] = match model.tab {
-        Tab::Groups => &["field.service_group.name", "field.service_group.parent"],
-        Tab::Services => &[
-            "field.service.name",
-            "field.service.group",
-            "field.service.service_type",
-            "catalog.column.languages",
-        ],
-        Tab::Units => &["field.unit.name", "field.unit.kind"],
-        Tab::Ratios => &["field.ratio.from", "field.ratio.to", "field.ratio.ratio"],
+/// The record actions while no record is selected.
+fn unavailable(ui: &mut egui::Ui, filter: ArchivedFilter, texts: &'static Catalog) {
+    if filter == ArchivedFilter::Archived {
+        let unarchive = egui::Button::new(texts.tr("catalog.unarchive"));
+        ui.add_enabled(false, unarchive);
+        return;
+    }
+    ui.add_enabled(false, egui::Button::new(texts.tr("catalog.edit")));
+    let archive = texts.tr("catalog.archive");
+    button::add(ui, ActionRole::Destructive, false, archive);
+}
+
+/// The loaded records as the grid reads them, formatted only when in view.
+struct Records<'a> {
+    rows: &'a [Record],
+    tab: Tab,
+    names: &'a Names,
+    language: Language,
+    texts: &'static Catalog,
+}
+
+impl GridRows<RecordId> for Records<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> RecordId {
+        self.rows[index].target().id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let record = &self.rows[index];
+        if column.as_str() == "status" {
+            return status(record, self.texts);
+        }
+        let at = columns(self.tab)
+            .iter()
+            .position(|(name, ..)| *name == column.as_str());
+        // A row of another kind than the tab (a reply that raced a tab switch)
+        // has fewer texts than the tab has columns: the missing cells are empty.
+        let mut texts = texts_of(record, self.names, self.language, self.texts).into_iter();
+        Cell::text(at.and_then(|at| texts.nth(at)).unwrap_or_default())
+    }
+}
+
+fn table(ui: &mut egui::Ui, model: &mut Model, texts: &'static Catalog) -> Option<Intent> {
+    let tab = model.tab;
+    let salt = match tab {
+        Tab::Groups => "catalog-groups",
+        Tab::Services => "catalog-services",
+        Tab::Units => "catalog-units",
+        Tab::Ratios => "catalog-ratios",
     };
-    let columns: Vec<_> = titles
+    let shown: Vec<ColumnInfo> = columns(tab)
         .iter()
-        .chain(&["catalog.column.status"])
-        .map(|title| Column::text(texts.tr(title), 150.0))
+        .map(|&(name, title, _, numeric)| ColumnInfo {
+            id: ColumnId::new(name).expect("a valid column id"),
+            title: texts.tr(title).to_owned(),
+            numeric,
+        })
         .collect();
-    let empty = Names::default();
-    let names = model.names.value().unwrap_or(&empty);
-    let rows = model.list.rows();
-    let row = |index: usize| row_of(&rows[index], names, model, texts);
-    let event = grid::show(
-        ui,
-        "catalog",
-        &columns,
-        rows.len(),
-        model.selected,
-        model.list.has_more(),
-        row,
+    let spec = CoreSpec {
+        id_salt: salt,
+        columns: &shown,
+        label: texts.tr(Route::Catalog.title()),
+        has_more: model.list.has_more(),
+        loading: model.loading_more,
         texts,
-    );
-    event.map(|event| match event {
-        GridEvent::Select(index) => Intent::Select(index),
-        GridEvent::Open(index) => Intent::Edit(index),
-        GridEvent::More => Intent::More,
+    };
+    let empty = Names::default();
+    let language = model.language();
+    let (grid, list, names) = model.parts();
+    let records = Records {
+        rows: list,
+        tab,
+        names: names.unwrap_or(&empty),
+        language,
+        texts,
+    };
+    let actions = core_view::show(ui, grid, &records, &spec);
+    actions.into_iter().last().map(|action| match action {
+        CoreAction::Selected(id) => Intent::Select(id),
+        CoreAction::Open(id) => Intent::Edit(id),
+        CoreAction::More => Intent::More,
     })
 }
 
@@ -247,8 +330,14 @@ fn kind_text(kind: Option<UnitKind>, code: &str, texts: &'static Catalog) -> Str
     found.map_or_else(|| code.to_owned(), |(_, name)| texts.tr(name).to_owned())
 }
 
-fn row_of(record: &Record, names: &Names, model: &Model, texts: &'static Catalog) -> Row {
-    let cells = match record {
+/// The text cells of a record, in the column order of its tab.
+fn texts_of(
+    record: &Record,
+    names: &Names,
+    language: Language,
+    texts: &'static Catalog,
+) -> Vec<String> {
+    match record {
         Record::Group(view) => {
             let parent = view.parent.map(|id| group_name(names, id));
             vec![view.name.clone(), parent.unwrap_or_default()]
@@ -270,15 +359,18 @@ fn row_of(record: &Record, names: &Names, model: &Model, texts: &'static Catalog
         Record::Ratio(view) => vec![
             unit_name(names, view.from),
             unit_name(names, view.to),
-            localized(model.language(), &view.ratio),
+            localized(language, &view.ratio),
         ],
-    };
+    }
+}
+
+fn status(record: &Record, texts: &'static Catalog) -> Cell {
     let (tone, status) = match record {
         _ if record.is_archived() => (Tone::Warning, "catalog.status.archived"),
         Record::Unit(unit) if unit.kind.needs_review => (Tone::Warning, "catalog.status.review"),
         _ => (Tone::Neutral, "catalog.status.active"),
     };
-    Row::new(cells).status(tone, texts.tr(status))
+    Cell::status(tone, texts.tr(status))
 }
 
 /// The fields and the failure scroll in the body; the commit bar stays below (C31).

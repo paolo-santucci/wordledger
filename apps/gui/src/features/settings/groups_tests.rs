@@ -1184,3 +1184,717 @@ fn archiving_a_status_is_destructive_in_the_row_and_in_its_dialog() {
         );
     }
 }
+
+/// TASK-29: the numbering sequences and the special statuses on the grid core,
+/// drawn at the wide window size inside a scrolling page as the shell does.
+mod lists {
+    use eframe::egui::{
+        self,
+        accesskit::{Node, NodeId, Role},
+    };
+    use wl_backend_api::*;
+
+    use super::super::numbering::{self, Key};
+    use super::super::worker::{Reply, Request};
+    use super::super::{Model, model::Intent};
+    use crate::features::{Context, Feature};
+    use crate::layout_tests::Size;
+    use crate::messages::Failure;
+    use crate::widgets::grid::SelectionMode;
+    use crate::widgets::grid::view::row_id;
+    use crate::worker::{Command, Tags};
+
+    const STATUSES: &str = "special-statuses";
+    const SEQUENCES: &str = "numbering-sequences";
+
+    fn status_id(n: u8) -> SpecialStatusId {
+        SpecialStatusId(RecordId::from_bytes([n; 16]))
+    }
+
+    fn sequence_id(n: u8) -> NumberingId {
+        NumberingId(RecordId::from_bytes([n; 16]))
+    }
+
+    fn status(n: u8, archived: bool) -> SpecialStatusView {
+        SpecialStatusView {
+            id: status_id(n),
+            name: format!("Status {n:02}"),
+            ..super::waiting(archived)
+        }
+    }
+
+    /// Sequence 1 is an invoice one, sequence 2 a credit note one.
+    fn sequence(n: u8) -> NumberingView {
+        let credit = n.is_multiple_of(2);
+        NumberingView {
+            id: Some(sequence_id(n)),
+            state: NumberingState::Active,
+            kind: if credit {
+                DocumentKind::CreditNote
+            } else {
+                DocumentKind::Invoice
+            },
+            client: None,
+            prefix: if credit { "NC-" } else { "" }.to_owned(),
+            suffix: String::new(),
+            min_digits: 4,
+            reset: ResetPeriod::Yearly,
+            counters: vec![NumberCounter {
+                period: "2026".to_owned(),
+                next_value: u64::from(n) + 7,
+                last_number: Some(format!("2026-{n:04}")),
+            }],
+            example: format!("{}2026-{:04}", if credit { "NC-" } else { "" }, n + 7),
+            revision: Some(3),
+        }
+    }
+
+    fn default_credit() -> NumberingView {
+        NumberingView {
+            id: None,
+            state: NumberingState::DefaultNotCreated,
+            counters: Vec::new(),
+            revision: None,
+            ..sequence(2)
+        }
+    }
+
+    fn tr(context: &'static str) -> String {
+        crate::i18n::catalog(Language::En).tr(context).to_owned()
+    }
+
+    fn loaded(n: u64) -> String {
+        let count = n.to_string();
+        crate::i18n::catalog(Language::En).tr_plural("grid.footer.loaded", n, &[("n", &count)])
+    }
+
+    struct Bench {
+        model: Model,
+        ctx: egui::Context,
+        tags: Tags,
+        commands: Vec<Command>,
+        nodes: Vec<(NodeId, Node)>,
+        focus: NodeId,
+        time: f64,
+        statuses: std::result::Result<Vec<SpecialStatusView>, Failure>,
+        sequences: std::result::Result<Vec<NumberingView>, Failure>,
+        /// The two lists stay unanswered while set.
+        held: bool,
+        status_reads: usize,
+        writes: usize,
+    }
+
+    impl Bench {
+        fn with(statuses: Vec<SpecialStatusView>, sequences: Vec<NumberingView>) -> Self {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            let mut bench = Self {
+                model: Model::default(),
+                ctx,
+                tags: Tags::default(),
+                commands: Vec::new(),
+                nodes: Vec::new(),
+                focus: NodeId(0),
+                time: 0.0,
+                statuses: Ok(statuses),
+                sequences: Ok(sequences),
+                held: false,
+                status_reads: 0,
+                writes: 0,
+            };
+            bench.settle();
+            bench
+        }
+
+        fn new() -> Self {
+            Self::with(
+                vec![status(1, false), status(2, false), status(3, false)],
+                vec![sequence(1), sequence(2), default_credit()],
+            )
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Size::Wide.dims(),
+                )),
+                time: Some(self.time),
+                events,
+                ..Default::default()
+            };
+            let (model, tags, commands) = (&mut self.model, &mut self.tags, &mut self.commands);
+            let output = self.ctx.run(input, |ctx| {
+                crate::widgets::scroll::pass_over(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let mut cx = Context::new(Language::En, tags, commands);
+                    let area = egui::ScrollArea::vertical();
+                    crate::widgets::scroll::show(ui, area, |ui| model.show(ui, &mut cx));
+                });
+            });
+            let update = output.platform_output.accesskit_update.expect("a tree");
+            self.focus = update.focus;
+            self.nodes = update.nodes;
+        }
+
+        fn answer(&mut self) {
+            for command in std::mem::take(&mut self.commands) {
+                match command {
+                    Command::Settings(tag, Request::Workflow) => {
+                        let view = WorkflowView {
+                            mode: Coded {
+                                value: Some(WorkflowMode::Mixed),
+                                code: "mixed".to_owned(),
+                                needs_review: false,
+                            },
+                            revision: 4,
+                            projects: 0,
+                            jobs: 0,
+                        };
+                        self.model.apply(tag, Ok(Reply::Workflow(view)));
+                    }
+                    Command::Settings(tag, Request::Statuses(_)) => {
+                        self.status_reads += 1;
+                        if !self.held {
+                            let rows = self.statuses.clone().map(Reply::Statuses);
+                            self.model.apply(tag, rows);
+                        }
+                    }
+                    Command::Numbering(tag, numbering::Request::List) if !self.held => {
+                        let rows = self.sequences.clone().map(|views| {
+                            let listed = views
+                                .into_iter()
+                                .map(|view| numbering::Listed { view, client: None });
+                            numbering::Reply::List(listed.collect())
+                        });
+                        self.model.numbering.apply(tag, rows);
+                    }
+                    Command::Numbering(_, numbering::Request::Write(_)) => self.writes += 1,
+                    _ => {}
+                }
+            }
+        }
+
+        fn settle(&mut self) {
+            // A later click is never the second of a double click.
+            self.time += 1.0;
+            for _ in 0..4 {
+                self.frame(Vec::new());
+                self.answer();
+            }
+            for _ in 0..3 {
+                self.frame(Vec::new());
+            }
+        }
+
+        fn act(&mut self, intent: Intent) {
+            let mut cx = Context::new(Language::En, &mut self.tags, &mut self.commands);
+            self.model.act(intent, &mut cx);
+            self.settle();
+        }
+
+        fn texts(&self) -> Vec<String> {
+            let texts = self.nodes.iter();
+            let texts = texts.filter_map(|(_, node)| node.label().or_else(|| node.value()));
+            texts.map(str::to_owned).collect()
+        }
+
+        fn contains(&self, part: &str) -> bool {
+            self.texts().iter().any(|text| text.contains(part))
+        }
+
+        fn count(&self, text: &str) -> usize {
+            let nodes = self
+                .nodes
+                .iter()
+                .filter(|(_, node)| node.role() != Role::TextRun);
+            let named =
+                nodes.filter(|(_, node)| node.label().or_else(|| node.value()) == Some(text));
+            named.count()
+        }
+
+        fn shows(&self, context: &'static str) -> bool {
+            self.count(&tr(context)) > 0
+        }
+
+        fn rows(&self) -> Vec<&Node> {
+            let nodes = self.nodes.iter().map(|(_, node)| node);
+            nodes.filter(|node| node.role() == Role::Row).collect()
+        }
+
+        fn selected(&self) -> Vec<String> {
+            let rows = self.rows().into_iter();
+            rows.filter(|node| node.is_selected() == Some(true))
+                .filter_map(|node| node.label().map(str::to_owned))
+                .collect()
+        }
+
+        fn only_selected(&self, part: &str) {
+            let selected = self.selected();
+            assert!(
+                selected.len() == 1 && selected[0].contains(part),
+                "{part}: {selected:?}"
+            );
+        }
+
+        fn rect(node: &Node) -> egui::Rect {
+            let bounds = node.bounds().expect("bounds");
+            egui::Rect::from_min_max(
+                egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+                egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+            )
+        }
+
+        fn button(&self, context: &'static str) -> &Node {
+            let name = tr(context);
+            let found =
+                self.nodes.iter().map(|(_, node)| node).find(|node| {
+                    node.role() == Role::Button && node.label() == Some(name.as_str())
+                });
+            found.unwrap_or_else(|| panic!("no button {name:?}"))
+        }
+
+        fn enabled(&self, context: &'static str) -> bool {
+            !self.button(context).is_disabled()
+        }
+
+        fn click_at(&mut self, at: egui::Pos2) {
+            for pressed in [true, false] {
+                let button = egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                self.frame(vec![egui::Event::PointerMoved(at), button]);
+            }
+        }
+
+        fn row_rect(&self, salt: &str, id: &impl std::hash::Hash) -> egui::Rect {
+            self.ctx
+                .read_response(row_id(salt, id))
+                .expect("a row")
+                .rect
+        }
+
+        fn click_row(&mut self, salt: &str, id: &impl std::hash::Hash) {
+            let at = self.row_rect(salt, id).center();
+            self.click_at(at);
+            self.settle();
+        }
+
+        fn double_click_row(&mut self, salt: &str, id: &impl std::hash::Hash) {
+            let at = self.row_rect(salt, id).center();
+            self.click_at(at);
+            self.click_at(at);
+            self.settle();
+        }
+
+        fn click(&mut self, context: &'static str) {
+            let at = Self::rect(self.button(context)).center();
+            self.click_at(at);
+            self.settle();
+        }
+
+        fn key_with(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+            let event = egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            };
+            self.frame(vec![event]);
+            self.settle();
+        }
+
+        fn key(&mut self, key: egui::Key) {
+            self.key_with(key, egui::Modifiers::NONE);
+        }
+
+        fn body(salt: &str) -> egui::Id {
+            egui::Id::new((salt, "body"))
+        }
+
+        fn focus_body(&mut self, salt: &str) {
+            let body = Self::body(salt);
+            self.ctx.memory_mut(|memory| memory.request_focus(body));
+            self.settle();
+        }
+
+        fn has_focus(&self, salt: &str) -> bool {
+            self.ctx.memory(|memory| memory.has_focus(Self::body(salt)))
+        }
+
+        fn status_cursor(&self) -> Option<SpecialStatusId> {
+            self.model.core.0.cursor().copied()
+        }
+
+        fn sequence_cursor(&self) -> Option<Key> {
+            self.model.numbering.core.0.cursor().copied()
+        }
+
+        /// The shell's answer to the Cancel of an editor.
+        fn close_editor(&mut self) {
+            Feature::close_editor(&mut self.model);
+            self.settle();
+        }
+    }
+
+    #[test]
+    fn fr_05_both_lists_are_grids_with_one_line_rows_a_header_and_a_loaded_count() {
+        let mut bench = Bench::new();
+
+        assert_eq!(bench.rows().len(), 6);
+        for n in 1..=3 {
+            assert_eq!(bench.row_rect(STATUSES, &status_id(n)).height(), 36.0);
+        }
+        for key in [
+            Key::Sequence(sequence_id(1)),
+            Key::Sequence(sequence_id(2)),
+            Key::Default(1),
+        ] {
+            assert_eq!(bench.row_rect(SEQUENCES, &key).height(), 36.0);
+        }
+        assert!(bench.shows("field.special_status.name"));
+        assert!(bench.shows("settings.numbering.column.document"));
+        assert!(bench.contains(&loaded(3)));
+
+        bench.click_row(SEQUENCES, &Key::Sequence(sequence_id(2)));
+
+        bench.only_selected("NC-2026-0009");
+        assert!(
+            bench.model.numbering.editor.is_none(),
+            "a click opens nothing"
+        );
+        assert!(bench.enabled("settings.numbering.edit"));
+    }
+
+    #[test]
+    fn fr_05_a_click_on_a_status_selects_exactly_that_status() {
+        let mut bench = Bench::new();
+
+        bench.click_row(STATUSES, &status_id(2));
+
+        bench.only_selected("Status 02");
+        assert!(bench.model.edit.open.is_none(), "a click opens nothing");
+        assert!(bench.enabled("settings.status.edit"));
+    }
+
+    #[test]
+    fn fr_06_a_sequence_follows_a_refresh_and_leaves_with_its_record() {
+        let mut bench = Bench::new();
+        bench.click_row(SEQUENCES, &Key::Sequence(sequence_id(2)));
+
+        bench.sequences = Ok(vec![sequence(2), sequence(1)]);
+        bench.model.numbering.refresh();
+        bench.settle();
+        bench.only_selected("NC-2026-0009");
+        assert!(bench.enabled("settings.numbering.edit"));
+
+        bench.sequences = Ok(vec![sequence(1), default_credit()]);
+        bench.model.numbering.refresh();
+        bench.settle();
+
+        assert_eq!(bench.selected(), Vec::<String>::new());
+        assert!(bench.model.numbering.core.0.selection().is_empty());
+        assert_eq!(bench.sequence_cursor(), None);
+        for single in [
+            "settings.numbering.edit",
+            "settings.numbering.set_next",
+            "settings.numbering.archive",
+        ] {
+            assert!(!bench.enabled(single), "{single}");
+        }
+    }
+
+    #[test]
+    fn fr_06_a_status_follows_a_refresh_and_leaves_with_its_record() {
+        let mut bench = Bench::new();
+        bench.click_row(STATUSES, &status_id(2));
+
+        bench.statuses = Ok(vec![status(3, false), status(2, false), status(1, false)]);
+        bench.act(Intent::Retry);
+        bench.only_selected("Status 02");
+
+        bench.statuses = Ok(vec![status(3, false), status(1, false)]);
+        bench.act(Intent::Retry);
+
+        assert_eq!(bench.selected(), Vec::<String>::new());
+        assert!(bench.model.core.0.selection().is_empty());
+        assert_eq!(bench.status_cursor(), None);
+        assert!(!bench.enabled("settings.status.edit"));
+        assert!(!bench.enabled("settings.status.archive"));
+    }
+
+    #[test]
+    fn fr_07_the_statuses_are_one_tab_stop_and_enter_and_a_double_click_edit() {
+        let mut bench = Bench::new();
+        bench.focus_body(STATUSES);
+
+        bench.key(egui::Key::ArrowDown);
+        bench.key(egui::Key::ArrowDown);
+        assert_eq!(bench.status_cursor(), Some(status_id(2)));
+        bench.key(egui::Key::End);
+        assert_eq!(bench.status_cursor(), Some(status_id(3)));
+        bench.key(egui::Key::Home);
+        assert_eq!(bench.status_cursor(), Some(status_id(1)));
+        assert!(bench.selected().is_empty(), "moving selects nothing");
+
+        bench.key(egui::Key::Tab);
+        assert!(!bench.has_focus(STATUSES), "one Tab press leaves the grid");
+
+        bench.focus_body(STATUSES);
+        bench.key(egui::Key::Enter);
+        let open = bench.model.edit.open.as_ref().expect("Enter edits");
+        assert_eq!(open.draft.value().name, "Status 01");
+
+        bench.close_editor();
+        bench.double_click_row(STATUSES, &status_id(3));
+        let open = bench
+            .model
+            .edit
+            .open
+            .as_ref()
+            .expect("a double click edits");
+        assert_eq!(open.draft.value().name, "Status 03");
+    }
+
+    #[test]
+    fn fr_07_enter_and_a_double_click_edit_the_format_of_a_sequence() {
+        let mut bench = Bench::new();
+        bench.focus_body(SEQUENCES);
+
+        bench.key(egui::Key::End);
+        assert_eq!(bench.sequence_cursor(), Some(Key::Default(1)));
+        bench.key(egui::Key::Home);
+        bench.key(egui::Key::ArrowDown);
+        assert_eq!(bench.sequence_cursor(), Some(Key::Sequence(sequence_id(2))));
+        bench.key(egui::Key::Enter);
+        let editor = bench.model.numbering.editor.as_ref().expect("Enter edits");
+        assert!(matches!(
+            editor.form,
+            numbering::Form::Format { target: Some((id, 3)), .. } if id == sequence_id(2)
+        ));
+
+        bench.close_editor();
+        bench.double_click_row(SEQUENCES, &Key::Sequence(sequence_id(1)));
+        let editor = bench
+            .model
+            .numbering
+            .editor
+            .as_ref()
+            .expect("a double click edits");
+        assert!(matches!(
+            editor.form,
+            numbering::Form::Format { target: Some((id, 3)), .. } if id == sequence_id(1)
+        ));
+    }
+
+    #[test]
+    fn fr_14_an_empty_statuses_list_shows_its_text_and_no_grid() {
+        let bench = Bench::with(Vec::new(), vec![sequence(1)]);
+
+        assert!(bench.shows("shell.state.no_data"));
+        assert!(!bench.shows("field.special_status.name"));
+        assert!(!bench.contains(&loaded(0)));
+        assert!(bench.shows("settings.numbering.column.document"));
+    }
+
+    #[test]
+    fn fr_14_no_match_offers_to_clear_the_filter() {
+        let mut bench = Bench::with(Vec::new(), vec![sequence(1)]);
+        bench.statuses = Ok(Vec::new());
+        bench.act(Intent::Filter(ArchivedFilter::Archived));
+
+        assert!(bench.shows("shell.state.no_matches"));
+        assert!(!bench.shows("shell.state.no_data"));
+
+        bench.statuses = Ok(vec![status(1, false)]);
+        bench.click("invoices.filter.clear");
+
+        assert_eq!(bench.model.filter, ArchivedFilter::Active);
+        assert_eq!(bench.rows().len(), 2);
+    }
+
+    #[test]
+    fn fr_14_a_failed_first_page_is_an_error_with_retry_and_not_the_empty_text() {
+        let mut bench = Bench::new();
+        bench.statuses = Err(Failure::from(BackendError::Busy));
+        bench.act(Intent::Retry);
+
+        let message = Failure::from(BackendError::Busy).message(crate::i18n::catalog(Language::En));
+        assert!(bench.contains(message));
+        assert!(!bench.shows("shell.state.no_data"));
+        assert!(!bench.shows("field.special_status.name"));
+
+        bench.statuses = Ok(vec![status(1, false)]);
+        bench.click("shell.state.retry");
+
+        assert_eq!(bench.rows().len(), 4);
+    }
+
+    #[test]
+    fn fr_14_a_failed_numbering_read_is_an_error_with_retry() {
+        let mut bench = Bench::new();
+        bench.sequences = Err(Failure::from(BackendError::Busy));
+        bench.model.numbering.refresh();
+        bench.settle();
+
+        let message = Failure::from(BackendError::Busy).message(crate::i18n::catalog(Language::En));
+        assert!(bench.contains(message));
+        assert!(!bench.shows("settings.numbering.column.document"));
+    }
+
+    #[test]
+    fn fr_14_a_pending_first_page_shows_one_loading_state_for_each_list() {
+        let answered = Bench::new();
+        let mut held = Bench::new();
+        held.held = true;
+        held.model.invalidate();
+        held.settle();
+
+        let loading = tr("shell.state.loading");
+        assert_eq!(held.count(&loading), answered.count(&loading) + 2);
+        assert!(!held.shows("grid.loading"));
+        assert!(held.rows().is_empty());
+    }
+
+    #[test]
+    fn fr_13_back_from_a_status_restores_selection_filter_and_position() {
+        let mut bench = Bench::new();
+        bench.statuses = Ok(vec![status(1, false), status(2, true), status(3, false)]);
+        bench.act(Intent::Filter(ArchivedFilter::All));
+        bench.click_row(STATUSES, &status_id(3));
+        let before = bench.row_rect(STATUSES, &status_id(3));
+
+        bench.click("settings.status.edit");
+        assert!(bench.model.edit.open.is_some());
+        bench.model.edit.discard();
+        bench.close_editor();
+
+        bench.only_selected("Status 03");
+        assert_eq!(bench.row_rect(STATUSES, &status_id(3)), before);
+        assert_eq!(bench.model.filter, ArchivedFilter::All);
+    }
+
+    #[test]
+    fn fr_13_back_after_the_status_left_selects_nothing_and_says_no_error() {
+        let mut bench = Bench::new();
+        bench.click_row(STATUSES, &status_id(2));
+        bench.click("settings.status.edit");
+
+        bench.statuses = Ok(vec![status(1, false), status(3, false)]);
+        bench.model.act(
+            Intent::Retry,
+            &mut Context::new(Language::En, &mut bench.tags, &mut bench.commands),
+        );
+        bench.model.edit.discard();
+        bench.close_editor();
+
+        assert_eq!(bench.rows().len(), 5);
+        assert_eq!(bench.selected(), Vec::<String>::new());
+        assert!(!bench.shows("shell.state.retry"));
+    }
+
+    #[test]
+    fn fr_13_back_from_a_sequence_restores_the_selection() {
+        let mut bench = Bench::new();
+        bench.click_row(SEQUENCES, &Key::Sequence(sequence_id(2)));
+        let before = bench.row_rect(SEQUENCES, &Key::Sequence(sequence_id(2)));
+
+        bench.click("settings.numbering.edit");
+        assert!(bench.model.numbering.editor.is_some());
+        bench.close_editor();
+
+        bench.only_selected("NC-2026-0009");
+        assert_eq!(
+            bench.row_rect(SEQUENCES, &Key::Sequence(sequence_id(2))),
+            before
+        );
+    }
+
+    #[test]
+    fn fr_11_a_header_click_asks_for_nothing_and_offers_no_sort() {
+        let mut bench = Bench::new();
+        let title = tr("field.special_status.name");
+        let header = bench.nodes.iter().map(|(_, node)| node);
+        let at = header
+            .filter(|node| node.label().or_else(|| node.value()) == Some(title.as_str()))
+            .map(|node| Bench::rect(node).center())
+            .next()
+            .expect("a header");
+
+        bench.click_at(at);
+        bench.settle();
+
+        assert_eq!(bench.status_reads, 1);
+        let first = bench.row_rect(STATUSES, &status_id(1)).top();
+        assert!(first < bench.row_rect(STATUSES, &status_id(2)).top());
+        assert!(!bench.contains("Sort"));
+    }
+
+    /// FR-12: every settings list has a backend key, so none is read only. The
+    /// defaults not yet created carry no identifier; their key is their
+    /// document kind, which is unique among them.
+    #[test]
+    fn fr_12_every_settings_list_has_a_key_and_is_single_selection() {
+        let bench = Bench::new();
+
+        // settings/numbering.rs table (NumberingView.id, else the kind) and
+        // settings/view.rs table (SpecialStatusView.id).
+        assert_eq!(bench.model.numbering.core.0.mode(), SelectionMode::Single);
+        assert_eq!(bench.model.core.0.mode(), SelectionMode::Single);
+        let invoice = NumberingView {
+            id: None,
+            ..sequence(1)
+        };
+        let credit = default_credit();
+        let keys = [Key::Default(0), Key::Default(1)];
+        assert_ne!(keys[0], keys[1]);
+        assert!(invoice.id.is_none() && credit.id.is_none());
+    }
+
+    #[test]
+    fn fr_30_ctrl_s_in_a_sequence_editor_saves_and_is_gated_behind_a_modal() {
+        let mut bench = Bench::new();
+        bench.click("settings.numbering.new");
+        assert!(bench.model.numbering.editor.is_some());
+
+        bench.click("settings.numbering.choose_client");
+        bench.key_with(egui::Key::S, egui::Modifiers::COMMAND);
+        assert_eq!(bench.writes, 0, "a modal is above the editor");
+
+        bench.key(egui::Key::Escape);
+        bench.key_with(egui::Key::S, egui::Modifiers::COMMAND);
+        assert_eq!(bench.writes, 1, "the commit bar saves");
+    }
+
+    #[test]
+    fn the_settings_lists_name_no_legacy_grid_no_row_position_and_no_raw_key() {
+        let sources = [
+            include_str!("numbering.rs"),
+            include_str!("model.rs"),
+            include_str!("view.rs"),
+        ];
+        let banned = [
+            "selected: Option<usize>",
+            "Select(usize)",
+            "Open(usize)",
+            "Edit(usize)",
+            "GridEvent",
+            "grid::show",
+            "grid::legacy",
+            "consume_key",
+        ];
+        for source in sources {
+            for text in banned {
+                // The test names its own banned words.
+                let used = source.matches(text).count();
+                let named = source.matches(&format!("\"{text}\"")).count();
+                assert_eq!(used, named, "{text}");
+            }
+        }
+    }
+}

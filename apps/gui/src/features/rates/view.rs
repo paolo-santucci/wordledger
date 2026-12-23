@@ -10,18 +10,23 @@
 use std::cell::RefCell;
 
 use eframe::egui;
-use wl_backend_api::{FieldId, FinancialPreview, Language, RatePreview};
+use wl_backend_api::{
+    ColumnId, ExchangeRateId, ExchangeRateView, FieldId, FinancialPreview, Language, RatePreview,
+};
 
 use super::Model;
-use super::model::{Editor, Entries, Intent, Target, shown_rate};
+use super::model::{COLUMNS, Editor, Entries, Intent, Target, shown_rate};
+use crate::features::handoff::Handoff;
 use crate::features::{Context, Feature, PageLayout};
 use crate::forms::flow::{Flow, Step, commit_buttons, entry, failed, figure, shown_date};
 use crate::i18n::Catalog;
+use crate::shell::keys::{self, Shortcut};
 use crate::widgets::conflict::{self, Resolution};
 use crate::widgets::form;
-use crate::widgets::grid::{self, Column, GridEvent, Row};
+use crate::widgets::grid::core_view::{self, CoreAction, CoreSpec};
+use crate::widgets::grid::view::{Cell, ColumnInfo, GridRows};
 use crate::widgets::metrics::SECTION_GAP;
-use crate::widgets::state::{self, PanelAction};
+use crate::widgets::state::{self, Panel, PanelAction};
 use crate::widgets::status::Tone;
 
 impl Feature for Model {
@@ -70,11 +75,20 @@ impl Feature for Model {
     }
 
     fn discard(&mut self) {
-        self.editor = None;
+        self.close_editor();
     }
 
     fn close_editor(&mut self) {
         self.editor = None;
+        self.grid.reveal_cursor_on_return();
+    }
+
+    fn can_start_new(&self) -> bool {
+        self.offers_new()
+    }
+
+    fn receive(&mut self, handoff: Handoff) {
+        self.accept(handoff);
     }
 }
 
@@ -87,14 +101,19 @@ fn catalogue(
     let mut intent = None;
     ui.horizontal_wrapped(|ui| {
         let label = ui.label(texts.tr("rates.filter.currency"));
-        let edit = crate::widgets::form::line(&mut model.filter).desired_width(96.0);
+        let edit = crate::widgets::form::line(&mut model.filter)
+            .desired_width(ui.spacing().text_edit_width / 3.0);
         ui.add(edit).labelled_by(label.id);
         if ui.button(texts.tr("rates.filter.apply")).clicked() {
             intent = Some(Intent::Filter);
         }
     });
     ui.horizontal_wrapped(|ui| {
-        if crate::widgets::button::primary(ui, texts.tr("rates.new")).clicked() {
+        let new = crate::widgets::button::primary(ui, texts.tr("rates.new"));
+        if new
+            .on_hover_text(keys::hint(Shortcut::New, texts))
+            .clicked()
+        {
             intent = Some(Intent::New);
         }
         let replaceable = model.replaceable();
@@ -111,54 +130,102 @@ fn catalogue(
             PanelAction::Create => Intent::New,
             PanelAction::Retry => Intent::Retry,
         });
-        return chosen.or(intent);
+        let clear = panel == Panel::NoMatches
+            && ui
+                .vertical_centered(|ui| ui.button(texts.tr("invoices.filter.clear")).clicked())
+                .inner;
+        return chosen.or(clear.then_some(Intent::ClearFilter)).or(intent);
     }
     table(ui, model, language, texts).or(intent)
 }
 
-fn table(
-    ui: &mut egui::Ui,
-    model: &Model,
+/// The loaded rates as cells; every figure is the backend's.
+struct RateRows<'a> {
+    rows: &'a [ExchangeRateView],
     language: Language,
     texts: &'static Catalog,
-) -> Option<Intent> {
-    let columns = [
-        Column::text(texts.tr("rates.column.source"), 120.0),
-        Column::text(texts.tr("rates.column.target"), 120.0),
-        Column::number(texts.tr("rates.column.rate"), 136.0),
-        Column::text(texts.tr("rates.column.date"), 144.0),
-        Column::text(texts.tr("rates.column.status"), 128.0),
-    ];
-    let rows = model.list.rows();
-    let row = |index: usize| {
-        let rate = &rows[index];
-        let (tone, status) = if model.is_superseded(rate.id) {
+}
+
+impl GridRows<ExchangeRateId> for RateRows<'_> {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn id(&self, index: usize) -> ExchangeRateId {
+        self.rows[index].id
+    }
+
+    fn cell(&self, index: usize, column: &ColumnId) -> Cell {
+        let rate = &self.rows[index];
+        Cell::text(match column.as_str() {
+            "source" => rate.currency.clone(),
+            "target" => rate.base_currency.clone(),
+            "rate" => shown_rate(&rate.rate, self.language),
+            "date" => shown_date(rate.rate_on, self.language),
+            _ => return self.status(rate.id),
+        })
+    }
+}
+
+impl RateRows<'_> {
+    /// Replaced by another listed rate, or in force.
+    fn status(&self, id: ExchangeRateId) -> Cell {
+        let replaced = self.rows.iter().any(|row| row.superseded == Some(id));
+        let (tone, status) = if replaced {
             (Tone::Warning, "rates.status.superseded")
         } else {
             (Tone::Neutral, "rates.status.active")
         };
-        Row::new([
-            rate.currency.clone(),
-            rate.base_currency.clone(),
-            shown_rate(&rate.rate, language),
-            shown_date(rate.rate_on, language),
-        ])
-        .status(tone, texts.tr(status))
-    };
-    let event = grid::show(
-        ui,
-        "exchange-rates",
-        &columns,
-        rows.len(),
-        model.selected,
-        false,
-        row,
+        Cell {
+            text: self.texts.tr(status).to_owned(),
+            tone: Some(tone),
+        }
+    }
+}
+
+fn column_titles(texts: &'static Catalog) -> [ColumnInfo; 5] {
+    let titles = [
+        "rates.column.source",
+        "rates.column.target",
+        "rates.column.rate",
+        "rates.column.date",
+        "rates.column.status",
+    ];
+    std::array::from_fn(|index| {
+        let (id, ..) = COLUMNS[index];
+        ColumnInfo {
+            id: ColumnId::new(id).expect("a lowercase column id"),
+            title: texts.tr(titles[index]).to_owned(),
+            numeric: id == "rate",
+        }
+    })
+}
+
+fn table(
+    ui: &mut egui::Ui,
+    model: &mut Model,
+    language: Language,
+    texts: &'static Catalog,
+) -> Option<Intent> {
+    const SALT: &str = "exchange-rates";
+    let rows = RateRows {
+        rows: model.list.rows(),
+        language,
         texts,
-    );
-    event.and_then(|event| match event {
-        GridEvent::Select(index) | GridEvent::Open(index) => Some(Intent::Select(index)),
+    };
+    let spec = CoreSpec {
+        id_salt: SALT,
+        columns: &column_titles(texts),
+        label: texts.tr("rates.title"),
         // The catalogue is read whole.
-        GridEvent::More => None,
+        has_more: false,
+        loading: false,
+        texts,
+    };
+    let actions = core_view::show(ui, &mut model.grid, &rows, &spec);
+    actions.into_iter().find_map(|action| match action {
+        CoreAction::Selected(id) | CoreAction::Open(id) => Some(Intent::Select(id)),
+        CoreAction::More => None,
     })
 }
 
@@ -256,8 +323,7 @@ fn editor(
 /// The plan or the commit, then Cancel rightmost; Ctrl+S plans, but never from
 /// behind a modal dialog (FR-30).
 fn commit_bar(ui: &mut egui::Ui, flow: &Flow<Entries>, texts: &'static Catalog) -> Option<Intent> {
-    let shortcut = !form::modal_open(ui)
-        && ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
+    let shortcut = keys::take(ui, Shortcut::Save);
     ui.separator();
     let chosen = ui.horizontal(|ui| {
         // Laid out left to right, so that Tab follows the reading order, and

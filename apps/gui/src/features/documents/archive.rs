@@ -9,6 +9,7 @@ use wl_backend_api::{
     RenditionId, RenditionRole, RenditionRow, RenditionView, SaveWhat,
 };
 
+use super::ArchiveStep;
 use super::stages::{Evidence, Issued};
 use super::worker::{Bundle, Reply, Request};
 use crate::features::Context;
@@ -31,6 +32,14 @@ pub enum Done {
     Regenerated,
 }
 
+/// What was last asked of a rendition, so that a failure can be tried again.
+#[derive(Debug, Clone, Copy)]
+enum Attempt {
+    Open(DesktopAction),
+    Save(SaveWhat),
+    Regenerate,
+}
+
 pub struct Archive {
     pub record: RecordRef,
     /// What the record said of its original, to tell the result of the issue.
@@ -46,11 +55,20 @@ pub struct Archive {
     pub target_missing: bool,
     /// A regeneration keeps its key until it succeeds.
     regeneration: Option<(RenditionId, Language, IdempotencyKey)>,
+    /// The step still to take once the original is read.
+    step: Option<ArchiveStep>,
+    attempted: Option<Attempt>,
+    /// The export path takes the focus when it is next drawn.
+    pub focus_target: bool,
 }
 
 impl Archive {
-    pub fn new(record: RecordRef, issued: Option<IssuedDocument>) -> Self {
+    pub fn new(record: RecordRef, issued: Option<IssuedDocument>, then: ArchiveStep) -> Self {
         Self {
+            // Without an original there is nothing a step could act on.
+            step: issued.is_some().then_some(then),
+            attempted: None,
+            focus_target: false,
             record,
             issued,
             list: Remote::default(),
@@ -86,6 +104,24 @@ impl Archive {
             let tag = self.view.begin(cx.tags, RENDITION);
             cx.send(Command::Documents(tag, Request::Rendition(id)));
         }
+        self.take_step(cx);
+    }
+
+    /// Takes the step asked for, once, when the original has been read.
+    fn take_step(&mut self, cx: &mut Context) {
+        let (Some(step), Some(issued), Some(view)) = (self.step, &self.issued, self.view.value())
+        else {
+            return;
+        };
+        if view.id != issued.rendition.id {
+            return;
+        }
+        self.step = None;
+        match step {
+            ArchiveStep::Show => {}
+            ArchiveStep::Open => self.open(DesktopAction::Open, cx),
+            ArchiveStep::Export => self.focus_target = true,
+        }
     }
 
     /// The original, which is what the record issued, else the first listed.
@@ -100,6 +136,8 @@ impl Archive {
             self.selected = Some(id);
             self.view.invalidate();
             self.done = None;
+            // Another rendition was chosen: the step was for the original.
+            self.step = None;
         }
     }
 
@@ -153,6 +191,7 @@ impl Archive {
 
     pub fn open(&mut self, action: DesktopAction, cx: &mut Context) {
         if let Some(id) = self.selected {
+            self.attempted = Some(Attempt::Open(action));
             self.act(Request::Open(id, action), cx);
         }
     }
@@ -165,6 +204,7 @@ impl Archive {
             return;
         };
         let target = PathBuf::from(target);
+        self.attempted = Some(Attempt::Save(what));
         self.act(Request::Save { id, what, target }, cx);
     }
 
@@ -180,7 +220,18 @@ impl Archive {
         let kept = kept.filter(|(of, to, _)| (*of, *to) == (id, language));
         let (_, _, key) = kept.unwrap_or_else(|| (id, language, new_key()));
         self.regeneration = Some((id, language, key.clone()));
+        self.attempted = Some(Attempt::Regenerate);
         self.act(Request::Regenerate { id, language, key }, cx);
+    }
+
+    /// Repeats the action that failed; a regeneration keeps its key.
+    pub fn retry_action(&mut self, cx: &mut Context) {
+        match self.attempted {
+            Some(Attempt::Open(action)) => self.open(action, cx),
+            Some(Attempt::Save(what)) => self.save(what, cx),
+            Some(Attempt::Regenerate) => self.regenerate(cx),
+            None => {}
+        }
     }
 
     /// The result of the issue as the backend left it: the stored rendition is

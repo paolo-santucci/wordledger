@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use wl_documents::VirtualPath;
 use wl_documents::client::RenderClient;
 use wl_documents::framing::sha256_hex;
+use wl_documents::manifest::Manifest;
 use wl_documents::protocol::{
     FileEntry, FileKind, Operation, PROTOCOL_VERSION, PdfStandard, RenderRequest, ResponseOutcome,
     WorkerLimits,
@@ -87,6 +88,102 @@ fn fr_tpl_05_templates_do_not_compute() {
     }
 }
 
+/// The job confirmation template of commit 22e3d4e and a document it issued,
+/// generated from synthetic data before the Italian text changed (NFR-14).
+const PREVIOUS: &str = "tests/fixtures/job_confirmation_22e3d4e";
+
+#[test]
+fn nfr_14_the_issued_job_confirmation_is_reprinted_byte_for_byte() {
+    let previous = previous_job_confirmation();
+    let stored = |name: &str| std::fs::read(previous_path(name)).expect("fixture");
+    let snapshot: Value = serde_json::from_slice(&stored("data.json")).expect("snapshot");
+
+    let reprinted = previous.render(&snapshot, &previous.defaults(), None);
+
+    assert_eq!(reprinted, stored("issued.pdf"));
+    assert_eq!(
+        previous.manifest["name"]["it"],
+        "Conferma d'incarico standard"
+    );
+}
+
+#[test]
+fn fr_31_new_job_confirmations_read_conferma_di_lavoro() {
+    let current = Builtin::load("job_confirmation");
+    assert_eq!(current.strings["it"]["title"], "Conferma di lavoro");
+    assert_eq!(
+        current.manifest["name"]["it"],
+        "Conferma di lavoro standard"
+    );
+    assert_eq!(
+        current.manifest["description"]["it"],
+        "Modello integrato: conferma di lavoro, formato A4."
+    );
+    for text in [
+        &current.strings["it"],
+        &current.manifest["name"]["it"],
+        &current.manifest["description"]["it"],
+    ] {
+        let text = text.to_string().to_lowercase();
+        assert!(!text.contains("incarico"), "{text}");
+        assert!(!text.contains("commessa"), "{text}");
+    }
+
+    let pdf = current.render(&current.sample, &current.defaults(), None);
+    let title = b"Conferma di lavoro";
+    assert!(pdf.windows(title.len()).any(|window| window == title));
+}
+
+/// A built-in has no declared version: its id derives from its content, so a
+/// changed text is a new version and the stored one keeps its own files.
+#[test]
+fn nfr_14_the_changed_template_is_a_new_version_of_the_same_template() {
+    let current = Builtin::load("job_confirmation");
+    let previous = previous_job_confirmation();
+    let manifest = |template: &Builtin| {
+        let bytes = serde_json::to_vec(&template.manifest).expect("JSON");
+        Manifest::parse(&bytes).expect("a valid manifest")
+    };
+
+    assert_eq!(manifest(&previous).code, manifest(&current).code);
+    assert_ne!(previous.manifest, current.manifest);
+    assert_ne!(previous.strings, current.strings);
+
+    let mut declared = current.manifest.clone();
+    declared["version"] = json!(2);
+    let bytes = serde_json::to_vec(&declared).expect("JSON");
+    assert!(Manifest::parse(&bytes).is_err());
+}
+
+#[test]
+fn fr_29_only_the_italian_job_confirmation_text_changed() {
+    let current = Builtin::load("job_confirmation");
+    let previous = previous_job_confirmation();
+
+    let mut strings = previous.strings.clone();
+    strings["it"]["title"] = current.strings["it"]["title"].clone();
+    assert_eq!(current.strings, strings);
+
+    let mut manifest = previous.manifest.clone();
+    for member in ["name", "description"] {
+        manifest[member]["it"] = current.manifest[member]["it"].clone();
+    }
+    assert_eq!(current.manifest, manifest);
+
+    assert_eq!(current.main, previous.main);
+    assert_eq!(current.sample, previous.sample);
+}
+
+fn previous_path(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(PREVIOUS)
+        .join(name)
+}
+
+fn previous_job_confirmation() -> Builtin {
+    Builtin::load_from("job_confirmation", &previous_path(""))
+}
+
 /// The lines of a source that compute with values of the snapshot.
 fn computations(source: &str) -> Vec<&str> {
     const CONVERSIONS: [&str; 8] = [
@@ -125,10 +222,11 @@ struct Builtin {
 
 impl Builtin {
     fn load(doc_type: &'static str) -> Self {
-        let read = |name: &str| {
-            let path = directory(doc_type).join(name);
-            std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path:?}: {error}"))
-        };
+        Self::load_from(doc_type, &directory(doc_type))
+    }
+
+    fn load_from(doc_type: &'static str, source: &Path) -> Self {
+        let read = |name: &str| read_text(&source.join(name));
         let parse = |name: &str| -> Value {
             serde_json::from_str(&read(name))
                 .unwrap_or_else(|error| panic!("{doc_type}/{name}: {error}"))
@@ -186,6 +284,11 @@ impl Builtin {
     }
 
     fn assert_compiles(&self, data: &Value, params: &Value, logo: Option<&[u8]>) {
+        self.render(data, params, logo);
+    }
+
+    /// The PDF the worker prints, refusing any warning.
+    fn render(&self, data: &Value, params: &Value, logo: Option<&[u8]>) -> Vec<u8> {
         let bytes = |value: &Value| serde_json::to_vec(value).expect("JSON");
         let mut files = vec![
             ("main.typ", FileKind::Source, self.main.clone().into_bytes()),
@@ -231,6 +334,7 @@ impl Builtin {
         );
         assert_eq!(response.warnings, [], "{context:?}");
         assert!(output.blobs[0].starts_with(b"%PDF-"), "{context:?}");
+        output.blobs[0].clone()
     }
 }
 
@@ -238,6 +342,10 @@ fn directory(doc_type: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../templates/builtin")
         .join(doc_type)
+}
+
+fn read_text(path: &Path) -> String {
+    std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path:?}: {error}"))
 }
 
 fn path(name: &str) -> VirtualPath {

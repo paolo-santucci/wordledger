@@ -10,6 +10,10 @@ mod browse;
 mod common;
 #[cfg(test)]
 mod files_tests;
+#[cfg(test)]
+pub mod grid_harness;
+#[cfg(test)]
+mod grid_tests;
 mod reconcile;
 mod relocate;
 pub mod worker;

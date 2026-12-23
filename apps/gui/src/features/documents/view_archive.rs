@@ -12,7 +12,7 @@ use wl_backend_api::{
 };
 
 use super::archive::{Archive, Done};
-use super::panel::{failure_line, outcome_text, result};
+use super::panel::{outcome_text, result};
 use super::stages::validation_outcome;
 use super::worker::Bundle;
 use crate::i18n::Catalog;
@@ -24,7 +24,10 @@ use crate::widgets::status::{self, Tone};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Intent {
     Back,
+    /// Reads the archive again.
     Retry,
+    /// Repeats the action that failed.
+    RetryAction,
     Select(RenditionId),
     Open(DesktopAction),
     Export(SaveWhat),
@@ -87,12 +90,14 @@ pub fn show(ui: &mut egui::Ui, archive: &mut Archive, texts: &'static Catalog) -
         provenance(ui, &view, texts);
         actions(ui, archive, &view, texts, &mut intents);
     } else if let Some(failure) = archive.view.failure() {
-        failure_line(ui, failure, texts);
+        if state::error(ui, failure, texts).is_some() {
+            intents.push(Intent::Retry);
+        }
     } else {
         ui.spinner();
         ui.label(texts.tr("shell.state.loading"));
     }
-    outcome(ui, archive, texts);
+    outcome(ui, archive, texts, &mut intents);
     intents
 }
 
@@ -203,8 +208,12 @@ fn actions(
         }
     });
     let label = ui.label(texts.tr("documents.archive.target"));
-    ui.add(crate::widgets::form::line(&mut archive.target))
+    let field = ui
+        .add(crate::widgets::form::line(&mut archive.target))
         .labelled_by(label.id);
+    if std::mem::take(&mut archive.focus_target) {
+        field.request_focus();
+    }
     if archive.target_missing {
         status::label(
             ui,
@@ -234,10 +243,19 @@ fn unavailable_word(reason: DesktopUnavailable) -> &'static str {
 
 /// What the last action did. An unavailable handler is an outcome, with the
 /// export offered; a bundle with a gap is never called complete.
-fn outcome(ui: &mut egui::Ui, archive: &Archive, texts: &'static Catalog) {
+fn outcome(
+    ui: &mut egui::Ui,
+    archive: &Archive,
+    texts: &'static Catalog,
+    intents: &mut Vec<Intent>,
+) {
     match &archive.done {
         None => {}
-        Some(Err(failure)) => failure_line(ui, *failure, texts),
+        Some(Err(failure)) => {
+            if state::error(ui, *failure, texts).is_some() {
+                intents.push(Intent::RetryAction);
+            }
+        }
         Some(Ok(Done::Opened(DesktopOutcome::Done))) => {
             ui.label(texts.tr("documents.desktop.done"));
         }

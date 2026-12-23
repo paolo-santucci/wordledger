@@ -2,17 +2,20 @@
 //! them into tagged requests and applies only the latest replies.
 
 use wl_backend_api::{
-    Amount, ClientId, DocumentTarget, IdempotencyKey, InvoiceId, Language, LegRole,
-    LegacyPaymentId, PaymentId, RecordKind, SettlementId,
+    Amount, ClientId, ColumnId, DocumentTarget, IdempotencyKey, InvoiceId, Language, LegRole,
+    LegacyPaymentId, PaymentId, RecordId, RecordKind, RecordRef, SettlementId,
 };
 
 use super::form::{AllocationEntries, AllocationRow, Entries, Flow, ReversalEntries};
 use super::worker::{Line, Offered, Record, Reply, Request, Target};
 use crate::features::Context;
+use crate::features::handoff::PaymentStart;
 use crate::forms::flow::{outdated, resolve};
 use crate::forms::key::new_key;
 use crate::messages::Failure;
 use crate::widgets::amount::amount;
+use crate::widgets::grid::layout::ColumnDef;
+use crate::widgets::grid::{GridCore, SelectionMode};
 use crate::widgets::paged::{PagedList, Remote};
 use crate::widgets::picker::{Choice, Picker, PickerEvent};
 use crate::worker::{Command, RequestTag};
@@ -25,12 +28,67 @@ const PICKER: &str = "payments_picker";
 const INVOICES: &str = "payments_invoices";
 const REVISION: &str = "payments_revision";
 
+/// The columns of V23 with their default widths; they fit the 750pt of AM-05.
+const COLUMNS: [(&str, u16); 7] = [
+    ("payment", 80),
+    ("client", 144),
+    ("date", 96),
+    ("gross", 96),
+    ("net", 96),
+    ("unallocated", 96),
+    ("status", 136),
+];
+
+/// The identity of a list row: the cash movement, in the schema that holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RowKey {
+    Payment(RecordId),
+    Legacy(RecordId),
+}
+
+impl RowKey {
+    pub fn of(record: &RecordRef) -> Self {
+        match record.kind {
+            RecordKind::LegacyPayment => Self::Legacy(record.id),
+            _ => Self::Payment(record.id),
+        }
+    }
+
+    fn target(self) -> Target {
+        match self {
+            Self::Payment(id) => Target::Payment(PaymentId(id)),
+            Self::Legacy(id) => Target::Legacy(LegacyPaymentId(id)),
+        }
+    }
+}
+
+fn list_grid() -> GridCore<RowKey> {
+    let columns = COLUMNS.map(|(name, width)| ColumnDef {
+        id: ColumnId::new(name).expect("a valid column id"),
+        min_width: 64,
+        default_width: width,
+    });
+    GridCore::new(columns.into(), SelectionMode::Single).expect("a valid column catalogue")
+}
+
 /// The choice of an invoice to allocate to.
 #[derive(Default)]
 pub struct Invoices {
     pub picker: Picker<InvoiceId>,
     /// Every invoice offered so far, for the currency of the chosen one.
     offered: Vec<(InvoiceId, String, String)>,
+}
+
+impl Recording {
+    fn new(flow: Flow<Entries>) -> Self {
+        Self {
+            flow,
+            picker: Picker::default(),
+            client_name: String::new(),
+            invoices: Invoices::default(),
+            key: new_key(),
+        }
+    }
 }
 
 impl Invoices {
@@ -151,8 +209,7 @@ pub struct Shown {
 
 #[derive(Debug, Clone, Copy)]
 pub enum Intent {
-    Select(usize),
-    Open(usize),
+    Open(RowKey),
     More,
     Retry,
     Back,
@@ -181,10 +238,12 @@ pub enum Intent {
     RemoveAllocation(usize),
 }
 
-#[derive(Default)]
 pub struct Model {
     pub list: PagedList<Line>,
-    pub selected: Option<usize>,
+    /// Selection, cursor and column layout of the list (C38 to C42).
+    pub grid: GridCore<RowKey>,
+    /// A further page is on its way.
+    pub loading_more: bool,
     pub shown: Option<Target>,
     pub record: Remote<Shown>,
     pub recording: Option<Recording>,
@@ -194,17 +253,87 @@ pub struct Model {
     language: Option<Language>,
 }
 
-fn target_of(line: &Line) -> Target {
-    let id = &line.row.id;
-    match id.kind {
-        RecordKind::LegacyPayment => Target::Legacy(LegacyPaymentId(id.id)),
-        _ => Target::Payment(PaymentId(id.id)),
+impl Default for Model {
+    fn default() -> Self {
+        Self {
+            list: PagedList::default(),
+            grid: list_grid(),
+            loading_more: false,
+            shown: None,
+            record: Remote::default(),
+            recording: None,
+            reversing: None,
+            allocating: None,
+            undoing: None,
+            language: None,
+        }
     }
 }
 
 impl Model {
     pub fn language(&self) -> Language {
         self.language.unwrap_or(Language::It)
+    }
+
+    /// The list is in front: no form and no record.
+    pub(super) fn lists(&self) -> bool {
+        self.shown.is_none()
+            && self.recording.is_none()
+            && self.allocating.is_none()
+            && self.reversing.is_none()
+            && self.undoing.is_none()
+    }
+
+    /// Opens an empty record form (V24).
+    pub fn new_payment(&mut self) {
+        self.recording = Some(Recording::new(Flow::default()));
+    }
+
+    /// Opens the record form to pay one issued invoice (FR-39). The outstanding
+    /// is copied only when it is in the currency of the invoice; the cash
+    /// amount and the rate are always the owner's.
+    pub fn start_for(&mut self, start: PaymentStart) {
+        self.close_forms();
+        self.shown = None;
+        self.record.invalidate();
+        let document = DocumentTarget::Invoice(start.invoice);
+        let mut allocation =
+            AllocationRow::new(document, start.invoice_name, start.currency.clone());
+        if let Some(open) = start.outstanding
+            && open.currency.eq_ignore_ascii_case(&start.currency)
+        {
+            allocation.document_amount = open.amount;
+        }
+        let entries = Entries {
+            client: Some(start.client),
+            currency: start.currency,
+            allocations: vec![allocation],
+            ..Entries::default()
+        };
+        let mut recording = Recording::new(Flow::prefilled(entries));
+        recording.client_name = start.client_name;
+        self.recording = Some(recording);
+    }
+
+    pub(super) fn close_forms(&mut self) {
+        self.recording = None;
+        self.reversing = None;
+        self.allocating = None;
+        self.undoing = None;
+    }
+
+    /// A page of the list arrived or failed; ids that are gone leave the grid.
+    fn accept_page(&mut self, tag: RequestTag, page: Result<wl_backend_api::Page<Line>, Failure>) {
+        let arrived = page.is_ok();
+        if !self.list.accept(tag, page) {
+            return;
+        }
+        self.loading_more = false;
+        if arrived {
+            let rows = self.list.rows();
+            let ids: Vec<RowKey> = rows.iter().map(|line| RowKey::of(&line.row.id)).collect();
+            self.grid.loaded(&ids, self.list.total());
+        }
     }
 
     /// A stale tag, or a reply of another kind of request, changes nothing.
@@ -216,7 +345,7 @@ impl Model {
                     Reply::Page(page) => Ok(page),
                     _ => Err(OTHER),
                 });
-                self.list.accept(tag, page);
+                self.accept_page(tag, page);
             }
             RECORD => {
                 let record = result.and_then(|reply| match reply {
@@ -347,6 +476,7 @@ impl Model {
     fn reread(&mut self) {
         self.record.invalidate();
         self.list.invalidate();
+        self.loading_more = false;
     }
 
     fn open_record(&mut self, target: Target) {
@@ -392,17 +522,16 @@ impl Model {
 
     pub fn act(&mut self, intent: Intent, cx: &mut Context) {
         match intent {
-            Intent::Select(index) => self.selected = Some(index),
-            Intent::Open(index) => {
-                if let Some(line) = self.list.rows().get(index) {
-                    let target = target_of(line);
-                    self.selected = Some(index);
-                    self.shown = Some(target);
+            Intent::Open(key) => {
+                let rows = self.list.rows();
+                if rows.iter().any(|line| RowKey::of(&line.row.id) == key) {
+                    self.shown = Some(key.target());
                     self.record.invalidate();
                 }
             }
             Intent::More => {
                 if let Some((tag, cursor)) = self.list.more(cx.tags, LIST) {
+                    self.loading_more = true;
                     let cursor = Some(cursor);
                     cx.send(Command::Payments(tag, Request::List { cursor }));
                 }
@@ -417,16 +546,9 @@ impl Model {
             Intent::Back => {
                 self.shown = None;
                 self.record.invalidate();
+                self.grid.reveal_cursor_on_return();
             }
-            Intent::New => {
-                self.recording = Some(Recording {
-                    flow: Flow::default(),
-                    picker: Picker::default(),
-                    client_name: String::new(),
-                    invoices: Invoices::default(),
-                    key: new_key(),
-                });
-            }
+            Intent::New => self.new_payment(),
             Intent::Reverse => self.start_reversal(),
             Intent::Allocate => self.start_allocation(),
             Intent::ReverseAllocation(index) => self.start_undo(index),
@@ -695,7 +817,6 @@ impl Model {
     }
 
     pub(super) fn drop_reads(&mut self) {
-        self.selected = None;
         self.reread();
         if let Some(recording) = &mut self.recording {
             recording.flow.invalidate();

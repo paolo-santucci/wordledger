@@ -4,12 +4,17 @@
 
 use eframe::egui::{self, accesskit};
 use std::sync::mpsc;
-use wl_backend_api::{BackendError, FormatRegion, Language};
+use wl_backend_api::{
+    BackendError, DatasetState, DatasetStatus, FormatRegion, Language, ThemeMode,
+};
 
-use super::preferences::Model;
+use super::preferences::{Choice, Preferences};
+use crate::acceptance_tests::{Window as Sized, shows};
 use crate::app::App;
 use crate::features::Context;
+use crate::layout_tests::Size;
 use crate::messages::Failure;
+use crate::shell::{Leave, Route};
 use crate::worker::{Command, Event, Preference, Tags};
 
 /// Frames of one window with the accessibility tree, driven by action requests.
@@ -25,8 +30,19 @@ impl Frames {
         Self { ctx, tree: None }
     }
 
-    fn run(&mut self, events: Vec<egui::Event>, mut draw: impl FnMut(&egui::Context)) {
+    fn run(&mut self, events: Vec<egui::Event>, draw: impl FnMut(&egui::Context)) {
+        self.run_under(None, events, draw);
+    }
+
+    /// One frame under this appearance of the operating system.
+    fn run_under(
+        &mut self,
+        system: Option<egui::Theme>,
+        events: Vec<egui::Event>,
+        mut draw: impl FnMut(&egui::Context),
+    ) {
         let input = egui::RawInput {
+            system_theme: system,
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
                 egui::vec2(900.0, 1200.0),
@@ -88,14 +104,14 @@ impl Frames {
 }
 
 struct Group {
-    model: Model,
+    model: Preferences,
     tags: Tags,
     commands: Vec<Command>,
 }
 
 impl Group {
     fn new(region: FormatRegion) -> Self {
-        let mut model = Model::default();
+        let mut model = Preferences::default();
         model.loaded(region);
         Self {
             model,
@@ -107,7 +123,7 @@ impl Group {
     fn draw(&mut self, ctx: &egui::Context) {
         egui::CentralPanel::default().show(ctx, |ui| {
             let mut cx = Context::new(Language::En, &mut self.tags, &mut self.commands);
-            self.model.show(ui, &mut cx);
+            self.model.show_formats(ui, &mut cx);
         });
     }
 }
@@ -139,11 +155,13 @@ fn fr_i18n_03_region_independent() {
 #[test]
 fn fr_i18n_03_the_region_is_shown_only_once_it_is_stored() {
     let mut group = Group::new(FormatRegion::It);
+    assert!(group.model.region.select(FormatRegion::EnUs));
     group.model.apply(
         FormatRegion::EnUs,
         Err(Failure::Backend(BackendError::Storage)),
     );
     assert_eq!(group.model.region(), FormatRegion::It);
+    assert!(group.model.region.select(FormatRegion::EnUs));
     group.model.apply(FormatRegion::EnUs, Ok(()));
     assert_eq!(group.model.region(), FormatRegion::EnUs);
 }
@@ -290,6 +308,7 @@ fn fr_i18n_01_the_stored_language_is_read_at_start() {
         generation: 0,
         language: Some(Language::En),
         format_region: Some(FormatRegion::EnGb),
+        theme: None,
         status: Err(Failure::Backend(BackendError::Storage)),
     });
     assert_eq!(window.app.language, Language::En);
@@ -308,6 +327,7 @@ fn a_fresh_profile_starts_in_italian() {
         generation: 0,
         language: Some(Language::default()),
         format_region: Some(FormatRegion::default()),
+        theme: None,
         status: Err(Failure::Backend(BackendError::Storage)),
     });
     assert_eq!(window.app.language, Language::It);
@@ -330,4 +350,367 @@ fn fr_i18n_01_fresh_default() {
         output.status.success() && report.contains("1 passed"),
         "{report}"
     );
+}
+
+fn refusal() -> Failure {
+    Failure::Backend(BackendError::Storage)
+}
+
+#[test]
+fn fr_34_a_choice_waits_for_the_store_and_takes_one_write_at_a_time() {
+    let mut choice = Choice::<ThemeMode>::default();
+    assert!(!choice.select(ThemeMode::System), "already chosen");
+
+    assert!(choice.select(ThemeMode::Dark));
+    assert_eq!(choice.current, ThemeMode::System);
+    assert_eq!(choice.shown(), ThemeMode::Dark);
+    assert!(choice.is_pending());
+    assert!(!choice.select(ThemeMode::Light), "a write is in flight");
+    assert_eq!(choice.pending, Some(ThemeMode::Dark));
+
+    assert!(!choice.answer(ThemeMode::Light, Ok(())), "not asked for");
+    assert_eq!(choice.pending, Some(ThemeMode::Dark));
+    assert!(choice.answer(ThemeMode::Dark, Ok(())));
+    assert_eq!((choice.current, choice.pending), (ThemeMode::Dark, None));
+
+    assert!(
+        !choice.answer(ThemeMode::Light, Ok(())),
+        "nothing is pending"
+    );
+    assert_eq!(choice.current, ThemeMode::Dark);
+}
+
+#[test]
+fn fr_34_a_refused_choice_keeps_the_old_value_and_the_reason() {
+    let mut choice = Choice::<ThemeMode>::default();
+    assert!(choice.select(ThemeMode::Dark));
+
+    assert!(!choice.answer(ThemeMode::Dark, Err(refusal())));
+
+    assert_eq!((choice.current, choice.pending), (ThemeMode::System, None));
+    assert_eq!(choice.failure, Some(refusal()));
+    assert!(choice.select(ThemeMode::Dark), "it can be asked again");
+    assert_eq!(choice.failure, None);
+    choice.invalidate();
+    assert!(!choice.is_pending());
+}
+
+fn ready(theme: Option<ThemeMode>) -> Event {
+    Event::Loaded {
+        generation: 0,
+        language: Some(Language::It),
+        format_region: None,
+        theme,
+        status: Ok(DatasetStatus {
+            state: DatasetState::Ready { schema: 3 },
+            supported_schema: 3,
+            app_version: "0.0.0-test".to_owned(),
+            synthetic: true,
+            last_verified_backup: None,
+            pre_upgrade_backup: None,
+        }),
+    }
+}
+
+impl Window {
+    /// One frame under this appearance of the system; whether it is dark.
+    fn dark_under(&mut self, system: egui::Theme) -> bool {
+        let app = &mut self.app;
+        self.frames
+            .run_under(Some(system), Vec::new(), |ctx| app.draw(ctx));
+        self.frames.ctx.style().visuals.dark_mode
+    }
+
+    /// The Preferences page of a ready dataset.
+    fn preferences() -> Self {
+        let mut window = Self::new();
+        window.receive(ready(None));
+        window.app.leave(Leave::To(Route::Settings));
+        window.settle();
+        window.click("Preferenze", accesskit::Role::Button);
+        window.commands.try_iter().count();
+        window
+    }
+
+    fn theme_commands(&self) -> Vec<ThemeMode> {
+        self.commands
+            .try_iter()
+            .filter_map(|command| match command {
+                Command::SetTheme(theme) => Some(theme),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn choose(&mut self, row: &str, option: &str) {
+        self.click(row, accesskit::Role::ComboBox);
+        self.click(option, accesskit::Role::Button);
+    }
+
+    fn disabled(&self, name: &str, role: accesskit::Role) -> bool {
+        let found = self.frames.named(name);
+        let (id, _) = found.iter().find(|(_, found)| *found == role).expect(name);
+        let nodes = &self.frames.tree().nodes;
+        let (_, node) = nodes.iter().find(|(node, _)| node == id).expect(name);
+        node.is_disabled()
+    }
+
+    fn selected(&self, combo: &str) -> String {
+        let found = self.frames.named(combo);
+        let (id, _) = found
+            .iter()
+            .find(|(_, role)| *role == accesskit::Role::ComboBox)
+            .expect(combo);
+        let nodes = &self.frames.tree().nodes;
+        let (_, node) = nodes.iter().find(|(node, _)| node == id).expect(combo);
+        node.value().unwrap_or_default().to_owned()
+    }
+
+    fn checked(&self, radio: &str) -> bool {
+        let found = self.frames.named(radio);
+        let (id, _) = found
+            .iter()
+            .find(|(_, role)| *role == accesskit::Role::RadioButton)
+            .expect(radio);
+        let nodes = &self.frames.tree().nodes;
+        let (_, node) = nodes.iter().find(|(node, _)| node == id).expect(radio);
+        node.toggled() == Some(accesskit::Toggled::True)
+    }
+}
+
+#[test]
+fn fr_35_the_stored_dark_theme_is_on_the_first_ready_frame() {
+    let mut window = Window::new();
+    // Before the profile is read the window follows the system.
+    assert!(!window.dark_under(egui::Theme::Light));
+    assert!(window.dark_under(egui::Theme::Dark));
+
+    window
+        .events
+        .send(ready(Some(ThemeMode::Dark)))
+        .expect("the window listens");
+
+    assert!(window.dark_under(egui::Theme::Light), "a light ready frame");
+}
+
+#[test]
+fn fr_35_no_stored_theme_follows_the_system() {
+    let mut window = Window::new();
+    window.receive(ready(None));
+
+    assert!(window.dark_under(egui::Theme::Dark));
+    assert!(!window.dark_under(egui::Theme::Light));
+}
+
+#[test]
+fn fr_34_a_theme_applies_only_once_it_is_stored() {
+    let mut window = Window::preferences();
+
+    window.choose("Tema", "Scuro");
+
+    assert_eq!(window.theme_commands(), [ThemeMode::Dark]);
+    assert!(window.disabled("Tema", accesskit::Role::ComboBox));
+    assert_eq!(window.selected("Tema"), "Scuro");
+    assert!(!window.dark_under(egui::Theme::Light), "applied too early");
+
+    window
+        .events
+        .send(Event::Preference(Preference::Theme(
+            ThemeMode::Dark,
+            Ok(()),
+        )))
+        .expect("the window listens");
+
+    assert!(window.dark_under(egui::Theme::Light), "not in one frame");
+}
+
+#[test]
+fn fr_34_a_refused_theme_stays_off_and_can_be_chosen_again() {
+    let mut window = Window::preferences();
+    window.choose("Tema", "Scuro");
+    window.theme_commands();
+
+    window.receive(Event::Preference(Preference::Theme(
+        ThemeMode::Dark,
+        Err(refusal()),
+    )));
+
+    assert!(!window.dark_under(egui::Theme::Light));
+    assert!(window.shows("Impossibile salvare la preferenza"));
+    assert!(!window.disabled("Tema", accesskit::Role::ComboBox));
+    assert_eq!(window.selected("Tema"), "Sistema");
+
+    window.choose("Tema", "Scuro");
+    assert_eq!(window.theme_commands(), [ThemeMode::Dark]);
+    assert!(!window.shows("Impossibile salvare la preferenza"));
+    window.receive(Event::Preference(Preference::Theme(
+        ThemeMode::Dark,
+        Ok(()),
+    )));
+    assert!(window.dark_under(egui::Theme::Light));
+}
+
+#[test]
+fn fr_37_the_page_and_the_footer_share_one_language() {
+    let mut window = Window::preferences();
+
+    window.choose("Lingua dell'interfaccia", "English");
+
+    assert_eq!(window.language_commands(), [Language::En]);
+    assert!(window.disabled("Lingua dell'interfaccia", accesskit::Role::ComboBox));
+    assert!(window.disabled("Italiano", accesskit::Role::RadioButton));
+    assert_eq!(window.selected("Lingua dell'interfaccia"), "English");
+    assert!(window.checked("English"));
+    assert_eq!(window.app.language, Language::It);
+
+    window.receive(Event::Preference(Preference::Language(
+        Language::En,
+        Ok(()),
+    )));
+
+    assert_eq!(window.app.language, Language::En);
+    assert_eq!(window.selected("Interface language"), "English");
+    assert!(window.checked("English"));
+    assert!(window.language_commands().is_empty());
+}
+
+#[test]
+fn fr_37_a_footer_choice_shows_on_the_page_and_a_refusal_keeps_both() {
+    let mut window = Window::preferences();
+
+    window.click("English", accesskit::Role::RadioButton);
+    assert_eq!(window.language_commands(), [Language::En]);
+    assert_eq!(window.selected("Lingua dell'interfaccia"), "English");
+
+    window.receive(Event::Preference(Preference::Language(
+        Language::En,
+        Err(refusal()),
+    )));
+
+    assert_eq!(window.selected("Lingua dell'interfaccia"), "Italiano");
+    assert!(window.checked("Italiano"));
+    assert!(window.shows("Impossibile salvare la lingua"));
+}
+
+#[test]
+fn fr_37_the_window_has_no_language_wait_of_its_own() {
+    let app = include_str!("../../app.rs");
+    assert!(!app.contains("language_pending"));
+    assert!(!app.contains("language_failure"));
+}
+
+#[test]
+fn fr_33_the_page_offers_the_theme_and_the_language_only() {
+    for (language, size) in [(Language::It, Size::Min), (Language::En, Size::Wide)] {
+        let mut window = Sized::open(language, 1.0, size);
+        window.show(Route::Settings);
+        assert!(shows(&window, "settings.region.label"));
+        assert!(shows(&window, "settings.timezone.label"));
+
+        window.press("settings.preferences.open");
+
+        let combos: Vec<String> = window
+            .tree()
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == accesskit::Role::ComboBox)
+            .map(|(_, node)| window.name_of(node))
+            .collect();
+        let expected = [
+            window.tr("settings.preferences.theme"),
+            window.tr("settings.preferences.language"),
+        ];
+        assert_eq!(combos, expected, "{size:?}");
+        for gone in [
+            "settings.region.label",
+            "settings.timezone.label",
+            "settings.status.title",
+            "shell.commit.save",
+        ] {
+            assert!(!shows(&window, gone), "{gone}");
+        }
+        for text in window.texts() {
+            for dead in [
+                "Density",
+                "Densità",
+                "Text scale",
+                "Scala del testo",
+                "Notification",
+                "Notific",
+            ] {
+                assert!(!text.contains(dead), "{text:?}");
+            }
+        }
+        assert!(window.unnamed().is_empty(), "{:?}", window.unnamed());
+
+        window.press("action.back");
+
+        assert_eq!(window.app.shell.routes.current(), Route::Settings);
+        assert!(shows(&window, "settings.status.title"));
+    }
+}
+
+#[test]
+fn fr_33_the_two_choices_list_every_value() {
+    let mut window = Window::preferences();
+    let options = |window: &Window, names: &[&str]| {
+        names
+            .iter()
+            .filter(|name| {
+                let found = window.frames.named(name);
+                found
+                    .iter()
+                    .any(|(_, role)| *role == accesskit::Role::Button)
+            })
+            .count()
+    };
+
+    window.click("Tema", accesskit::Role::ComboBox);
+    assert_eq!(options(&window, &["Sistema", "Chiaro", "Scuro"]), 3);
+    window.click("Sistema", accesskit::Role::Button);
+
+    window.click("Lingua dell'interfaccia", accesskit::Role::ComboBox);
+    assert_eq!(options(&window, &["Italiano", "English"]), 2);
+}
+
+#[test]
+fn fr_54_no_catalog_context_names_a_control_the_page_lacks() {
+    let catalog = include_str!("../../../../../locales/fragments/settings.pot");
+    for dead in ["density", "text_scale", "notification"] {
+        assert!(!catalog.contains(dead), "{dead}");
+    }
+}
+
+/// The audit of the harness has no scene of this page; these are its two checks
+/// that apply: every control is inside the window and none overlaps another.
+#[test]
+fn nfr_09_the_page_fits_the_supported_windows() {
+    for language in [Language::It, Language::En] {
+        for size in [Size::Min, Size::Wide] {
+            let mut window = Sized::open(language, 1.0, size);
+            window.show(Route::Settings);
+            window.press("settings.preferences.open");
+
+            assert!(
+                window.outside(false).is_empty(),
+                "{:?}",
+                window.outside(false)
+            );
+            let boxes: Vec<accesskit::Rect> = window
+                .tree()
+                .nodes
+                .iter()
+                .filter(|(_, node)| node.role() == accesskit::Role::ComboBox)
+                .filter_map(|(_, node)| node.bounds())
+                .collect();
+            assert_eq!(boxes.len(), 2);
+            for bounds in &boxes {
+                assert!(bounds.width() >= 144.0, "{language:?} {size:?} {bounds:?}");
+            }
+            assert!(
+                boxes[0].y1 <= boxes[1].y0,
+                "{language:?} {size:?} {boxes:?}"
+            );
+        }
+    }
 }

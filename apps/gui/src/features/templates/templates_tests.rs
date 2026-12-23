@@ -168,7 +168,10 @@ struct Desk {
 impl Desk {
     fn new(language: Language) -> Self {
         Self {
-            screen: Screen::new(language),
+            screen: {
+                let size = crate::layout_tests::Size::Wide.dims();
+                Screen::windowed(language, size.x, size.y)
+            },
             model: Model::default(),
             backend: MockBackend::new(),
             previews: Vec::new(),
@@ -194,6 +197,13 @@ impl Desk {
                 }
             }
         }
+    }
+
+    /// Selects a catalogue row; a grid row is not a Tab stop of its own.
+    fn select_template(&mut self, template: u8) {
+        self.sync();
+        let core = &mut self.model.catalogue.core;
+        core.select(template_id(template)).expect("selectable");
     }
 
     fn press_named(&mut self, name: &str) -> Frame {
@@ -237,7 +247,7 @@ impl Desk {
         );
         self.backend
             .queue("template_get", ok(detail(1, versions, parameters)));
-        self.press_named("Standard invoice");
+        self.select_template(1);
         self.press("templates.action.versions");
     }
 
@@ -263,6 +273,8 @@ impl Desk {
 fn variables() -> VariableReference {
     wl_backend_api::snapshot::variable_reference(DocumentType::Invoice)
 }
+
+mod lists;
 
 // --- V28: the catalogue --------------------------------------------------------------
 
@@ -317,7 +329,7 @@ fn fr_tpl_06_v28_set_as_global_default_stages_the_value_on_the_defaults_tab_with
         "template_list",
         page(vec![row(1, "Standard invoice", Some(latest))]),
     );
-    desk.press_named("Standard invoice");
+    desk.select_template(1);
 
     let frame = desk.press("templates.action.set_default");
 
@@ -334,7 +346,7 @@ fn fr_tpl_06_v28_saving_the_defaults_pins_the_version_and_sends_the_revision_it_
         "template_list",
         page(vec![row(1, "Standard invoice", Some(latest))]),
     );
-    desk.press_named("Standard invoice");
+    desk.select_template(1);
     desk.press("templates.action.set_default");
     let saved = DefaultView {
         scope: DefaultScope::Global,
@@ -366,7 +378,7 @@ fn fr_tpl_06_v28_a_refused_default_keeps_the_staged_value() {
         "template_list",
         page(vec![row(1, "Standard invoice", Some(reference(1, 3, 3)))]),
     );
-    desk.press_named("Standard invoice");
+    desk.select_template(1);
     desk.press("templates.action.set_default");
     desk.backend.queue(
         "template_set_default",
@@ -390,7 +402,7 @@ fn fr_tpl_06_v28_leaving_unsaved_defaults_asks_first_and_discard_drops_them() {
         "template_list",
         page(vec![row(1, "Standard invoice", Some(reference(1, 3, 3)))]),
     );
-    desk.press_named("Standard invoice");
+    desk.select_template(1);
     desk.press("templates.action.set_default");
     assert!(desk.model.is_dirty());
 
@@ -418,7 +430,7 @@ fn fr_tpl_06_v28_a_saved_default_that_became_incompatible_stays_visible_with_its
     for answer in answers {
         desk.backend.queue("template_resolve", answer);
     }
-    desk.press_named("Standard invoice");
+    desk.select_template(1);
 
     let frame = desk.press("templates.tab.defaults");
 
@@ -1107,7 +1119,8 @@ fn fr_tpl_13_v118_selecting_an_older_version_stages_it_as_a_pinned_default_for_n
     let newer = version(reference(1, 3, 3), VersionState::Published, true, 1);
     let older = version(reference(1, 2, 2), VersionState::Published, false, 1);
     desk.history(vec![newer, older], Vec::new());
-    desk.press_named("v2");
+    desk.sync();
+    desk.model.versions.select(version_id(2));
 
     let frame = desk.press("templates.history.select");
 

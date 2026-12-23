@@ -32,7 +32,7 @@ const TOPICS: [(Route, &str); 27] = [
     (Route::Knowledge, "help.topic.knowledge"),
     (Route::Transfer, "help.topic.transfer"),
     (Route::Migration, "help.topic.migration"),
-    (Route::Settings, "help.topic.settings"),
+    (Route::Settings, "help.topic.settings_preferences"),
     (Route::Protection, "help.topic.protection"),
 ];
 

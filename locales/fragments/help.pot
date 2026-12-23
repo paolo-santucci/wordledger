@@ -113,8 +113,8 @@ msgctxt "help.topic.transfer"
 msgid "Export your records to files and import them from files. Review the report before anything is applied."
 msgstr ""
 
-msgctxt "help.topic.settings"
-msgid "Language, regional formats, folders, numbering, document settings and the access of the command line and assistants."
+msgctxt "help.topic.settings_preferences"
+msgid "Theme and language are set in Preferences, which you open from Settings. Settings also holds regional formats, folders, numbering, document settings and the access of the command line and assistants."
 msgstr ""
 
 msgctxt "help.topic.protection"
@@ -147,6 +147,82 @@ msgstr ""
 
 msgctxt "help.shortcut.back"
 msgid "Go back to the previous module"
+msgstr ""
+
+msgctxt "help.shortcut.new"
+msgid "Create a record in the current list"
+msgstr ""
+
+msgctxt "help.shortcut.local_search"
+msgid "Search the current list"
+msgstr ""
+
+msgctxt "help.shortcut.global_search"
+msgid "Search everywhere"
+msgstr ""
+
+msgctxt "help.shortcut.next_record"
+msgid "Show the next open record"
+msgstr ""
+
+msgctxt "help.shortcut.previous_record"
+msgid "Show the previous open record"
+msgstr ""
+
+msgctxt "help.shortcut.escape"
+msgid "Close the menu or clear the search"
+msgstr ""
+
+msgctxt "help.shortcut.undo"
+msgid "Undo the last archiving"
+msgstr ""
+
+msgctxt "help.key.ctrl_n"
+msgid "Ctrl+N"
+msgstr ""
+
+msgctxt "help.key.ctrl_s"
+msgid "Ctrl+S"
+msgstr ""
+
+msgctxt "help.key.ctrl_f"
+msgid "Ctrl+F"
+msgstr ""
+
+msgctxt "help.key.ctrl_shift_f"
+msgid "Ctrl+Shift+F"
+msgstr ""
+
+msgctxt "help.key.ctrl_w"
+msgid "Ctrl+W"
+msgstr ""
+
+msgctxt "help.key.ctrl_tab"
+msgid "Ctrl+Tab"
+msgstr ""
+
+msgctxt "help.key.ctrl_shift_tab"
+msgid "Ctrl+Shift+Tab"
+msgstr ""
+
+msgctxt "help.key.alt_left"
+msgid "Alt+Left"
+msgstr ""
+
+msgctxt "help.key.f1"
+msgid "F1"
+msgstr ""
+
+msgctxt "help.key.escape"
+msgid "Esc"
+msgstr ""
+
+msgctxt "help.key.ctrl_z"
+msgid "Ctrl+Z"
+msgstr ""
+
+msgctxt "help.key.hint"
+msgid "{name} ({keys})"
 msgstr ""
 
 msgctxt "help.guided.heading"
