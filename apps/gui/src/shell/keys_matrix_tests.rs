@@ -117,8 +117,19 @@ fn drain(window: &mut Window, answer: bool) -> Sent {
 fn fire(window: &mut Window, key: Key, modifiers: Modifiers) -> Sent {
     window.frame(vec![event(key, modifiers)], false);
     let mut sent = drain(window, true);
-    window.frame(Vec::new(), false);
-    sent.add(drain(window, true));
+    // A request may follow a frame or two after the chord (a form waits for
+    // an answer first); count what the chord causes until three frames in a
+    // row ask for nothing, so a slow machine does not change the count.
+    let mut quiet = 0;
+    for _ in 0..30 {
+        window.frame(Vec::new(), false);
+        let more = drain(window, true);
+        quiet = if more.total == 0 { quiet + 1 } else { 0 };
+        sent.add(more);
+        if quiet >= 3 {
+            break;
+        }
+    }
     window.settle();
     sent
 }
@@ -601,7 +612,16 @@ fn saving_job() -> Window {
     window.press("pricing.mode.free");
     let save = window.tr("shell.commit.save");
     window.tab_to(&save);
-    fire_once(&mut window, Key::Enter, Modifiers::NONE);
+    let mut sent = fire_once(&mut window, Key::Enter, Modifiers::NONE);
+    // The save leaves a frame or two after the key on a slow machine.
+    for _ in 0..60 {
+        if sent.total > 0 {
+            break;
+        }
+        window.frame(Vec::new(), false);
+        sent = drain(&mut window, false);
+    }
+    assert!(sent.total > 0, "the save was never sent");
     window
 }
 
