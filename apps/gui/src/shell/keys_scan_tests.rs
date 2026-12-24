@@ -13,7 +13,11 @@ use crate::layout_tests::Size;
 /// The files outside `shell/keys.rs` that may read a chord, F1 or Escape, and
 /// why. An entry the scan no longer finds fails: the list never outlives its
 /// reason.
-const ALLOWED: [(&str, &str); 6] = [
+const ALLOWED: [(&str, &str); 7] = [
+    (
+        "sweep/mod.rs",
+        "the screenshot sweep sends Ctrl+N as the keyboard would, to open an editor (development tool, ui-sweep only)",
+    ),
     (
         "widgets/grid/core_view.rs",
         "the focused grid body reads its own keys: arrows, Home, End, Space and Shift+F10 (bible 4.4)",
