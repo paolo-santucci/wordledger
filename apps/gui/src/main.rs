@@ -35,6 +35,7 @@ mod startup;
 mod startup_view;
 #[cfg(any(test, feature = "ui-sweep"))]
 mod sweep;
+mod system_theme;
 mod view_model;
 mod widgets;
 mod worker;
@@ -63,7 +64,7 @@ fn native_options() -> eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("WordLedger")
             // Matches the .desktop file and icon name so the shell shows the app icon.
-            .with_app_id("io.github.paolosantucci.WordLedger")
+            .with_app_id("com.paolosantucci.WordLedger")
             .with_inner_size(egui::vec2(1440.0, 900.0))
             .with_min_inner_size(egui::vec2(900.0, 640.0)),
         ..Default::default()

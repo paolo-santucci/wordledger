@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.paolosantucci.WordLedger</id>
+  <id>com.paolosantucci.WordLedger</id>
   <!-- metadata_license covers this file only; the application is AGPL-3.0-or-later. -->
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
@@ -12,7 +12,7 @@
     <p>WordLedger keeps clients, jobs, quotes, invoices and payments in one local dataset, in Italian and English.</p>
     <p>It works offline: files and notifications go through desktop portals and the application has no network access.</p>
   </description>
-  <launchable type="desktop-id">io.github.paolosantucci.WordLedger.desktop</launchable>
+  <launchable type="desktop-id">com.paolosantucci.WordLedger.desktop</launchable>
   <provides>
     <binary>wordledger</binary>
   </provides>

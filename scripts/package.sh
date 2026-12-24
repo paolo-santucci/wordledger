@@ -11,7 +11,7 @@ set -Eeuo pipefail
 cd "$(repo_root)"
 require_locked
 
-MANIFEST=packaging/flatpak/io.github.paolosantucci.WordLedger.json
+MANIFEST=packaging/flatpak/com.paolosantucci.WordLedger.json
 FLATPAK_STAGE="$PWD/dist/flatpak-source"
 FLATPAK_BUILD="$PWD/flatpak-build"
 FLATPAK_REPO="$PWD/.flatpak-repo"
@@ -92,7 +92,7 @@ stage_flatpak_sources() {
     [[ -e $item && ! -L $item ]] || die "Invalid Flatpak input: $item"
     cp -a --parents -- "$item" "$FLATPAK_STAGE/"
   done
-  [[ -f "$FLATPAK_STAGE/packaging/flatpak/io.github.paolosantucci.WordLedger.desktop" ]] ||
+  [[ -f "$FLATPAK_STAGE/packaging/flatpak/com.paolosantucci.WordLedger.desktop" ]] ||
     die "Flatpak desktop entry missing from the staging area."
   inject_release_status
 }
@@ -111,7 +111,7 @@ package_flatpak() {
   for bin in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
     [[ -x "$FLATPAK_BUILD/files/bin/$bin" ]] || die "Flatpak build did not install $bin"
   done
-  [[ -f "$FLATPAK_BUILD/files/share/applications/io.github.paolosantucci.WordLedger.desktop" ]] ||
+  [[ -f "$FLATPAK_BUILD/files/share/applications/com.paolosantucci.WordLedger.desktop" ]] ||
     die "Flatpak build did not install the desktop entry"
   say "PASS: Flatpak built with all four executables."
 }

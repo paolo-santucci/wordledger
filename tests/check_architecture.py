@@ -40,7 +40,7 @@ SQLITE_DEPENDENCIES = {"rusqlite", "libsqlite3-sys", "sqlx", "sqlite"}
 
 
 ALLOWED_EXTERNAL = {
-    "wordledger": {"eframe", "wgpu"},
+    "wordledger": {"eframe", "wgpu", "zbus"},
     "wordledger-cli": {"clap", "serde_json"},
     "wordledger-diagnostics": {"clap", "serde_json"},
     "wordledger-mcp": {"anyhow", "rmcp", "serde_json", "tokio"},
@@ -116,7 +116,7 @@ CLOCK_OWNER = "crates/platform/"
 DATABASE_CLOCK_DDL_OWNER = "crates/authorization/"
 PACKAGE_LISTS = (
     "scripts/package.sh",
-    "packaging/flatpak/io.github.paolosantucci.WordLedger.json",
+    "packaging/flatpak/com.paolosantucci.WordLedger.json",
     "packaging/windows/wordledger.iss",
 )
 UNPACKAGED = "wordledger-diagnostics"

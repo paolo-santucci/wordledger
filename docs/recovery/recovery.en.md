@@ -153,7 +153,7 @@ Start WordLedger again: it finds an empty profile. Then restore your latest back
 
 ## Linux
 
-The profile folder is `~/.local/share/wordledgerdev` (under `$XDG_DATA_HOME` when set); a named development profile is in its `profiles/dev-NAME` subfolder. For the Flatpak it is `~/.var/app/io.github.paolosantucci.WordLedger/data/wordledgerdev`: use that path in the commands.
+The profile folder is `~/.local/share/wordledgerdev` (under `$XDG_DATA_HOME` when set); a named development profile is in its `profiles/dev-NAME` subfolder. For the Flatpak it is `~/.var/app/com.paolosantucci.WordLedger/data/wordledgerdev`: use that path in the commands.
 
 ### 1. Check the tools
 

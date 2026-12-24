@@ -109,6 +109,7 @@ impl App {
                 adapter.name, adapter.backend, adapter.device_type
             );
         }
+        crate::system_theme::watch(&ctx);
         Self::assemble(ctx, startup, worker, graphics)
     }
 

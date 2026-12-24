@@ -1,4 +1,4 @@
-#define AppId "io.github.paolosantucci.WordLedger"
+#define AppId "com.paolosantucci.WordLedger"
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif

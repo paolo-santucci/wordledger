@@ -23,6 +23,11 @@ wgpu.workspace = true
 # The in-memory business backend of the worker tests.
 wl-backend-api = { path = "../../crates/backend-api", features = ["mock"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The settings portal, for the colour scheme of the desktop: winit reports
+# none on Wayland. Already in the tree through AccessKit.
+zbus.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 # Native Windows desktop prefers DX12; Vulkan remains available for Wine.
 wgpu = { workspace = true, features = ["dx12"] }

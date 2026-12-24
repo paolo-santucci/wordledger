@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 FLATPAK = ROOT / "packaging" / "flatpak"
-APP_ID = "io.github.paolosantucci.WordLedger"
+APP_ID = "com.paolosantucci.WordLedger"
 MANIFEST = FLATPAK / f"{APP_ID}.json"
 METAINFO = FLATPAK / f"{APP_ID}.metainfo.xml"
 ICON = FLATPAK / f"{APP_ID}.svg"
