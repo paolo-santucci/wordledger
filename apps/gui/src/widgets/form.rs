@@ -36,18 +36,34 @@ fn labelled(
     } else {
         field.label.to_owned()
     };
-    let label = styled(ui, label, CONTROL_LABEL);
-    let label = ui.label(label);
-    let response = add(ui).labelled_by(label.id);
-    if field.focus {
-        response.request_focus();
-    }
-    if let Some(reason) = field.error {
-        validation(ui, reason, texts);
-    }
-    ui.add_space(FIELD_GAP);
+    // The label sits close above its input and the fields are FIELD_GAP
+    // apart (C26): the default item spacing would add 8 pt to each.
+    let response = ui
+        .scope(|ui| {
+            ui.spacing_mut().item_spacing.y = LABEL_GAP;
+            let label = ui.label(styled(ui, label, CONTROL_LABEL));
+            let response = add(ui).labelled_by(label.id);
+            if field.focus {
+                response.request_focus();
+            }
+            if let Some(reason) = field.error {
+                validation(ui, reason, texts);
+            }
+            response
+        })
+        .inner;
+    ui.add_space((FIELD_GAP - ui.spacing().item_spacing.y).max(0.0));
     response
 }
+
+/// The caption of a field that is not a text input, such as a group of
+/// choices or a drop-down list: the style of the label of a text field.
+pub fn caption(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(styled(ui, text.to_owned(), CONTROL_LABEL))
+}
+
+/// From a label to the input it names.
+const LABEL_GAP: f32 = 4.0;
 
 fn reason_text(field: FieldId, reason: FieldReason, texts: &'static Catalog) -> &'static str {
     let error = BackendError::Validation(FieldError { field, reason });

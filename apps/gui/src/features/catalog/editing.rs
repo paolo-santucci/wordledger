@@ -371,7 +371,7 @@ pub fn choice<Id: Copy + PartialEq>(
     } else {
         field.label.to_owned()
     };
-    let caption = ui.label(label);
+    let caption = form::caption(ui, &label);
     let selected = options.iter().find(|(id, _)| Some(*id) == *chosen);
     let none = texts.tr("catalog.choice.none");
     let response = egui::ComboBox::from_id_salt(field.label)

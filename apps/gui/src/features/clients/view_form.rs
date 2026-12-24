@@ -398,7 +398,7 @@ fn radios(
     focus: bool,
     texts: &'static Catalog,
 ) {
-    ui.label(group);
+    form::caption(ui, group);
     ui.horizontal_wrapped(|ui| {
         for (index, &(code, name)) in options.iter().enumerate() {
             // A blank entry also stands for the first scope.

@@ -313,7 +313,7 @@ impl Customize {
 }
 
 fn choice(ui: &mut egui::Ui, parameter: &ParameterView, entry: &mut Entry, label: &str) {
-    let name = ui.label(label);
+    let name = crate::widgets::form::caption(ui, label);
     let combo = egui::ComboBox::from_id_salt(("templates-choice", &parameter.key))
         .selected_text(entry.text.clone())
         .show_ui(ui, |ui| {
