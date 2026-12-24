@@ -4,6 +4,6 @@ Name=WordLedger
 Comment=Invoicing and job management for a translation business
 Comment[it]=Fatturazione e gestione dei lavori per un'attività di traduzione
 Exec=wordledger
-Icon=io.github.paolosantucci.WordLedger
+Icon=com.paolosantucci.WordLedger
 Terminal=false
 Categories=Office;Finance;

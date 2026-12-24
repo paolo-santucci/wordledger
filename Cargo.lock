@@ -7409,6 +7409,7 @@ dependencies = [
  "wl-backend-api",
  "wl-backend-local",
  "wl-design-system",
+ "zbus",
 ]
 
 [[package]]

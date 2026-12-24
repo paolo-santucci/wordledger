@@ -153,7 +153,7 @@ Riavvia WordLedger: trova un profilo vuoto. Poi ripristina il backup più recent
 
 ## Linux
 
-La cartella del profilo è `~/.local/share/wordledgerdev` (sotto `$XDG_DATA_HOME` se impostata); un profilo di sviluppo con nome è nella sua sottocartella `profiles/dev-NOME`. Per il Flatpak è `~/.var/app/io.github.paolosantucci.WordLedger/data/wordledgerdev`: usa quel percorso nei comandi.
+La cartella del profilo è `~/.local/share/wordledgerdev` (sotto `$XDG_DATA_HOME` se impostata); un profilo di sviluppo con nome è nella sua sottocartella `profiles/dev-NOME`. Per il Flatpak è `~/.var/app/com.paolosantucci.WordLedger/data/wordledgerdev`: usa quel percorso nei comandi.
 
 ### 1. Controllare gli strumenti
 

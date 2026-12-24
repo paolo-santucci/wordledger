@@ -6,7 +6,7 @@ set -Eeuo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
 out=${1:?usage: flatpak.sh OUTPUT_DIR}
-app_id=io.github.paolosantucci.WordLedger
+app_id=com.paolosantucci.WordLedger
 mkdir -p -- "$out"
 
 # Network is used here only to fetch the crates; the build below is offline.
