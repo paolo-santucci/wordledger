@@ -24,7 +24,7 @@ use super::layout::{ColumnEntry, LayoutRefusal};
 use super::model::{FooterCount, GridModel, GridQuery};
 use super::selection::{AllMatches, SelectionRefusal};
 use crate::i18n::Catalog;
-use crate::widgets::metrics::{CONTROL_HEIGHT, FIELD_GAP, MARKER_WIDTH, ROW_HEIGHT};
+use crate::widgets::metrics::{CONTROL_HEIGHT, MARKER_WIDTH, ROW_HEIGHT};
 use crate::widgets::palette::{self, ColorRole, FOCUS_WIDTH};
 use crate::widgets::scroll;
 use crate::widgets::status::{self, Tone};
@@ -597,7 +597,7 @@ where
     Q: GridQuery,
     I: Ord + Clone + Hash,
 {
-    let footer = CONTROL_HEIGHT + FIELD_GAP;
+    let footer = header::footer_reserve(ui);
     let max_height = (ui.available_height() - footer).max(ROW_HEIGHT * 3.0);
     let grouped = lines(model, pass.rows);
     let walk = Walk {
@@ -645,7 +645,11 @@ where
 /// module that owns the list (`<salt>.title`).
 fn body_stop<Q, I>(ui: &mut egui::Ui, pass: &Pass<'_, Q, I>) -> egui::Response {
     let id = pass.body;
-    let response = ui.interact(ui.clip_rect(), id, egui::Sense::focusable_noninteractive());
+    let response = ui.interact(
+        header::viewport(ui),
+        id,
+        egui::Sense::focusable_noninteractive(),
+    );
     ui.ctx().accesskit_node_builder(id, |node| {
         node.set_role(accesskit::Role::Grid);
         let title = format!("{}.title", pass.spec.id_salt);
@@ -769,14 +773,13 @@ where
         .visible()
         .map(|entry| header_column(model, infos, entry, pass.fill))
         .collect();
-    ui.horizontal(|ui| {
+    header::band(ui, |ui| {
         select_all(ui, model, pass);
         let found = header::columns(ui, pass.spec.id_salt, &shown, texts);
         for action in found {
             apply_header(model, pass, action);
         }
     });
-    ui.separator();
 }
 
 fn header_column<Q: GridQuery, I: Ord + Clone>(

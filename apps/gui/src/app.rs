@@ -848,6 +848,8 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(feature = "ui-sweep")]
+        self.sweep_input(ctx);
         self.draw(ctx);
         #[cfg(feature = "ui-sweep")]
         self.sweep_frame(ctx);
@@ -856,6 +858,21 @@ impl eframe::App for App {
 
 #[cfg(feature = "ui-sweep")]
 impl App {
+    /// The keys and text a scene that opens an editor asks for.
+    fn sweep_input(&mut self, ctx: &egui::Context) {
+        let Some(sweep) = self.sweep.as_mut() else {
+            return;
+        };
+        let (events, modifiers) = sweep.pending_events();
+        if events.is_empty() {
+            return;
+        }
+        ctx.input_mut(|input| {
+            input.modifiers = modifiers;
+            input.events.extend(events);
+        });
+    }
+
     /// One step of the screenshot sweep, after the frame is drawn.
     fn sweep_frame(&mut self, ctx: &egui::Context) {
         let Some(mut sweep) = self.sweep.take() else {
@@ -866,9 +883,14 @@ impl App {
         let ready =
             matches!(self.overlay, Overlay::None) && view(&self.startup, self.texts()).is_none();
         let route = sweep.step(ctx, ready, self.shell.routes.current());
+        let finished = sweep.finished();
         self.sweep = Some(sweep);
         if let Some(route) = route {
-            self.leave(Leave::To(route));
+            // Past the guard: an editor the capture left dirty is not saved.
+            self.proceed(Leave::To(route));
+        }
+        if finished {
+            std::process::exit(0);
         }
     }
 }

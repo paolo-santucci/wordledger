@@ -392,7 +392,7 @@ fn unit_choice(
     let selected = choices.units.iter().find(|unit| Some(unit.id) == form.unit);
     let selected = selected.map_or(texts.tr("pricing.choose"), |unit| &unit.name);
     let label = texts.tr_args("shell.field.required", &[("label", field.label)]);
-    let caption = ui.label(label);
+    let caption = form::caption(ui, &label);
     let response = egui::ComboBox::from_id_salt("pricing-unit")
         .selected_text(selected)
         .show_ui(ui, |ui| {

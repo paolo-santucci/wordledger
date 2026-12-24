@@ -63,6 +63,18 @@ enum Phase {
     Finished,
 }
 
+/// The script of a scene that opens an editor: the key, then the text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Editor {
+    Idle,
+    Opened,
+    Typed,
+}
+
+/// What is typed into the first field, with ascenders and descenders so that
+/// the vertical alignment of text in a field can be judged.
+const SAMPLE_TEXT: &str = "Aster Languages gjpqy";
+
 pub struct Sweep {
     queue: VecDeque<Entry>,
     out: PathBuf,
@@ -73,6 +85,8 @@ pub struct Sweep {
     started: Instant,
     resized: bool,
     phase: Phase,
+    /// What of the editor script of the current scene has been sent.
+    editor: Editor,
 }
 
 impl Sweep {
@@ -108,7 +122,48 @@ impl Sweep {
             started: Instant::now(),
             resized: false,
             phase: Phase::Waiting,
+            editor: Editor::Idle,
         })
+    }
+
+    /// Input for the frame about to be drawn: Ctrl+N then the sample text,
+    /// for a scene that opens an editor. They enter before the page is drawn,
+    /// as the keyboard would.
+    pub fn pending_events(&mut self) -> (Vec<egui::Event>, egui::Modifiers) {
+        let Phase::Settling { scene, since } = self.phase else {
+            return (Vec::new(), egui::Modifiers::NONE);
+        };
+        if !scene.new_record {
+            return (Vec::new(), egui::Modifiers::NONE);
+        }
+        let elapsed = since.elapsed();
+        let key = |pressed| egui::Event::Key {
+            key: egui::Key::N,
+            physical_key: Some(egui::Key::N),
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        match self.editor {
+            Editor::Idle if elapsed >= self.timing.settle / 4 => {
+                self.editor = Editor::Opened;
+                (vec![key(true), key(false)], egui::Modifiers::COMMAND)
+            }
+            Editor::Opened if elapsed >= self.timing.settle / 2 => {
+                self.editor = Editor::Typed;
+                (
+                    vec![egui::Event::Text(SAMPLE_TEXT.to_owned())],
+                    egui::Modifiers::NONE,
+                )
+            }
+            _ => (Vec::new(), egui::Modifiers::NONE),
+        }
+    }
+
+    /// The scenes are all taken. The window does not wait for the guard of an
+    /// editor left dirty: the sweep is a development tool.
+    pub fn finished(&self) -> bool {
+        matches!(self.phase, Phase::Finished)
     }
 
     pub fn language(&self) -> Language {
@@ -176,6 +231,7 @@ impl Sweep {
             match entry {
                 Entry::Unknown(text) => self.fail(&text, "no such scene"),
                 Entry::Scene(scene) => {
+                    self.editor = Editor::Idle;
                     self.phase = Phase::Settling {
                         scene,
                         since: Instant::now(),

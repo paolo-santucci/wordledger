@@ -437,7 +437,7 @@ fn special_statuses(
         FieldId::JobSpecialStatuses,
         false,
     );
-    ui.label(field.label);
+    form::caption(ui, field.label);
     if offered.is_empty() {
         ui.weak(texts.tr("jobs.special.none"));
     }

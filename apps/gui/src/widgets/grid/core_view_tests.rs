@@ -103,6 +103,8 @@ struct Harness {
     modifiers: egui::Modifiers,
     /// Whether a down arrow was still there after the grids were drawn.
     arrow_left: bool,
+    /// The bottom of the room the last grid was given.
+    room_bottom: f32,
 }
 
 impl Harness {
@@ -128,6 +130,7 @@ impl Harness {
             nodes: Vec::new(),
             modifiers: egui::Modifiers::NONE,
             arrow_left: false,
+            room_bottom: 0.0,
         };
         harness.settle();
         harness
@@ -167,6 +170,7 @@ impl Harness {
                         texts: texts(),
                     };
                     let room = egui::vec2(ui.available_width(), (height - 120.0) * share);
+                    self.room_bottom = ui.cursor().top() + room.y;
                     ui.allocate_ui(room, |ui| {
                         actions.extend(show(ui, &mut grid.core, &grid.rows, &spec));
                     });
@@ -540,6 +544,44 @@ fn fr_14_the_footer_counts_and_more_is_explicit() {
         .expect("the button");
     let asked = harness.click_at(egui::pos2(at.x0 as f32 + 5.0, at.y0 as f32 + 5.0));
     assert_eq!(asked, [CoreAction::More]);
+}
+
+#[test]
+fn the_more_button_is_inside_the_room_the_grid_was_given() {
+    let mut harness = Harness::one(SelectionMode::Single, 100);
+    // The spacing of the application, not egui's: the footer is measured in it.
+    crate::widgets::palette::install(&harness.ctx);
+    harness.has_more = true;
+    harness.grids[0]
+        .core
+        .loaded(&(0..100).collect::<Vec<u32>>(), None);
+    harness.settle();
+    let more = harness
+        .with_role(accesskit::Role::Button)
+        .into_iter()
+        .find(|node| node.label() == Some(texts().tr("grid.footer.more")))
+        .and_then(accesskit::Node::bounds)
+        .expect("the button");
+    assert!(
+        more.y1 as f32 <= harness.room_bottom + 0.5,
+        "the button ends at {}, the room at {}",
+        more.y1,
+        harness.room_bottom
+    );
+}
+
+#[test]
+fn the_header_rule_touches_the_first_row() {
+    let mut harness = Harness::one(SelectionMode::Single, 3);
+    harness.grids[0].core.loaded(&[10, 20, 30], None);
+    harness.settle();
+    let header = harness.rect_of(egui::Id::new(("list", "header", "name")));
+    let first = harness.rect_of(row_id("list", &10));
+    let gap = first.top() - header.bottom();
+    assert!(
+        (0.0..=2.0).contains(&gap),
+        "{gap} pt between the header and the first row"
+    );
 }
 
 #[test]

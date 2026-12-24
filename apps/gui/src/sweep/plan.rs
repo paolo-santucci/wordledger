@@ -17,6 +17,9 @@ pub struct SceneDef {
     pub route: Route,
     pub route_token: &'static str,
     pub name: &'static str,
+    /// Opens the new-record editor of the route (Ctrl+N) and types into its
+    /// first field before the capture.
+    pub new_record: bool,
 }
 
 pub const SCENES: [SceneDef; 27] = [
@@ -24,138 +27,235 @@ pub const SCENES: [SceneDef; 27] = [
         route: Route::Home,
         route_token: "home",
         name: "home",
+        new_record: false,
     },
     SceneDef {
         route: Route::Clients,
         route_token: "clients",
         name: "clients",
+        new_record: false,
     },
     SceneDef {
         route: Route::Catalog,
         route_token: "catalog",
         name: "catalog groups",
+        new_record: false,
     },
     SceneDef {
         route: Route::Prices,
         route_token: "prices",
         name: "prices",
+        new_record: false,
     },
     SceneDef {
         route: Route::Projects,
         route_token: "projects",
         name: "projects",
+        new_record: false,
     },
     SceneDef {
         route: Route::Jobs,
         route_token: "jobs",
         name: "jobs",
+        new_record: false,
     },
     SceneDef {
         route: Route::Quotes,
         route_token: "quotes",
         name: "quotes",
+        new_record: false,
     },
     SceneDef {
         route: Route::Invoices,
         route_token: "invoices",
         name: "invoices",
+        new_record: false,
     },
     SceneDef {
         route: Route::CreditNotes,
         route_token: "credit-notes",
         name: "credit notes",
+        new_record: false,
     },
     SceneDef {
         route: Route::Payments,
         route_token: "payments",
         name: "payments",
+        new_record: false,
     },
     SceneDef {
         route: Route::Refunds,
         route_token: "refunds",
         name: "refunds",
+        new_record: false,
     },
     SceneDef {
         route: Route::Batch,
         route_token: "batch",
         name: "batch",
+        new_record: false,
     },
     SceneDef {
         route: Route::Accounts,
         route_token: "accounts",
         name: "accounts",
+        new_record: false,
     },
     SceneDef {
         route: Route::Rates,
         route_token: "rates",
         name: "rates",
+        new_record: false,
     },
     SceneDef {
         route: Route::Files,
         route_token: "files",
         name: "files",
+        new_record: false,
     },
     SceneDef {
         route: Route::Templates,
         route_token: "templates",
         name: "templates",
+        new_record: false,
     },
     SceneDef {
         route: Route::Documents,
         route_token: "documents",
         name: "documents",
+        new_record: false,
     },
     SceneDef {
         route: Route::Proposals,
         route_token: "proposals",
         name: "proposals",
+        new_record: false,
     },
     SceneDef {
         route: Route::Dashboard,
         route_token: "dashboard",
         name: "dashboard",
+        new_record: false,
     },
     SceneDef {
         route: Route::Search,
         route_token: "search",
         name: "search",
+        new_record: false,
     },
     SceneDef {
         route: Route::Calendar,
         route_token: "calendar",
         name: "calendar",
+        new_record: false,
     },
     SceneDef {
         route: Route::Time,
         route_token: "time",
         name: "time",
+        new_record: false,
     },
     SceneDef {
         route: Route::Knowledge,
         route_token: "knowledge",
         name: "knowledge",
+        new_record: false,
     },
     SceneDef {
         route: Route::Transfer,
         route_token: "transfer",
         name: "transfer",
+        new_record: false,
     },
     SceneDef {
         route: Route::Migration,
         route_token: "migration",
         name: "migration",
+        new_record: false,
     },
     SceneDef {
         route: Route::Settings,
         route_token: "settings",
         name: "settings",
+        new_record: false,
     },
     SceneDef {
         route: Route::Protection,
         route_token: "protection",
         name: "protection",
+        new_record: false,
     },
 ];
+
+/// The editors a new record opens, by the shortcut every list route with a
+/// New button shares (FR-18).
+pub const EDITORS: [SceneDef; 10] = [
+    SceneDef {
+        route: Route::Clients,
+        route_token: "clients",
+        name: "new client",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Catalog,
+        route_token: "catalog",
+        name: "new group",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Prices,
+        route_token: "prices",
+        name: "new price",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Projects,
+        route_token: "projects",
+        name: "new project",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Jobs,
+        route_token: "jobs",
+        name: "new job",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Quotes,
+        route_token: "quotes",
+        name: "new quote",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Invoices,
+        route_token: "invoices",
+        name: "new invoice",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::CreditNotes,
+        route_token: "credit-notes",
+        name: "new credit note",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Payments,
+        route_token: "payments",
+        name: "new payment",
+        new_record: true,
+    },
+    SceneDef {
+        route: Route::Refunds,
+        route_token: "refunds",
+        name: "new refund",
+        new_record: true,
+    },
+];
+
+/// Every scene, the modules as they open and then their editors.
+pub fn all() -> impl Iterator<Item = &'static SceneDef> {
+    SCENES.iter().chain(EDITORS.iter())
+}
 
 /// One line of a plan.
 #[derive(Debug)]
@@ -175,8 +275,8 @@ pub fn parse_plan(text: &str) -> Vec<Entry> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
     {
         if line == ALL {
-            entries.extend(SCENES.iter().map(Entry::Scene));
-        } else if let Some(scene) = SCENES.iter().find(|scene| scene.name == line) {
+            entries.extend(all().map(Entry::Scene));
+        } else if let Some(scene) = all().find(|scene| scene.name == line) {
             entries.push(Entry::Scene(scene));
         } else {
             entries.push(Entry::Unknown(shown(line)));
@@ -328,7 +428,7 @@ mod tests {
 
     #[test]
     fn a_star_names_every_scene_and_comments_are_skipped() {
-        assert_eq!(parse_plan("# all\n\n*\n").len(), SCENES.len());
+        assert_eq!(parse_plan("# all\n\n*\n").len(), all().count());
     }
 
     #[test]

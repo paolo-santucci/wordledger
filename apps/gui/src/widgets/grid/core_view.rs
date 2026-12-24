@@ -22,7 +22,7 @@ use super::header::{self, HeaderAction, HeaderColumn};
 use super::layout::LayoutRefusal;
 use super::view::{self, ColumnInfo, GridRows, PaintCell, RowPaint, row_id};
 use crate::i18n::Catalog;
-use crate::widgets::metrics::{CONTROL_HEIGHT, FIELD_GAP, ROW_HEIGHT};
+use crate::widgets::metrics::ROW_HEIGHT;
 use crate::widgets::scroll;
 
 /// The width of the lead column, as `view::paint_row` draws it.
@@ -211,13 +211,12 @@ fn head<I: Ord + Clone>(ui: &mut egui::Ui, core: &mut GridCore<I>, pass: &mut Pa
         })
         .collect();
     let lead = lead_width(core);
-    ui.horizontal(|ui| {
+    header::band(ui, |ui| {
         ui.allocate_exact_size(egui::vec2(lead, view::HEADER_HEIGHT), egui::Sense::hover());
         for action in header::core_columns(ui, pass.spec.id_salt, &shown, pass.spec.texts) {
             apply_header(core, pass, action);
         }
     });
-    ui.separator();
 }
 
 fn apply_header<I: Ord + Clone>(
@@ -244,9 +243,10 @@ fn apply_header<I: Ord + Clone>(
 /// The virtualized rows, bounded to the free height with at least three of
 /// them, so that no second vertical scroll is needed around the grid.
 fn body<I: Ord + Clone + Hash>(ui: &mut egui::Ui, core: &mut GridCore<I>, pass: &mut Pass<'_, I>) {
+    // Read while the spacing is still the page's: the footer lies outside.
+    let footer = header::footer_reserve(ui);
     // Before `show_rows`, which reads it to place the rows: they touch.
     ui.spacing_mut().item_spacing.y = 0.0;
-    let footer = CONTROL_HEIGHT + FIELD_GAP;
     let max_height = (ui.available_height() - footer).max(ROW_HEIGHT * 3.0);
     let columns: Vec<Drawn> = core
         .layout()
@@ -287,7 +287,11 @@ fn body<I: Ord + Clone + Hash>(ui: &mut egui::Ui, core: &mut GridCore<I>, pass: 
 
 /// The one Tab stop of the grid: the row area in view.
 fn body_stop(ui: &mut egui::Ui, id: egui::Id, label: &str) -> egui::Response {
-    let response = ui.interact(ui.clip_rect(), id, egui::Sense::focusable_noninteractive());
+    let response = ui.interact(
+        header::viewport(ui),
+        id,
+        egui::Sense::focusable_noninteractive(),
+    );
     ui.ctx().accesskit_node_builder(id, |node| {
         node.set_role(accesskit::Role::Grid);
         node.set_label(label);

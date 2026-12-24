@@ -13,6 +13,7 @@ use wl_backend_api::{ColumnId, Direction};
 use super::layout::{ColumnEntry, ColumnIntent};
 use super::view::{CELL_INSET, ColumnInfo, HEADER_HEIGHT, RESIZER_WIDTH, header_id, resizer_id};
 use crate::i18n::Catalog;
+use crate::widgets::metrics::CONTROL_HEIGHT;
 
 /// What a header or the column settings ask of the grid.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +71,44 @@ impl Kind {
         }
     }
 }
+
+/// The header row and the rule under it. They touch the first row, as the
+/// rows touch each other: no item or separator spacing around the band, so
+/// the titles sit in the 36 pt cell and no empty strip opens above the rows.
+pub(super) fn band(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
+    // Not a scope: the spacing egui adds after a widget is the parent's, and
+    // it must be none after the rule too.
+    let spacing = ui.spacing().item_spacing.y;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.horizontal(contents);
+    ui.add(egui::Separator::default().spacing(0.0));
+    ui.spacing_mut().item_spacing.y = spacing;
+}
+
+/// The height the footer takes under the rows: the item spacing before and
+/// after its rule, the rule with the spacing egui gives it, and one control
+/// row. The rows are bounded to what is left, so that a `Load more` button is
+/// never cut off.
+pub(super) fn footer_reserve(ui: &egui::Ui) -> f32 {
+    let rule = 2.0 * SEPARATOR_SPACING + 1.0;
+    2.0 * ui.spacing().item_spacing.y + rule + CONTROL_HEIGHT
+}
+
+/// The rows in view: the clip rect of the scroll area without the margin egui
+/// adds above it, which would reach into the header. The bottom needs no
+/// trim: the parent's clip cuts it, and the footer lies further down.
+pub(super) fn viewport(ui: &egui::Ui) -> egui::Rect {
+    let clip = ui.clip_rect();
+    let top = clip.top() + ui.visuals().clip_rect_margin;
+    if top < clip.bottom() {
+        egui::Rect::from_x_y_ranges(clip.x_range(), top..=clip.bottom())
+    } else {
+        clip
+    }
+}
+
+/// What egui puts above and below a separator that is not told otherwise.
+const SEPARATOR_SPACING: f32 = 6.0;
 
 fn cells(
     ui: &mut egui::Ui,

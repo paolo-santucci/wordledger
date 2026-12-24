@@ -834,7 +834,7 @@ fn input(
     } else {
         label.to_owned()
     };
-    let caption = ui.label(label);
+    let caption = form::caption(ui, &label);
     let response = ui
         .add(crate::widgets::form::line(value))
         .labelled_by(caption.id);

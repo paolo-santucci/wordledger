@@ -157,7 +157,7 @@ fn special_statuses(
     texts: &'static Catalog,
     intents: &mut Vec<Intent>,
 ) {
-    ui.label(texts.tr("field.project.special_statuses"));
+    form::caption(ui, texts.tr("field.project.special_statuses"));
     if offered.is_empty() {
         ui.weak(texts.tr("projects.special.none"));
     }
