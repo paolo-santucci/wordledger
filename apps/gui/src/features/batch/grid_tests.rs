@@ -53,6 +53,9 @@ impl Desk {
     fn pump(&mut self) {
         loop {
             self.frames();
+            // A request reaches the scripted mock through a job thread: one
+            // still under way would be answered by the window's own mock.
+            self.window.app.settle_jobs();
             let asked: Vec<_> = self.window.commands.try_iter().collect();
             if asked.is_empty() {
                 return;
