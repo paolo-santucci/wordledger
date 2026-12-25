@@ -301,6 +301,80 @@ msgctxt "migration.skipped.line"
 msgid "{table}: {reason}, {count} rows"
 msgstr ""
 
+msgctxt "migration.doubt.heading"
+msgid "To check after the import"
+msgstr ""
+
+msgctxt "migration.doubt.none"
+msgid "Nothing needs checking."
+msgstr ""
+
+msgctxt "migration.doubt.help"
+msgid "These rows do not block the activation by themselves. A row that could not be loaded is also a discrepancy above."
+msgstr ""
+
+msgctxt "migration.doubt.line"
+msgid "{table}: {reason}, {n} row"
+msgid_plural "{table}: {reason}, {n} rows"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "migration.doubt.incomplete"
+msgid "something the record needs is missing"
+msgstr ""
+
+msgctxt "migration.doubt.missing_reference"
+msgid "names a record that is not in the source"
+msgstr ""
+
+msgctxt "migration.doubt.unknown_code"
+msgid "code not recognised, kept as it was"
+msgstr ""
+
+msgctxt "migration.doubt.unreadable_value"
+msgid "date or number not readable, its text is kept"
+msgstr ""
+
+msgctxt "migration.doubt.unplaced_column"
+msgid "mapped column with no place in the record, its value is kept"
+msgstr ""
+
+msgctxt "migration.doubt.unknown_amount"
+msgid "no amount in the source"
+msgstr ""
+
+msgctxt "migration.doubt.missing_rate"
+msgid "no exchange rate and no base value"
+msgstr ""
+
+msgctxt "migration.doubt.conflicting_rate"
+msgid "rate and base value disagree, the posted base value is kept"
+msgstr ""
+
+msgctxt "migration.doubt.total_adjusted"
+msgid "jobs do not add up to the posted total, the difference is an adjustment"
+msgstr ""
+
+msgctxt "migration.doubt.missing_due_date"
+msgid "no due date, the issue date is used"
+msgstr ""
+
+msgctxt "migration.doubt.unknown_void_date"
+msgid "void date unknown, the issue date is used"
+msgstr ""
+
+msgctxt "migration.doubt.link_not_loaded"
+msgid "could not be tied to the invoice it names"
+msgstr ""
+
+msgctxt "migration.doubt.paid_without_payment"
+msgid "marked paid, but no payment covers it"
+msgstr ""
+
+msgctxt "migration.doubt.superseded_price"
+msgid "older price, archived"
+msgstr ""
+
 msgctxt "migration.signoff.heading"
 msgid "Signoff"
 msgstr ""

@@ -4,7 +4,7 @@
 //! kept as opaque payload, or that it is excluded with a reason. It is data the
 //! owner can replace, so it is validated before use and refuses on any doubt.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use wl_backend_api::{BackendError, MappingProblem};
@@ -16,7 +16,7 @@ const MAX_SHEET_BYTES: usize = 1024 * 1024;
 const BUNDLED_SHEET: &str = include_str!("../mapping/to3000.v1.json");
 
 /// The entities a table may be mapped to. The staging task owns what each means.
-pub const TARGET_ENTITIES: [&str; 8] = [
+pub const TARGET_ENTITIES: [&str; 9] = [
     "client",
     "contact",
     "job",
@@ -25,6 +25,7 @@ pub const TARGET_ENTITIES: [&str; 8] = [
     "payment",
     "payment_link",
     "price_list",
+    "price_item",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -87,6 +88,10 @@ pub struct ColumnMapping {
     pub unit: Option<String>,
     #[serde(default)]
     pub null_marker: Option<String>,
+    /// What the source codes of the column mean here, by source code. A code
+    /// it does not list is taken as it is written.
+    #[serde(default)]
+    pub codes: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -215,7 +220,7 @@ impl Mapping {
 
 impl TableMapping {
     /// Mapping-sheet null markers by source column, for `DecodeOptions`.
-    pub fn null_markers(&self) -> std::collections::BTreeMap<String, String> {
+    pub fn null_markers(&self) -> BTreeMap<String, String> {
         self.columns
             .iter()
             .filter_map(|column| Some((column.source.clone(), column.null_marker.clone()?)))

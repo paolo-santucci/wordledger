@@ -10,7 +10,7 @@
 // section 22): the confirmation names the retained prior dataset in words.
 
 use eframe::egui;
-use wl_backend_api::{BackendError, Discrepancy, ReconciliationReport};
+use wl_backend_api::{BackendError, Discrepancy, ReconciliationReport, ReviewReason};
 
 use super::Act;
 use super::signoff::{Choice, Decision, Outcome};
@@ -53,6 +53,7 @@ pub fn reconciliation(
     totals(ui, report, texts);
     discrepancies(ui, report, texts);
     skipped(ui, report, texts);
+    review(ui, report, texts);
     ui.add_space(SECTION_GAP);
     signoff(ui, staging, decision, texts, acts);
 }
@@ -178,6 +179,45 @@ fn skipped(ui: &mut egui::Ui, report: &ReconciliationReport, texts: &'static Cat
             ("count", &line.count.to_string()),
         ];
         ui.label(texts.tr_args("migration.skipped.line", &args));
+    }
+}
+
+/// What was loaded with a doubt, by table and reason, and how many rows.
+fn review(ui: &mut egui::Ui, report: &ReconciliationReport, texts: &'static Catalog) {
+    ui.add_space(FIELD_GAP);
+    ui.strong(texts.tr("migration.doubt.heading"));
+    if report.review.is_empty() {
+        ui.label(texts.tr("migration.doubt.none"));
+        return;
+    }
+    ui.label(texts.tr("migration.doubt.help"));
+    for line in &report.review {
+        let count = line.count.to_string();
+        let args = [
+            ("table", line.table.as_str()),
+            ("reason", texts.tr(review_label(line.reason))),
+            ("n", &count),
+        ];
+        ui.label(texts.tr_plural("migration.doubt.line", line.count, &args));
+    }
+}
+
+fn review_label(reason: ReviewReason) -> &'static str {
+    match reason {
+        ReviewReason::Incomplete => "migration.doubt.incomplete",
+        ReviewReason::MissingReference => "migration.doubt.missing_reference",
+        ReviewReason::UnknownCode => "migration.doubt.unknown_code",
+        ReviewReason::UnreadableValue => "migration.doubt.unreadable_value",
+        ReviewReason::UnplacedColumn => "migration.doubt.unplaced_column",
+        ReviewReason::UnknownAmount => "migration.doubt.unknown_amount",
+        ReviewReason::MissingRate => "migration.doubt.missing_rate",
+        ReviewReason::ConflictingRate => "migration.doubt.conflicting_rate",
+        ReviewReason::TotalAdjusted => "migration.doubt.total_adjusted",
+        ReviewReason::MissingDueDate => "migration.doubt.missing_due_date",
+        ReviewReason::UnknownVoidDate => "migration.doubt.unknown_void_date",
+        ReviewReason::LinkNotLoaded => "migration.doubt.link_not_loaded",
+        ReviewReason::PaidWithoutPayment => "migration.doubt.paid_without_payment",
+        ReviewReason::SupersededPrice => "migration.doubt.superseded_price",
     }
 }
 

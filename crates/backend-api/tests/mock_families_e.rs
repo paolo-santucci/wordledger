@@ -36,6 +36,7 @@ fn stored_report(run: MigrationRunId) -> ReconciliationReport {
         totals: Vec::new(),
         discrepancies: Vec::new(),
         skipped: Vec::new(),
+        review: Vec::new(),
     }
 }
 

@@ -1,12 +1,14 @@
-//! Loading a whole fixture batch into an empty synthetic dataset.
+//! Loading whole sets of business rows: a fixture batch into an empty synthetic
+//! dataset, and the rows of an import into the dataset it stages.
 
 use crate::{audit, error::sql, records::INSERT_ALLOCATION};
 use rusqlite::{Connection, Statement, params};
 use wl_application::{AuditAction, AuditActor, AuditEntry, AuditSeq, AuditSubject, CodeSeries};
 use wl_backend_api::{BackendError, Result};
 use wl_domain::{
-    BusinessRows, FinCashRow, FinComponentRow, FinPostingRow, FinVoidRow, FinanceRows,
-    FixtureBatch, HumanCode, PricingRow, RecordId, UnitSnapshotRow, UtcTimestamp,
+    AllocationRow, BusinessRows, ClientRow, FinCashRow, FinComponentRow, FinPostingRow, FinVoidRow,
+    FinanceRows, FixtureBatch, HumanCode, ImportedNoteRow, ImportedRecords, InvoiceLineRow,
+    InvoiceRow, JobRow, PaymentRow, PriceRow, PricingRow, RecordId, UnitSnapshotRow, UtcTimestamp,
 };
 
 /// The tables an empty dataset has no row in. Allocated codes count: they can
@@ -117,25 +119,115 @@ pub(crate) fn bulk_load(
         )
         .map_err(sql)?;
     let mut codes = CodeClaims::new(database, audit_seq)?;
-    load_clients(database, batch, &mut codes)?;
+    load_clients(database, &batch.clients, &mut codes)?;
     // Each table follows the ones it refers to.
     let business = &batch.business;
     load_parties(database, business)?;
     load_catalogue(database, business)?;
     load_quotes(database, business, &mut codes)?;
     load_projects(database, business, &mut codes)?;
-    load_jobs(database, batch, &mut codes)?;
+    load_jobs(database, &batch.jobs, &mut codes)?;
     load_job_details(database, business)?;
     load_work_links(database, business, audit_seq)?;
     load_idempotency_records(database, business)?;
-    load_invoices(database, batch, &mut codes)?;
-    load_invoice_lines(database, batch)?;
-    load_payments(database, batch, &mut codes)?;
-    load_allocations(database, batch)?;
+    load_invoices(database, &batch.invoices, &mut codes)?;
+    load_invoice_lines(database, &batch.invoice_lines)?;
+    load_payments(database, &batch.payments, &mut codes)?;
+    load_allocations(database, &batch.allocations)?;
     register_blobs(database, batch)?;
     load_files(database, batch)?;
     load_issuer(database, business)?;
     load_finance(database, &business.finance, &mut codes, audit_seq)
+}
+
+/// Writes the business rows of an import. The caller's transaction scope makes
+/// it all or nothing, and has already stored the document numbers the invoices
+/// refer to.
+pub(crate) fn load_imported(
+    database: &Connection,
+    rows: &ImportedRecords,
+    at: UtcTimestamp,
+    audit_seq: AuditSeq,
+) -> Result<()> {
+    if let Some(currency) = rows.base_currency {
+        database
+            .execute(
+                "UPDATE business_setting SET default_currency=?1 WHERE id=1",
+                [currency.as_str()],
+            )
+            .map_err(sql)?;
+    }
+    let mut codes = CodeClaims::new(database, audit_seq)?;
+    let business = &rows.business;
+    load_clients(database, &rows.clients, &mut codes)?;
+    load_parties(database, business)?;
+    load_client_extras(database, rows)?;
+    load_notes(
+        database,
+        "UPDATE contact SET notes=?2 WHERE id=?1",
+        &rows.contact_notes,
+    )?;
+    load_catalogue(database, business)?;
+    load_archived_prices(database, &rows.archived_prices, at)?;
+    load_quotes(database, business, &mut codes)?;
+    load_projects(database, business, &mut codes)?;
+    load_jobs(database, &rows.jobs, &mut codes)?;
+    load_job_details(database, business)?;
+    load_notes(
+        database,
+        "UPDATE job SET work_notes=?2 WHERE id=?1",
+        &rows.job_notes,
+    )?;
+    load_invoices(database, &rows.legacy_invoices, &mut codes)?;
+    load_invoice_lines(database, &rows.legacy_invoice_lines)?;
+    load_payments(database, &rows.legacy_payments, &mut codes)?;
+    load_allocations(database, &rows.legacy_allocations)?;
+    load_finance(database, &business.finance, &mut codes, audit_seq)
+}
+
+fn load_client_extras(database: &Connection, rows: &ImportedRecords) -> Result<()> {
+    insert_each(
+        database,
+        "UPDATE client SET kind=?2, address=?3, tax_code=?4, notes=?5, archived_at=?6 WHERE id=?1",
+        &rows.client_extras,
+        |update, row| {
+            update.execute(params![
+                row.client_id.to_string(),
+                row.kind,
+                row.address,
+                row.tax_code,
+                row.notes,
+                row.archived_at.map(|at| at.to_rfc3339()),
+            ])
+        },
+    )
+}
+
+fn load_notes(database: &Connection, statement: &str, rows: &[ImportedNoteRow]) -> Result<()> {
+    insert_each(database, statement, rows, |update, row| {
+        update.execute(params![row.owner_id.to_string(), row.text])
+    })
+}
+
+fn load_archived_prices(database: &Connection, rows: &[PriceRow], at: UtcTimestamp) -> Result<()> {
+    insert_each(
+        database,
+        "INSERT INTO price(id, client_id, service_id, unit_id, currency, unit_price,
+            archived_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        rows,
+        |insert, row| {
+            insert.execute(params![
+                row.id.to_string(),
+                text(row.client_id),
+                row.service_id.to_string(),
+                row.unit_id.to_string(),
+                row.currency,
+                row.unit_price,
+                at.to_rfc3339(),
+                row.created_at.to_rfc3339(),
+            ])
+        },
+    )
 }
 
 fn require_empty_synthetic(database: &Connection) -> Result<()> {
@@ -203,7 +295,7 @@ fn prepare<'c>(database: &'c Connection, statement: &str) -> Result<Statement<'c
 
 fn load_clients(
     database: &Connection,
-    batch: &FixtureBatch,
+    rows: &[ClientRow],
     codes: &mut CodeClaims<'_>,
 ) -> Result<()> {
     let mut insert = prepare(
@@ -211,7 +303,7 @@ fn load_clients(
         "INSERT INTO client(id, code, display_name, default_currency, created_at)
                 VALUES (?1, ?2, ?3, ?4, ?5)",
     )?;
-    for row in &batch.clients {
+    for row in rows {
         codes.claim(&row.code, CodeSeries::Client.name(), row.created_at)?;
         insert
             .execute(params![
@@ -656,18 +748,14 @@ fn load_idempotency_records(database: &Connection, rows: &BusinessRows) -> Resul
     Ok(())
 }
 
-fn load_jobs(
-    database: &Connection,
-    batch: &FixtureBatch,
-    codes: &mut CodeClaims<'_>,
-) -> Result<()> {
+fn load_jobs(database: &Connection, rows: &[JobRow], codes: &mut CodeClaims<'_>) -> Result<()> {
     let mut insert = prepare(
         database,
         "INSERT INTO job(id, code, client_id, title, status, currency, quantity,
                 unit_price_minor, amount_minor, created_at)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
     )?;
-    for row in &batch.jobs {
+    for row in rows {
         codes.claim(&row.code, CodeSeries::Job.name(), row.created_at)?;
         insert
             .execute(params![
@@ -689,7 +777,7 @@ fn load_jobs(
 
 fn load_invoices(
     database: &Connection,
-    batch: &FixtureBatch,
+    rows: &[InvoiceRow],
     codes: &mut CodeClaims<'_>,
 ) -> Result<()> {
     let mut insert = prepare(
@@ -698,7 +786,7 @@ fn load_invoices(
                 base_currency, base_total_minor, fx_rate, created_at)
                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
     )?;
-    for row in &batch.invoices {
+    for row in rows {
         codes.claim(&row.code, CodeSeries::Invoice.name(), row.created_at)?;
         insert
             .execute(params![
@@ -719,13 +807,13 @@ fn load_invoices(
     Ok(())
 }
 
-fn load_invoice_lines(database: &Connection, batch: &FixtureBatch) -> Result<()> {
+fn load_invoice_lines(database: &Connection, rows: &[InvoiceLineRow]) -> Result<()> {
     let mut insert = prepare(
         database,
         "INSERT INTO invoice_line(id, invoice_id, line_no, job_id, description, quantity,
                 unit_price_minor, amount_minor) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
     )?;
-    for row in &batch.invoice_lines {
+    for row in rows {
         insert
             .execute(params![
                 row.id.to_string(),
@@ -744,7 +832,7 @@ fn load_invoice_lines(database: &Connection, batch: &FixtureBatch) -> Result<()>
 
 fn load_payments(
     database: &Connection,
-    batch: &FixtureBatch,
+    rows: &[PaymentRow],
     codes: &mut CodeClaims<'_>,
 ) -> Result<()> {
     let mut insert = prepare(
@@ -752,7 +840,7 @@ fn load_payments(
         "INSERT INTO payment(id, code, client_id, currency, amount_minor, received_on,
                 fee_kind, fee_minor, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
     )?;
-    for row in &batch.payments {
+    for row in rows {
         codes.claim(&row.code, CodeSeries::Payment.name(), row.created_at)?;
         insert
             .execute(params![
@@ -771,13 +859,13 @@ fn load_payments(
     Ok(())
 }
 
-fn load_allocations(database: &Connection, batch: &FixtureBatch) -> Result<()> {
+fn load_allocations(database: &Connection, rows: &[AllocationRow]) -> Result<()> {
     let mut insert = prepare(
         database,
         "INSERT INTO allocation(id, payment_id, invoice_id, currency, amount_minor,
                 base_amount_minor, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?;
-    for row in &batch.allocations {
+    for row in rows {
         insert
             .execute(params![
                 row.id.to_string(),

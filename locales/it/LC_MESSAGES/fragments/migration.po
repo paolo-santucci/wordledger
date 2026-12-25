@@ -303,6 +303,80 @@ msgctxt "migration.skipped.line"
 msgid "{table}: {reason}, {count} rows"
 msgstr "{table}: {reason}, {count} righe"
 
+msgctxt "migration.doubt.heading"
+msgid "To check after the import"
+msgstr "Da controllare dopo l'importazione"
+
+msgctxt "migration.doubt.none"
+msgid "Nothing needs checking."
+msgstr "Non c'è nulla da controllare."
+
+msgctxt "migration.doubt.help"
+msgid "These rows do not block the activation by themselves. A row that could not be loaded is also a discrepancy above."
+msgstr "Queste righe non bloccano di per sé l'attivazione. Una riga che non è stato possibile caricare compare anche tra le discrepanze qui sopra."
+
+msgctxt "migration.doubt.line"
+msgid "{table}: {reason}, {n} row"
+msgid_plural "{table}: {reason}, {n} rows"
+msgstr[0] "{table}: {reason}, {n} riga"
+msgstr[1] "{table}: {reason}, {n} righe"
+
+msgctxt "migration.doubt.incomplete"
+msgid "something the record needs is missing"
+msgstr "manca un dato necessario al record"
+
+msgctxt "migration.doubt.missing_reference"
+msgid "names a record that is not in the source"
+msgstr "indica un record che non è nell'origine"
+
+msgctxt "migration.doubt.unknown_code"
+msgid "code not recognised, kept as it was"
+msgstr "codice non riconosciuto, conservato com'era"
+
+msgctxt "migration.doubt.unreadable_value"
+msgid "date or number not readable, its text is kept"
+msgstr "data o numero illeggibile, il testo è conservato"
+
+msgctxt "migration.doubt.unplaced_column"
+msgid "mapped column with no place in the record, its value is kept"
+msgstr "colonna mappata senza un posto nel record, il valore è conservato"
+
+msgctxt "migration.doubt.unknown_amount"
+msgid "no amount in the source"
+msgstr "nessun importo nell'origine"
+
+msgctxt "migration.doubt.missing_rate"
+msgid "no exchange rate and no base value"
+msgstr "nessun tasso di cambio e nessun valore in valuta base"
+
+msgctxt "migration.doubt.conflicting_rate"
+msgid "rate and base value disagree, the posted base value is kept"
+msgstr "tasso e valore in valuta base non concordano, resta il valore registrato"
+
+msgctxt "migration.doubt.total_adjusted"
+msgid "jobs do not add up to the posted total, the difference is an adjustment"
+msgstr "i lavori non danno il totale registrato, la differenza è una rettifica"
+
+msgctxt "migration.doubt.missing_due_date"
+msgid "no due date, the issue date is used"
+msgstr "nessuna scadenza, si usa la data di emissione"
+
+msgctxt "migration.doubt.unknown_void_date"
+msgid "void date unknown, the issue date is used"
+msgstr "data di annullamento sconosciuta, si usa la data di emissione"
+
+msgctxt "migration.doubt.link_not_loaded"
+msgid "could not be tied to the invoice it names"
+msgstr "non è stato possibile collegarla alla fattura indicata"
+
+msgctxt "migration.doubt.paid_without_payment"
+msgid "marked paid, but no payment covers it"
+msgstr "segnata come pagata, ma nessun pagamento la copre"
+
+msgctxt "migration.doubt.superseded_price"
+msgid "older price, archived"
+msgstr "prezzo precedente, archiviato"
+
 msgctxt "migration.signoff.heading"
 msgid "Signoff"
 msgstr "Approvazione"

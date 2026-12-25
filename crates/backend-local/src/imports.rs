@@ -11,10 +11,8 @@
 //! - the staged dataset (`business.sqlite`) with its content store (`files/`),
 //!   which carries every opaque payload byte-exact;
 //! - `staged_rows.jsonl`: the typed rows the engine staged, in which a NULL, an
-//!   empty and an unknown source value stay three distinct states. The
-//!   schema has no agreed column mapping for the mapped entities yet (see the
-//!   header of `import_load`), so this file is where those rows wait for the
-//!   activation task;
+//!   empty and an unknown source value stay three distinct states. The business
+//!   records made of them ([wl_migration::records]) are in the dataset itself;
 //! - `report.json`: the reconciliation lines, which `migration.report` reads
 //!   back and checks against the digest the run recorded.
 //!
@@ -47,20 +45,24 @@ use wl_application::{
 use wl_backend_api::{
     BackendError, CancelToken, Execution, IdempotencyKey, Inventory, MAX_MIGRATION_BYTES,
     MappingReport, MigrationRunId, MigrationSource, OperationId, OperationStage, ProgressSink,
-    ReconciliationReport, Result, SourceEncoding, SourceFile, SourceFileInfo,
+    ReconciliationReport, Result, ReviewLine, SourceEncoding, SourceFile, SourceFileInfo,
 };
+use wl_domain::finance::codes::DocumentKind;
 use wl_domain::locale_parse::NumberLocale;
-use wl_domain::{RecordId, UtcTimestamp};
+use wl_domain::{ImportedRecords, RecordId, UtcTimestamp};
 use wl_migration::decode::{DecodeOptions, SourceValue, decode_table};
 use wl_migration::dry_run::dry_run as engine_dry_run;
 use wl_migration::inventory::{detect_encoding, inventory as engine_inventory, verify_unchanged};
 use wl_migration::mapping::{ColumnMapping, Disposition, Mapping};
 use wl_migration::reconcile::{Summary, reconcile, summarize_source};
+use wl_migration::records::{convert, parse_review_code, review_code};
 use wl_migration::stage::{
     StageInput, StagedDataset, StagedPayload, StagedRow, StagedValue, UnknownKind,
     stage as engine_stage,
 };
-use wl_persistence::import_load::{ContentSink, ImportBatch, ImportPayload, import_load};
+use wl_persistence::import_load::{
+    ContentSink, ImportBatch, ImportPayload, LegacyNumber, import_load,
+};
 use wl_persistence::{SqliteBusinessStore, SqliteDatasetFiles, sha256_hex};
 use wl_tabular::{Encoding, TabularError, encoding};
 
@@ -79,7 +81,8 @@ const MAX_SHEET_BYTES: u64 = 1 << 20;
 /// Bytes of a file searched for the end of its header line.
 const HEADER_SEARCH_BYTES: usize = 64 * 1024;
 const CSV_EXTENSION: &str = ".csv";
-const RUN_DOMAIN: &str = "wordledger.migration.run.v1";
+/// `v2` runs hold business records; a run staged before them is another run.
+const RUN_DOMAIN: &str = "wordledger.migration.run.v2";
 const LINEAGE_DOMAIN: &str = "wordledger.migration.lineage.v1";
 const ID_BYTES: usize = 16;
 
@@ -119,7 +122,8 @@ pub(crate) fn stage(
     let sheet = Sheet::load(backend)?;
     let files = read_source(src)?;
     let inventory = engine_inventory(&files, &sheet.mapping)?;
-    let prepared = prepare(&sheet, &files, &inventory, cancel)?;
+    let at = backend.clock.now();
+    let prepared = prepare(&sheet, &files, &inventory, cancel, at)?;
     match &execution {
         Execution::DryRun => return Ok(prepared.report),
         Execution::Confirm(token) if token.0 != prepared.report.report_sha256 => {
@@ -130,7 +134,7 @@ pub(crate) fn stage(
     progress.stage(OperationStage::Migrating);
     unchanged(src, &inventory)?;
     stop_if_cancelled(cancel)?;
-    load(backend, &sheet, &inventory, &prepared, cancel, progress)
+    load(backend, &sheet, &inventory, &prepared, at, cancel, progress)
 }
 
 pub(crate) fn report(backend: &LocalBackend, run: MigrationRunId) -> Result<ReconciliationReport> {
@@ -145,8 +149,8 @@ pub(crate) fn report(backend: &LocalBackend, run: MigrationRunId) -> Result<Reco
         Ok((stored, tx.skipped(run)?))
     })?;
     let recorded = stored.report_sha256.ok_or(BackendError::NotFound)?;
-    let (source, staged) = read_report_lines(&root)?;
-    let report = reconcile(run, &source, &staged, &skipped);
+    let (source, staged, review) = read_report_lines(&root)?;
+    let report = reconcile(run, &source, &staged, &skipped, &review);
     // A report that does not hash to the one the run recorded was altered.
     if report.report_sha256 != recorded {
         return Err(BackendError::DatasetDamaged);
@@ -253,6 +257,10 @@ fn put_column(out: &mut Vec<u8>, column: &ColumnMapping) {
     ] {
         put(out, part);
     }
+    for (code, meaning) in &column.codes {
+        put(out, &format!("c:{code}"));
+        put(out, meaning);
+    }
 }
 
 /// Length-prefixed, so that no two sequences of parts share a canonical form.
@@ -337,6 +345,8 @@ struct Prepared {
     run: MigrationRunId,
     source_set_sha256: String,
     dataset: StagedDataset,
+    records: ImportedRecords,
+    numbers: Vec<LegacyNumber>,
     report: ReconciliationReport,
 }
 
@@ -345,19 +355,39 @@ fn prepare(
     files: &[SourceFile],
     inventory: &Inventory,
     cancel: &CancelToken,
+    at: UtcTimestamp,
 ) -> Result<Prepared> {
     let inputs = decode_inputs(sheet, files, inventory, cancel)?;
     let stage_error = |error: wl_migration::stage::StageError| error.backend_error();
-    let dataset = engine_stage(&sheet.mapping, &inputs).map_err(stage_error)?;
+    let mut dataset = engine_stage(&sheet.mapping, &inputs).map_err(stage_error)?;
     let source = summarize_source(&sheet.mapping, &inputs).map_err(stage_error)?;
-    let staged = dataset.summary().map_err(stage_error)?;
+    stop_if_cancelled(cancel)?;
+    let converted = convert(&sheet.mapping, &inputs, &dataset, at).map_err(stage_error)?;
+    dataset.payloads.extend(converted.kept);
     let source_set_sha256 = source_set_sha256(inventory);
     let run = run_id(&source_set_sha256, &sheet.sha256);
-    let report = reconcile(run, &source, &staged, &dataset.skipped);
+    let report = reconcile(
+        run,
+        &source,
+        &converted.loaded,
+        &dataset.skipped,
+        &converted.review,
+    );
+    let numbers = converted
+        .numbers
+        .into_iter()
+        .map(|number| LegacyNumber {
+            id: number.id,
+            kind: DocumentKind::Invoice,
+            number: number.number,
+        })
+        .collect();
     Ok(Prepared {
         run,
         source_set_sha256,
         dataset,
+        records: converted.records,
+        numbers,
         report,
     })
 }
@@ -531,10 +561,10 @@ fn load(
     sheet: &Sheet,
     inventory: &Inventory,
     prepared: &Prepared,
+    at: UtcTimestamp,
     cancel: &CancelToken,
     progress: &dyn ProgressSink,
 ) -> Result<ReconciliationReport> {
-    let at = backend.clock.now();
     let root = ensure_run(backend, prepared.run, at)?;
     let batch = batch(sheet, inventory, prepared, at);
     let mut content = RunContent {
@@ -603,7 +633,8 @@ fn batch(
             })
             .collect(),
         skipped: prepared.dataset.skipped.clone(),
-        numbers: Vec::new(),
+        numbers: prepared.numbers.clone(),
+        records: prepared.records.clone(),
     }
 }
 
@@ -828,11 +859,20 @@ fn write_report_lines(out: &mut impl Write, prepared: &Prepared) -> Result<()> {
                 "staged_minor": t.staged_minor})
         })
         .collect();
-    line(out, &json!({"counts": counts, "totals": totals}))
+    let review: Vec<Value> = prepared
+        .report
+        .review
+        .iter()
+        .map(|r| json!({"table": r.table, "reason": review_code(r.reason), "count": r.count}))
+        .collect();
+    line(
+        out,
+        &json!({"counts": counts, "totals": totals, "review": review}),
+    )
 }
 
-/// The source and staged summaries the report was made from.
-fn read_report_lines(root: &Path) -> Result<(Summary, Summary)> {
+/// The source and staged summaries and the review lines the report was made from.
+fn read_report_lines(root: &Path) -> Result<(Summary, Summary, Vec<ReviewLine>)> {
     let text = read_text(&root.join(REPORT_FILE), u64::MAX / 2).map_err(|error| match error {
         BackendError::FileMissing => BackendError::NotFound,
         other => other,
@@ -862,5 +902,16 @@ fn read_report_lines(root: &Path) -> Result<(Summary, Summary)> {
             entry["staged_minor"].as_i64().ok_or_else(damaged)?,
         );
     }
-    Ok((source, staged))
+    let mut review = Vec::new();
+    for entry in value["review"].as_array().ok_or_else(damaged)? {
+        review.push(ReviewLine {
+            table: entry["table"].as_str().ok_or_else(damaged)?.to_owned(),
+            reason: entry["reason"]
+                .as_str()
+                .and_then(parse_review_code)
+                .ok_or_else(damaged)?,
+            count: entry["count"].as_u64().ok_or_else(damaged)?,
+        });
+    }
+    Ok((source, staged, review))
 }

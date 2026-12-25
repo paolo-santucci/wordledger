@@ -86,6 +86,11 @@ fn report(hash: &str, discrepancies: Vec<Discrepancy>) -> ReconciliationReport {
             reason: MigrationSkipReason::MailCredential,
             count: 1,
         }],
+        review: vec![ReviewLine {
+            table: "FATTURE".to_owned(),
+            reason: ReviewReason::MissingRate,
+            count: 3,
+        }],
     }
 }
 
@@ -627,6 +632,16 @@ fn the_report_is_shown_in_words_in_both_languages() {
             ],
         );
         assert!(frame.shows(&skipped), "{language:?}: {:?}", frame.texts);
+        let doubt = desk.catalog().tr_plural(
+            "migration.doubt.line",
+            3,
+            &[
+                ("table", "FATTURE"),
+                ("reason", desk.catalog().tr("migration.doubt.missing_rate")),
+                ("n", "3"),
+            ],
+        );
+        assert!(frame.shows(&doubt), "{language:?}: {:?}", frame.texts);
         assert!(
             !frame.texts.iter().any(|text| text.contains("migration.")),
             "no catalog context reaches the screen: {:?}",

@@ -20,7 +20,7 @@ use wl_backend_api::{
     MigrationBackend, MigrationRunId, MigrationSource, OperationId, OperationStage, ProgressSink,
     ReconciliationReport, Signoff, SourceEncoding, SourceFile, SourceFileInfo, UserConfirmed,
 };
-use wl_domain::{RecordId, UtcTimestamp};
+use wl_domain::{ImportedRecords, RecordId, UtcTimestamp};
 use wl_persistence::import_load::{ContentSink, ImportBatch, ImportPayload, import_load};
 use wl_persistence::{SqliteBusinessStore, SqliteDatasetFiles, SqliteProfileCatalog, sha256_hex};
 
@@ -101,6 +101,7 @@ fn stage(profile: &str) -> DatasetLocation {
         }],
         skipped: Vec::new(),
         numbers: Vec::new(),
+        records: ImportedRecords::default(),
     };
     let store = SqliteBusinessStore::staged(location.clone());
     import_load(

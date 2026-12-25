@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "tables": [
+    {"source": "CCLIENT", "target": "client", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "NAME", "target": "name", "type": "text"},
+      {"source": "VAT_NO", "target": "vat_number", "type": "text"},
+      {"source": "COUNTRY", "target": "country", "type": "text"},
+      {"source": "CURRENCY", "target": "currency", "type": "text"},
+      {"source": "STATUS", "target": "status", "type": "code", "codes": {"A": "active", "S": "archived"}},
+      {"source": "CREATED", "target": "created_on", "type": "date"},
+      {"source": "NOTES", "target": "notes", "type": "text"}
+    ]},
+    {"source": "CCONTACT", "target": "contact", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+      {"source": "FULL_NAME", "target": "name", "type": "text"},
+      {"source": "EMAIL", "target": "email", "type": "text"},
+      {"source": "PHONE", "target": "phone", "type": "text"},
+      {"source": "ROLE", "target": "role", "type": "code", "codes": {"B": "billing", "T": "translation", "M": "management"}}
+    ]},
+    {"source": "CJOB", "target": "job", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+      {"source": "INVOICE_ID", "target": "invoice_source_id", "type": "text"},
+      {"source": "TITLE", "target": "title", "type": "text"},
+      {"source": "STATUS", "target": "status", "type": "code", "codes": {"N": "open", "W": "open", "D": "delivered", "I": "delivered"}},
+      {"source": "SRC_LANG", "target": "source_language", "type": "text"},
+      {"source": "TGT_LANG", "target": "target_language", "type": "text"},
+      {"source": "WORDS", "target": "words", "type": "decimal"},
+      {"source": "WORD_RATE", "target": "rate", "type": "decimal"},
+      {"source": "CURRENCY", "target": "currency", "type": "text"},
+      {"source": "DELIVERY", "target": "deadline_on", "type": "date"}
+    ]},
+    {"source": "CQUOTE", "target": "quote", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+      {"source": "JOB_ID", "target": "job_source_id", "type": "text"},
+      {"source": "STATUS", "target": "status", "type": "code", "codes": {"O": "received", "A": "accepted", "R": "rejected"}},
+      {"source": "TOTAL", "target": "total", "type": "money", "unit": "currency_column:CURRENCY"},
+      {"source": "CURRENCY", "target": "currency", "type": "text"},
+      {"source": "QUOTE_DATE", "target": "requested_on", "type": "date"}
+    ]},
+    {"source": "CINVOICE", "target": "invoice", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "NUMBER", "target": "number", "type": "text"},
+      {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+      {"source": "STATUS", "target": "status", "type": "code", "codes": {"I": "issued", "P": "paid", "R": "issued"}},
+      {"source": "CURRENCY", "target": "currency", "type": "text"},
+      {"source": "TOTAL", "target": "posted_total", "type": "money", "unit": "currency_column:CURRENCY"},
+      {"source": "RATE", "target": "rate", "type": "decimal"},
+      {"source": "TOTAL_B", "target": "posted_base", "type": "money", "unit": "EUR"},
+      {"source": "ISSUED", "target": "issued_on", "type": "date"},
+      {"source": "DUE", "target": "due_on", "type": "date"}
+    ]},
+    {"source": "CPAYMENT", "target": "payment", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+      {"source": "CURRENCY", "target": "currency", "type": "text"},
+      {"source": "GROSS", "target": "amount", "type": "money", "unit": "currency_column:CURRENCY"},
+      {"source": "RATE", "target": "rate", "type": "decimal"},
+      {"source": "TOTAL_B", "target": "posted_base", "type": "money", "unit": "EUR"},
+      {"source": "PAID_ON", "target": "paid_on", "type": "date"},
+      {"source": "METHOD", "target": "method", "type": "code", "codes": {"B": "bank", "C": "card"}}
+    ]},
+    {"source": "CFINLINKS", "target": "payment_link", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "PAYMENT_ID", "target": "payment_source_id", "type": "text"},
+      {"source": "INVOICE_ID", "target": "invoice_source_id", "type": "text"},
+      {"source": "AMOUNT", "target": "amount", "type": "money", "unit": "currency_column:CURRENCY"},
+      {"source": "CURRENCY", "target": "currency", "type": "text"}
+    ]},
+    {"source": "CPRICELIST", "target": "price_list", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "NAME", "target": "name", "type": "text"},
+      {"source": "CURRENCY", "target": "currency", "type": "text"},
+      {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"}
+    ]},
+    {"source": "CPRICEITEM", "target": "price_item", "key": ["ID"], "columns": [
+      {"source": "ID", "target": "source_id", "type": "text"},
+      {"source": "PRICELIST_ID", "target": "price_list_source_id", "type": "text"},
+      {"source": "SERVICE", "target": "service", "type": "text"},
+      {"source": "UNIT", "target": "unit", "type": "code", "codes": {"parola": "words", "ora": "hours", "cartella": "custom", "pagina": "pages"}},
+      {"source": "PRICE", "target": "price", "type": "decimal"},
+      {"source": "VALID_FROM", "target": "valid_from", "type": "date"},
+      {"source": "NOTE", "target": "notes", "type": "text"}
+    ]},
+    {"source": "CCUSTOMFIELD", "target": "opaque", "key": ["ID"]},
+    {"source": "CKNOWLEDGE", "target": "opaque", "key": ["ID"]},
+    {"source": "CSAVEDFILTER", "target": "opaque", "key": ["ID"]},
+    {"source": "CMAILACCOUNT", "target": {"excluded": "never imported"}},
+    {"source": "CACCESSPOLICY", "target": {"excluded": "never imported"}}
+  ]
+}

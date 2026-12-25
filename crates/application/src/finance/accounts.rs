@@ -357,11 +357,15 @@ fn add_cash(
                 date: row.date,
                 native: available(total),
                 base: base_total.map_or(
-                    Availability::Unavailable(UnavailableReason::NetOnlyMovement),
+                    Availability::Unavailable(match row.gross_minor {
+                        Some(_) => UnavailableReason::LegacyWithoutRate,
+                        None => UnavailableReason::NetOnlyMovement,
+                    }),
                     available,
                 ),
                 open,
                 flags: match row.gross_minor {
+                    Some(_) if row.base_gross_minor.is_none() => vec![FinanceFlag::MissingRate],
                     Some(_) => Vec::new(),
                     None => vec![FinanceFlag::IncompleteMovement],
                 },

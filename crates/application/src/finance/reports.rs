@@ -626,8 +626,11 @@ fn cash_figures(
                 continue;
             };
             let value = Money::from_minor(native, value);
-            let converted = row.base_gross_minor.ok_or(BackendError::DatasetDamaged)?;
-            let converted = Ok(Money::from_minor(base, converted));
+            // An imported payment whose source gave no rate has no base value.
+            let converted = row
+                .base_gross_minor
+                .map(|minor| Money::from_minor(base, minor))
+                .ok_or(Unavailable::NoValuationRate);
             if received {
                 gross.add(sign, value, converted)?;
                 net.add(sign, value, converted)?;

@@ -7,6 +7,7 @@ mod error;
 pub mod files;
 mod fixtures;
 mod identity;
+mod imported;
 pub mod input;
 pub mod locale_parse;
 mod money;
@@ -39,6 +40,7 @@ pub use fixtures::{
     ServiceRow, SpecialStatusLink, SpecialStatusRow, UnitRatioRow, UnitRow, UnitSnapshotRow,
 };
 pub use identity::{HumanCode, IdSource, RecordId};
+pub use imported::{ImportedClientRow, ImportedNoteRow, ImportedRecords};
 pub use money::Money;
 pub use price::{UnitPrice, price_flat, price_item};
 pub use rounding::{apply_rate, convert, cumulative_share, extend};

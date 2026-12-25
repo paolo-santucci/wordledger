@@ -246,7 +246,13 @@ fn fr_mig_02_reconcile() {
     let source = summarize_source(&mapping, &inputs).unwrap();
     let run = MigrationRunId(RecordId::from_bytes([7; 16]));
 
-    let report = reconcile(run, &source, &dataset.summary().unwrap(), &dataset.skipped);
+    let report = reconcile(
+        run,
+        &source,
+        &dataset.summary().unwrap(),
+        &dataset.skipped,
+        &[],
+    );
     assert!(!report.has_discrepancies());
     for line in &report.totals {
         let stored = oracle[&line.currency].as_i64();
@@ -257,12 +263,24 @@ fn fr_mig_02_reconcile() {
     assert_eq!(eur.staged_minor, 123_456);
     assert_eq!(report.skipped.len(), 2);
 
-    let again = reconcile(run, &source, &dataset.summary().unwrap(), &dataset.skipped);
+    let again = reconcile(
+        run,
+        &source,
+        &dataset.summary().unwrap(),
+        &dataset.skipped,
+        &[],
+    );
     assert_eq!(report.report_sha256, again.report_sha256);
     assert_eq!(report.report_sha256.len(), 64);
 
     *eur_invoice_total(&mut dataset) += 1;
-    let seeded = reconcile(run, &source, &dataset.summary().unwrap(), &dataset.skipped);
+    let seeded = reconcile(
+        run,
+        &source,
+        &dataset.summary().unwrap(),
+        &dataset.skipped,
+        &[],
+    );
     assert_eq!(
         seeded.discrepancies,
         vec![Discrepancy::Total {
@@ -281,7 +299,13 @@ fn fr_mig_02_reconcile_lists_a_missing_row() {
     let position = dataset.rows.iter().position(|r| r.table == "CJOB").unwrap();
     dataset.rows.remove(position);
     let run = MigrationRunId(RecordId::from_bytes([7; 16]));
-    let report = reconcile(run, &source, &dataset.summary().unwrap(), &dataset.skipped);
+    let report = reconcile(
+        run,
+        &source,
+        &dataset.summary().unwrap(),
+        &dataset.skipped,
+        &[],
+    );
     assert_eq!(
         report.discrepancies,
         vec![Discrepancy::Count {
