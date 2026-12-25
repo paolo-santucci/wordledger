@@ -2,7 +2,118 @@
 
 Implement only approved requirements. Keep UI, CLI and MCP adapters free of SQL and financial formulas. Use typed backend requests, explicit capabilities, fail-closed policies, exact decimal arithmetic and transactional writes. Never expose arbitrary SQL or arbitrary filesystem access. Preserve source-independent data recovery. Use synthetic fixtures only; keep private references and credentials outside the repository. Do not invent completed tests: record commands, results and remaining blockers. Keep Italian and English UI strings equivalent. Preserve the future service boundary.
 
-This bootstrap is not the final product specification. Resolve uncertain requirements with the project owner before expanding scope.
+## Core Principle
+
+Prefer explicit code at the call site over helper indirection when the code controls behavior, ownership, fallback selection, or synchronization.
+
+Document public APIs and non-obvious safety contracts with rustdoc. Record design choices in `docs/`. Make internal code self-explanatory through names, types, and small coherent scopes rather than narrative comments.
+
+## Modularity
+
+Features belong in self-contained Rust modules that communicate through narrow interfaces. A domain module should not know about unrelated domains or the FFI layer. The crate root and top-level decode paths orchestrate communication between modules.
+
+**A new job gets a new module.** If a change introduces work the tree did not do before, identify who owns that work. If no existing module owns it, create a focused module with the smallest necessary `pub(crate)` or public interface instead of teaching whichever file first needed the feature.
+
+Two symptoms indicate that a file has taken on another job rather than deepened its existing one:
+
+- Its `use` list starts reaching into unrelated modules or external crates.
+- Its major sections no longer share types, invariants, or dependencies.
+
+Apply the second-caller test. If another caller would have to copy an algorithm or data-structure operation, that capability probably needs a module. Search for existing hand-written versions before concluding there is no second caller.
+
+This does not conflict with the helper policy below. A module may own a self-contained algorithm or data structure without hiding behavior, ownership, or synchronization from its callers. Split the job when it appears and update any affected design record in the same change.
+
+## Helper Policy
+
+Do not introduce or retain helper functions whose main effect is to hide:
+
+- fallback selection;
+- lock acquisition or guard lifetime;
+- ownership transfer or cloning;
+- buffer, plane, tile, or source selection;
+- destruction or release ordering;
+- early returns or error routing.
+
+Prefer small local duplication when abstraction would hide those decisions. Do not wrap an API call in a function that adds no policy or behavior.
+
+Helpers are appropriate for reusable math, coordinate transforms, format conversion, data-structure operations, self-contained algorithms, genuinely repeated code, or branching that would otherwise obscure the main control flow. Do not extract a private function used once unless it creates a meaningful abstraction or materially clarifies a complex operation.
+
+## Ownership and Concurrency
+
+- Keep lock-guard lifetime visible in the function using the protected resource. Acquire the guard where use starts and end its scope where use stops.
+- Do not return guards or references tied to hidden guards unless the API explicitly models that lifetime.
+- Do not conceal read/write lock transitions or synchronization policy behind convenience wrappers.
+- Express sharing through Rust ownership and `Send`/`Sync` bounds. Any `unsafe impl Send` or `unsafe impl Sync` requires a documented invariant and targeted tests.
+- Use owned containers and RAII in the core. Do not introduce manual allocation or release protocols where `Vec`, `Box`, `Arc`, or scoped borrows express the lifetime.
+- The safe core forbids `unsafe`. Keep unavoidable unsafe operations in `wordlegger-ffi`, use explicit `unsafe` blocks, and make each block's preconditions locally verifiable.
+
+## Error Handling and Contracts
+
+Assume established internal contracts are valid unless defensive handling is part of the task.
+
+- Do not repeat checks for invariants already established by the caller or parser stage.
+- Check failures owned by the local subsystem, including malformed input, checked arithmetic, allocation failure, unsupported codec features, and missing required metadata.
+- Collapse equivalent fallback paths into one visible path near the top of the function when practical.
+- Return `Result` with a meaningful error type and propagate failure promptly with `?`. Do not continue processing after an invalid state is known.
+- Do not use panics for malformed input or expected operational failure. The FFI boundary must prevent unwinding across C and translate failures to the documented C result.
+- Validate raw pointers, lengths, overlap, and required outputs once at the highest FFI boundary that owns the C contract. Downstream safe Rust functions should receive references, slices, or explicit `Option` values rather than repeat null checks.
+- Treat integer conversion and size arithmetic as part of input validation. Use checked operations before allocating or slicing attacker-controlled dimensions.
+
+## Editing Style
+
+- Prefer editing existing code over adding abstraction layers.
+- Prefer fewer symbols and fewer cross-module entry points.
+- Inline wrappers that only forward a call, guard against an already-impossible state, or hide a single fallback.
+- Keep visibility as narrow as possible: private by default, then `pub(crate)`, and `pub` only for an intentional supported contract.
+- Preserve the current public Rust and C APIs unless the task explicitly changes a contract. Apply API changes consistently to implementation, header, tests, and documentation.
+- Use rustdoc for public APIs, safety requirements, and non-obvious invariants. Do not add narrative inline comments that restate the code.
+
+## Coding Style
+
+- Group many related arguments into a purpose-specific struct when that makes invariants clearer. Do not create a struct merely to reduce an argument count.
+- Derive or implement `PartialEq` and `Eq` for semantic value comparison. Compare canonical byte slices for byte-exact formats; never compare arbitrary Rust struct memory because layout and padding are not a stable contract.
+- Keep branching linear with early returns and `match` where they expose the state machine. Avoid more than three nested control-flow levels; refactor by responsibility when nesting grows beyond that.
+- Aim for two or three decision points per function. When a function needs substantially more, split coherent policy or algorithms without hiding ownership or failure routing.
+- Create the fewest data structures and write the least code that clearly enforces the format invariants.
+- Reuse and extend existing APIs before creating parallel implementations. Avoid both copy-pasted algorithms and speculative generic abstractions.
+- Keep each source file's cyclomatic complexity below 500. Split it by domain responsibility before reaching that limit.
+- Model interfaces with modules, structs, enums, and traits. Keep implementation private, dependencies directed toward lower-level modules, and macros limited to cases where normal Rust cannot express the requirement clearly.
+- Prefix intentionally unused parameters with `_` or use `_` patterns. Do not add statements solely to silence unused-variable diagnostics.
+- Keep any future persistence queries behind a dedicated data-access module. Do not place query text in CLI, FFI, decoder, or rendering code.
+- Use standard formatting traits and captured identifiers such as `format!("{value}")`. Do not cast values merely to satisfy a formatting choice.
+- Use iterators when they improve clarity, but keep index-based loops when coordinates, neighboring samples, or bounds are clearer that way.
+- Parallelize CPU-heavy independent work only after measurement shows that scheduling overhead is worthwhile. Partition mutable output into provably disjoint slices, avoid false sharing, and retain a portable sequential implementation.
+- For interleaved pixels or samples, use fixed-size arrays and `chunks_exact` where practical so bounds and channel counts stay explicit. Add explicit SIMD only after profiling and assembly inspection show a real benefit.
+
+## Performance and Optimization
+
+- Profile before optimizing and benchmark representative release builds.
+- Inspect optimized assembly for hot code with `cargo rustc -p wordledger --release --lib -- --emit=asm` or an equivalent targeted command.
+- Evaluate portable release settings separately from local `target-cpu=native` experiments. Do not make distributed builds depend on the build host's instruction set.
+- Preserve checked arithmetic and release overflow checks. Performance work must not weaken malformed-input handling or change decoded results without an explicit contract change.
+
+## Commands
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build --workspace --release --locked
+cargo test -p wordledger --test decoding TEST_NAME -- --exact
+cargo test -p wordledger MODULE::TEST_NAME -- --exact
+cargo test -p wordledger-ffi tests::TEST_NAME -- --exact
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+- Run `cargo fetch --locked` before an offline CMake build. CMake invokes `cargo build --release --offline --locked -p wordledger-ffi` under its build directory.
+
+## Validation
+
+- After non-trivial code changes, run the narrowest relevant test first, then formatting, Clippy with warnings denied, and the workspace suite before reporting completion.
+- Run CMake and CTest whenever the C ABI, header, FFI crate, or build integration changes.
+
 
 ## Development container
 
