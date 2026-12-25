@@ -16,7 +16,7 @@ use wl_backend_api::{
     PreOperationBackup, RestoreAdmin, RuleViolation, Signoff, SkipLine, SourceEncoding,
     SourceFileInfo, StageRestore, UserConfirmed,
 };
-use wl_domain::{RecordId, UtcTimestamp};
+use wl_domain::{ImportedRecords, RecordId, UtcTimestamp};
 use wl_persistence::import_load::{ContentSink, ImportBatch, ImportPayload, import_load};
 use wl_persistence::{SqliteBusinessStore, SqliteDatasetFiles, SqliteProfileCatalog, sha256_hex};
 
@@ -101,6 +101,7 @@ fn staged(profile: &Profile, report: &str) -> DatasetLocation {
             count: 3,
         }],
         numbers: Vec::new(),
+        records: ImportedRecords::default(),
     };
     import_load(
         &store,

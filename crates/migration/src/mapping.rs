@@ -4,7 +4,7 @@
 //! kept as opaque payload, or that it is excluded with a reason. It is data the
 //! owner can replace, so it is validated before use and refuses on any doubt.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use wl_backend_api::{BackendError, MappingProblem};
@@ -16,22 +16,36 @@ const MAX_SHEET_BYTES: usize = 1024 * 1024;
 const BUNDLED_SHEET: &str = include_str!("../mapping/to3000.v1.json");
 
 /// The entities a table may be mapped to. The staging task owns what each means.
-pub const TARGET_ENTITIES: [&str; 8] = [
+pub const TARGET_ENTITIES: [&str; 11] = [
     "client",
     "contact",
+    "project",
     "job",
     "quote",
+    "quote_item",
     "invoice",
     "payment",
     "payment_link",
     "price_list",
+    "price_item",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mapping {
     pub version: u32,
+    /// How the files write numbers. Without it the delimiter of a file decides.
+    #[serde(default)]
+    pub decimal_separator: Option<DecimalSeparator>,
     pub tables: Vec<TableMapping>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum DecimalSeparator {
+    #[serde(rename = ".")]
+    Point,
+    #[serde(rename = ",")]
+    Comma,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -41,8 +55,25 @@ pub struct TableMapping {
     pub target: Disposition,
     #[serde(default)]
     pub key: Vec<String>,
+    /// Columns made from another table before the rows are read.
+    #[serde(default)]
+    pub lookups: Vec<Lookup>,
     #[serde(default)]
     pub columns: Vec<ColumnMapping>,
+}
+
+/// A column named `name` holding what the id in `column` stands for: the
+/// `value` of the row of `table` with that key.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lookup {
+    pub name: String,
+    pub column: String,
+    pub table: String,
+    pub value: String,
+    /// The column of `table` naming the row above it, for a hierarchy.
+    #[serde(default)]
+    pub parent: Option<String>,
 }
 
 /// What happens to a source table.
@@ -87,6 +118,10 @@ pub struct ColumnMapping {
     pub unit: Option<String>,
     #[serde(default)]
     pub null_marker: Option<String>,
+    /// What the source codes of the column mean here, by source code. A code
+    /// it does not list is taken as it is written.
+    #[serde(default)]
+    pub codes: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -184,7 +219,10 @@ impl Mapping {
         let named = mapped
             .key
             .iter()
-            .chain(mapped.columns.iter().map(|column| &column.source));
+            .chain(mapped.lookups.iter().map(|lookup| &lookup.column))
+            .chain(mapped.columns.iter().map(|column| &column.source))
+            // A looked-up column is made from the file, not read in it.
+            .filter(|column| mapped.lookups.iter().all(|lookup| lookup.name != **column));
         for column in named {
             if table.column_index(column).is_none() {
                 return Err(MappingError::UnknownColumn {
@@ -209,13 +247,26 @@ impl Mapping {
             }
             table.validate()?;
         }
+        for table in &self.tables {
+            for lookup in &table.lookups {
+                let usable = self.table(&lookup.table).is_some_and(|referenced| {
+                    !matches!(referenced.target, Disposition::Excluded(_))
+                        && referenced.key.len() == 1
+                });
+                if !usable {
+                    return Err(MappingError::UnknownTable {
+                        table: lookup.table.clone(),
+                    });
+                }
+            }
+        }
         Ok(())
     }
 }
 
 impl TableMapping {
     /// Mapping-sheet null markers by source column, for `DecodeOptions`.
-    pub fn null_markers(&self) -> std::collections::BTreeMap<String, String> {
+    pub fn null_markers(&self) -> BTreeMap<String, String> {
         self.columns
             .iter()
             .filter_map(|column| Some((column.source.clone(), column.null_marker.clone()?)))
@@ -274,7 +325,20 @@ impl TableMapping {
 
 /// Words that mark a credential or access-policy table. A table whose name has
 /// one of them can only be excluded, whatever the sheet says (FR-96).
-const PROTECTED_EXACT: [&str; 6] = ["ftp", "smtp", "imap", "pop3", "acl", "acls"];
+const PROTECTED_EXACT: [&str; 12] = [
+    "ftp",
+    "ftps",
+    "cftps",
+    "smtp",
+    "imap",
+    "pop3",
+    "acl",
+    "acls",
+    "users",
+    "tmplaccess",
+    "rocketchat",
+    "xero",
+];
 const PROTECTED_PARTS: [&str; 6] = [
     "password",
     "credential",

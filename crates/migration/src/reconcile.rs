@@ -10,10 +10,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use wl_backend_api::{
-    CountLine, Discrepancy, MigrationRunId, ReconciliationReport, SkipLine, TotalLine,
+    CountLine, Discrepancy, MigrationRunId, ReconciliationReport, ReviewLine, SkipLine, TotalLine,
 };
 
 use crate::mapping::Mapping;
+use crate::records::review_code;
 use crate::stage::{
     Compiled, POSTED_TOTAL_TARGET, Plan, StageError, StageInput, StagedDataset, StagedValue, plan,
     put, put_all, reason_code, sha256_hex,
@@ -27,7 +28,7 @@ pub struct Summary {
 }
 
 impl Summary {
-    fn add_total(&mut self, currency: &str, minor: i64) -> Result<(), StageError> {
+    pub(crate) fn add_total(&mut self, currency: &str, minor: i64) -> Result<(), StageError> {
         let total = self.totals.entry(currency.to_owned()).or_insert(0);
         *total = total
             .checked_add(minor)
@@ -92,6 +93,7 @@ pub fn reconcile(
     source: &Summary,
     staged: &Summary,
     skipped: &[SkipLine],
+    review: &[ReviewLine],
 ) -> ReconciliationReport {
     let counts = count_lines(source, staged);
     let totals = total_lines(source, staged);
@@ -116,7 +118,9 @@ pub fn reconcile(
         .collect();
     let mut skipped = skipped.to_vec();
     skipped.sort_by(|a, b| a.table.cmp(&b.table));
-    let report_sha256 = digest(&counts, &totals, &skipped);
+    let mut review = review.to_vec();
+    review.sort_by(|a, b| (&a.table, a.reason).cmp(&(&b.table, b.reason)));
+    let report_sha256 = digest(&counts, &totals, &skipped, &review);
     ReconciliationReport {
         run,
         report_sha256,
@@ -124,6 +128,7 @@ pub fn reconcile(
         totals,
         discrepancies,
         skipped,
+        review,
     }
 }
 
@@ -152,7 +157,12 @@ fn total_lines(source: &Summary, staged: &Summary) -> Vec<TotalLine> {
 }
 
 /// The discrepancies follow from the lines, so they are not hashed twice.
-fn digest(counts: &[CountLine], totals: &[TotalLine], skipped: &[SkipLine]) -> String {
+fn digest(
+    counts: &[CountLine],
+    totals: &[TotalLine],
+    skipped: &[SkipLine],
+    review: &[ReviewLine],
+) -> String {
     let mut out = Vec::new();
     for line in counts {
         put_all(&mut out, &["count", &line.table]);
@@ -166,6 +176,10 @@ fn digest(counts: &[CountLine], totals: &[TotalLine], skipped: &[SkipLine]) -> S
     }
     for line in skipped {
         put_all(&mut out, &["skip", &line.table, reason_code(line.reason)]);
+        put(&mut out, &line.count.to_string());
+    }
+    for line in review {
+        put_all(&mut out, &["review", &line.table, review_code(line.reason)]);
         put(&mut out, &line.count.to_string());
     }
     sha256_hex(&out)

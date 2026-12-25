@@ -20,15 +20,16 @@ use profile::{Profile, isolated};
 use serde_json::{Value, json};
 use wl_application::{DatasetFiles, DatasetLocation};
 use wl_backend_api::{
-    AccessMode, BackendError, CancelToken, Execution, ExternalInterface, IdempotencyKey,
-    MigrationBackend, MigrationSource, OperationStage, PlanToken, ProgressSink,
-    ReconciliationReport, SourceFile, UserChosenPath, UserConfirmed,
+    AccessMode, BackendError, CancelToken, CrmBackend, Execution, ExternalInterface,
+    FinanceBackend, IdempotencyKey, InvoiceId, LegacyInvoiceId, MigrationAdmin, MigrationBackend,
+    MigrationSource, OperationStage, PageRequest, PlanToken, PricingBackend, ProgressSink,
+    QuoteBackend, ReconciliationReport, SettlementId, Signoff, SourceFile, UserChosenPath,
+    UserConfirmed, WorkBackend,
 };
 use wl_backend_local::{GuiBackend, LocalBackend};
-use wl_domain::{FixedClock, UtcTimestamp};
-use wl_migration::decode::{DecodeOptions, decode_table};
+use wl_domain::{CurrencyTable, FixedClock, Money, UtcTimestamp};
+use wl_migration::stage::derive_id;
 use wl_persistence::{SUPPORTED_SCHEMA, SqliteDatasetFiles, sha256_hex};
-use wl_tabular::Encoding;
 
 const SHEET_FILE: &str = "migration/to3000.v1.json";
 const ROWS_FILE: &str = "staged_rows.jsonl";
@@ -91,11 +92,9 @@ fn json_file(name: &str) -> Value {
 struct Fixture {
     name: String,
     bytes: Vec<u8>,
-    header: Vec<String>,
 }
 
-/// The 14 committed source files with the header the manifest's encoding and
-/// delimiter give them.
+/// The 14 committed source files.
 fn fixtures() -> Vec<Fixture> {
     let manifest = json_file("manifest.json");
     manifest["files"]
@@ -106,78 +105,17 @@ fn fixtures() -> Vec<Fixture> {
         .map(|entry| {
             let name = entry["name"].as_str().unwrap().to_owned();
             let bytes = fs::read(fixture_dir().join("source").join(&name)).unwrap();
-            let options = DecodeOptions {
-                encoding: (entry["encoding"] == "cp1252").then_some(Encoding::Cp1252),
-                delimiter: entry["delimiter"].as_str().unwrap().as_bytes()[0],
-                ..DecodeOptions::default()
-            };
-            let header = decode_table(&bytes, &options).unwrap().header;
-            Fixture {
-                name,
-                bytes,
-                header,
-            }
+            Fixture { name, bytes }
         })
         .collect()
 }
 
-const MAPPED: [(&str, &str); 9] = [
-    ("CCLIENT", "client"),
-    ("CCONTACT", "contact"),
-    ("CJOB", "job"),
-    ("CQUOTE", "quote"),
-    ("CINVOICE", "invoice"),
-    ("CPAYMENT", "payment"),
-    ("CFINLINKS", "payment_link"),
-    ("CPRICELIST", "price_list"),
-    ("CPRICEITEM", "price_list"),
-];
-
-/// A sheet over the committed files: columns map as text except the posted
-/// amounts (money) and the rates (decimal); the legacy custom column stays
+/// The owner's sheet for the committed files. The legacy custom column stays
 /// unmapped, so it is kept as an opaque payload.
-fn sheet(fixtures: &[Fixture]) -> String {
-    let money = |table: &str, column: &str| match (table, column) {
-        ("CINVOICE", "TOTAL") => Some("posted_total"),
-        ("CQUOTE", "TOTAL") => Some("total"),
-        ("CPAYMENT", "GROSS") => Some("amount"),
-        ("CFINLINKS", "AMOUNT") => Some("amount"),
-        _ => None,
-    };
-    let tables: Vec<Value> = fixtures
-        .iter()
-        .map(|fixture| {
-            let table = fixture.name.trim_end_matches(".csv");
-            let key = json!([fixture.header[0]]);
-            if let Some((_, entity)) = MAPPED.iter().find(|(name, _)| *name == table) {
-                let columns: Vec<Value> = fixture
-                    .header
-                    .iter()
-                    .filter(|column| column.as_str() != "XCUSTOM1")
-                    .map(|column| match money(table, column) {
-                        Some(target) => json!({"source": column, "target": target,
-                            "type": "money", "unit": "currency_column:CURRENCY"}),
-                        None if column == "RATE" => json!({"source": column,
-                            "target": "rate", "type": "decimal"}),
-                        None => json!({"source": column, "target": column.to_lowercase(),
-                            "type": "text"}),
-                    })
-                    .collect();
-                json!({"source": table, "target": entity, "key": key, "columns": columns})
-            } else if table == "CMAILACCOUNT" || table == "CACCESSPOLICY" {
-                json!({"source": table, "target": {"excluded": "never imported"}})
-            } else {
-                json!({"source": table, "target": "opaque", "key": key})
-            }
-        })
-        .collect();
-    json!({"version": 1, "tables": tables}).to_string()
-}
-
-fn install_sheet(root: &Path, fixtures: &[Fixture]) {
+fn install_sheet(root: &Path) {
     let path = root.join(SHEET_FILE);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, sheet(fixtures)).unwrap();
+    fs::copy(fixture_dir().join("sheet.v1.json"), path).unwrap();
 }
 
 fn inline(fixtures: &[Fixture]) -> MigrationSource {
@@ -333,7 +271,7 @@ fn base_name() -> String {
 fn fr_mig_02_stage_end_to_end() {
     isolated("fr_mig_02_stage_end_to_end", |profile: &Profile| {
         let fixtures = fixtures();
-        install_sheet(&profile.root, &fixtures);
+        install_sheet(&profile.root);
         let (dir, source) = chosen(&fixtures);
         lock_down(dir.path(), &fixtures);
         let gui = &profile.gui;
@@ -452,7 +390,7 @@ fn fr_mig_02_stage_end_to_end() {
 fn fr_mig_02_retry() {
     isolated("fr_mig_02_retry", |profile: &Profile| {
         let fixtures = fixtures();
-        install_sheet(&profile.root, &fixtures);
+        install_sheet(&profile.root);
         let source = inline(&fixtures);
         let at = UtcTimestamp::parse_rfc3339("2027-03-01T10:00:00.000Z").unwrap();
 
@@ -489,7 +427,7 @@ fn fr_mig_02_retry() {
             .unwrap()
             .with_clock(Arc::new(FixedClock::new(at)));
         let clean_root = wl_platform::development_profile_dir(&clean_name).unwrap();
-        install_sheet(&clean_root, &fixtures);
+        install_sheet(&clean_root);
         let once = clean
             .migration_stage(&source, run_key, owner(), &CancelToken::default(), &Quiet)
             .unwrap();
@@ -525,7 +463,7 @@ fn fr_mig_02_retry() {
 fn fr_mig_01_nulls() {
     isolated("fr_mig_01_nulls", |profile: &Profile| {
         let fixtures = fixtures();
-        install_sheet(&profile.root, &fixtures);
+        install_sheet(&profile.root);
         let source = inline(&fixtures);
         let report = profile
             .gui
@@ -542,11 +480,11 @@ fn fr_mig_01_nulls() {
 
         // The oracle's source value cases: three states stay three states.
         assert_eq!(
-            field(&lines, "CCLIENT", "C-0004", "vat_no"),
+            field(&lines, "CCLIENT", "C-0004", "vat_number"),
             unknown("null")
         );
         assert_eq!(
-            field(&lines, "CCLIENT", "C-0006", "vat_no"),
+            field(&lines, "CCLIENT", "C-0006", "vat_number"),
             unknown("empty")
         );
         assert_eq!(
@@ -562,8 +500,8 @@ fn fr_mig_01_nulls() {
         );
         // None of them became zero or a date.
         for case in [
-            ("CCLIENT", "C-0004", "vat_no"),
-            ("CCLIENT", "C-0006", "vat_no"),
+            ("CCLIENT", "C-0004", "vat_number"),
+            ("CCLIENT", "C-0006", "vat_number"),
             ("CQUOTE", "Q-0012", "total"),
             ("CQUOTE", "Q-0020", "total"),
         ] {
@@ -595,7 +533,7 @@ fn fr_mig_01_nulls() {
 fn fr_mig_02_changed_source() {
     isolated("fr_mig_02_changed_source", |profile: &Profile| {
         let fixtures = fixtures();
-        install_sheet(&profile.root, &fixtures);
+        install_sheet(&profile.root);
         let (dir, source) = chosen(&fixtures);
         let progress = ChangeSource {
             path: dir.path().join("CJOB.csv"),
@@ -617,7 +555,7 @@ fn fr_mig_02_changed_source() {
 fn fr_mig_02_external_access() {
     isolated("fr_mig_02_external_access", |profile: &Profile| {
         let fixtures = fixtures();
-        install_sheet(&profile.root, &fixtures);
+        install_sheet(&profile.root);
         let source = inline(&fixtures);
         let cli = LocalBackend::cli().unwrap();
         let cancel = CancelToken::default();
@@ -648,4 +586,234 @@ fn fr_mig_02_external_access() {
         assert_eq!(staged, shown);
         assert_eq!(cli.migration_report(staged.run).unwrap(), staged);
     });
+}
+
+/// A request of the backend from its serialized form.
+macro_rules! query {
+    ($value:expr) => {
+        serde_json::from_value($value.clone()).unwrap()
+    };
+}
+
+/// Every row of a list, page by page, as the adapters print it.
+macro_rules! all {
+    ($backend:ident.$list:ident($query:expr)) => {{
+        let query = query!($query);
+        let mut rows: Vec<Value> = Vec::new();
+        let mut page = PageRequest::default();
+        loop {
+            let read = $backend.$list(&query, &page).unwrap();
+            rows.extend(read.rows.iter().map(|r| serde_json::to_value(r).unwrap()));
+            page.cursor = read.next;
+            if page.cursor.is_none() {
+                break rows;
+            }
+        }
+    }};
+}
+
+/// Minor units of the oracle as an amount is printed.
+fn printed(currency: &str, minor: i64) -> Value {
+    let currency = CurrencyTable::builtin().get(currency).unwrap();
+    json!({"currency": currency.code().as_str(),
+        "amount": Money::from_minor(currency, minor).to_canonical_string()})
+}
+
+/// The figure of a view, when it is known.
+fn available(figure: &Value) -> Option<&Value> {
+    (figure["state"] == "available").then(|| &figure["value"])
+}
+
+/// What an amount in a view is worth in minor units.
+fn minor(amount: &Value) -> i64 {
+    let currency = CurrencyTable::builtin()
+        .get(amount["currency"].as_str().unwrap())
+        .unwrap();
+    Money::parse(currency, amount["amount"].as_str().unwrap())
+        .unwrap()
+        .minor()
+}
+
+/// The accepted import is the live dataset: every client, contact, job, quote,
+/// invoice, payment and price of the source can be read, with the oracle's
+/// posted amounts and exchange differences.
+#[test]
+fn fr_mig_02_activated_records_are_browsable() {
+    isolated(
+        "fr_mig_02_activated_records_are_browsable",
+        |profile: &Profile| {
+            let gui = &profile.gui;
+            install_sheet(&profile.root);
+            let cancel = CancelToken::default();
+            let source = inline(&fixtures());
+            let report = gui
+                .migration_stage(&source, key("browse-001"), owner(), &cancel, &Quiet)
+                .unwrap();
+            assert!(!report.has_discrepancies(), "{:?}", report.discrepancies);
+            let hash = report.report_sha256.clone();
+            let by_owner = UserConfirmed::by_owner();
+            gui.migration_signoff(report.run, hash, Signoff::Accept, by_owner, &cancel, &Quiet)
+                .unwrap();
+
+            let expected = json_file("expected.json");
+            let any = json!({"archived": "all"});
+            let clients = all!(gui.list_clients(any));
+            assert_eq!(clients.len(), 40);
+            let contacts: usize = clients
+                .iter()
+                .map(|client| {
+                    let of = json!({"client": client["id"], "archived": "all"});
+                    all!(gui.list_contacts(of)).len()
+                })
+                .sum();
+            assert_eq!(contacts, 50);
+            assert_eq!(all!(gui.list_jobs(json!({}))).len(), 120);
+            assert_eq!(all!(gui.list_quotes(json!({}))).len(), 30);
+            // One of the 20 price items has no price.
+            assert_eq!(all!(gui.list_prices(any)).len(), 19);
+
+            let invoices = all!(gui.list_invoices(json!({})));
+            assert_eq!(invoices.len(), 60);
+            let payments = all!(gui.list_payments(json!({})));
+            assert_eq!(payments.len(), 22);
+            for (rows, field, oracle) in [
+                (&invoices, "total", "posted_invoice_totals_minor"),
+                (&payments, "gross", "payment_gross_minor"),
+            ] {
+                for (currency, total) in expected[oracle].as_object().unwrap() {
+                    let sum: i64 = rows
+                        .iter()
+                        .filter(|row| row["currency"] == currency.as_str())
+                        .map(|row| minor(available(&row[field]).unwrap_or(&row[field])))
+                        .sum();
+                    assert_eq!(Some(sum), total.as_i64(), "{oracle} {currency}");
+                }
+            }
+
+            for (link, facts) in expected["fx_links"].as_object().unwrap() {
+                let id = SettlementId(derive_id("CFINLINKS", link));
+                if facts["invoice"] == "INV-0009" {
+                    // Without a rate the invoice is a read-only record.
+                    let invoice = LegacyInvoiceId(derive_id("CINVOICE", "INV-0009"));
+                    let view = gui.legacy_invoice(invoice).unwrap();
+                    let text = serde_json::to_string(&view).unwrap();
+                    assert!(text.contains("A-9"), "{text}");
+                    assert_eq!(gui.settlement(id).unwrap_err(), BackendError::NotFound);
+                    continue;
+                }
+                let view = serde_json::to_value(gui.settlement(id).unwrap()).unwrap();
+                let posted = &view["posted_difference"];
+                match (facts["legacy_fx_minor"].as_i64(), &facts["evidence"]) {
+                    (Some(0), _) => {
+                        let none = available(posted).is_none_or(|a| minor(a) == 0);
+                        assert!(none, "{link} {view}");
+                    }
+                    (Some(fx), _) => {
+                        assert_eq!(
+                            available(posted),
+                            Some(&printed("EUR", fx)),
+                            "{link} {view}"
+                        );
+                    }
+                    (None, evidence) if evidence == "missing" => {
+                        assert!(available(posted).is_none(), "{link} {view}");
+                    }
+                    (None, _) => {}
+                }
+            }
+
+            // The reports take records whose base value is unknown.
+            for client in &clients {
+                let of = json!({"client": client["id"], "as_of": null});
+                gui.client_account(&query!(of)).unwrap();
+                all!(gui.account_activity(of));
+            }
+            let period = json!({"from": "2019-01-01", "to": "2026-12-31", "client": null});
+            gui.financial_summary(&query!(period)).unwrap();
+            all!(gui.realized_fx(period));
+            gui.valuation(&query!(json!({"as_of": "2026-12-31", "client": null})))
+                .unwrap();
+        },
+    );
+}
+
+/// The sheet the application ships, over synthetic files with the tables and
+/// columns of a TO3000 5D database.
+#[test]
+fn fr_mig_01_the_bundled_sheet_loads_the_5d_tables() {
+    isolated(
+        "fr_mig_01_the_bundled_sheet_loads_the_5d_tables",
+        |profile: &Profile| {
+            let gui = &profile.gui;
+            let cancel = CancelToken::default();
+            let dir =
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/to30005d");
+            let mut files: Vec<SourceFile> = fs::read_dir(dir)
+                .unwrap()
+                .map(|entry| entry.unwrap())
+                .map(|entry| SourceFile {
+                    name: entry.file_name().into_string().unwrap(),
+                    bytes: fs::read(entry.path()).unwrap(),
+                })
+                .collect();
+            let source = MigrationSource::Inline(files.clone());
+            gui.migration_dry_run(&source, &cancel).unwrap();
+            let report = gui
+                .migration_stage(&source, key("bundled-01"), owner(), &cancel, &Quiet)
+                .unwrap();
+            assert!(!report.has_discrepancies(), "{:?}", report.discrepancies);
+            assert_eq!(report.review, []);
+            gui.migration_signoff(
+                report.run,
+                report.report_sha256.clone(),
+                Signoff::Accept,
+                UserConfirmed::by_owner(),
+                &cancel,
+                &Quiet,
+            )
+            .unwrap();
+
+            let none = json!({});
+            assert_eq!(all!(gui.list_clients(none)).len(), 3);
+            assert_eq!(all!(gui.list_projects(none)).len(), 2);
+            assert_eq!(all!(gui.list_jobs(none)).len(), 6);
+            assert_eq!(all!(gui.list_quotes(none)).len(), 1);
+            assert_eq!(all!(gui.list_prices(none)).len(), 3);
+            let services = all!(gui.list_services(none));
+            let mut names: Vec<_> = services.iter().map(|s| s["name"].clone()).collect();
+            names.sort_by_key(ToString::to_string);
+            assert_eq!(names, ["Proofreading / EN>IT", "Translation / EN>IT"]);
+
+            // FIN-T03: 1000 - 100 - 50 + 34 + 187 + 15, each amount on its own.
+            let invoice = |id: &str| {
+                let view = gui.invoice(InvoiceId(derive_id("CINVOICES", id))).unwrap();
+                serde_json::to_value(view).unwrap()
+            };
+            let first = invoice("1");
+            let text = first.to_string();
+            for posted in ["1086.00", "221.00", "IVA 22%", "Sconto volume", "2024/001"] {
+                assert!(text.contains(posted), "{posted} {text}");
+            }
+            // FIN-T05B: 1000 dollars at 0.92, paid at 0.95.
+            let link = SettlementId(derive_id("CFINLINKS", "2\u{1f}1"));
+            let settled = serde_json::to_value(gui.settlement(link).unwrap()).unwrap();
+            assert_eq!(
+                available(&settled["posted_difference"]),
+                Some(&printed("EUR", 3000))
+            );
+            // FIN-T08: 997 paid and 3 settled without a payment.
+            let last = invoice("4").to_string();
+            assert!(last.contains("\"settled\""), "{last}");
+            // Yen have no minor unit, whatever the source column holds.
+            assert!(invoice("3").to_string().contains("\"1000\""));
+
+            // A table read through another one is refused without it.
+            files.retain(|file| file.name != "CURR.csv");
+            let refused = gui.migration_dry_run(&MigrationSource::Inline(files), &cancel);
+            assert!(matches!(
+                refused,
+                Err(BackendError::ImportMappingInvalid(_))
+            ));
+        },
+    );
 }

@@ -21,9 +21,9 @@ Read-only analysis of `docs/traceability/requirement-test-matrix.md` against `do
 
 | Claim | Result |
 |---|---|
-| TO3000 mapped rows (clients, jobs, invoices, payments) are loaded into the business tables | **Not loaded.** `crates/persistence/src/import_load.rs` loads provenance only (id map, skipped tables, source files, opaque payloads). The typed rows are written to `staged_rows.jsonl` in the staged dataset and nothing reads them (`crates/backend-local/src/imports.rs`). See the migration guide. |
+| TO3000 mapped rows (clients, jobs, invoices, payments) are loaded into the business tables | **Loaded, on synthetic data.** `crates/migration/src/records` converts the staged rows and `crates/persistence/src/import_load.rs` loads them with the provenance; `fr_mig_02_activated_records_are_browsable` reads them back after activation. Projects, quote lines, discounts and taxes are mapped too; credit notes, refunds and payment fees are not. See the migration guide. |
 | An activated import is registered as origin `imported` | **No.** It is registered as `restored`: the registry CHECK has no `imported` value (`import_activation.rs`, marked BLOCKER). |
-| The real 5D column mapping exists | **No.** `crates/migration/mapping/to3000.v1.json` is derived from the spec and synthetic fixtures (plan OQ-10). It names 12 source tables with simplified column names, not the 125 tables of `TO30005D`. |
+| The real 5D column mapping exists | **Yes, on synthetic data.** `crates/migration/mapping/to3000.v1.json` was written from the owner's list of the 125 tables of `TO30005D`: 10 tables become records, 23 are kept unchanged, 5 are excluded, and the others (suppliers, layouts, settings) are not exported. `fr_mig_01_the_bundled_sheet_loads_the_5d_tables` loads synthetic files with those names. The export queries (`docs/migration/to3000-export.sql`) and the real data have not been tried. |
 | Drag and drop of files (FILE-T01, spec §11 Windows integration) | **Not implemented.** No use of `dropped_files` or `hovered_files` in `apps/gui/src`. |
 | NFR-07 forbids unwrap/expect in production code | **No automated guard found.** No `unwrap_used` lint, and no check in `tests/check_architecture.py`. CI runs `cargo clippy -D warnings` only. |
 | veraPDF validation of PDF/A output (FR-TPL-11, TPL-T08) | **Not wired.** No veraPDF reference in `.github` or `scripts`. |
@@ -34,7 +34,6 @@ Read-only analysis of `docs/traceability/requirement-test-matrix.md` against `do
 
 ## A. Genuinely missing or failing (confirmed above)
 
-- Mapped TO3000 rows are not loaded into the dataset (FR-MIG-02, FR-MIG-06 in practice).
 - FR-BUILD-02: VC++ runtime, upgrade and data-retention checks.
 - NFR-07, NFR-11, FR-TPL-11 / TPL-T08, FILE-T01 as above.
 - Known issues from the README and STATUS.yaml: CJK text does not render in PDFs and previews; proposal execution is not one transaction with its business write; 125 `CANON GAP` markers have no owner decision.
@@ -283,7 +282,7 @@ These have recorded evidence that is incomplete or older than the current run. T
 
 ## Suggested next steps
 
-1. Decide how the mapped TO3000 rows reach the business tables (the largest functional gap, and the one the migration guide depends on).
+1. Export the sanitized `TO30005D` dataset, give the quote statuses a meaning in the mapping sheet and reconcile the result (FR-MIG-06).
 2. Refresh the matrix: record the CI jobs that now pass (offline, native a11y and performance, packaged gates, cross-OS restore) so that group E and F shrink to real gaps.
 3. Close the small confirmed gaps: unwrap guard, SBOM, veraPDF job, VC++ runtime, file drag and drop.
 4. Hand the owner-gated list (B) to the owner with the dates the dataset and the Windows machine are needed.

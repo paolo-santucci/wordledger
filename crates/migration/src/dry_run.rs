@@ -13,7 +13,7 @@ use wl_backend_api::{
 
 use crate::decode::{SourceTable, SourceValue};
 use crate::inventory::{self, Scanned, by_name, table_for, verify_unchanged};
-use crate::mapping::{Disposition, Mapping, TableMapping};
+use crate::mapping::{Disposition, Mapping, MappingError, TableMapping};
 use crate::report::{DUPLICATE, REQUIRED, ReportBuilder, excluded_disposition};
 
 /// Rows walked between two looks at the cancel token.
@@ -43,6 +43,7 @@ pub fn dry_run(
     let mut report = ReportBuilder::default();
     let mut listed = Vec::with_capacity(files.len());
     let mut unknown_files = Vec::new();
+    check_lookups(files, mapping)?;
     for file in by_name(files) {
         stop_if_cancelled(cancel)?;
         let sheet_entry = table_for(mapping, &file.name);
@@ -63,6 +64,28 @@ pub fn dry_run(
         },
         report: report.finish(),
     })
+}
+
+/// A table read through another one needs the file of that other one.
+fn check_lookups(files: &[SourceFile], mapping: &Mapping) -> Result<()> {
+    let present: HashSet<&str> = files
+        .iter()
+        .filter_map(|file| table_for(mapping, &file.name))
+        .map(|table| table.source.as_str())
+        .collect();
+    let missing = mapping
+        .tables
+        .iter()
+        .filter(|table| present.contains(table.source.as_str()))
+        .flat_map(|table| &table.lookups)
+        .find(|lookup| !present.contains(lookup.table.as_str()));
+    match missing {
+        Some(lookup) => Err(MappingError::UnknownTable {
+            table: lookup.table.clone(),
+        }
+        .backend_error()),
+        None => Ok(()),
+    }
 }
 
 fn stop_if_cancelled(cancel: &CancelToken) -> Result<()> {

@@ -120,6 +120,7 @@ fn row_view(tx: &mut impl SettlementTx, row: &StoredCash, facts: Facts<'_>) -> R
         unallocated: amount(facts.unallocated),
         reversed: facts.reversed,
         flags: match row.gross_minor {
+            Some(_) if row.base_gross_minor.is_none() => vec![FinanceFlag::MissingRate],
             Some(_) => Vec::new(),
             None => vec![FinanceFlag::IncompleteMovement],
         },
@@ -128,6 +129,12 @@ fn row_view(tx: &mut impl SettlementTx, row: &StoredCash, facts: Facts<'_>) -> R
 }
 
 fn base_gross(row: &StoredCash) -> Result<Availability<wl_backend_api::Amount>> {
+    // Only an imported gross amount has no base value: its source gave no rate.
+    if row.gross_minor.is_some() && row.base_gross_minor.is_none() {
+        return Ok(Availability::Unavailable(
+            UnavailableReason::LegacyWithoutRate,
+        ));
+    }
     Ok(known(currency(&row.base_currency)?, row.base_gross_minor))
 }
 

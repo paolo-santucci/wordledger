@@ -229,6 +229,52 @@ pub struct SkipLine {
     pub count: u64,
 }
 
+/// Why a source row, although read, needs the owner's eye after the import.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewReason {
+    /// The row lacks something its record cannot be without. A row that could
+    /// not be loaded at all is also a count discrepancy.
+    Incomplete,
+    /// It names a record that is not in the source, or is not loaded.
+    MissingReference,
+    /// A code is not one the application knows; it is kept as it was.
+    UnknownCode,
+    /// A date or a number could not be read; its text is kept.
+    UnreadableValue,
+    /// A mapped column has no place in the record; its value is kept.
+    UnplacedColumn,
+    /// A job, quote or price has no amount in the source.
+    UnknownAmount,
+    /// A foreign amount has neither a rate nor a base value.
+    MissingRate,
+    /// The rate and the posted base value disagree; the posted value stands.
+    ConflictingRate,
+    /// The jobs of an invoice do not add up to its posted total; the
+    /// difference is an adjustment on the invoice.
+    TotalAdjusted,
+    /// An invoice without a due date is due on its issue date.
+    MissingDueDate,
+    /// The source does not say when an invoice was voided.
+    UnknownVoidDate,
+    /// A job or a payment could not be tied to the invoice it names.
+    LinkNotLoaded,
+    /// An invoice is marked paid and no payment covers it.
+    PaidWithoutPayment,
+    /// A newer price for the same thing exists; this one is archived.
+    SupersededPrice,
+    /// Credit notes reduce the invoice in the source, and they are not loaded.
+    CreditNotLoaded,
+}
+
+/// How many rows of a table need review for one reason; never a row or a value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ReviewLine {
+    pub table: String,
+    pub reason: ReviewReason,
+    pub count: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReconciliationReport {
     pub run: MigrationRunId,
@@ -238,6 +284,9 @@ pub struct ReconciliationReport {
     pub totals: Vec<TotalLine>,
     pub discrepancies: Vec<Discrepancy>,
     pub skipped: Vec<SkipLine>,
+    /// What was loaded with a doubt, or not at all. It never blocks Accept by
+    /// itself.
+    pub review: Vec<ReviewLine>,
 }
 
 impl ReconciliationReport {

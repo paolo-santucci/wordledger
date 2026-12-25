@@ -16,27 +16,27 @@
 //!   every internal code series it could fall in is moved past it, so internal
 //!   allocation can never produce it.
 //!
-//! The rows of the business tables are not loaded here: the mapping sheet's
-//! entities (client, job, invoice, ...) have no agreed column mapping to the
-//! schema yet, so what is loaded is the provenance every later step relies on.
-//! It writes no cell value.
+//! The business rows (clients, jobs, invoices, ...) are written last, in the
+//! same transaction, exactly as [`ImportBatch::records`] gives them: what they
+//! mean was decided by the engine that converted the source. No error names a
+//! value of them.
 
 use rusqlite::params;
-use sha2::{Digest, Sha256};
 use wl_application::{
     AuditAction, AuditActor, AuditEntry, AuditSeq, AuditSubject, BusinessStore, BusinessTx,
     IdMapping, MigrationIdMap, MigrationPayloads, MigrationSkipLog, MigrationStaging,
     NewMigrationRun, OpaquePayload, StoredMigrationRun,
 };
-use wl_backend_api::{BackendError, MigrationRunId, OperationId, Result, SkipLine, SourceFileInfo};
+use wl_backend_api::{BackendError, OperationId, Result, SkipLine, SourceFileInfo};
 use wl_domain::finance::codes::{DocumentKind, NumberOrigin};
-use wl_domain::{CodeSet, RecordId, UtcTimestamp};
+use wl_domain::{CodeSet, ImportedRecords, RecordId, UtcTimestamp};
 
-use crate::{SqliteBusinessStore, SqliteBusinessTx, error::sql, sha256_hex};
+use crate::{
+    SqliteBusinessStore, SqliteBusinessTx, bulk_load::load_imported, error::sql, sha256_hex,
+};
 
 /// The longest source number kept, in bytes.
 const MAX_NUMBER_BYTES: usize = 64;
-const NUMBER_ID_DOMAIN: &str = "wordledger.migration.number.v1";
 
 /// Where an opaque payload's bytes are kept: the content store of the dataset
 /// being staged. The composition implements it with its own content writer.
@@ -67,6 +67,8 @@ impl std::fmt::Debug for ImportPayload {
 /// A legal number of the source, kept as it was written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LegacyNumber {
+    /// The stored number's id, which an invoice of the batch may refer to.
+    pub id: RecordId,
     pub kind: DocumentKind,
     pub number: String,
 }
@@ -80,6 +82,7 @@ pub struct ImportBatch {
     pub payloads: Vec<ImportPayload>,
     pub skipped: Vec<SkipLine>,
     pub numbers: Vec<LegacyNumber>,
+    pub records: ImportedRecords,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -167,9 +170,14 @@ fn load(
         tx.record_skip(run, line)?;
     }
     for number in &batch.numbers {
-        keep_number(tx, run, number, batch.run.created_at, audit_seq)?;
+        keep_number(tx, number, batch.run.created_at, audit_seq)?;
     }
-    Ok(())
+    load_imported(
+        tx.connection(),
+        &batch.records,
+        batch.run.created_at,
+        audit_seq,
+    )
 }
 
 fn register_blob(tx: &SqliteBusinessTx<'_>, entry: &ImportPayload, at: UtcTimestamp) -> Result<()> {
@@ -187,7 +195,6 @@ fn register_blob(tx: &SqliteBusinessTx<'_>, entry: &ImportPayload, at: UtcTimest
 /// Stores the number as it was written and keeps internal allocation clear of it.
 fn keep_number(
     tx: &SqliteBusinessTx<'_>,
-    run: MigrationRunId,
     number: &LegacyNumber,
     at: UtcTimestamp,
     audit_seq: AuditSeq,
@@ -211,7 +218,7 @@ fn keep_number(
                 period_key, value, allocated_at, audit_seq)
              VALUES (?1, ?2, ?3, ?4, NULL, NULL, NULL, ?5, ?6)",
             params![
-                number_id(run, number).to_string(),
+                number.id.to_string(),
                 number.kind.code(),
                 text,
                 NumberOrigin::Legacy.code(),
@@ -243,22 +250,4 @@ fn move_series_past(tx: &SqliteBusinessTx<'_>, text: &str) -> Result<()> {
         )
         .map_err(sql)?;
     Ok(())
-}
-
-/// Derived from the run and the number, so a retried load names the same row.
-fn number_id(run: MigrationRunId, number: &LegacyNumber) -> RecordId {
-    let mut hasher = Sha256::new();
-    for part in [
-        NUMBER_ID_DOMAIN,
-        &run.0.to_string(),
-        number.kind.code(),
-        &number.number,
-    ] {
-        hasher.update(u64::try_from(part.len()).unwrap_or(u64::MAX).to_be_bytes());
-        hasher.update(part.as_bytes());
-    }
-    let digest = hasher.finalize();
-    let mut bytes = [0_u8; 16];
-    bytes.copy_from_slice(&digest[..16]);
-    RecordId::from_bytes(bytes)
 }

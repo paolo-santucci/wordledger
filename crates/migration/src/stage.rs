@@ -238,12 +238,20 @@ pub enum StageError {
     Overflow {
         currency: String,
     },
+    /// The invoice in this row (counted from 1) repeats a document number.
+    RepeatedNumber {
+        table: String,
+        row: usize,
+    },
+    /// A record could not be built; no value of it is named.
+    Record,
 }
 
 impl StageError {
     pub fn backend_error(&self) -> BackendError {
         match self {
             Self::Mapping(error) => error.backend_error(),
+            Self::RepeatedNumber { .. } => BackendError::Conflict,
             _ => BackendError::InvalidValue,
         }
     }

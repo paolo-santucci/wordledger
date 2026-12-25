@@ -17,7 +17,7 @@ use wl_backend_api::{
     SourceEncoding, SourceFileInfo,
 };
 use wl_domain::finance::codes::DocumentKind;
-use wl_domain::{RecordId, UtcTimestamp};
+use wl_domain::{ImportedRecords, RecordId, UtcTimestamp};
 use wl_persistence::import_load::{
     ContentSink, ImportBatch, ImportOutcome, ImportPayload, LegacyNumber, import_load,
 };
@@ -162,9 +162,11 @@ fn batch() -> ImportBatch {
             count: 3,
         }],
         numbers: vec![LegacyNumber {
+            id: id(41),
             kind: DocumentKind::Invoice,
             number: "A-17".into(),
         }],
+        records: ImportedRecords::default(),
     }
 }
 
@@ -317,6 +319,7 @@ fn fr_mig_05_legacy_number_is_preserved_and_internal_allocation_never_equals_it(
     let mut content = Content::default();
     let mut staged = batch();
     staged.numbers.push(LegacyNumber {
+        id: id(42),
         kind: DocumentKind::Invoice,
         number: "IV-0020".into(),
     });

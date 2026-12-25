@@ -9,8 +9,9 @@ use wl_backend_api::{
     AccessMode, BackendError, CapabilityClass as C, ConsequenceCode, CountLine, Discrepancy,
     Exposure as E, Inventory, MAX_MIGRATION_BYTES, MAX_SOURCE_NAME_BYTES, MappingReport,
     MigrationRunId, MigrationSkipReason, MigrationSource, OperationId, ReconciliationReport,
-    RecordId, RecordKind, RevisionRule, Signoff, SkipLine, SourceEncoding, SourceFile,
-    SourceFileInfo, TableDisposition, TableMapping, TotalLine, UserChosenPath,
+    RecordId, RecordKind, ReviewLine, ReviewReason, RevisionRule, Signoff, SkipLine,
+    SourceEncoding, SourceFile, SourceFileInfo, TableDisposition, TableMapping, TotalLine,
+    UserChosenPath,
 };
 
 fn id(byte: u8) -> RecordId {
@@ -334,12 +335,18 @@ fn fr_mig_02_reports_hold_codes_counts_and_names_only() {
             reason: MigrationSkipReason::MailCredential,
             count: 1,
         }],
+        review: vec![ReviewLine {
+            table: "invoices".to_owned(),
+            reason: ReviewReason::MissingRate,
+            count: 3,
+        }],
     };
     assert!(report.has_discrepancies());
     let json = serde_json::to_value(&report).expect("a report");
     assert_eq!(json["run"], "09".repeat(16));
     assert_eq!(json["discrepancies"][1]["kind"], "total");
     assert_eq!(json["skipped"][0]["reason"], "mail_credential");
+    assert_eq!(json["review"][0]["reason"], "missing_rate");
     let clean = ReconciliationReport {
         discrepancies: vec![],
         ..report
