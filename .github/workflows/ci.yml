@@ -183,7 +183,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-v2-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-dev-
 
@@ -223,6 +223,14 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+      # The tests build these two on their own, which selects other features for
+      # the dependencies than a workspace build: cache that set as well.
+      - name: Build the executables that tests build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo build --locked -p wordledger-render-worker
+          cargo build --locked -p wordledger-cli
+
       # Checkouts have new file times, so cargo rebuilds the workspace crates
       # anyway: the cache holds the dependencies only.
       - name: Drop the workspace crates from the cache
@@ -237,7 +245,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-v2-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
 
   native:
     name: Native (${{ matrix.os }}, ${{ matrix.group }})
@@ -355,7 +363,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-v2-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-dev-
 
@@ -446,7 +454,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-v2-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-dev-
 
@@ -642,7 +650,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-v2-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-dev-
 

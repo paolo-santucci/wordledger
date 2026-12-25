@@ -32,6 +32,11 @@ class Shares(unittest.TestCase):
         self.assertEqual(sorted(everything), sorted(TARGETS))
         self.assertEqual(len(everything), len(set(everything)))
 
+    def test_targets_of_one_name_stay_in_one_share(self):
+        shares = shards.split(TARGETS + [("wl-documents", "records")])
+        self.assertIn(("wl-documents", "records"), shares["unit"])
+        self.assertNotIn("records", [name for _, name in shares["core"]])
+
     def test_a_named_target_that_vanished_fails_the_run(self):
         with self.assertRaises(SystemExit):
             shards.split([("wl-backend-local", "recovery")])
@@ -57,15 +62,16 @@ class Shares(unittest.TestCase):
 
     def test_core_runs_the_targets_that_no_share_names(self):
         light = " ".join(shards.commands("core", TARGETS)[-1])
-        self.assertIn("-p wl-backend-local --test recovery", light)
-        self.assertIn("-p wordledger-cli --test proposals", light)
+        self.assertIn("--workspace", light)
+        self.assertIn("--test recovery", light)
+        self.assertIn("--test proposals", light)
         self.assertNotIn("mode_matrix", light)
         self.assertNotIn("m5_mc02", light)
 
     def test_each_heavy_share_runs_only_its_targets(self):
         build, command = shards.commands("heavy-a", TARGETS)
         self.assertEqual(build[:2], ["cargo", "build"])
-        self.assertEqual(command[-4:], ["-p", "wl-backend-local", "--test", "mode_matrix"])
+        self.assertEqual(command[-3:], ["--workspace", "--test", "mode_matrix"])
 
 
 if __name__ == "__main__":

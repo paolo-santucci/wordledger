@@ -63,9 +63,12 @@ def split(targets):
 
 
 def selection(pairs):
-    args = []
-    for package, name in pairs:
-        args += ["-p", package, "--test", name]
+    """Targets by name across the workspace: with `-p` cargo would choose other
+    features for the dependencies and compile them again. `split` puts every
+    target of one name in the same share, so a name selects nothing else."""
+    args = ["--workspace"]
+    for name in sorted({name for _, name in pairs}):
+        args += ["--test", name]
     return args
 
 
