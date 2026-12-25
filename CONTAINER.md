@@ -95,12 +95,12 @@ airtight-box wordledger --image ghcr.io/paolo-santucci/wordledger:latest \
 
 airtight-box --enter wordledger
 gh auth login && gh auth setup-git      # the repository is private
-wordledger-bootstrap --clone            # clones bootstrap/walking-skeleton into ~/wordledger
+wordledger-bootstrap --clone            # clones main into ~/wordledger
 cd ~/wordledger
 ./scripts/test.sh linux
 ```
 
-- **Home:** `/home/wordlegger` inside the container,
+- **Home:** `/home/wordledger` inside the container,
   `~/airtight-home/wordledger` on the host. With `--home-mode shared` you can
   open the checkout from the host as your own files. The crate cache, the
   Wine prefix and, once accepted, the SDK/CRT cache live there and survive a
@@ -121,7 +121,7 @@ cd ~/wordledger
 Rootless Podman, with your checkout on the host mounted into the container:
 
 ```bash
-git clone --branch bootstrap/walking-skeleton https://github.com/paolo-santucci/wordledger.git
+git clone https://github.com/paolo-santucci/wordledger.git
 cd wordledger
 podman run -d --name wordledger --init \
     --userns=keep-id:uid=1000,gid=1000 \
@@ -183,7 +183,7 @@ any time, for example after the checkout changes.
 | --- | --- |
 | git identity | Asks for `user.name` and `user.email` if they are missing; sets `init.defaultBranch=main` and `core.editor=vim` only when unset |
 | GitHub CLI | Uses `GH_TOKEN`/`GITHUB_TOKEN` if set, otherwise runs `gh auth login` and `gh auth setup-git` (needed to clone the private repository) |
-| Checkout | Finds the checkout (current directory, `/workspace`, `~/wordledger`) or clones `bootstrap/walking-skeleton` with `--clone[=DIR]` |
+| Checkout | Finds the checkout (current directory, `/workspace`, `~/wordledger`) or clones `main` with `--clone[=DIR]` |
 | safe.directory | Marks the checkout safe only if git refuses it (owned by another uid) |
 | Microsoft licence | Chooses the set-up mode: **linux** (`--linux-only`), **wine** (default: Wine prefix and Lavapipe, no Microsoft download) or **full** (Windows cross toolchain). Full needs your acceptance: recorded earlier, given with `--accept-sdk-license`, or answered `y` at the prompt in a terminal. It is never implied |
 | Crate cache | Copies the image's seed into `~/.cargo`, then `cargo fetch --locked` for both targets if the checkout added crates |
@@ -198,7 +198,7 @@ wordledger-bootstrap [options]
   --interactive        prompt even when stdin does not look like a terminal
   --repo DIR           the checkout
   --clone[=DIR]        clone the repository into DIR (default ~/wordledger),
-                       branch bootstrap/walking-skeleton
+                       branch main
   --linux-only         native Linux only: no Wine prefix, no Windows toolchain
   --accept-sdk-license accept the Microsoft SDK/CRT terms and set up the
                        Windows (MSVC) cross toolchain
