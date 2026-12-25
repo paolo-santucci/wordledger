@@ -1,6 +1,6 @@
 //! The TO3000 migration reads and the stage of a source set. Signoff and
-//! abandon are the graphical interface's alone and are exempt. The source is one
-//! synthetic file the bundled mapping sheet knows; no request holds a path.
+//! abandon are the graphical interface's alone and are exempt. The source is
+//! synthetic files the bundled mapping sheet knows; no request holds a path.
 
 use wl_backend_api::{
     MigrationBackend, MigrationRunId, MigrationSource, OperationStage, ProgressSink, SourceFile,
@@ -14,13 +14,28 @@ impl ProgressSink for Quiet {
     fn stage(&self, _: OperationStage) {}
 }
 
-/// One client table, in the bundled sheet's own table name and columns.
+/// The client table and the two it reads names through, in the bundled sheet's
+/// own table names and columns.
 fn source() -> MigrationSource {
-    let bytes = b"id;name;vat_number;created\nC-0001;Synthetic Client;SYN-0000-0001;01/01/2019\n";
-    MigrationSource::Inline(vec![SourceFile {
-        name: "clients.csv".to_owned(),
+    let files: [(&str, &[u8]); 3] = [
+        (
+            "CLIENTS.csv",
+            include_bytes!("../../../../../tests/fixtures/to30005d/CLIENTS.csv"),
+        ),
+        (
+            "CURR.csv",
+            include_bytes!("../../../../../tests/fixtures/to30005d/CURR.csv"),
+        ),
+        (
+            "COUNTRIES.csv",
+            include_bytes!("../../../../../tests/fixtures/to30005d/COUNTRIES.csv"),
+        ),
+    ];
+    let files = files.into_iter().map(|(name, bytes)| SourceFile {
+        name: name.to_owned(),
         bytes: bytes.to_vec(),
-    }])
+    });
+    MigrationSource::Inline(files.collect())
 }
 
 /// A source that holds no file at all.
