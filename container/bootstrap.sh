@@ -4,7 +4,7 @@
 # container/bootstrap.sh — installed as `wordledger-bootstrap`. Sets up what
 # the image cannot carry (container/common/RULES.md, section 6). The common
 # steps (git identity, GitHub CLI, checkout or --clone on branch
-# bootstrap/walking-skeleton, safe.directory, smoke test, summary) come from
+# main, safe.directory, smoke test, summary) come from
 # container/common/lib/bootstrap.sh; this file adds WordLedger's:
 #
 #   - the Microsoft SDK/CRT licence: the Windows (MSVC) cross toolchain is set
@@ -25,8 +25,8 @@
 
 CC_PROJECT=wordledger
 CC_REPO_URL="${WORDLEDGER_REPO_URL:-https://github.com/paolo-santucci/wordledger.git}"
-# The branch the walking skeleton lives on; a clone checks it out.
-CC_REPO_BRANCH="${WORDLEDGER_REPO_BRANCH:-bootstrap/walking-skeleton}"
+# The development branch; a clone checks it out.
+CC_REPO_BRANCH="${WORDLEDGER_REPO_BRANCH:-main}"
 CC_ROOT="${CC_ROOT:-/usr/local/lib/common-container}"
 
 cc_is_checkout() {
