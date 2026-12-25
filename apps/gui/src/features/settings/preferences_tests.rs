@@ -272,7 +272,7 @@ fn fr_i18n_01_language_persisted() {
     let mut window = Window::new();
     assert_eq!(window.app.language, Language::It);
 
-    window.click("English", accesskit::Role::RadioButton);
+    window.choose("Lingua dell'interfaccia", "English");
 
     // The choice goes to the preference store once; the window waits for it.
     assert_eq!(window.language_commands(), [Language::En]);
@@ -288,7 +288,7 @@ fn fr_i18n_01_language_persisted() {
 #[test]
 fn fr_i18n_01_a_refused_write_keeps_the_language_and_says_so() {
     let mut window = Window::new();
-    window.click("English", accesskit::Role::RadioButton);
+    window.choose("Lingua dell'interfaccia", "English");
     window.language_commands();
 
     let refused = Failure::Backend(BackendError::Storage);
@@ -465,17 +465,6 @@ impl Window {
         let (_, node) = nodes.iter().find(|(node, _)| node == id).expect(combo);
         node.value().unwrap_or_default().to_owned()
     }
-
-    fn checked(&self, radio: &str) -> bool {
-        let found = self.frames.named(radio);
-        let (id, _) = found
-            .iter()
-            .find(|(_, role)| *role == accesskit::Role::RadioButton)
-            .expect(radio);
-        let nodes = &self.frames.tree().nodes;
-        let (_, node) = nodes.iter().find(|(node, _)| node == id).expect(radio);
-        node.toggled() == Some(accesskit::Toggled::True)
-    }
 }
 
 #[test]
@@ -551,16 +540,33 @@ fn fr_34_a_refused_theme_stays_off_and_can_be_chosen_again() {
 }
 
 #[test]
-fn fr_37_the_page_and_the_footer_share_one_language() {
-    let mut window = Window::preferences();
+fn fr_37_the_ready_window_chooses_the_language_on_the_preferences_page_only() {
+    let mut window = Window::new();
+    window.receive(ready(None));
+    window.app.leave(Leave::To(Route::Home));
+    window.settle();
 
+    for radio in ["Italiano", "English"] {
+        let radios = window.frames.named(radio);
+        assert!(
+            radios
+                .iter()
+                .all(|(_, role)| *role != accesskit::Role::RadioButton),
+            "{radio}"
+        );
+    }
+    let combos = window.frames.named("Lingua dell'interfaccia");
+    assert!(
+        combos
+            .iter()
+            .all(|(_, role)| *role != accesskit::Role::ComboBox)
+    );
+
+    let mut window = Window::preferences();
     window.choose("Lingua dell'interfaccia", "English");
 
     assert_eq!(window.language_commands(), [Language::En]);
     assert!(window.disabled("Lingua dell'interfaccia", accesskit::Role::ComboBox));
-    assert!(window.disabled("Italiano", accesskit::Role::RadioButton));
-    assert_eq!(window.selected("Lingua dell'interfaccia"), "English");
-    assert!(window.checked("English"));
     assert_eq!(window.app.language, Language::It);
 
     window.receive(Event::Preference(Preference::Language(
@@ -570,26 +576,67 @@ fn fr_37_the_page_and_the_footer_share_one_language() {
 
     assert_eq!(window.app.language, Language::En);
     assert_eq!(window.selected("Interface language"), "English");
-    assert!(window.checked("English"));
     assert!(window.language_commands().is_empty());
 }
 
 #[test]
-fn fr_37_a_footer_choice_shows_on_the_page_and_a_refusal_keeps_both() {
-    let mut window = Window::preferences();
+fn fr_37_a_startup_choice_shows_on_the_page_and_a_refusal_keeps_it() {
+    let mut window = Window::new();
+    let combos = window.frames.named("Lingua dell'interfaccia");
+    assert!(
+        combos
+            .iter()
+            .any(|(_, role)| *role == accesskit::Role::ComboBox)
+    );
+    let radios = window.frames.named("English");
+    assert!(
+        radios
+            .iter()
+            .all(|(_, role)| *role != accesskit::Role::RadioButton)
+    );
 
-    window.click("English", accesskit::Role::RadioButton);
-    assert_eq!(window.language_commands(), [Language::En]);
-    assert_eq!(window.selected("Lingua dell'interfaccia"), "English");
-
+    window.choose("Lingua dell'interfaccia", "English");
     window.receive(Event::Preference(Preference::Language(
         Language::En,
         Err(refusal()),
     )));
 
+    assert_eq!(window.language_commands(), [Language::En]);
     assert_eq!(window.selected("Lingua dell'interfaccia"), "Italiano");
-    assert!(window.checked("Italiano"));
     assert!(window.shows("Impossibile salvare la lingua"));
+
+    window.choose("Lingua dell'interfaccia", "English");
+    window.receive(Event::Preference(Preference::Language(
+        Language::En,
+        Ok(()),
+    )));
+    // The stored language read with the dataset is the one just stored.
+    let Event::Loaded { status, .. } = ready(None) else {
+        unreachable!("ready is a Loaded event")
+    };
+    window.receive(Event::Loaded {
+        generation: 0,
+        language: Some(Language::En),
+        format_region: None,
+        theme: None,
+        status,
+    });
+    window.app.leave(Leave::To(Route::Settings));
+    window.settle();
+    window.click("Preferences", accesskit::Role::Button);
+
+    assert_eq!(window.selected("Interface language"), "English");
+}
+
+#[test]
+fn fr_37_the_settings_note_names_preferences_as_the_place_of_the_language() {
+    let mut window = Window::new();
+    window.receive(ready(None));
+    window.app.leave(Leave::To(Route::Settings));
+    window.settle();
+
+    assert!(window.shows("La lingua dell'interfaccia si sceglie in Preferenze"));
+    assert!(!window.shows("in alto nella finestra"));
 }
 
 #[test]

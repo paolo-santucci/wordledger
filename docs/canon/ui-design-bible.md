@@ -13157,3 +13157,22 @@ The V93 shortcuts list is read-only and **generated from the registry**: the sam
 Sorting is done by the backend (AM-05). A list that the backend does not sort draws C38 to C42 with **no sort arrow, no click-to-sort and no group menu**, in the header and in the header menu alike. No list sorts or groups only the rows it has loaded. Everything else in AM-05 and AM-14 applies to it: virtualized rows, selection by row ID shown by the `selection` fill and a leading mark, the focus outline, keyboard row navigation, column widths and the footer. Lists that the backend sorts keep their sort arrow, header menu and grouping.
 
 The reference of AM-05 to the legacy grid source (22.1) is retired: the shared grid is the only grid, and the legacy one is to be removed.
+
+## 25. UI-CANON-0.10 amendment (owner request of 24 December 2026)
+
+**Status: PROPOSED.** Waiting for formal ratification (OQ-03), like sections 22 to 24. AM-20 records the owner's request to move the interface language choice out of the main view into Preferences and to make it a combo box. Sections 1 to 24 are not edited. Nothing here adds a token, a product scope or a requirement.
+
+<a id="am-20"></a>
+#### AM-20 Interface language choice (AM-16, C02, V31, V55; I18N-01)
+
+This supersedes two statements of AM-16: that the status footer holds the language choice, and that the startup and recovery pages keep that choice as before.
+
+| Place | Behaviour |
+|---|---|
+| Status footer of the ready window (C02) | Backup health, database kind and last verified backup only. No language control. Tab still runs sidebar, header, page, footer |
+| Preferences (V31) | The "Interface language" row is where the ready window chooses the language: a C18 finite choice |
+| Startup, recovery and overlay pages (V55 and the pages shown before a dataset is ready) | These pages cannot reach Preferences, so they keep the choice at the top, under the product title: the visible label "Interface language" and the same C18 combo box. This is the component of the V55 "Interface language" row |
+
+Both places offer one list of languages, each named in itself, and share one stored choice. The control is disabled while a write is pending; a refused write keeps the language in force and says why under the control. A further language is a further option of the same control, with no change of layout.
+
+Where a mockup of sections 1 to 21 shows another language control, this amendment overrules it. The images are not redrawn.

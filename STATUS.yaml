@@ -1,7 +1,7 @@
 schema-version: 2
-last-updated: "2026-12-24T12:00:00+00:00"
+last-updated: "2026-12-25T01:31:32+00:00"
 active-plan: null
-last-plan: docs/plans/archive/sp-20261221-ui-canon-compliance-plan.md
+last-plan: docs/plans/archive/qp-20261224-language-selector-preferences.md
 
 short-plan:
   feature: null
@@ -65,33 +65,34 @@ pending-consolidation: []
 
 recently-completed:
   - date: 2026-12-24
-    summary: "PR 26 opened: grid header and footer fixes, form caption spacing, sweep editor scenes (CI pending at the time of writing)"
+    summary: "PR 27 opened: desktop colour scheme read from the XDG settings portal; app ID renamed to com.paolosantucci.WordLedger"
+  - date: 2026-12-24
+    summary: "PR 26 merged: grid header and footer fixes, form caption spacing, sweep editor scenes"
   - date: 2026-12-23
     summary: "CI speed-ups merged (PRs 22, 23, 24, 25): TO3000 migration guide and gap report, docs-only skip, legacy names, test shares"
   - date: 2026-12-22
     summary: "Plan B UI canon compliance merged (PR 19); application renamed to WordLedger (PR 21); app icon (PR 20)"
   - date: 2026-12-21
     summary: "Plan A canon defects fixed and merged (PR 18)"
-  - date: 2026-12-17
-    summary: "Development container: Typst 0.14.2, official sqlite3 and PyYAML added, crate seed fixed (PR 9 merged)"
 
 in-progress:
-  - title: PR 26 grid, form and sweep fixes awaiting CI
-    state: Two commits on fix/ui-grid-form-alignment; local gates green (GUI 1461 passed, 0 failed, 2 ignored). Windows and hosted CI not yet seen.
-    touched: [apps/gui/src/widgets/grid, apps/gui/src/widgets/form.rs, apps/gui/src/sweep, apps/gui/src/app.rs, apps/gui/src/shell/keys_scan_tests.rs]
-    next-step: Check the PR 26 CI result and merge when green (owner merges).
-    blocker: infra-ops Bash policy denies git writes; the main session ran them after owner approval.
+  - title: Language selector moved out of the status footer
+    state: Built and locally verified; PR opened from its own branch. Startup and recovery pages keep the combo. heavy-a/b left to CI.
+    touched: [apps/gui/src/app.rs, apps/gui/src/features/settings/preferences.rs, locales]
+    next-step: Wait for CI, check the Flatpak in a real window, then merge.
+    blocker: null
 
 next-steps:
+  - "Owner: ratify UI canon amendment 0.10 (AM-20, language choice) and review the new Italian language note."
+  - "Owner: confirm the GUI's direct zbus dependency (architecture allowlist change in PR 27) or ask for it to go through the backend."
+  - "Owner: copy the profile from ~/.var/app/io.github.paolosantucci.WordLedger to the com.paolosantucci.WordLedger sandbox, or uninstall the former app."
   - "Owner: native Italian review of the Lavoro rename (sentences where both senses of lavoro meet) and the 45 identical it/en entries."
   - "Owner: review the unviewed sweep PNGs (only about 15 of 216, plus editors, were seen) and the visible cell truncations; confirm the 56pt module rail width."
   - "Run the new editor sweep scenes at 900x640 and in Italian; only 1440x900 English was checked."
   - "Decide the disposition of the 125 CANON GAP markers in apps and crates."
   - "Decide whether a search hit on the same module with a dirty draft should show the V43 dialog."
-  - "CJK in PDFs and previews (render worker) stays a known issue, see README."
   - "Owner: release decision (AGPL-3.0-or-later; packaging stays not-releasable) and UI canon ratification of amendment 0.9."
   - "Provide the sanitized TO3000 5D dataset, Italian reviewer and Windows 11 machine for M7."
-  - "Fix or relax the infra-ops Bash policy so git writes can be delegated."
 
 known-issues:
   - severity: warning

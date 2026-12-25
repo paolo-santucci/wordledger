@@ -553,9 +553,9 @@ msgctxt "settings.preferences.explanation"
 msgid "These choices are stored on this computer, apart from your business data. Each one is independent of the others."
 msgstr "Queste scelte sono salvate su questo computer, separate dai dati dell'attività. Ciascuna è indipendente dalle altre."
 
-msgctxt "settings.preferences.language_note"
-msgid "The interface language is chosen with the selector at the top of the window. It is stored now and applies in full after the application is restarted."
-msgstr "La lingua dell'interfaccia si sceglie con il selettore in alto nella finestra. Viene salvata subito e si applica per intero dopo il riavvio dell'applicazione."
+msgctxt "settings.preferences.language_place"
+msgid "The interface language is chosen in Preferences, or at the top of the startup and recovery pages. It is stored now and applies in full after the application is restarted."
+msgstr "La lingua dell'interfaccia si sceglie in Preferenze, oppure in alto nelle pagine di avvio e di recupero. Viene salvata subito e si applica per intero dopo il riavvio dell'applicazione."
 
 msgctxt "settings.preferences.client_note"
 msgid "The document language of a client and the currency are set on the client, not here."

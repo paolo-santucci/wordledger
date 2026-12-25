@@ -48,7 +48,9 @@ DEFAULT_PLURAL_FORMS = 2
 LANGUAGES = ("it", "en", "pot")
 IDENTITY_BASELINE = REPOSITORY / "tests/fixtures/plan-b-baseline/catalog-identity.json"
 # Baseline contexts that a task removed on purpose.
-REMOVED_CONTEXTS = frozenset({"shell.grid.loaded", "help.topic.settings"})
+REMOVED_CONTEXTS = frozenset(
+    {"shell.grid.loaded", "help.topic.settings", "settings.preferences.language_note"}
+)
 CFG_TEST = re.compile(r"#\[cfg\(test\)\]")
 RUST_TOKEN = re.compile(r"""//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|[;{}]|\bmod\b""")
 DYNAMIC_PREFIX = re.compile(r"((?:[a-z][a-z0-9_]*\.)+)\{[^{}]*\}")

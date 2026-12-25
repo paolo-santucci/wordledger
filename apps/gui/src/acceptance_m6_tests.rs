@@ -51,11 +51,14 @@ fn edit_a_job(window: &mut Window) {
 
 fn change_the_language(window: &mut Window) {
     let target = other(window.language);
-    let radio = match target {
-        Language::It => "app.language.italian",
-        Language::En => "app.language.english",
+    let option = match target {
+        Language::It => window.tr("app.language.italian"),
+        Language::En => window.tr("app.language.english"),
     };
-    window.press(radio);
+    window.go(Route::Settings);
+    window.press("settings.preferences.open");
+    window.press("settings.preferences.language");
+    window.press_named(&option);
 }
 
 #[test]

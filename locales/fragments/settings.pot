@@ -553,8 +553,8 @@ msgctxt "settings.preferences.explanation"
 msgid "These choices are stored on this computer, apart from your business data. Each one is independent of the others."
 msgstr ""
 
-msgctxt "settings.preferences.language_note"
-msgid "The interface language is chosen with the selector at the top of the window. It is stored now and applies in full after the application is restarted."
+msgctxt "settings.preferences.language_place"
+msgid "The interface language is chosen in Preferences, or at the top of the startup and recovery pages. It is stored now and applies in full after the application is restarted."
 msgstr ""
 
 msgctxt "settings.preferences.client_note"
