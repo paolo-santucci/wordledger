@@ -3,14 +3,14 @@
 use std::collections::BTreeMap;
 
 use wl_backend_api::ReviewReason;
-use wl_domain::finance::codes::{Completeness, LegRole, SettlementKind};
+use wl_domain::finance::codes::{Completeness, DifferenceKind, LegRole, SettlementKind};
 use wl_domain::finance::{Ledger, LedgerEntry, LedgerSide, settlement_difference};
 use wl_domain::{
     AllocationRow, CivilDate, CodeSet, FinCashRow, FinSettlementLegRow, FinSettlementRow, Money,
     PaymentRow, RecordId, cumulative_share,
 };
 
-use super::finance::{Evidence, Invoice, Place};
+use super::finance::{Evidence, Invoice, ORIGIN, Place};
 use super::row::Row;
 use super::{Converter, refused};
 use crate::stage::{StageError, derive_id};
@@ -59,7 +59,7 @@ impl<'a> Converter<'a> {
     pub(super) fn payments(&mut self) -> Result<(), StageError> {
         let mut links: BTreeMap<&str, Vec<Row<'a>>> = BTreeMap::new();
         for row in self.rows("payment_link") {
-            match row.text("payment_source_id") {
+            match row.reference("payment_source_id") {
                 Some(payment) => links.entry(payment).or_default().push(row),
                 None => self.review.leave_out(&row, ReviewReason::MissingReference),
             }
@@ -109,6 +109,7 @@ impl<'a> Converter<'a> {
                     .leave_out(&link.row, ReviewReason::LinkNotLoaded);
             }
         }
+        self.phantom_settlements()?;
         for held in cash.values() {
             let seq = u32::try_from(held.entries.len()).map_err(refused)?;
             self.records.business.finance.payments[held.position].ledger_seq = seq;
@@ -128,7 +129,7 @@ impl<'a> Converter<'a> {
             .map(|client| (client.id, client.currency));
         let settled = links
             .iter()
-            .find_map(|link| self.invoices.get(link.text("invoice_source_id")?))
+            .find_map(|link| self.invoices.get(link.reference("invoice_source_id")?))
             .and_then(|invoice| Some((invoice.client, invoice.total?.currency())));
         let Some((client, fallback)) = named.or(settled) else {
             self.review.leave_out(row, ReviewReason::MissingReference);
@@ -149,7 +150,7 @@ impl<'a> Converter<'a> {
     fn settles_only_read_only(&self, links: &[Row<'_>], client: RecordId) -> bool {
         !links.is_empty()
             && links.iter().all(|link| {
-                link.text("invoice_source_id")
+                link.reference("invoice_source_id")
                     .and_then(|key| self.invoices.get(key))
                     .is_some_and(|i| i.place == Place::ReadOnly && i.client == client)
             })
@@ -227,7 +228,7 @@ impl<'a> Converter<'a> {
         });
         for link in links {
             let invoice = link
-                .text("invoice_source_id")
+                .reference("invoice_source_id")
                 .and_then(|key| self.invoices.get(key));
             let settled = link.money("amount", Some(amount.currency()), &mut self.review);
             let (Some(invoice), Some(settled)) = (invoice, settled) else {
@@ -260,7 +261,7 @@ impl<'a> Converter<'a> {
     ) -> Result<bool, StageError> {
         let amount = link.money("amount", Some(cash.amount.currency()), &mut self.review);
         let invoice = link
-            .text("invoice_source_id")
+            .reference("invoice_source_id")
             .and_then(|key| self.invoices.get_mut(key))
             .filter(|invoice| invoice.client == cash.client);
         let (Some(amount), Some(invoice)) = (amount, invoice) else {
@@ -332,6 +333,84 @@ impl<'a> Converter<'a> {
         Ok(true)
     }
 
+    /// The part of an invoice the source settled without a payment. It counts
+    /// after the payments: only then is what it closes known.
+    fn phantom_settlements(&mut self) -> Result<(), StageError> {
+        for row in self.rows("invoice") {
+            let Some(invoice) = self.invoices.get_mut(&row.staged.key) else {
+                continue;
+            };
+            let (Place::Posted(_), Some(total), Some(issue_on)) =
+                (invoice.place, invoice.total, invoice.issue_on)
+            else {
+                self.keep_adjustment(&row);
+                continue;
+            };
+            let Some(posted) = row
+                .money("adjust_total", Some(total.currency()), &mut self.review)
+                .filter(|posted| posted.minor() != 0)
+            else {
+                continue;
+            };
+            let document =
+                Ledger::new(LedgerSide::Document, total, invoice.base).map_err(refused)?;
+            let share = document.append(&invoice.entries, posted);
+            let (true, Ok(share)) = (posted.minor() > 0, share) else {
+                self.review
+                    .keep(&row, "adjust_total", ReviewReason::LinkNotLoaded);
+                continue;
+            };
+            invoice.entries.push(LedgerEntry {
+                amount: posted,
+                share,
+                active: true,
+            });
+            let kind = SettlementKind::LegacyPhantom;
+            let id = derive_id("legacy_phantom", &invoice.id.to_string());
+            let adjusted_on = row.date("adjusted_on", &mut self.review);
+            let finance = &mut self.records.business.finance;
+            finance.settlement_legs.push(FinSettlementLegRow {
+                id: derive_id(LegRole::Target.code(), &id.to_string()),
+                settlement_id: id,
+                role: LegRole::Target.code().to_owned(),
+                invoice_id: Some(invoice.id),
+                credit_note_id: None,
+                payment_id: None,
+                refund_id: None,
+                seq: u32::try_from(invoice.entries.len()).map_err(refused)?,
+                currency: posted.currency().code().as_str().to_owned(),
+                amount_minor: posted.minor(),
+                base_minor: share.map(Money::minor),
+            });
+            finance.settlements.push(FinSettlementRow {
+                id,
+                kind: kind.code().to_owned(),
+                client_id: invoice.client,
+                effective_on: adjusted_on.map_or(issue_on, |on| on.max(issue_on)),
+                base_currency: self.base.code().as_str().to_owned(),
+                difference_kind: DifferenceKind::NoDifference.code().to_owned(),
+                difference_minor: None,
+                implied_rate: None,
+                policy: ALLOCATION_POLICY.to_owned(),
+                reason: Some(
+                    row.owned("adjust_notes")
+                        .unwrap_or_else(|| ORIGIN.to_owned()),
+                ),
+                created_at: self.at,
+            });
+        }
+        Ok(())
+    }
+
+    /// An adjustment on an invoice that takes no settlement.
+    fn keep_adjustment(&mut self, row: &Row<'_>) {
+        let amount = row.decimal("adjust_total", &mut self.review);
+        if amount.is_some_and(|amount| amount != "0") {
+            self.review
+                .keep(row, "adjust_total", ReviewReason::LinkNotLoaded);
+        }
+    }
+
     /// Writes the ledger positions, and notes an invoice marked paid that the
     /// payments of the source leave open.
     fn close_invoices(&mut self) -> Result<(), StageError> {
@@ -348,7 +427,13 @@ impl<'a> Converter<'a> {
             let open = invoice
                 .total
                 .is_some_and(|total| i128::from(total.minor()) > settled);
-            if invoice.marked_paid && open {
+            let posted = row.money(
+                "settled_total",
+                invoice.total.map(Money::currency),
+                &mut self.review,
+            );
+            let short = posted.is_some_and(|posted| i128::from(posted.minor()) > settled);
+            if (invoice.marked_paid && open) || short {
                 self.review.note(&row, ReviewReason::PaidWithoutPayment);
             }
             let seq = u32::try_from(invoice.entries.len()).map_err(refused)?;

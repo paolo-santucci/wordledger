@@ -53,7 +53,8 @@ use wl_domain::{ImportedRecords, RecordId, UtcTimestamp};
 use wl_migration::decode::{DecodeOptions, SourceValue, decode_table};
 use wl_migration::dry_run::dry_run as engine_dry_run;
 use wl_migration::inventory::{detect_encoding, inventory as engine_inventory, verify_unchanged};
-use wl_migration::mapping::{ColumnMapping, Disposition, Mapping};
+use wl_migration::lookup::resolve_lookups;
+use wl_migration::mapping::{ColumnMapping, DecimalSeparator, Disposition, Mapping};
 use wl_migration::reconcile::{Summary, reconcile, summarize_source};
 use wl_migration::records::{convert, parse_review_code, review_code};
 use wl_migration::stage::{
@@ -229,6 +230,7 @@ fn read_text(path: &Path, limit: u64) -> Result<String> {
 fn mapping_sha256(mapping: &Mapping) -> String {
     let mut out = Vec::new();
     put(&mut out, &mapping.version.to_string());
+    put(&mut out, &format!("{:?}", mapping.decimal_separator));
     for table in &mapping.tables {
         put(&mut out, &table.source);
         match &table.target {
@@ -237,6 +239,12 @@ fn mapping_sha256(mapping: &Mapping) -> String {
             Disposition::Excluded(reason) => put(&mut out, &format!("excluded:{reason}")),
         }
         put(&mut out, &table.key.join("\u{1f}"));
+        for lookup in &table.lookups {
+            for part in [&lookup.name, &lookup.column, &lookup.table, &lookup.value] {
+                put(&mut out, part);
+            }
+            put(&mut out, lookup.parent.as_deref().unwrap_or(""));
+        }
         for column in &table.columns {
             put_column(&mut out, column);
         }
@@ -436,6 +444,7 @@ fn decode_inputs(
         stop_if_cancelled(cancel)?;
         inputs.push(decode_input(sheet, file, info)?);
     }
+    resolve_lookups(&sheet.mapping, &mut inputs).map_err(|error| error.backend_error())?;
     Ok(inputs)
 }
 
@@ -463,7 +472,7 @@ fn decode_input(sheet: &Sheet, file: &SourceFile, info: &SourceFileInfo) -> Resu
     Ok(StageInput {
         table,
         data,
-        locale: number_locale(delimiter)?,
+        locale: number_locale(&sheet.mapping, delimiter)?,
     })
 }
 
@@ -534,13 +543,18 @@ fn sniff_delimiter(bytes: &[u8], encoding: Encoding) -> u8 {
     if semicolons > commas { b';' } else { b',' }
 }
 
-/// A file written with ';' is read as the European export writes numbers
-/// (decimal comma, point for thousands); one written with ',' as ISO.
-fn number_locale(delimiter: u8) -> Result<NumberLocale> {
-    let locale = if delimiter == b';' {
-        NumberLocale::new(',', Some('.'))
+/// As the sheet says; otherwise a file written with ';' is read as the European
+/// export writes numbers (decimal comma, point for thousands) and one written
+/// with ',' as ISO.
+fn number_locale(mapping: &Mapping, delimiter: u8) -> Result<NumberLocale> {
+    let by_delimiter = if delimiter == b';' {
+        DecimalSeparator::Comma
     } else {
-        NumberLocale::new('.', None)
+        DecimalSeparator::Point
+    };
+    let locale = match mapping.decimal_separator.unwrap_or(by_delimiter) {
+        DecimalSeparator::Comma => NumberLocale::new(',', Some('.')),
+        DecimalSeparator::Point => NumberLocale::new('.', None),
     };
     locale.map_err(|_| BackendError::InvalidValue)
 }

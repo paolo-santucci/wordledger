@@ -21,7 +21,8 @@ fn column(source: &str, target: &str) -> Value {
         "posted_base" => {
             json!({"source": source, "target": target, "type": "money", "unit": "EUR"})
         }
-        "rate" | "price" | "words" => {
+        "rate" | "price" | "words" | "settled_total" | "credited_total" | "tax1_total"
+        | "tax1_value" | "discount1_total" | "discount1_value" => {
             json!({"source": source, "target": target, "type": "decimal"})
         }
         _ => json!({"source": source, "target": target, "type": "text"}),
@@ -44,6 +45,12 @@ fn target(name: &str) -> &str {
         "DUE" => "due_on",
         "PAID" => "paid_on",
         "FROM" => "valid_from",
+        "SETTLED" => "settled_total",
+        "CREDITED" => "credited_total",
+        "TAX" => "tax1_total",
+        "TAXP" => "tax1_value",
+        "DISC" => "discount1_total",
+        "DISCP" => "discount1_value",
         other => LOWER.iter().find(|l| l.to_uppercase() == other).unwrap(),
     }
 }
@@ -140,6 +147,35 @@ fn fr_mig_02_posted_amounts_are_kept_and_the_difference_is_an_adjustment() {
     let expected = [
         (("INVOICE", R::ConflictingRate), 1),
         (("INVOICE", R::TotalAdjusted), 1),
+    ];
+    assert_eq!(doubts(&conversion), BTreeMap::from(expected));
+}
+
+#[test]
+fn fr_mig_02_discounts_and_taxes_are_kept_only_when_they_give_the_posted_total() {
+    // I-1 writes the discount as its size and the tax as 0.22. The amounts of
+    // I-2 do not add up to 130.00, so they become one adjustment.
+    let conversion = case(&[
+        (
+            "job",
+            "ID;CLIENT;INVOICE;TITLE;WORDS;RATE;CUR\n\
+             J-1;C-1;I-1;Uno;1000;0,10;EUR\nJ-2;C-1;I-2;Due;1000;0,10;EUR\n",
+        ),
+        (
+            "invoice",
+            "ID;CLIENT;NO;CUR;TOTAL;ISSUED;DUE;DISC;DISCP;TAX;TAXP;SETTLED;CREDITED\n\
+             I-1;C-1;1;EUR;109,80;01/02/2020;01/03/2020;10,00;10;19,80;0,22;0;0\n\
+             I-2;C-1;2;EUR;130,00;01/02/2020;01/03/2020;10,00;10;19,80;0,22;30,00;20,00\n",
+        ),
+    ]);
+    let finance = &conversion.records.business.finance;
+    let mut amounts: Vec<Option<i64>> = finance.components.iter().map(|c| c.amount_minor).collect();
+    amounts.sort_unstable();
+    assert_eq!(amounts, [Some(-1000), Some(1980), Some(3000)]);
+    let expected = [
+        (("INVOICE", R::TotalAdjusted), 1),
+        (("INVOICE", R::PaidWithoutPayment), 1),
+        (("INVOICE", R::CreditNotLoaded), 1),
     ];
     assert_eq!(doubts(&conversion), BTreeMap::from(expected));
 }

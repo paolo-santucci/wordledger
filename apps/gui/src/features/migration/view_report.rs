@@ -218,6 +218,7 @@ fn review_label(reason: ReviewReason) -> &'static str {
         ReviewReason::LinkNotLoaded => "migration.doubt.link_not_loaded",
         ReviewReason::PaidWithoutPayment => "migration.doubt.paid_without_payment",
         ReviewReason::SupersededPrice => "migration.doubt.superseded_price",
+        ReviewReason::CreditNotLoaded => "migration.doubt.credit_not_loaded",
     }
 }
 

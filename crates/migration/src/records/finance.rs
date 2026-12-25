@@ -14,6 +14,7 @@ use wl_domain::{
     InvoiceLineRow, InvoiceRow, InvoiceStatus, Money, Quantity, Rate, RecordId, convert,
 };
 
+use super::components::PostedComponents;
 use super::parties::Party;
 use super::row::Row;
 use super::work::Job;
@@ -34,13 +35,32 @@ pub(super) const INVOICE: &[&str] = &[
     "issued_on",
     "due_on",
     "notes",
+    "discount1_total",
+    "discount1_value",
+    "discount1_label",
+    "discount2_total",
+    "discount2_value",
+    "discount2_label",
+    "tax1_total",
+    "tax1_value",
+    "tax1_label",
+    "tax2_total",
+    "tax2_value",
+    "tax2_label",
+    "expense_total",
+    "expense_label",
+    "adjust_total",
+    "adjusted_on",
+    "adjust_notes",
+    "settled_total",
+    "credited_total",
 ];
 
 /// The policy every posted invoice is calculated under; the posted totals of
 /// an import satisfy it because the adjustment closes any difference.
 const CALC_POLICY: &str = "fin-calc/1";
 /// What an adjustment, a void and a note made by the import are labelled with.
-const ORIGIN: &str = "TO3000";
+pub(super) const ORIGIN: &str = "TO3000";
 /// The longest document number kept, in bytes.
 const MAX_NUMBER_BYTES: usize = 64;
 const SINGLE: &str = "1";
@@ -90,6 +110,10 @@ struct Facts {
 struct Lines<'j> {
     jobs: Vec<&'j Job>,
     calculation: Calculation,
+    /// By position in the components the calculation was given.
+    labels: Vec<Option<String>>,
+    /// The amounts of the source do not explain its total.
+    adjusted: bool,
 }
 
 impl Converter<'_> {
@@ -133,7 +157,7 @@ impl Converter<'_> {
             self.invoice(&row, mine.map_or(&[], Vec::as_slice))?;
         }
         for row in self.rows("job") {
-            let named = row.text("invoice_source_id");
+            let named = row.reference("invoice_source_id");
             if named.is_some_and(|key| self.invoices.get(key).is_none()) {
                 self.review.note(&row, ReviewReason::LinkNotLoaded);
             }
@@ -165,13 +189,18 @@ impl Converter<'_> {
         for _ in billable.len()..jobs.len() {
             self.review.note(row, ReviewReason::LinkNotLoaded);
         }
-        let lines = lines(facts.currency, billable, total)?;
-        if !lines.calculation.components.is_empty() {
+        let components = PostedComponents::read(row, facts.currency, &mut self.review);
+        let lines = lines(facts.currency, billable, total, &components)?;
+        if lines.adjusted {
             self.review.note(row, ReviewReason::TotalAdjusted);
         }
         if let Some(total) = total {
             self.totals
                 .add_total(total.currency().code().as_str(), total.minor())?;
+        }
+        let credited = row.money("credited_total", Some(facts.currency), &mut self.review);
+        if credited.is_some_and(|credited| credited.minor() != 0) {
+            self.review.note(row, ReviewReason::CreditNotLoaded);
         }
         let draft = status == Some(InvoiceStatus::Draft) || self.flag(row, "final") == Some(false);
         let (Some(total), Some(issue_on), false) = (total, facts.issue_on, draft) else {
@@ -438,9 +467,12 @@ impl Converter<'_> {
             }
         }
         for (position, component) in (1_u32..).zip(&lines.calculation.components) {
-            finance
-                .components
-                .push(component_row(invoice_id, position, component));
+            finance.components.push(component_row(
+                invoice_id,
+                position,
+                component,
+                &lines.labels,
+            ));
         }
     }
 
@@ -543,15 +575,25 @@ fn lines<'j>(
     currency: Currency,
     jobs: Vec<&'j Job>,
     total: Option<Money>,
+    components: &PostedComponents,
 ) -> Result<Lines<'j>, StageError> {
     let amounts: Vec<Money> = jobs
         .iter()
         .map(|job| Money::from_minor(currency, job.amount_minor))
         .collect();
+    let posted = total.filter(|total| total.minor() > 0);
+    if let Some(explained) = posted.and_then(|total| components.explain(&amounts, total)) {
+        return Ok(Lines {
+            jobs,
+            calculation: explained.calculation,
+            labels: explained.labels,
+            adjusted: false,
+        });
+    }
     let sum = Money::checked_sum(currency, amounts.iter().copied()).map_err(refused)?;
-    let difference = match total {
-        Some(total) if total.minor() > 0 => total.checked_sub(sum).map_err(refused)?,
-        _ => Money::zero(currency),
+    let difference = match posted {
+        Some(total) => total.checked_sub(sum).map_err(refused)?,
+        None => Money::zero(currency),
     };
     let adjustment = (difference.minor() != 0).then_some(ComponentInput {
         kind: ComponentKind::Adjustment,
@@ -560,23 +602,36 @@ fn lines<'j>(
     });
     let calculation =
         calculate(currency, &amounts, None, adjustment.as_slice()).map_err(refused)?;
-    Ok(Lines { jobs, calculation })
+    Ok(Lines {
+        jobs,
+        adjusted: !calculation.components.is_empty(),
+        calculation,
+        labels: Vec::new(),
+    })
 }
 
 fn component_row(
     invoice_id: RecordId,
     position: u32,
     component: &CalculatedComponent,
+    labels: &[Option<String>],
 ) -> FinComponentRow {
+    let (percent, fixed_minor) = match component.value {
+        ComponentValue::Percent(percent) => (Some(percent.to_canonical_string()), None),
+        ComponentValue::Fixed(amount) => (None, Some(amount.minor())),
+    };
+    let label = component
+        .source
+        .and_then(|index| labels.get(index)?.clone());
     FinComponentRow {
-        id: derive_id("invoice_adjustment", &invoice_id.to_string()),
+        id: derive_id("invoice_component", &format!("{invoice_id}/{position}")),
         invoice_id: Some(invoice_id),
         credit_note_id: None,
         position,
         kind: component.kind.code().to_owned(),
-        label: ORIGIN.to_owned(),
-        percent: None,
-        fixed_minor: Some(component.amount.minor()),
+        label: label.unwrap_or_else(|| ORIGIN.to_owned()),
+        percent,
+        fixed_minor,
         taxable: component.taxable,
         basis_minor: Some(component.basis.minor()),
         amount_minor: Some(component.amount.minor()),

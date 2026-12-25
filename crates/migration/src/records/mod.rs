@@ -16,6 +16,7 @@
 //! The columns of each entity are listed in [`targets`]. No error, debug print
 //! or review line carries a cell value. No floating point.
 
+mod components;
 mod finance;
 mod parties;
 mod prices;
@@ -71,8 +72,10 @@ pub fn targets(entity: &str) -> &'static [&'static str] {
     match entity {
         "client" => parties::CLIENT,
         "contact" => parties::CONTACT,
+        "project" => work::PROJECT,
         "job" => work::JOB,
         "quote" => work::QUOTE,
+        "quote_item" => work::QUOTE_ITEM,
         "invoice" => finance::INVOICE,
         "payment" => settlements::PAYMENT,
         "payment_link" => settlements::LINK,
@@ -99,6 +102,7 @@ pub fn review_code(reason: ReviewReason) -> &'static str {
         ReviewReason::LinkNotLoaded => "link_not_loaded",
         ReviewReason::PaidWithoutPayment => "paid_without_payment",
         ReviewReason::SupersededPrice => "superseded_price",
+        ReviewReason::CreditNotLoaded => "credit_not_loaded",
     }
 }
 
@@ -109,7 +113,7 @@ pub fn parse_review_code(code: &str) -> Option<ReviewReason> {
         .find(|reason| review_code(*reason) == code)
 }
 
-const REASONS: [ReviewReason; 14] = [
+const REASONS: [ReviewReason; 15] = [
     ReviewReason::Incomplete,
     ReviewReason::MissingReference,
     ReviewReason::UnknownCode,
@@ -124,6 +128,7 @@ const REASONS: [ReviewReason; 14] = [
     ReviewReason::LinkNotLoaded,
     ReviewReason::PaidWithoutPayment,
     ReviewReason::SupersededPrice,
+    ReviewReason::CreditNotLoaded,
 ];
 
 /// Converts a staged dataset. `at` is the time a record is given when the
@@ -153,6 +158,8 @@ pub fn convert(
         codes: Codes::default(),
         units: BTreeMap::new(),
         clients: Index::default(),
+        contacts: Index::default(),
+        projects: Index::default(),
         jobs: Index::default(),
         invoices: Index::default(),
         totals: Summary::default(),
@@ -163,6 +170,7 @@ pub fn convert(
     conversion.clients()?;
     conversion.contacts();
     conversion.prices()?;
+    conversion.projects()?;
     conversion.jobs()?;
     conversion.quotes()?;
     conversion.invoices()?;
@@ -208,6 +216,8 @@ struct Converter<'a> {
     /// By name in lower case.
     units: BTreeMap<String, UnitSnapshotRow>,
     clients: Index<Party>,
+    contacts: Index<Owned>,
+    projects: Index<Owned>,
     jobs: Index<Job>,
     invoices: Index<Invoice>,
     totals: Summary,
@@ -273,6 +283,13 @@ impl<'a> Converter<'a> {
             loaded,
         }
     }
+}
+
+/// A loaded record that belongs to a client.
+#[derive(Clone, Copy)]
+struct Owned {
+    id: RecordId,
+    client: RecordId,
 }
 
 /// Loaded records by source key. A key two tables share names neither.

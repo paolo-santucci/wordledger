@@ -5,6 +5,7 @@
 pub mod decode;
 pub mod dry_run;
 pub mod inventory;
+pub mod lookup;
 pub mod mapping;
 pub mod reconcile;
 pub mod records;

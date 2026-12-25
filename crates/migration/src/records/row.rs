@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use wl_backend_api::{ReviewLine, ReviewReason};
 use wl_domain::locale_parse::{DateOrder, NumberLocale, parse_date, parse_decimal};
-use wl_domain::{CivilDate, CodeSet, Currency, CurrencyTable, Money, RecordId};
+use wl_domain::{CivilDate, CivilDateTime, CodeSet, Currency, CurrencyTable, Money, RecordId};
 
 use crate::decode::SourceValue;
 use crate::mapping::{ColumnMapping, TableMapping};
 use crate::stage::{StagedPayload, StagedRow, StagedValue};
 
 const YEAR_DIGITS: usize = 4;
+const NO_DAY: &str = "1900-01-01";
 
 /// The doubts found so far.
 #[derive(Default)]
@@ -123,6 +124,12 @@ impl<'a> Row<'a> {
         }
     }
 
+    /// The key of the record the row names. Source ids start at 1: a zero names
+    /// nothing.
+    pub(super) fn reference(&self, target: &str) -> Option<&'a str> {
+        self.text(target).filter(|key| *key != "0")
+    }
+
     pub(super) fn owned(&self, target: &str) -> Option<String> {
         self.text(target).map(str::to_owned)
     }
@@ -159,10 +166,26 @@ impl<'a> Row<'a> {
         (value, Some(source.code))
     }
 
-    /// A day in the order of the file; a time after it is ignored.
+    /// A day with its time, midnight when the source gives none.
+    pub(super) fn moment(&self, target: &str, review: &mut Review) -> Option<CivilDateTime> {
+        let day = self.date(target, review)?;
+        let clock = |part: Option<&str>| part.and_then(|digits| digits.parse::<u8>().ok());
+        let time = self.text(target)?.trim().split([' ', 'T']).nth(1);
+        let mut parts = time.unwrap_or_default().split(':');
+        let (hour, minute) = (clock(parts.next()), clock(parts.next()));
+        CivilDateTime::new(day, hour.unwrap_or(0), minute.unwrap_or(0))
+            .or_else(|_| CivilDateTime::new(day, 0, 0))
+            .ok()
+    }
+
+    /// A day in the order of the file; a time after it is ignored. The day SQL
+    /// Server stores for a date never entered is no day.
     pub(super) fn date(&self, target: &str, review: &mut Review) -> Option<CivilDate> {
         let written = self.text(target)?.trim();
         let day = written.split([' ', 'T']).next().unwrap_or(written);
+        if day == NO_DAY {
+            return None;
+        }
         let year_first = day.bytes().take_while(u8::is_ascii_digit).count() == YEAR_DIGITS;
         let order = if year_first {
             DateOrder::Ymd

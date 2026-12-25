@@ -16,6 +16,8 @@ pub(super) const LIST: &[&str] = &["source_id", "name", "currency", "client_sour
 pub(super) const ITEM: &[&str] = &[
     "source_id",
     "price_list_source_id",
+    "client_source_id",
+    "currency",
     "service",
     "unit",
     "price",
@@ -27,11 +29,18 @@ const WORDS: &str = "words";
 /// The unit of an item whose source names none.
 const UNNAMED_UNIT: &str = "TO3000";
 
+/// The group of the services that no price list names.
+const GENERAL: &str = "TO3000";
+
+#[derive(Clone, Copy)]
 struct PriceList {
     group: RecordId,
     client: Option<RecordId>,
     currency: Currency,
 }
+
+/// Client, service, unit and currency.
+type Place = (Option<RecordId>, RecordId, RecordId, String);
 
 struct Candidate {
     row: PriceRow,
@@ -41,13 +50,10 @@ struct Candidate {
 impl Converter<'_> {
     pub(super) fn prices(&mut self) -> Result<(), StageError> {
         let lists = self.price_lists();
-        // By client, service, unit and currency: only one price may be active.
-        let mut active: BTreeMap<(RecordId, RecordId, String), Candidate> = BTreeMap::new();
+        // Only one price of a place may be active.
+        let mut active: BTreeMap<Place, Candidate> = BTreeMap::new();
         for row in self.rows("price_item") {
-            let list = row
-                .text("price_list_source_id")
-                .and_then(|key| lists.get(key));
-            let Some(list) = list else {
+            let Some(list) = self.price_scope(&row, &lists) else {
                 self.review.leave_out(&row, ReviewReason::MissingReference);
                 continue;
             };
@@ -76,8 +82,7 @@ impl Converter<'_> {
                     created_at: self.created(valid_from),
                 },
             };
-            // The group is the list, so client and currency follow from the service.
-            let place = (service_id, unit.id, currency);
+            let place = (list.client, service_id, unit.id, currency);
             let Some(held) = active.remove(&place) else {
                 active.insert(place, candidate);
                 continue;
@@ -97,11 +102,53 @@ impl Converter<'_> {
         Ok(())
     }
 
+    /// Whose price it is and in which currency: as the list says, or the row
+    /// itself where the sheet has no lists.
+    fn price_scope(&mut self, row: &Row<'_>, lists: &Index<PriceList>) -> Option<PriceList> {
+        if row.source_of("price_list_source_id").is_some() {
+            return lists.get(row.reference("price_list_source_id")?).copied();
+        }
+        let named = row.reference("client_source_id").is_some();
+        let client = self
+            .client_of(row)
+            .map(|client| (client.id, client.currency));
+        if named && client.is_none() {
+            return None;
+        }
+        let fallback = client.map_or(self.base, |(_, currency)| currency);
+        Some(PriceList {
+            group: self.general_group(),
+            client: client.map(|(id, _)| id),
+            currency: row.currency(&mut self.review).unwrap_or(fallback),
+        })
+    }
+
+    fn general_group(&mut self) -> RecordId {
+        let id = derive_id("service_group", GENERAL);
+        let groups = &mut self.records.business.service_groups;
+        if groups.iter().all(|group| group.id != id) {
+            groups.push(ServiceGroupRow {
+                id,
+                parent_id: None,
+                name: GENERAL.to_owned(),
+                created_at: self.at,
+            });
+        }
+        id
+    }
+
+    /// The group and service of a job or quote item that names one.
+    pub(super) fn service_of(&mut self, row: &Row<'_>) -> Option<(RecordId, RecordId)> {
+        row.text("service")?;
+        let group = self.general_group();
+        Some((group, self.service(row, group)))
+    }
+
     fn price_lists(&mut self) -> Index<PriceList> {
         let mut lists = Index::default();
         for row in self.rows("price_list") {
             let client = self.client_of(&row).cloned();
-            if client.is_none() && row.text("client_source_id").is_some() {
+            if client.is_none() && row.reference("client_source_id").is_some() {
                 self.review.leave_out(&row, ReviewReason::MissingReference);
                 continue;
             }

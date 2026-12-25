@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use wl_application::{DatasetFiles, DatasetLocation};
 use wl_backend_api::{
     AccessMode, BackendError, CancelToken, CrmBackend, Execution, ExternalInterface,
-    FinanceBackend, IdempotencyKey, LegacyInvoiceId, MigrationAdmin, MigrationBackend,
+    FinanceBackend, IdempotencyKey, InvoiceId, LegacyInvoiceId, MigrationAdmin, MigrationBackend,
     MigrationSource, OperationStage, PageRequest, PlanToken, PricingBackend, ProgressSink,
     QuoteBackend, ReconciliationReport, SettlementId, Signoff, SourceFile, UserChosenPath,
     UserConfirmed, WorkBackend,
@@ -733,6 +733,87 @@ fn fr_mig_02_activated_records_are_browsable() {
             all!(gui.realized_fx(period));
             gui.valuation(&query!(json!({"as_of": "2026-12-31", "client": null})))
                 .unwrap();
+        },
+    );
+}
+
+/// The sheet the application ships, over synthetic files with the tables and
+/// columns of a TO3000 5D database.
+#[test]
+fn fr_mig_01_the_bundled_sheet_loads_the_5d_tables() {
+    isolated(
+        "fr_mig_01_the_bundled_sheet_loads_the_5d_tables",
+        |profile: &Profile| {
+            let gui = &profile.gui;
+            let cancel = CancelToken::default();
+            let dir =
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/to30005d");
+            let mut files: Vec<SourceFile> = fs::read_dir(dir)
+                .unwrap()
+                .map(|entry| entry.unwrap())
+                .map(|entry| SourceFile {
+                    name: entry.file_name().into_string().unwrap(),
+                    bytes: fs::read(entry.path()).unwrap(),
+                })
+                .collect();
+            let source = MigrationSource::Inline(files.clone());
+            gui.migration_dry_run(&source, &cancel).unwrap();
+            let report = gui
+                .migration_stage(&source, key("bundled-01"), owner(), &cancel, &Quiet)
+                .unwrap();
+            assert!(!report.has_discrepancies(), "{:?}", report.discrepancies);
+            assert_eq!(report.review, []);
+            gui.migration_signoff(
+                report.run,
+                report.report_sha256.clone(),
+                Signoff::Accept,
+                UserConfirmed::by_owner(),
+                &cancel,
+                &Quiet,
+            )
+            .unwrap();
+
+            let none = json!({});
+            assert_eq!(all!(gui.list_clients(none)).len(), 3);
+            assert_eq!(all!(gui.list_projects(none)).len(), 2);
+            assert_eq!(all!(gui.list_jobs(none)).len(), 6);
+            assert_eq!(all!(gui.list_quotes(none)).len(), 1);
+            assert_eq!(all!(gui.list_prices(none)).len(), 3);
+            let services = all!(gui.list_services(none));
+            let mut names: Vec<_> = services.iter().map(|s| s["name"].clone()).collect();
+            names.sort_by_key(ToString::to_string);
+            assert_eq!(names, ["Proofreading / EN>IT", "Translation / EN>IT"]);
+
+            // FIN-T03: 1000 - 100 - 50 + 34 + 187 + 15, each amount on its own.
+            let invoice = |id: &str| {
+                let view = gui.invoice(InvoiceId(derive_id("CINVOICES", id))).unwrap();
+                serde_json::to_value(view).unwrap()
+            };
+            let first = invoice("1");
+            let text = first.to_string();
+            for posted in ["1086.00", "221.00", "IVA 22%", "Sconto volume", "2024/001"] {
+                assert!(text.contains(posted), "{posted} {text}");
+            }
+            // FIN-T05B: 1000 dollars at 0.92, paid at 0.95.
+            let link = SettlementId(derive_id("CFINLINKS", "2\u{1f}1"));
+            let settled = serde_json::to_value(gui.settlement(link).unwrap()).unwrap();
+            assert_eq!(
+                available(&settled["posted_difference"]),
+                Some(&printed("EUR", 3000))
+            );
+            // FIN-T08: 997 paid and 3 settled without a payment.
+            let last = invoice("4").to_string();
+            assert!(last.contains("\"settled\""), "{last}");
+            // Yen have no minor unit, whatever the source column holds.
+            assert!(invoice("3").to_string().contains("\"1000\""));
+
+            // A table read through another one is refused without it.
+            files.retain(|file| file.name != "CURR.csv");
+            let refused = gui.migration_dry_run(&MigrationSource::Inline(files), &cancel);
+            assert!(matches!(
+                refused,
+                Err(BackendError::ImportMappingInvalid(_))
+            ));
         },
     );
 }

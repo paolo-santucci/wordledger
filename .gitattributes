@@ -7,6 +7,7 @@ tests/fixtures/** text eol=lf
 # The TO3000 source files hold CP1252, UTF-16LE and CRLF on purpose.
 tests/fixtures/to3000/** binary
 tests/fixtures/to3000/*.json text eol=lf
+tests/fixtures/to30005d/** binary
 docs/recovery/** text eol=lf
 apps/gui/recovery/** text eol=lf
 

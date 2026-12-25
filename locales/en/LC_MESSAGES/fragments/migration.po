@@ -375,6 +375,10 @@ msgctxt "migration.doubt.superseded_price"
 msgid "older price, archived"
 msgstr "older price, archived"
 
+msgctxt "migration.doubt.credit_not_loaded"
+msgid "reduced by a credit note, which is not imported"
+msgstr "reduced by a credit note, which is not imported"
+
 msgctxt "migration.signoff.heading"
 msgid "Signoff"
 msgstr "Signoff"

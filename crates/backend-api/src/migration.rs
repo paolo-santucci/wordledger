@@ -263,6 +263,8 @@ pub enum ReviewReason {
     PaidWithoutPayment,
     /// A newer price for the same thing exists; this one is archived.
     SupersededPrice,
+    /// Credit notes reduce the invoice in the source, and they are not loaded.
+    CreditNotLoaded,
 }
 
 /// How many rows of a table need review for one reason; never a row or a value.

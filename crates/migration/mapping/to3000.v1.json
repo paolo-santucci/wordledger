@@ -1,272 +1,217 @@
 {
   "version": 1,
+  "decimal_separator": ".",
   "tables": [
     {
-      "source": "clients",
-      "target": "client",
-      "key": [
-        "id"
+      "source": "CLIENTS", "target": "client", "key": ["CLIENT_ID"],
+      "lookups": [
+        {"name": "CURRENCY", "column": "CURR_ID", "table": "CURR", "value": "CURR_NAME"},
+        {"name": "COUNTRY", "column": "COUN_ID", "table": "COUNTRIES", "value": "COUN_CODE"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "name",
-          "target": "name",
-          "type": "text",
-          "null_marker": "NULL"
-        },
-        {
-          "source": "vat_number",
-          "target": "vat_number",
-          "type": "text"
-        },
-        {
-          "source": "created",
-          "target": "created_on",
-          "type": "date"
-        }
+        {"source": "CLIENT_NAME", "target": "name", "type": "text"},
+        {"source": "CLIENT_STREET1", "target": "address", "type": "text"},
+        {"source": "CLIENT_STREET2", "target": "address2", "type": "text"},
+        {"source": "CLIENT_ZIP", "target": "zip", "type": "text"},
+        {"source": "CLIENT_CITY", "target": "city", "type": "text"},
+        {"source": "CLIENT_STATE", "target": "state", "type": "text"},
+        {"source": "COUNTRY", "target": "country", "type": "text"},
+        {"source": "CLIENT_VATNUM", "target": "vat_number", "type": "text"},
+        {"source": "CLIENT_FISCALE", "target": "tax_code", "type": "text"},
+        {"source": "CURRENCY", "target": "currency", "type": "text"},
+        {"source": "CLIENT_GINFO", "target": "notes", "type": "text"},
+        {"source": "CLIENT_EMAIL1", "target": "email", "type": "text"},
+        {"source": "CLIENT_EMAIL2", "target": "email2", "type": "text"},
+        {"source": "CLIENT_PHONE1", "target": "phone", "type": "text"},
+        {"source": "CLIENT_PHONE2", "target": "phone2", "type": "text"}
       ]
     },
     {
-      "source": "contacts",
-      "target": "contact",
-      "key": [
-        "id"
+      "source": "CCONTACTS", "target": "contact", "key": ["CCON_ID"],
+      "columns": [
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "CCON_NAME", "target": "name", "type": "text"},
+        {"source": "CCON_TITLE", "target": "role", "type": "text"},
+        {"source": "CCON_EMAIL1", "target": "email", "type": "text"},
+        {"source": "CCON_EMAIL2", "target": "email2", "type": "text"},
+        {"source": "CCON_PHONE1", "target": "phone", "type": "text"},
+        {"source": "CCON_PHONE2", "target": "phone2", "type": "text"},
+        {"source": "CCON_ADDONS", "target": "notes", "type": "text"}
+      ]
+    },
+    {
+      "source": "CPRICES", "target": "price_item", "key": ["CPRC_ID"],
+      "lookups": [
+        {"name": "CURRENCY", "column": "CURR_ID", "table": "CURR", "value": "CURR_NAME"},
+        {"name": "SERVICE", "column": "SERV_ID", "table": "SERVICES", "value": "SERV_NAME", "parent": "SERV_PARENT_ID"},
+        {"name": "UNIT", "column": "UNIT_ID", "table": "UNITS", "value": "UNIT_NAME"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "client_id",
-          "target": "client_source_id",
-          "type": "text"
-        },
-        {
-          "source": "name",
-          "target": "name",
-          "type": "text"
-        },
-        {
-          "source": "email",
-          "target": "email",
-          "type": "text"
-        }
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "CURRENCY", "target": "currency", "type": "text"},
+        {"source": "SERVICE", "target": "service", "type": "text"},
+        {"source": "UNIT", "target": "unit", "type": "text"},
+        {"source": "PRICE", "target": "price", "type": "decimal"}
       ]
     },
     {
-      "source": "jobs",
-      "target": "job",
-      "key": [
-        "id"
+      "source": "PROJECTS", "target": "project", "key": ["PROJ_ID"],
+      "columns": [
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "PROJ_NAME", "target": "name", "type": "text"},
+        {"source": "PROJ_IS_COMPLETED", "target": "status", "type": "code", "codes": {"0": "open", "1": "completed"}},
+        {"source": "PROJ_STARTED", "target": "started_on", "type": "datetime"},
+        {"source": "PROJ_DEADLINE", "target": "deadline_on", "type": "datetime"},
+        {"source": "PROJ_COMPLETED", "target": "completed_on", "type": "datetime"}
+      ]
+    },
+    {
+      "source": "CJOBS", "target": "job", "key": ["CJOB_ID"],
+      "lookups": [
+        {"name": "CURRENCY", "column": "CURR_ID", "table": "CURR", "value": "CURR_NAME"},
+        {"name": "SERVICE", "column": "SERV_ID", "table": "SERVICES", "value": "SERV_NAME", "parent": "SERV_PARENT_ID"},
+        {"name": "UNIT", "column": "UNIT_ID", "table": "UNITS", "value": "UNIT_NAME"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "client_id",
-          "target": "client_source_id",
-          "type": "text"
-        },
-        {
-          "source": "title",
-          "target": "title",
-          "type": "text"
-        },
-        {
-          "source": "status",
-          "target": "status",
-          "type": "code"
-        },
-        {
-          "source": "opened",
-          "target": "opened_on",
-          "type": "date"
-        }
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "CINV_ID", "target": "invoice_source_id", "type": "text"},
+        {"source": "PROJ_ID", "target": "project_source_id", "type": "text"},
+        {"source": "CCON_ID", "target": "contact_source_id", "type": "text"},
+        {"source": "CJOB_NAME", "target": "title", "type": "text"},
+        {"source": "CJOB_ISCOMPLETED", "target": "status", "type": "code", "codes": {"0": "open", "1": "delivered"}},
+        {"source": "CURRENCY", "target": "currency", "type": "text"},
+        {"source": "SERVICE", "target": "service", "type": "text"},
+        {"source": "UNIT", "target": "unit", "type": "text"},
+        {"source": "CJOB_VOLUME", "target": "quantity", "type": "decimal"},
+        {"source": "CJOB_PRICE", "target": "rate", "type": "decimal"},
+        {"source": "CJOB_TOTAL", "target": "total", "type": "money", "unit": "currency_column:CURRENCY"},
+        {"source": "CJOB_PONUMB", "target": "po_number", "type": "text"},
+        {"source": "CJOB_ASSIGNED", "target": "opened_on", "type": "datetime"},
+        {"source": "CJOB_DEADLINE", "target": "deadline_on", "type": "datetime"},
+        {"source": "CJOB_COMPLETED", "target": "completed_on", "type": "datetime"},
+        {"source": "CJOB_WORKNOTES", "target": "notes", "type": "text"}
       ]
     },
     {
-      "source": "quotes",
-      "target": "quote",
-      "key": [
-        "id"
+      "source": "CMULTIQUOTES", "target": "quote", "key": ["ID"],
+      "lookups": [
+        {"name": "CURRENCY", "column": "CURR_ID", "table": "CURR", "value": "CURR_NAME"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "job_id",
-          "target": "job_source_id",
-          "type": "text"
-        },
-        {
-          "source": "total",
-          "target": "total",
-          "type": "money",
-          "unit": "currency_column:currency"
-        },
-        {
-          "source": "currency",
-          "target": "currency",
-          "type": "code"
-        }
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "CQUO_NAME", "target": "title", "type": "text"},
+        {"source": "CQUO_STATUS", "target": "status", "type": "code"},
+        {"source": "CURRENCY", "target": "currency", "type": "text"},
+        {"source": "CQUO_JOBS_TOTAL", "target": "total", "type": "money", "unit": "currency_column:CURRENCY"},
+        {"source": "CQUO_ASSIGNED", "target": "requested_on", "type": "datetime"},
+        {"source": "CQUO_SENT", "target": "answered_on", "type": "date"}
       ]
     },
     {
-      "source": "invoices",
-      "target": "invoice",
-      "key": [
-        "id"
+      "source": "CMULTIQUOTEITEMS", "target": "quote_item", "key": ["ID"],
+      "lookups": [
+        {"name": "SERVICE", "column": "SERV_ID", "table": "SERVICES", "value": "SERV_NAME", "parent": "SERV_PARENT_ID"},
+        {"name": "UNIT", "column": "UNIT_ID", "table": "UNITS", "value": "UNIT_NAME"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "client_id",
-          "target": "client_source_id",
-          "type": "text"
-        },
-        {
-          "source": "number",
-          "target": "number",
-          "type": "text"
-        },
-        {
-          "source": "issued",
-          "target": "issued_on",
-          "type": "date"
-        },
-        {
-          "source": "total",
-          "target": "posted_total",
-          "type": "money",
-          "unit": "currency_column:currency"
-        },
-        {
-          "source": "currency",
-          "target": "currency",
-          "type": "code"
-        }
+        {"source": "CQUO_ID", "target": "quote_source_id", "type": "text"},
+        {"source": "QI_NAME", "target": "name", "type": "text"},
+        {"source": "SERVICE", "target": "service", "type": "text"},
+        {"source": "UNIT", "target": "unit", "type": "text"},
+        {"source": "QI_VOLUME", "target": "quantity", "type": "decimal"},
+        {"source": "QI_PRICE", "target": "rate", "type": "decimal"},
+        {"source": "QI_TOTAL", "target": "total", "type": "decimal"}
       ]
     },
     {
-      "source": "payments",
-      "target": "payment",
-      "key": [
-        "id"
+      "source": "CINVOICES", "target": "invoice", "key": ["CINV_ID"],
+      "lookups": [
+        {"name": "CURRENCY", "column": "CURR_ID", "table": "CURR", "value": "CURR_NAME"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "paid",
-          "target": "paid_on",
-          "type": "date"
-        },
-        {
-          "source": "amount",
-          "target": "amount",
-          "type": "money",
-          "unit": "currency_column:currency"
-        },
-        {
-          "source": "currency",
-          "target": "currency",
-          "type": "code"
-        }
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "CINV_FNUMB", "target": "number", "type": "text"},
+        {"source": "CINV_IS_FINAL", "target": "final", "type": "boolean"},
+        {"source": "CINV_IS_VOID", "target": "void", "type": "boolean"},
+        {"source": "CURRENCY", "target": "currency", "type": "text"},
+        {"source": "CINV_TOTAL", "target": "posted_total", "type": "money", "unit": "currency_column:CURRENCY"},
+        {"source": "CINV_RATE", "target": "rate", "type": "decimal"},
+        {"source": "CINV_TOTAL_B", "target": "posted_base", "type": "money", "unit": "EUR"},
+        {"source": "CINV_DATE", "target": "issued_on", "type": "date"},
+        {"source": "CINV_PLAN_SETTL_DATE", "target": "due_on", "type": "date"},
+        {"source": "CINV_NOTES", "target": "notes", "type": "text"},
+        {"source": "CINV_DIS1_TOTAL", "target": "discount1_total", "type": "decimal"},
+        {"source": "CINV_DIS1_VALUE", "target": "discount1_value", "type": "decimal"},
+        {"source": "CINV_DIS1_TITLE", "target": "discount1_label", "type": "text"},
+        {"source": "CINV_DIS2_TOTAL", "target": "discount2_total", "type": "decimal"},
+        {"source": "CINV_DIS2_VALUE", "target": "discount2_value", "type": "decimal"},
+        {"source": "CINV_DIS2_TITLE", "target": "discount2_label", "type": "text"},
+        {"source": "CINV_TAX1_TOTAL", "target": "tax1_total", "type": "decimal"},
+        {"source": "CINV_TAX1_VALUE", "target": "tax1_value", "type": "decimal"},
+        {"source": "CINV_TAX1_TITLE", "target": "tax1_label", "type": "text"},
+        {"source": "CINV_TAX2_TOTAL", "target": "tax2_total", "type": "decimal"},
+        {"source": "CINV_TAX2_VALUE", "target": "tax2_value", "type": "decimal"},
+        {"source": "CINV_TAX2_TITLE", "target": "tax2_label", "type": "text"},
+        {"source": "CINV_EXP_VALUE", "target": "expense_total", "type": "decimal"},
+        {"source": "CINV_EXP_DESC", "target": "expense_label", "type": "text"},
+        {"source": "CINV_ADJUST_TOTAL", "target": "adjust_total", "type": "decimal"},
+        {"source": "CINV_ADJUST_DATE", "target": "adjusted_on", "type": "date"},
+        {"source": "CINV_ADJUST_DESC", "target": "adjust_notes", "type": "text"},
+        {"source": "CINV_ASSIGN_TOTAL", "target": "settled_total", "type": "decimal"},
+        {"source": "CINV_CN_TOTAL", "target": "credited_total", "type": "decimal"}
       ]
     },
     {
-      "source": "payment_links",
-      "target": "payment_link",
-      "key": [
-        "id"
+      "source": "CPAYMENTS", "target": "payment", "key": ["CPAYM_ID"],
+      "lookups": [
+        {"name": "CURRENCY", "column": "CURR_ID", "table": "CURR", "value": "CURR_NAME"}
       ],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "payment_id",
-          "target": "payment_source_id",
-          "type": "text"
-        },
-        {
-          "source": "invoice_id",
-          "target": "invoice_source_id",
-          "type": "text"
-        },
-        {
-          "source": "amount",
-          "target": "amount",
-          "type": "money",
-          "unit": "currency_column:currency"
-        }
+        {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
+        {"source": "CURRENCY", "target": "currency", "type": "text"},
+        {"source": "CPAYM_TOTAL", "target": "amount", "type": "money", "unit": "currency_column:CURRENCY"},
+        {"source": "CPAYM_RATE", "target": "rate", "type": "decimal"},
+        {"source": "CPAYM_TOTAL_B", "target": "posted_base", "type": "money", "unit": "EUR"},
+        {"source": "CPAYM_DATE", "target": "paid_on", "type": "date"},
+        {"source": "CPAYM_FNUMB", "target": "reference", "type": "text"},
+        {"source": "CPAYM_DESC", "target": "notes", "type": "text"}
       ]
     },
     {
-      "source": "price_lists",
-      "target": "price_list",
-      "key": [
-        "id"
-      ],
+      "source": "CFINLINKS", "target": "payment_link", "key": ["CINV_ID", "CPAYM_ID"],
       "columns": [
-        {
-          "source": "id",
-          "target": "source_id",
-          "type": "text"
-        },
-        {
-          "source": "name",
-          "target": "name",
-          "type": "text"
-        }
+        {"source": "CPAYM_ID", "target": "payment_source_id", "type": "text"},
+        {"source": "CINV_ID", "target": "invoice_source_id", "type": "text"},
+        {"source": "LINK_SUM", "target": "amount", "type": "decimal"}
       ]
     },
-    {
-      "source": "saved_filters",
-      "target": "opaque",
-      "key": [
-        "id"
-      ]
-    },
-    {
-      "source": "mail_accounts",
-      "target": {
-        "excluded": "mail credentials are never imported"
-      }
-    },
-    {
-      "source": "ftp_accounts",
-      "target": {
-        "excluded": "ftp credentials are never imported"
-      }
-    },
-    {
-      "source": "access_policy",
-      "target": {
-        "excluded": "access policy is never imported"
-      }
-    }
+    {"source": "CURR", "target": "opaque", "key": ["CURR_ID"]},
+    {"source": "COUNTRIES", "target": "opaque", "key": ["COUN_ID"]},
+    {"source": "SERVICES", "target": "opaque", "key": ["SERV_ID"]},
+    {"source": "UNITS", "target": "opaque", "key": ["UNIT_ID"]},
+    {"source": "UNITRATIOS", "target": "opaque", "key": ["SRC_UNIT_ID", "DEST_UNIT_ID"]},
+    {"source": "EXCHRATES", "target": "opaque", "key": ["EXCH_SRC_CURR", "EXCH_DST_CURR"]},
+    {"source": "CN", "target": "opaque", "key": ["CN_ID"]},
+    {"source": "CREFUNDS", "target": "opaque", "key": ["CREF_ID"]},
+    {"source": "CN_FINLINKS", "target": "opaque", "key": ["CN_ID", "CREF_ID"]},
+    {"source": "TAXES", "target": "opaque", "key": ["TAX_ID"]},
+    {"source": "DISCOUNTS", "target": "opaque", "key": ["DISC_ID"]},
+    {"source": "CTAXDEFS", "target": "opaque", "key": ["CTAX_ID"]},
+    {"source": "CDISCOUNTDEFS", "target": "opaque", "key": ["CDIS_ID"]},
+    {"source": "CACCOUNTS", "target": "opaque", "key": ["CACC_ID"]},
+    {"source": "CINFO", "target": "opaque", "key": ["CINF_ID"]},
+    {"source": "PINFO", "target": "opaque", "key": ["PINF_ID"]},
+    {"source": "CTRACK", "target": "opaque", "key": ["CTRACK_ID"]},
+    {"source": "LANGS_ALL", "target": "opaque", "key": ["LANG_ID"]},
+    {"source": "PMETHODS", "target": "opaque", "key": ["PM_ID"]},
+    {"source": "TASKS", "target": "opaque", "key": ["TASK_ID"]},
+    {"source": "KB", "target": "opaque", "key": ["KB_ID"]},
+    {"source": "AIT$COMPANY", "target": "opaque", "key": ["COMP_ID"]},
+    {"source": "AIT$QUERIES", "target": "opaque", "key": ["Q_ID"]},
+    {"source": "CFTPS", "target": {"excluded": "ftp credentials are never imported"}},
+    {"source": "AIT$USERS", "target": {"excluded": "user accounts and their access are never imported"}},
+    {"source": "TMPLACCESS", "target": {"excluded": "access policy is never imported"}},
+    {"source": "AIT$ROCKETCHAT", "target": {"excluded": "access tokens are never imported"}},
+    {"source": "XERO_CACHE", "target": {"excluded": "access tokens are never imported"}}
   ]
 }

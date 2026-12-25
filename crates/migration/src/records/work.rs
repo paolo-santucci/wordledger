@@ -1,20 +1,34 @@
 //! Jobs and quotes.
 
+use std::collections::BTreeMap;
+
 use wl_backend_api::ReviewReason;
 use wl_domain::{
-    CivilDate, CivilDateTime, CodeSet, Currency, HumanCode, ImportedNoteRow, JobDetailRow, JobRow,
-    JobStatus, Money, PriceSource, PricingMode, PricingRow, Quantity, QuoteItemRow, QuoteRow,
-    QuoteStatus, RecordId, UnitPrice, price_item,
+    CodeSet, Currency, HumanCode, ImportedNoteRow, JobDetailRow, JobRow, JobStatus, Money,
+    PriceSource, PricingMode, PricingRow, ProjectRow, Quantity, QuoteItemRow, QuoteRow,
+    QuoteStatus, RecordId, UnitPrice, WorkStatus, price_item,
 };
 
 use super::row::Row;
-use super::{Converter, refused};
+use super::{Converter, Owned, refused};
 use crate::stage::{StageError, derive_id};
 
+pub(super) const PROJECT: &[&str] = &[
+    "source_id",
+    "client_source_id",
+    "name",
+    "status",
+    "started_on",
+    "deadline_on",
+    "completed_on",
+];
 pub(super) const JOB: &[&str] = &[
     "source_id",
     "client_source_id",
     "invoice_source_id",
+    "project_source_id",
+    "contact_source_id",
+    "service",
     "title",
     "status",
     "currency",
@@ -39,6 +53,17 @@ pub(super) const QUOTE: &[&str] = &[
     "total",
     "requested_on",
     "answered_on",
+];
+pub(super) const QUOTE_ITEM: &[&str] = &[
+    "source_id",
+    "quote_source_id",
+    "name",
+    "service",
+    "unit",
+    "words",
+    "quantity",
+    "rate",
+    "total",
 ];
 
 /// The pricing mode of a job the source gives no amount for. It is no mode of
@@ -68,6 +93,64 @@ struct Priced {
 }
 
 impl Converter<'_> {
+    pub(super) fn projects(&mut self) -> Result<(), StageError> {
+        // A project without a client of its own has the one of its first job.
+        let mut by_jobs = BTreeMap::new();
+        for row in self.rows("job") {
+            if let (Some(project), Some(client)) =
+                (row.reference("project_source_id"), self.client_of(&row))
+            {
+                by_jobs.entry(project).or_insert(client.id);
+            }
+        }
+        for row in self.rows("project") {
+            let own = self.client_of(&row).map(|client| client.id);
+            let Some(client) = own.or(by_jobs.get(row.staged.key.as_str()).copied()) else {
+                self.review.leave_out(&row, ReviewReason::MissingReference);
+                continue;
+            };
+            let id = row.staged.id;
+            let (known, written) = row.known::<WorkStatus>("status", &mut self.review);
+            let start_at = row.moment("started_on", &mut self.review);
+            let created_at = {
+                let day = row.date("started_on", &mut self.review);
+                self.created(day)
+            };
+            let completed_at = row.moment("completed_on", &mut self.review);
+            let project = ProjectRow {
+                id,
+                code: self.codes.next("PJ").map_err(refused)?,
+                client_id: client,
+                name: self.named(&row, "name"),
+                start_at,
+                deadline_at: row.moment("deadline_on", &mut self.review),
+                completed_at: completed_at.filter(|_| known == Some(WorkStatus::Completed)),
+                status: written.unwrap_or_else(|| WorkStatus::Open.code().to_owned()),
+                origin_quote_id: None,
+                created_at,
+            };
+            self.records.business.projects.push(project);
+            self.projects.insert(&row.staged.key, Owned { id, client });
+        }
+        Ok(())
+    }
+
+    /// The record the job names, when it belongs to the client of the job.
+    fn owned_by(&mut self, row: &Row<'_>, target: &str, client: RecordId) -> Option<RecordId> {
+        let key = row.reference(target)?;
+        let index = match target {
+            "project_source_id" => &self.projects,
+            _ => &self.contacts,
+        };
+        let found = index.get(key).filter(|record| record.client == client);
+        let id = found.map(|record| record.id);
+        if id.is_none() {
+            self.review
+                .keep(row, target, ReviewReason::MissingReference);
+        }
+        id
+    }
+
     pub(super) fn jobs(&mut self) -> Result<(), StageError> {
         for row in self.rows("job") {
             let Some((client, fallback)) = self.client_of(&row).map(|c| (c.id, c.currency)) else {
@@ -81,7 +164,12 @@ impl Converter<'_> {
             let status = written.unwrap_or_else(|| JobStatus::Open.code().to_owned());
             let opened = row.date("opened_on", &mut self.review);
             let deadline = row.date("deadline_on", &mut self.review);
-            let completed = row.date("completed_on", &mut self.review);
+            let assigned_at = row.moment("opened_on", &mut self.review);
+            let deadline_at = row.moment("deadline_on", &mut self.review);
+            let completed_at = row.moment("completed_on", &mut self.review);
+            let project_id = self.owned_by(&row, "project_source_id", client);
+            let contact_id = self.owned_by(&row, "contact_source_id", client);
+            let service = self.service_of(&row);
             let title = self.named(&row, "title");
             let created_at = self.created(opened.or(deadline));
             let code = self.codes.next("JB").map_err(refused)?;
@@ -99,14 +187,15 @@ impl Converter<'_> {
             });
             self.records.business.job_details.push(JobDetailRow {
                 job_id: id,
-                project_id: None,
-                contact_id: None,
+                project_id,
+                contact_id,
                 po_number: row.owned("po_number"),
-                service_group_id: None,
-                service_id: None,
-                assigned_at: midnight(opened),
-                deadline_at: midnight(deadline),
-                completed_at: midnight(completed),
+                service_group_id: service.map(|(group, _)| group),
+                service_id: service.map(|(_, service)| service),
+                assigned_at,
+                deadline_at,
+                // A source may give the day of a job that is still open.
+                completed_at: completed_at.filter(|_| known == Some(JobStatus::Delivered)),
                 // The source does not say when; the job is cancelled all the same.
                 cancelled_at: (known == Some(JobStatus::Cancelled)).then_some(created_at),
                 origin_quote_id: None,
@@ -125,7 +214,7 @@ impl Converter<'_> {
                     client,
                     code,
                     title,
-                    invoice: row.owned("invoice_source_id"),
+                    invoice: row.reference("invoice_source_id").map(str::to_owned),
                     currency,
                     quantity: priced.quantity,
                     pricing: priced.pricing,
@@ -194,12 +283,20 @@ impl Converter<'_> {
     }
 
     pub(super) fn quotes(&mut self) -> Result<(), StageError> {
+        let mut items: BTreeMap<&str, Vec<Row<'_>>> = BTreeMap::new();
+        let item_rows = self.rows("quote_item");
+        for row in &item_rows {
+            match row.reference("quote_source_id") {
+                Some(quote) => items.entry(quote).or_default().push(*row),
+                None => self.review.leave_out(row, ReviewReason::MissingReference),
+            }
+        }
         for row in self.rows("quote") {
             let job = row
-                .text("job_source_id")
+                .reference("job_source_id")
                 .and_then(|key| self.jobs.get(key))
                 .map(|job| (job.client, job.title.clone(), job.currency));
-            if job.is_none() && row.text("job_source_id").is_some() {
+            if job.is_none() && row.reference("job_source_id").is_some() {
                 self.review.note(&row, ReviewReason::MissingReference);
             }
             let named = self.client_of(&row).map(|c| (c.id, c.currency));
@@ -222,7 +319,15 @@ impl Converter<'_> {
             };
             let requested_on = row.date("requested_on", &mut self.review);
             let id = row.staged.id;
+            let mine = items.remove(row.staged.key.as_str()).unwrap_or_default();
+            let of_items = self.quote_items(id, &mine, currency)?;
+            if let (Some(sum), Some(total)) = (of_items, total)
+                && sum != total.minor()
+            {
+                self.review.note(&row, ReviewReason::TotalAdjusted);
+            }
             match total {
+                _ if of_items.is_some() => {}
                 Some(total) => {
                     let priced = flat(total)?;
                     self.records.business.quote_items.push(QuoteItemRow {
@@ -250,14 +355,52 @@ impl Converter<'_> {
                 status: status.unwrap_or_else(|| QuoteStatus::Unknown.code().to_owned()),
                 requested_on,
                 answered_on: row.date("answered_on", &mut self.review),
-                total_minor: total.map_or(0, Money::minor),
+                total_minor: total.map(Money::minor).or(of_items).unwrap_or(0),
                 converted_at: None,
                 conversion_target: None,
                 project_id: None,
                 created_at: self.created(requested_on),
             });
         }
+        for row in items.into_values().flatten() {
+            self.review.leave_out(&row, ReviewReason::MissingReference);
+        }
         Ok(())
+    }
+
+    /// Loads the items of a quote and gives their sum, `None` without items.
+    fn quote_items(
+        &mut self,
+        quote_id: RecordId,
+        rows: &[Row<'_>],
+        currency: Currency,
+    ) -> Result<Option<i64>, StageError> {
+        let mut sum: Option<i64> = None;
+        for (position, row) in (1_u32..).zip(rows) {
+            let priced = self.priced(row, currency)?;
+            let service = self.service_of(row);
+            let name = row
+                .owned("name")
+                .or_else(|| row.owned("service"))
+                .unwrap_or_else(|| row.staged.key.clone());
+            sum = sum
+                .unwrap_or(0)
+                .checked_add(priced.amount_minor)
+                .map(Some)
+                .ok_or(StageError::Record)?;
+            self.records.business.quote_items.push(QuoteItemRow {
+                id: row.staged.id,
+                quote_id,
+                position,
+                name,
+                service_group_id: service.map(|(group, _)| group),
+                service_id: service.map(|(_, service)| service),
+                quantity: priced.quantity,
+                pricing: priced.pricing,
+                amount_minor: priced.amount_minor,
+            });
+        }
+        Ok(sum)
     }
 }
 
@@ -276,9 +419,4 @@ fn flat(total: Money) -> Result<Priced, StageError> {
         },
         amount_minor: total.minor(),
     })
-}
-
-/// The start of the day: the source gives no time.
-fn midnight(day: Option<CivilDate>) -> Option<CivilDateTime> {
-    CivilDateTime::new(day?, 0, 0).ok()
 }
