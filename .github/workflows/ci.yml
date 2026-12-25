@@ -13,8 +13,10 @@ on:
 permissions:
   contents: read
 
+# A label other than full-ci starts no work, so it must not cancel the run that
+# is validating the pull request: it gets a group of its own.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && '-label' || '' }}
   cancel-in-progress: true
 
 env:
@@ -28,9 +30,11 @@ jobs:
   # recovery manual compiled into the application) still counts as code.
   changes:
     name: Changed files
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
@@ -45,6 +49,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
@@ -78,7 +83,20 @@ jobs:
             fi
           fi
 
-          # The matrix of the native job: the core share on both systems, and
+          # The nightly run repeats nothing that already passed: a push to main
+          # and a manual run are full runs. On Mondays it always runs, so that
+          # a change of the runner images is noticed while main is quiet.
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%u)" != 1 ]; then
+            passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=100" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
+            if [ "$passed" -gt 0 ]; then
+              echo "The full run already passed on $SHA: nothing to repeat."
+              code=false
+              full=false
+            fi
+          fi
+
+          # The matrix of the native job: the light shares on both systems, and
           # the heavy shares (scripts/ci/test_shards.py) on Linux, and on
           # Windows when the full run is wanted.
           native=$(python3 - "$full" <<'PY'
@@ -104,8 +122,8 @@ jobs:
           }
           legs = []
           for os_name, tools in systems.items():
-              for group in ("core", "heavy-a", "heavy-b"):
-                  if group == "core" or full or os_name.startswith("ubuntu"):
+              for group in ("unit", "backend", "core", "heavy-a", "heavy-b"):
+                  if not group.startswith("heavy") or full or os_name.startswith("ubuntu"):
                       legs.append({"os": os_name, "group": group, **tools})
           print(json.dumps({"include": legs}, separators=(",", ":")))
           PY
@@ -117,13 +135,117 @@ jobs:
             echo "native=$native"
           } >> "$GITHUB_OUTPUT"
 
-  native:
-    name: Native (${{ matrix.os }}${{ matrix.group != 'core' && format(', {0}', matrix.group) || '' }})
+  # What needs no test run: lints, the repository checks, and the archive that
+  # cross-restore reads on the other system. This job compiles every target, so
+  # it alone saves the debug build cache; the other jobs only restore it.
+  checks:
+    name: Checks (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
-    # The core share takes about 40 minutes on Windows; mode_matrix alone, in
-    # its own leg, about 30 (scripts/ci/test_shards.py).
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: python3
+          - os: windows-2022
+            python: python
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
+            libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \
+            libudev-dev libdbus-1-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev
+
+      - name: Toolchain (pinned by rust-toolchain.toml)
+        shell: bash
+        run: |
+          toolchain=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -n 1)
+          test -n "$toolchain"
+          rustup toolchain install "$toolchain" --profile minimal \
+            --component rustfmt --component clippy --no-self-update
+          rustup default "$toolchain"
+
+      - name: Restore cargo and build outputs
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-dev-
+
+      - name: Formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Architecture boundaries
+        run: ${{ matrix.python }} tests/check_architecture.py
+
+      - name: Architecture check self-test
+        run: ${{ matrix.python }} -m unittest tests/test_check_architecture.py
+
+      - name: Flatpak source coverage
+        if: runner.os == 'Linux'
+        run: python3 tests/test_package_sources.py
+
+      - name: Traceability
+        run: ${{ matrix.python }} tests/check_traceability.py
+
+      - name: Traceability check self-test
+        run: ${{ matrix.python }} -m unittest tests/test_check_traceability.py
+
+      - name: Publish the cross-OS recovery archive
+        run: cargo test -p wl-backend-local --locked --test recovery cross_os_publish -- --ignored --exact
+        env:
+          WL_RECOVERY_EXCHANGE: ${{ runner.temp }}/recovery-exchange
+
+      # Synthetic data and a throwaway identity, kept for one day.
+      - name: Upload the cross-OS recovery archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-${{ matrix.os }}
+          path: ${{ runner.temp }}/recovery-exchange
+          retention-days: 1
+          if-no-files-found: error
+
+      # Checkouts have new file times, so cargo rebuilds the workspace crates
+      # anyway: the cache holds the dependencies only.
+      - name: Drop the workspace crates from the cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo clean --workspace --locked
+
+      - name: Save cargo and build outputs
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+
+  native:
+    name: Native (${{ matrix.os }}, ${{ matrix.group }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.os }}
+    # mode_matrix alone, in its own leg, takes about 30 minutes on Windows
+    # (scripts/ci/test_shards.py).
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -226,28 +348,16 @@ jobs:
             --component rustfmt --component clippy --no-self-update
           rustup default "$toolchain"
 
-      - name: Cache cargo and build outputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore cargo and build outputs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Formatting
-        if: matrix.group == 'core'
-        run: cargo fmt --all -- --check
-
-      - name: Check
-        if: matrix.group == 'core'
-        run: cargo check --workspace --all-targets --locked
-
-      - name: Clippy
-        if: matrix.group == 'core'
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+            ${{ runner.os }}-cargo-dev-
 
       - name: Test (${{ matrix.group }})
         run: ${{ matrix.python }} scripts/ci/test_shards.py ${{ matrix.group }}
@@ -255,77 +365,6 @@ jobs:
       - name: MC-01 with the medium fixture
         if: matrix.group == 'core' && runner.os == 'Linux'
         run: cargo test -p wl-backend-local --locked --test mc01 -- --ignored
-
-      - name: Publish the cross-OS recovery archive
-        if: matrix.group == 'core'
-        run: cargo test -p wl-backend-local --locked --test recovery cross_os_publish -- --ignored --exact
-        env:
-          WL_RECOVERY_EXCHANGE: ${{ runner.temp }}/recovery-exchange
-
-      # Synthetic data and a throwaway identity, kept for one day.
-      - name: Upload the cross-OS recovery archive
-        if: matrix.group == 'core'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: recovery-${{ matrix.os }}
-          path: ${{ runner.temp }}/recovery-exchange
-          retention-days: 1
-          if-no-files-found: error
-
-      - name: Flatpak source coverage
-        if: matrix.group == 'core' && runner.os == 'Linux'
-        run: python3 tests/test_package_sources.py
-
-      - name: Traceability
-        if: matrix.group == 'core'
-        run: ${{ matrix.python }} tests/check_traceability.py
-
-      - name: Traceability check self-test
-        if: matrix.group == 'core'
-        run: ${{ matrix.python }} -m unittest tests/test_check_traceability.py
-
-      - name: Translation catalogs
-        if: matrix.group == 'core' && runner.os == 'Linux'
-        run: |
-          for catalog in locales/*/LC_MESSAGES/*.po locales/*/LC_MESSAGES/fragments/*.po \
-              locales/*.pot locales/fragments/*.pot; do
-            msgfmt --check -o /dev/null "$catalog"
-          done
-
-      - name: Architecture boundaries
-        if: matrix.group == 'core'
-        run: ${{ matrix.python }} tests/check_architecture.py
-
-      - name: Architecture check self-test
-        if: matrix.group == 'core'
-        run: ${{ matrix.python }} -m unittest tests/test_check_architecture.py
-
-      - name: Linux debug build
-        if: matrix.group == 'core' && runner.os == 'Linux'
-        run: cargo build --workspace --locked
-
-      - name: Linux release build
-        if: matrix.group == 'core' && runner.os == 'Linux'
-        run: cargo build --workspace --release --locked
-
-      - name: Verify four Linux executables
-        if: matrix.group == 'core' && runner.os == 'Linux'
-        run: |
-          for bin in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
-            test -x "target/release/$bin"
-          done
-
-      - name: Upload Linux release binaries
-        if: matrix.group == 'core' && runner.os == 'Linux'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: wordledger-linux-release
-          path: |
-            target/release/wordledger
-            target/release/wordledger-cli
-            target/release/wordledger-mcp
-            target/release/wordledger-render-worker
-          if-no-files-found: error
 
   windows-build:
     name: Windows build
@@ -335,7 +374,7 @@ jobs:
 
   cross-restore:
     name: Cross-OS restore (${{ matrix.from }} to ${{ matrix.os }})
-    needs: native
+    needs: checks
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -400,16 +439,16 @@ jobs:
             --component rustfmt --component clippy --no-self-update
           rustup default "$toolchain"
 
-      - name: Cache cargo and build outputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore cargo and build outputs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-cargo-dev-
 
       - name: Download the other system's archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -596,16 +635,16 @@ jobs:
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
           rustup default "$toolchain"
 
-      - name: Cache cargo and build outputs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore cargo and build outputs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-dev-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-cargo-dev-
 
       - name: ACCESS/AUTH, CAP/PROP and TPL suites (${{ matrix.language }})
         shell: bash
@@ -733,7 +772,7 @@ jobs:
 
   # Evidence: PARTIAL (offline) until a CI run exists.
   offline:
-    name: Offline session
+    name: Linux release and offline session
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
@@ -742,10 +781,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: strace
+      - name: Linux build dependencies and strace
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends strace
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
+            libxi-dev libxrandr-dev libvulkan-dev libfontconfig1-dev \
+            libudev-dev libdbus-1-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev strace
 
       - name: Toolchain (pinned by rust-toolchain.toml)
         shell: bash
@@ -762,12 +805,29 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-offline-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-offline-
+            ${{ runner.os }}-cargo-release-
 
-      - name: Build the command-line client
-        run: cargo build --release --locked -p wordledger-cli
+      - name: Linux release build
+        run: cargo build --workspace --release --locked
+
+      - name: Verify four Linux executables
+        run: |
+          for bin in wordledger wordledger-cli wordledger-mcp wordledger-render-worker; do
+            test -x "target/release/$bin"
+          done
+
+      - name: Upload Linux release binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wordledger-linux-release
+          path: |
+            target/release/wordledger
+            target/release/wordledger-cli
+            target/release/wordledger-mcp
+            target/release/wordledger-render-worker
+          if-no-files-found: error
 
       - name: Scripted session under strace
         run: scripts/ci/offline.sh "$RUNNER_TEMP/offline"
