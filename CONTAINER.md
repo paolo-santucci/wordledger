@@ -182,7 +182,10 @@ Run from the checkout:
 
 ```bash
 # 1. Docker and the image, only if missing
-docker info >/dev/null 2>&1 || { nohup dockerd >/tmp/dockerd.log 2>&1 & sleep 5; }
+if ! docker info >/dev/null 2>&1; then
+    nohup dockerd >/tmp/dockerd.log 2>&1 &
+    for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+fi
 image=ghcr.io/paolo-santucci/wordledger:latest
 docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
 
@@ -191,6 +194,7 @@ chown -R 1000:1000 .
 git config --global --add safe.directory "$PWD"
 
 # 3. The container, with the session's proxy and certificate
+docker rm -f wordledger 2>/dev/null     # a container left from before a restart
 ca=/run/agent-ca/ca-bundle.crt
 docker run -d --name wordledger --init --network host --user dev \
     -v "$PWD":/workspace -v wordledger-home:/home/dev \
@@ -223,9 +227,14 @@ docker exec wordledger tail -n 20 /home/dev/smoke-full.log      # repeat until t
   `wordledger-smoke-test --project`, then at the same time the three shares of
   the tests that CI uses (`python3 scripts/ci/test_shards.py core`, `heavy-a`
   and `heavy-b`) and `cargo build --workspace --release --locked`.
+- If the session's machine restarts, Docker is off, running tests are lost and
+  the proxy has a new port, which the old container does not know. Run the
+  block again: it replaces the container and keeps the home volume and `target/`.
 - `--non-interactive` never accepts the Microsoft SDK/CRT licence, so the
   Windows cross-build stays off. An agent must not pass
-  `--accept-sdk-license` unless you have told it that you accept the terms.
+  `--accept-sdk-license` unless you have told it that you accept the terms. The
+  download also needs `aka.ms` and `download.visualstudio.microsoft.com` among
+  the environment's allowed domains; without them it stops with a 403.
 - The container, the home volume and the checkout disappear with the session:
   push your work.
 
