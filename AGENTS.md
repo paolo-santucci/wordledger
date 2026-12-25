@@ -14,6 +14,8 @@ The development environment is the image `ghcr.io/paolo-santucci/wordledger`
 - Run `wordledger-bootstrap` once per container (idempotent; it never needs
   root) and `wordledger-smoke-test` when the environment seems broken. Use
   `--project` to include the checkout, `--full` for what CI runs.
+- In a Claude Code cloud session, start it as described in `CONTAINER.md`,
+  section "Cloud".
 - There is **no sudo**. Never try to obtain root, add packages at run time or
   disable SELinux; if a package or tool is missing, change
   `container/Containerfile` and say so.

@@ -23,6 +23,7 @@ sandbox.
 - [Use it with airtight-box](#use-it-with-airtight-box) (recommended for agents)
 - [Use it with Podman](#use-it-with-podman)
 - [Use it with Docker](#use-it-with-docker)
+- [Cloud](#cloud)
 - [Bootstrap](#bootstrap)
 - [Smoke tests](#smoke-tests)
 - [Linux development](#linux-development)
@@ -171,6 +172,62 @@ docker run -it --rm --init -v "$PWD":/workspace -v wordledger-home:/home/dev \
 The development user is uid 1000: the checkout must be writable by uid 1000
 (or pass `--user "$(id -u):$(id -g)"`). Building the image needs BuildKit
 (`docker buildx`).
+
+## Cloud
+
+In a Claude Code cloud session the machine is itself a disposable container:
+you are root, the checkout belongs to root, and HTTPS leaves only through the
+session's proxy on `127.0.0.1`, which re-signs TLS with its own certificate.
+Run from the checkout:
+
+```bash
+# 1. Docker and the image, only if missing
+docker info >/dev/null 2>&1 || { nohup dockerd >/tmp/dockerd.log 2>&1 & sleep 5; }
+image=ghcr.io/paolo-santucci/wordledger:latest
+docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+
+# 2. dev (uid 1000) must be able to write the checkout; root's git must still trust it
+chown -R 1000:1000 .
+git config --global --add safe.directory "$PWD"
+
+# 3. The container, with the session's proxy and certificate
+ca=/run/agent-ca/ca-bundle.crt
+docker run -d --name wordledger --init --network host --user dev \
+    -v "$PWD":/workspace -v wordledger-home:/home/dev \
+    -v /root/.ccr:/run/agent-ca:ro \
+    --memory 12g --pids-limit 4096 \
+    -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy \
+    -e SSL_CERT_FILE="$ca" -e CURL_CA_BUNDLE="$ca" -e GIT_SSL_CAINFO="$ca" \
+    -e CARGO_HTTP_CAINFO="$ca" -e REQUESTS_CA_BUNDLE="$ca" \
+    "$image" sleep infinity
+
+# 4. Set-up and checks
+docker exec wordledger bash -lc 'wordledger-bootstrap --non-interactive --skip-smoke-test'
+docker exec -d wordledger bash -lc 'wordledger-smoke-test --full >~/smoke-full.log 2>&1; echo "exit $?" >>~/smoke-full.log'
+docker exec wordledger tail -n 20 /home/dev/smoke-full.log      # repeat until the last line is "exit ..."
+```
+
+| Choice | Why |
+| --- | --- |
+| `--network host` | The proxy listens on the session's loopback, which a bridged container cannot reach. The container therefore shares the session's network: use it only on a disposable machine |
+| `-v /root/.ccr:/run/agent-ca:ro` | The directory with the session's CA certificates (public certificates, no keys). Mounting the directory keeps the bundle current if the session replaces the file |
+| `-e NAME` without a value | Passes the session's value without writing it in a file. Do not pass `GH_TOKEN` or other credentials |
+| `chown` | The image's user is `dev`, uid 1000, and has no sudo. Files that root creates later in the checkout belong to root: run the `chown` again if `dev` gets `Permission denied` |
+
+- Edit, commit and push from the session, which has the git identity and the
+  GitHub access; build and test in the container with `docker exec`. The
+  bootstrap's reminders about the git identity and `gh auth login` can be
+  ignored.
+- `--full` can take longer than the 30 minutes a session allows a background
+  command by default, hence `docker exec -d` and the log. To be quicker, run
+  `wordledger-smoke-test --project`, then at the same time the three shares of
+  the tests that CI uses (`python3 scripts/ci/test_shards.py core`, `heavy-a`
+  and `heavy-b`) and `cargo build --workspace --release --locked`.
+- `--non-interactive` never accepts the Microsoft SDK/CRT licence, so the
+  Windows cross-build stays off. An agent must not pass
+  `--accept-sdk-license` unless you have told it that you accept the terms.
+- The container, the home volume and the checkout disappear with the session:
+  push your work.
 
 ## Bootstrap
 
