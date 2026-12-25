@@ -13,6 +13,7 @@ use crate::executor::business::{Dispatch, Refused, Shared, Slot};
 use crate::executor::{CancelOutcome, JobId, stale, strip};
 use crate::features::PageLayout;
 use crate::features::documents::{self, Landed};
+use crate::features::settings::preferences::{language_combo, show_failure};
 use crate::i18n::{self, Catalog};
 use crate::main_view::{Busy, Confirmation, PolicyView, initial_policies};
 use crate::messages::Failure;
@@ -571,27 +572,22 @@ impl App {
         }
     }
 
-    /// C16: the radio shows the stored language, or the one being stored. A
-    /// choice goes to the preference store and applies once it is stored, never
-    /// only in memory (FR-49). The Preferences page shares the state.
+    /// C18: the language combo of the startup, recovery and overlay pages,
+    /// which cannot reach Preferences (V55). It shows the stored language, or
+    /// the one being stored. A choice goes to the preference store and applies
+    /// once it is stored, never only in memory (FR-49). The Preferences page
+    /// shares the state.
     fn show_language(&mut self, ui: &mut egui::Ui) {
-        let italian = self.tr("app.language.italian");
-        let english = self.tr("app.language.english");
+        let texts = self.texts();
         let language = &self.shell.features.settings.preferences.language;
-        let (pending, failure) = (language.is_pending(), language.failure);
-        let mut chosen = language.shown();
-        ui.horizontal(|ui| {
-            if pending {
-                ui.disable();
-            }
-            ui.radio_value(&mut chosen, Language::It, italian);
-            ui.radio_value(&mut chosen, Language::En, english);
-        });
-        if let Some(failure) = failure {
-            let color = ui.visuals().error_fg_color;
-            let text = self.tr("settings.language.failed");
-            ui.colored_label(color, format!("⚠ {text} {}", failure.message(self.texts())));
-        }
+        let chosen = ui
+            .horizontal(|ui| {
+                let label = ui.label(texts.tr("settings.preferences.language"));
+                language_combo(ui, "app-language", language, label.id, texts)
+            })
+            .inner;
+        let failure = self.shell.features.settings.preferences.language.failure;
+        show_failure(ui, "settings.language.failed", failure, texts);
         if self
             .shell
             .features
@@ -704,7 +700,8 @@ impl App {
             });
     }
 
-    /// C02 status footer: backup health, the database kind and the language.
+    /// C02 status footer: backup health, the database kind and the last
+    /// verification (UI-CANON-0.10 amendment AM-20).
     fn show_status(&mut self, ui: &mut egui::Ui) {
         let texts = self.texts();
         // The footer is 28pt (C02): its controls are compact.
@@ -730,9 +727,7 @@ impl App {
                 if let Some(at) = self.backup.current().and_then(|view| view.last_verified_at) {
                     let label = texts.tr("backup.row.last_verified");
                     ui.small(format!("{label}: {}", at.to_rfc3339()));
-                    ui.add_space(24.0);
                 }
-                self.show_language(ui);
             });
         });
     }
@@ -898,8 +893,8 @@ impl App {
 
 #[cfg(any(test, feature = "ui-sweep"))]
 impl App {
-    /// The sweep draws in its own language. The footer selector and the
-    /// Preferences page read the stored one, so they take it too: the window
+    /// The sweep draws in its own language. The Preferences combo and the
+    /// startup one read the stored one, so they take it too: the window
     /// then shows one language, as it does once a stored one is loaded.
     fn adopt_language(&mut self, language: Language) {
         self.language = language;
@@ -1066,7 +1061,7 @@ mod tests {
     }
 
     #[test]
-    fn the_footer_selector_shows_the_language_the_sweep_draws_in() {
+    fn the_preferences_combo_shows_the_language_the_sweep_draws_in() {
         let (mut app, _commands, _events) = window();
         app.adopt_language(Language::En);
         let shown = app.shell.features.settings.preferences.language.shown();

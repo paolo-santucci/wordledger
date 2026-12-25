@@ -1,8 +1,8 @@
 //! The preferences of V31 (C55). One [Choice] per preference, so that the page
-//! and the status footer show the same state: a choice is sent to the
-//! preference store and applies only once it is stored. The Preferences page
-//! offers the theme and the interface language; the regional number and date
-//! format and the read-only time zone stay in Settings (FR-33, FR-38).
+//! and the top of the startup pages show the same state: a choice is sent to
+//! the preference store and applies only once it is stored. The Preferences
+//! page offers the theme and the interface language; the regional number and
+//! date format and the read-only time zone stay in Settings (FR-33, FR-38).
 // <!-- CANON GAP: C20 and V31 show the OS time zone, but M6 has no local
 // time-zone source without a new dependency (OQ-24); the zone is the TZ
 // variable when set, and otherwise the statement that the OS zone is used. -->
@@ -32,8 +32,9 @@ const THEMES: [(ThemeMode, &str); 3] = [
     (ThemeMode::Dark, "settings.preferences.theme.dark"),
 ];
 
-/// Each language is named in itself, as in the status footer.
-const LANGUAGES: [(Language, &str); 2] = [
+/// The one list of interface languages, each named in itself. Adding a
+/// language to the interface is one more row here (plus its catalog).
+pub(crate) const LANGUAGES: [(Language, &str); 2] = [
     (Language::It, "app.language.italian"),
     (Language::En, "app.language.english"),
 ];
@@ -126,7 +127,7 @@ impl Preferences {
         let texts = cx.texts;
         ui.strong(texts.tr("settings.preferences.title"));
         ui.label(texts.tr("settings.preferences.explanation"));
-        ui.weak(texts.tr("settings.preferences.language_note"));
+        ui.weak(texts.tr("settings.preferences.language_place"));
         let current = self.region();
         let mut choice = current;
         let label = ui.label(texts.tr("settings.region.label"));
@@ -235,30 +236,60 @@ fn choice_row<T: Copy + PartialEq>(
             ui.weak(texts.tr(text.explanation));
             label.id
         });
-        ui.add_enabled_ui(!choice.is_pending(), |ui| {
-            let shown = texts.tr(context_of(options, Some(chosen)));
-            let combo = egui::ComboBox::from_id_salt(id)
-                .selected_text(shown)
-                .width(CHOICE_WIDTH)
-                .show_ui(ui, |ui| {
-                    for &(value, context) in options {
-                        let option = ui.selectable_value(&mut chosen, value, texts.tr(context));
-                        // A choice by keyboard closes the menu too.
-                        if option.clicked() {
-                            ui.close();
-                        }
-                    }
-                });
-            combo.response.labelled_by(label.inner);
-        });
+        chosen = combo(ui, id, choice, options, label.inner, texts);
     });
     show_failure(ui, text.failed, choice.failure, texts);
     ui.separator();
     chosen
 }
 
+/// C18: the interface language as a combo box, shared by the Preferences row
+/// and the top of the startup, recovery and overlay pages. Disabled while a
+/// write is pending; returns the value asked for (the shown one when nothing
+/// is chosen). The caller calls `choice.select(..)` and sends
+/// `Command::SetLanguage`.
+pub(crate) fn language_combo(
+    ui: &mut egui::Ui,
+    salt: impl std::hash::Hash,
+    choice: &Choice<Language>,
+    label: egui::Id,
+    texts: &'static Catalog,
+) -> Language {
+    combo(ui, salt, choice, &LANGUAGES, label, texts)
+}
+
+/// C18: a finite choice with a stable salt and typed values, labelled by the
+/// visible label `label`, disabled while a write is pending.
+fn combo<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    salt: impl std::hash::Hash,
+    choice: &Choice<T>,
+    options: &[(T, &'static str)],
+    label: egui::Id,
+    texts: &'static Catalog,
+) -> T {
+    let mut chosen = choice.shown();
+    ui.add_enabled_ui(!choice.is_pending(), |ui| {
+        let shown = texts.tr(context_of(options, Some(chosen)));
+        let combo = egui::ComboBox::from_id_salt(salt)
+            .selected_text(shown)
+            .width(CHOICE_WIDTH)
+            .show_ui(ui, |ui| {
+                for &(value, context) in options {
+                    let option = ui.selectable_value(&mut chosen, value, texts.tr(context));
+                    // A choice by keyboard closes the menu too.
+                    if option.clicked() {
+                        ui.close();
+                    }
+                }
+            });
+        combo.response.labelled_by(label);
+    });
+    chosen
+}
+
 /// Why the last write of a preference was refused, under its control.
-fn show_failure(
+pub(crate) fn show_failure(
     ui: &mut egui::Ui,
     context: &'static str,
     failure: Option<Failure>,
