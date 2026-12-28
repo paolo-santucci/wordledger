@@ -224,9 +224,9 @@ docker exec wordledger tail -n 20 /home/dev/smoke-full.log      # repeat until t
   ignored.
 - `--full` can take longer than the 30 minutes a session allows a background
   command by default, hence `docker exec -d` and the log. To be quicker, run
-  `wordledger-smoke-test --project`, then at the same time the three shares of
-  the tests that CI uses (`python3 scripts/ci/test_shards.py core`, `heavy-a`
-  and `heavy-b`) and `cargo build --workspace --release --locked`.
+  `wordledger-smoke-test --project`, then at the same time the five shares of
+  the tests that CI uses (`python3 scripts/ci/test_shards.py unit`, `backend`,
+  `core`, `heavy-a` and `heavy-b`) and `cargo build --workspace --release --locked`.
 - If the session's machine restarts, Docker is off, running tests are lost and
   the proxy has a new port, which the old container does not know. Run the
   block again: it replaces the container and keeps the home volume and `target/`.

@@ -100,7 +100,7 @@ MCP access is off by default and enabled separately from the command line. Enabl
 
 ## Continuous integration
 
-A pull request that changes only prose runs nothing (see the `changes` job). Any other pull request builds, lints and runs the quick tests on Linux and Windows, the heavy Linux tests, the Windows installer smoke run and the performance and accessibility gates. The heavy Windows tests (`scripts/ci/test_shards.py`, about 30 minutes) and the packaged-install gates (about 45 minutes per language) run on `main`, nightly, by hand, and on a pull request that has the `full-ci` label. Add the label before merging anything that touches the Windows paths, the installer, access control or the finance backend; the label also starts the run when it is added.
+A pull request that changes only prose runs nothing (see the `changes` job). Any other pull request builds, lints and runs the quick tests on Linux and Windows, the heavy Linux tests, the Windows installer smoke run and the performance and accessibility gates. The heavy Windows tests (`scripts/ci/test_shards.py`, about 30 minutes) and the packaged-install gates (about 45 minutes per language) run on `main`, nightly, by hand, and on a pull request that has the `full-ci` label. The nightly run is skipped when the same commit already passed a full run, except on Mondays. Add the label before merging anything that touches the Windows paths, the installer, access control or the finance backend; the label also starts the run when it is added.
 
 ## Project layout
 

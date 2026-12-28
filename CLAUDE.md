@@ -31,8 +31,9 @@ the project owner come first, then the UI design bible, then plans and code.
 
 - **The full test suite is slow.** `mode_matrix`, `m4_invariants`,
   `concurrency_m4` and `access_m3` alone take minutes each. Run the narrowest
-  test while you work. `python3 scripts/ci/test_shards.py core` (or `heavy-a`,
-  `heavy-b`) runs one CI share; the three together are the whole suite.
+  test while you work. `python3 scripts/ci/test_shards.py core` (or `unit`,
+  `backend`, `heavy-a`, `heavy-b`) runs one CI share; the five together are the
+  whole suite.
 - **Test tools must be present.** Tests fail, and never skip, when `age`,
   `sqlite3`, `unzip`, poppler or the Typst CLI 0.14.2 is missing. The
   development container has them all; do not work around a missing one.
