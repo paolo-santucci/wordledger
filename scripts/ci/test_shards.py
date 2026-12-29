@@ -23,8 +23,8 @@ import subprocess
 import sys
 
 NAMED = {
-    "unit": ["boundary", "finance_cash", "package", "records"],
-    "backend": ["m5_mc02", "m6_list_query_invoices"],
+    "unit": ["boundary", "finance_cash", "m5_mc02", "package", "records"],
+    "backend": ["m4_atomicity", "m5_files", "m6_list_query_invoices"],
     "heavy-a": ["mode_matrix"],
     "heavy-b": ["m4_invariants", "concurrency_m4", "access_m3"],
 }

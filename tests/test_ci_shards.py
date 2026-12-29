@@ -15,6 +15,8 @@ TARGETS = [
     ("wl-backend-local", "concurrency_m4"),
     ("wl-backend-local", "access_m3"),
     ("wl-backend-local", "recovery"),
+    ("wl-backend-local", "m4_atomicity"),
+    ("wl-backend-local", "m5_files"),
     ("wl-backend-local", "m5_mc02"),
     ("wl-backend-local", "m6_list_query_invoices"),
     ("wl-documents", "package"),
