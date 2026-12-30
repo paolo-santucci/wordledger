@@ -791,8 +791,12 @@ fn fr_mig_01_the_bundled_sheet_loads_the_5d_tables() {
             };
             let first = invoice("1");
             let text = first.to_string();
-            for posted in ["1086.00", "221.00", "IVA 22%", "Sconto volume", "2024/001"] {
+            for posted in ["1086.00", "221.00", "IVA 22%", "Sconto volume", "0001"] {
                 assert!(text.contains(posted), "{posted} {text}");
+            }
+            // Every client has its own invoice 0001.
+            for id in ["1", "2", "3"] {
+                assert_eq!(invoice(id)["number"], "0001", "{id}");
             }
             // FIN-T05B: 1000 dollars at 0.92, paid at 0.95.
             let link = SettlementId(derive_id("CFINLINKS", "2\u{1f}1"));

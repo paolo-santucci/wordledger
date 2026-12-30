@@ -388,6 +388,7 @@ fn prepare(
             id: number.id,
             kind: DocumentKind::Invoice,
             number: number.number,
+            scope: number.scope,
         })
         .collect();
     Ok(Prepared {

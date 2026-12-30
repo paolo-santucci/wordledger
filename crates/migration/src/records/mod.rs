@@ -52,6 +52,9 @@ const DEFAULT_BASE: &str = "EUR";
 pub struct SourceNumber {
     pub id: RecordId,
     pub number: String,
+    /// One value per client of the source, which counts the invoices of each on
+    /// their own. It is not the id of a record.
+    pub scope: Option<RecordId>,
 }
 
 /// What a staged dataset becomes.

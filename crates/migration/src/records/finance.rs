@@ -117,7 +117,7 @@ struct Lines<'j> {
 }
 
 impl Converter<'_> {
-    /// Reads every document number first: none may repeat, and the internal
+    /// Reads every document number first: none may repeat for a client, and the internal
     /// codes start after any that is written like one.
     pub(super) fn reserve_numbers(&mut self) -> Result<(), StageError> {
         let mut seen = BTreeSet::new();
@@ -563,9 +563,11 @@ impl Converter<'_> {
 fn document_number(row: &Row<'_>) -> Option<SourceNumber> {
     let number = row.text("number")?;
     let plain = number.len() <= MAX_NUMBER_BYTES && !number.chars().any(char::is_control);
+    let client = row.reference("client_source_id").unwrap_or_default();
     plain.then(|| SourceNumber {
-        id: derive_id("invoice_number", number),
+        id: derive_id("invoice_number", &format!("{client}/{number}")),
         number: number.to_owned(),
+        scope: (!client.is_empty()).then(|| derive_id("invoice_number_scope", client)),
     })
 }
 

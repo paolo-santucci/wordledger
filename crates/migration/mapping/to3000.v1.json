@@ -100,7 +100,7 @@
       "columns": [
         {"source": "CLIENT_ID", "target": "client_source_id", "type": "text"},
         {"source": "CQUO_NAME", "target": "title", "type": "text"},
-        {"source": "CQUO_STATUS", "target": "status", "type": "code"},
+        {"source": "CQUO_STATUS", "target": "status", "type": "code", "codes": {"Unknown": "received"}},
         {"source": "CURRENCY", "target": "currency", "type": "text"},
         {"source": "CQUO_JOBS_TOTAL", "target": "total", "type": "money", "unit": "currency_column:CURRENCY"},
         {"source": "CQUO_ASSIGNED", "target": "requested_on", "type": "datetime"},

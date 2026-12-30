@@ -21,6 +21,8 @@
 //! mean was decided by the engine that converted the source. No error names a
 //! value of them.
 
+use std::collections::BTreeSet;
+
 use rusqlite::params;
 use wl_application::{
     AuditAction, AuditActor, AuditEntry, AuditSeq, AuditSubject, BusinessStore, BusinessTx,
@@ -71,6 +73,9 @@ pub struct LegacyNumber {
     pub id: RecordId,
     pub kind: DocumentKind,
     pub number: String,
+    /// What the source counts the number within, which may be a client: two
+    /// equal numbers of different scopes are two documents.
+    pub scope: Option<RecordId>,
 }
 
 /// Everything one staged run records.
@@ -132,7 +137,7 @@ fn check(batch: &ImportBatch) -> Result<()> {
             return Err(BackendError::InvalidValue);
         }
     }
-    let mut seen: Vec<(&str, &str)> = Vec::with_capacity(batch.numbers.len());
+    let mut seen = BTreeSet::new();
     for number in &batch.numbers {
         let text = number.number.as_str();
         let plain = !text.is_empty()
@@ -141,11 +146,9 @@ fn check(batch: &ImportBatch) -> Result<()> {
         if !plain {
             return Err(BackendError::InvalidValue);
         }
-        let key = (number.kind.code(), text);
-        if seen.contains(&key) {
+        if !seen.insert((number.kind.code(), number.scope, text)) {
             return Err(BackendError::Conflict);
         }
-        seen.push(key);
     }
     Ok(())
 }
@@ -168,6 +171,10 @@ fn load(
     }
     for line in &batch.skipped {
         tx.record_skip(run, line)?;
+    }
+    // Before any is stored: the numbers of one batch may be equal.
+    for number in &batch.numbers {
+        refuse_held_number(tx, number)?;
     }
     for number in &batch.numbers {
         keep_number(tx, number, batch.run.created_at, audit_seq)?;
@@ -192,6 +199,24 @@ fn register_blob(tx: &SqliteBusinessTx<'_>, entry: &ImportPayload, at: UtcTimest
     Ok(())
 }
 
+/// Refuses a number the dataset has already, as a document number or as an
+/// internal code.
+fn refuse_held_number(tx: &SqliteBusinessTx<'_>, number: &LegacyNumber) -> Result<()> {
+    let held: bool = tx
+        .connection()
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM fin_document_number WHERE document_kind = ?1 AND number = ?2)
+                OR EXISTS(SELECT 1 FROM code_allocation WHERE code = ?2)",
+            params![number.kind.code(), number.number],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    if held {
+        return Err(BackendError::Conflict);
+    }
+    Ok(())
+}
+
 /// Stores the number as it was written and keeps internal allocation clear of it.
 fn keep_number(
     tx: &SqliteBusinessTx<'_>,
@@ -200,19 +225,7 @@ fn keep_number(
     audit_seq: AuditSeq,
 ) -> Result<()> {
     let text = number.number.as_str();
-    let database = tx.connection();
-    let held: bool = database
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM fin_document_number WHERE document_kind = ?1 AND number = ?2)
-                OR EXISTS(SELECT 1 FROM code_allocation WHERE code = ?2)",
-            params![number.kind.code(), text],
-            |row| row.get(0),
-        )
-        .map_err(sql)?;
-    if held {
-        return Err(BackendError::Conflict);
-    }
-    database
+    tx.connection()
         .execute(
             "INSERT INTO fin_document_number(id, document_kind, number, origin, sequence_id,
                 period_key, value, allocated_at, audit_seq)
