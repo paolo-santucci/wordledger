@@ -21,15 +21,17 @@ SELECT c.[CURR_NAME] AS base_currency
 FROM [dbo].[AIT$COMPANY] AS a
 JOIN [dbo].[CURR] AS c ON c.[CURR_ID] = a.[CURR_ID];
 
--- 2. Invoice numbers used more than once. The import refuses a repeated
---    number, so this must return no rows.
-SELECT [CINV_FNUMB], COUNT(*) AS invoices
+-- 2. Invoice numbers used more than once for the same client. The import
+--    refuses them, so this must return no rows. Different clients may have
+--    the same number.
+SELECT [CLIENT_ID], [CINV_FNUMB], COUNT(*) AS invoices
 FROM [dbo].[CINVOICES]
 WHERE [CINV_FNUMB] <> N''
-GROUP BY [CINV_FNUMB]
+GROUP BY [CLIENT_ID], [CINV_FNUMB]
 HAVING COUNT(*) > 1;
 
--- 3. The quote statuses in use. The mapping sheet needs a meaning for each.
+-- 3. The quote statuses in use. The mapping sheet knows Unknown and needs a
+--    meaning for any other.
 SELECT [CQUO_STATUS], COUNT(*) AS quotes
 FROM [dbo].[CMULTIQUOTES]
 GROUP BY [CQUO_STATUS];

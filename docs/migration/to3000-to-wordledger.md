@@ -27,11 +27,11 @@ Mail accounts and credentials, FTP accounts and credentials, and TO3000 access p
 2. **Install WordLedger** and create your dataset once in the application (no interface creates one by itself).
 3. **Export the data to CSV** with [`to3000-export.sql`](to3000-export.sql), in SQL Server Management Studio (SSMS) and on a restored copy of the database. The queries only read. They were written from the column list and have not been run against a TO3000 database yet.
    1. In SSMS, open **Tools > Options > Query Results > SQL Server > Results to Grid**. Turn on **Include column headers when copying or saving the results** and **Quote strings containing list separators when saving .csv results**. Leave **Retain CR/LF on copy or save** off. Then open a new query window, because the options apply to new windows only.
-   2. Run the three checks at the top of the file. The base currency must be EUR, no invoice number may repeat, and every quote status needs a meaning in the mapping sheet (step 5).
+   2. Run the three checks at the top of the file. The base currency must be EUR, no invoice number may repeat for the same client, and every quote status other than `Unknown` needs a meaning in the mapping sheet (step 5).
    3. Run each query on its own, right-click the result, choose **Save Results As** and give the file the table name, for example `CLIENTS.csv`. The 14 tables of the first group are all needed, also when they are empty. The second group is optional.
 4. **Limits:** at most 256 files and 256 MiB in total per run. A file name must be a plain name, not a path.
 5. **Mapping.** The shipped sheet fits the files of step 3. To change it, copy `crates/migration/mapping/to3000.v1.json` to `<profile folder>/migration/to3000.v1.json` and edit it. The profile copy takes priority. You need this when:
-   - **the quotes have a status.** Add the `codes` of `CQUO_STATUS`, for example `{"source": "CQUO_STATUS", "target": "status", "type": "code", "codes": {"Sent": "received", "Accepted": "accepted"}}`. A status without a meaning is kept and reported, never guessed;
+   - **the quotes have a status other than `Unknown`**, which is read as received. Add it to the `codes` of `CQUO_STATUS`, for example `{"source": "CQUO_STATUS", "target": "status", "type": "code", "codes": {"Unknown": "received", "Sent": "received", "Accepted": "accepted"}}`. A status without a meaning is kept and reported, never guessed;
    - **the base currency is not EUR.** Change the `unit` of `CINV_TOTAL_B` and `CPAYM_TOTAL_B`.
 
 ### The mapping sheet
@@ -113,7 +113,7 @@ wordledger-cli migration report <run id>
 ## Checking the result
 
 - The reconciliation report has a hash. Keep it with the source files' SHA-256 values: together they prove what was read.
-- A preserved TO3000 document number is stored with origin `legacy`. It counts as taken, and WordLedger will never issue it again. A number repeated in the source is refused.
+- A preserved TO3000 document number is stored with origin `legacy`. It counts as taken, and WordLedger will never issue it again. TO3000 can count the invoices of each client on their own, so several clients can have an invoice `0001`, and each keeps its number. A number repeated for the same client is refused.
 - A NULL, an empty value and an unknown code stay three different states in the staged rows.
 
 ## If something goes wrong

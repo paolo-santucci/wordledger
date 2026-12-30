@@ -140,7 +140,7 @@ fn fr_mig_02_posted_amounts_are_kept_and_the_difference_is_an_adjustment() {
         (posting.total_minor, posting.base_total_minor),
         (1250, 1130)
     );
-    assert_eq!(posting.number_id, derive_id("invoice_number", "2020/1"));
+    assert_eq!(posting.number_id, derive_id("invoice_number", "C-2/2020/1"));
     assert_eq!(finance.invoice_lines[0].amount_minor, 1000);
     assert_eq!(finance.components[0].amount_minor, Some(250));
     // 12.50 at 0.9 is 11.25, not the posted 11.30.
@@ -218,6 +218,23 @@ fn fr_mig_02_a_repeated_document_number_refuses_the_run() {
         refused.err(),
         Some(StageError::RepeatedNumber { row: 2, .. })
     ));
+}
+
+#[test]
+fn fr_mig_02_every_client_may_have_its_own_invoice_number_one() {
+    let conversion = case(&[(
+        "invoice",
+        "ID;CLIENT;NO;CUR;TOTAL;RATE;ISSUED;DUE\n\
+         I-1;C-1;0001;EUR;10,00;;01/02/2020;01/03/2020\n\
+         I-2;C-2;0001;USD;20,00;0,9;01/02/2020;01/03/2020\n",
+    )]);
+    assert_eq!(places(&conversion.records), (2, 0, 0));
+    let numbers = &conversion.numbers;
+    assert_eq!(
+        (numbers[0].number.as_str(), numbers[1].number.as_str()),
+        ("0001", "0001")
+    );
+    assert_ne!(numbers[0].id, numbers[1].id);
 }
 
 #[test]

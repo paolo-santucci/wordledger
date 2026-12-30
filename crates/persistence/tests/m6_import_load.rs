@@ -165,6 +165,7 @@ fn batch() -> ImportBatch {
             id: id(41),
             kind: DocumentKind::Invoice,
             number: "A-17".into(),
+            scope: None,
         }],
         records: ImportedRecords::default(),
     }
@@ -322,6 +323,7 @@ fn fr_mig_05_legacy_number_is_preserved_and_internal_allocation_never_equals_it(
         id: id(42),
         kind: DocumentKind::Invoice,
         number: "IV-0020".into(),
+        scope: None,
     });
     load(&profile, &staged, &mut content);
 
@@ -368,6 +370,12 @@ fn fr_mig_05_a_repeated_legacy_number_is_refused() {
     assert_eq!(refused.unwrap_err(), BackendError::Conflict);
     assert_eq!(profile.count("mig_run"), 0);
     assert_eq!(profile.count("fin_document_number"), 0);
+
+    // The same number of another client is another number.
+    twice.numbers[1].id = id(201);
+    twice.numbers[1].scope = Some(id(202));
+    load(&profile, &twice, &mut content);
+    assert_eq!(profile.count("fin_document_number"), 2);
 }
 
 #[test]
